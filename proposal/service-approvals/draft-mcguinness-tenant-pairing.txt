@@ -80,6 +80,7 @@ Table of Contents
        5.3.2.  Recovering a Lost Response
      5.4.  Pairing Token
      5.5.  Withdrawing a Service Approval
+       5.5.1.  Suspending and Removing a Connection
      5.6.  Request States
      5.7.  Changing Service Terms
      5.8.  Starting a Pairing at the Identity Provider
@@ -106,7 +107,7 @@ Table of Contents
      9.7.  Delivery Origin Granularity
      9.8.  Freshness
      9.9.  Pairings Without a Connection
-     9.10. Retrieving Client and SAML Metadata
+     9.10. Outbound Requests
    10. Privacy Considerations
    11. IANA Considerations
      11.1.  Tenant Pairing Capabilities
@@ -397,13 +398,13 @@ Table of Contents
 
    At each party the inputs defined for a service (Section 7) MUST
    select at most one configuration for issuance or acceptance.  Each
-   party MUST compare proposed terms against all its records that could
-   match those inputs, including independently managed and disabled
-   configurations.  A retained record used only for recovery or removal
-   cannot authorize issuance or acceptance.  If an optional input can be
-   absent, the remaining inputs MUST distinguish the configurations in
-   that case.  An unverified hint or a choice of local record cannot
-   resolve ambiguity.
+   party MUST compare proposed terms with its active and suspended
+   configurations, including those managed independently.  It MUST
+   exclude the request's own record, ended approvals and records kept
+   only for recovery or removal.  If an optional input can be absent,
+   the remaining inputs MUST distinguish the configurations in that
+   case.  An unverified hint or a choice of local record cannot resolve
+   ambiguity.
 
    Each party MUST check for conflicts as soon as the inputs are known
    and again at activation (Section 5.3.1).  The application MUST NOT
@@ -520,10 +521,10 @@ Table of Contents
 5.1.  Pairing Request
 
    A party sends a Pairing Request as the body of an HTTP POST to the
-   other party's tenant_pairing_endpoint (Section 8), with media type
-   application/pairing-request+jwt.  The op member says which operation
-   it is.  Only the application sends create, defined here, and collect
-   (Section 5.3); either party sends delete (Section 5.5).
+   other party's tenant_pairing_endpoint (Section 8, Section 9.10) with
+   media type application/pairing-request+jwt.  The op member names the
+   operation.  Only the application sends create and collect
+   (Section 5.3).  Either party sends delete (Section 5.5).
 
    A create request contains, in addition to the members of Section 6.3:
 
@@ -559,9 +560,11 @@ Table of Contents
 
    2.  If the request names a connection, resolve it to one record
        (Section 6.1) and verify that iss and app.client_id both equal
-       the application's Party Identifier for that record.  For
-       enrollment, verify that app.client_id equals iss.  In both cases
-       verify the signature with the key specified in Section 6.2.
+       the application's Party Identifier for that record.  If the
+       record holds the application's tenant, verify that app.tenant is
+       present and equals it.  For enrollment, verify that app.client_id
+       equals iss.  In both cases verify the signature with the key
+       specified in Section 6.2.
 
    3.  Verify that the types form one complete, supported service
        (Section 7), with no duplicate, missing or extra type.  Check the
@@ -578,7 +581,8 @@ Table of Contents
 
    6.  Check for conflicts with its own independently managed
        configuration and other service records (Section 4.1) using the
-       available inputs.
+       available inputs.  For enrollment, repeat these checks at
+       binding.
 
    7.  Verify that no request it retains from this application has the
        same jti.
@@ -649,47 +653,50 @@ Table of Contents
 
 5.3.  Collection
 
-   The application learns the decision by sending a Pairing Request with
-   op set to collect and the member request_jti, the jti of its create
-   request.  Collection follows the polling of the device authorization
-   grant (Sections 3.4 and 3.5 of [RFC8628]), with request_jti in place
-   of device_code.  Because the application chooses that value, it can
-   collect even when it did not receive the response to create.  It can
-   collect at any time after create, no more often than interval, and
-   again to recover a response it did not receive.  Each collect has its
-   own jti.  Because request_jti names the request in collect and
-   delete, the application MUST choose the jti of a create request so
-   that it cannot be guessed.
+   The application sends collect with request_jti set to the jti of its
+   create request.  It MUST choose an unguessable jti for create and a
+   fresh jti for each collect.  If the response to create is lost, the
+   application MUST collect using the original identifier and MUST NOT
+   resend create.  If the application needs a lost approval_uri to
+   proceed, it can cancel that request and start a new one with a fresh
+   identifier.
+
+   Polling follows Sections 3.4 and 3.5 of [RFC8628].  The application
+   waits at least interval seconds between collections, using five
+   seconds if it did not receive the interval.  Each slow_down increases
+   that minimum by five seconds for the next and all later collections
+   of this request.  An authorization_pending response leaves it
+   unchanged.
 
    The identity provider looks up the request by iss and request_jti,
-   and returns invalid_grant if it knows no such request.  A request in
-   a final state receives the response that Section 5.6 gives it,
-   without verification.
+   and returns invalid_grant if it knows no such request.  For a final
+   state or an Active request outside its recovery window
+   (Section 5.3.2), it returns the response in Section 5.6 without
+   verifying the message.
 
-   For a nonfinal request the identity provider verifies collect as in
-   Section 6.3, using the key source selected for that request
-   (Section 6.2).  For an Active approval whose original connection is
-   gone, it uses the retained material in Section 5.3.2.  A failed
-   verification receives HTTP status 401 and invalid_client.  If a key
+   Otherwise the identity provider verifies collect as in Section 6.3
+   with the key source selected for that request (Section 6.2).  During
+   recovery it can use retained material (Section 5.3.2).  Failed
+   verification receives HTTP status 401 and invalid_client.  If the key
    is temporarily unavailable, the identity provider returns slow_down
-   and names the document in error_description.  In both cases it
-   changes nothing and records no code.
+   and names the unavailable document in error_description.  In both
+   cases it changes nothing and records no code.
 
    After verification, if connection differs in presence or value from
    the original create, the identity provider returns HTTP status 400
    and invalid_grant without recording a code or changing the request.
-   Otherwise it responds according to Section 5.6, with HTTP status 400
-   for protocol errors and the error codes of Section 3.5 of [RFC8628].
-   It uses slow_down when the application collects more often than
-   interval.
+   A verified collection before the minimum interval has elapsed
+   receives slow_down without activating the request.  Section 5.6
+   specifies when a code counts as presented.  Protocol errors use HTTP
+   status 400 and the error codes of Section 3.5 of [RFC8628].
 
-   Each collect for an Approved request attempts activation
-   (Section 5.6).  The first that passes the re-check (Section 5.3.1),
-   once the code has been presented when the request names no connection
-   (Section 6.5), and whose enabling completes, activates the request
-   and receives the first Pairing Token (Section 5.4).  Each successful
-   collect while Active returns a newly signed token and enables
-   nothing.  Every Pairing Token for a request MUST carry the same
+   An eligible collect for an Approved request attempts activation
+   (Section 5.6).  Activation requires a successful re-check
+   (Section 5.3.1) and, for enrollment, presentation of the code
+   (Section 6.5).  When enabling completes, the request becomes Active
+   and the identity provider returns the first Pairing Token
+   (Section 5.4).  Successful recovery returns a newly signed token and
+   enables nothing.  Every token for the request MUST carry the same
    capabilities and idp.
 
    The identity provider MUST retain the request state and approved
@@ -699,12 +706,15 @@ Table of Contents
 
 5.3.1.  Re-checking the Connection
 
-   Before activation the identity provider MUST perform these checks
-   against its current records.
+   While the setup connection is suspended, both parties defer
+   activation (Section 5.5.1).  Before activation the identity provider
+   MUST perform these checks against its current records.
 
    1.  If the request names a connection, verify that the record remains
        active in the same tenant and still gives the application's Party
-       Identifier as the request's iss (Section 6.2).
+       Identifier as the request's iss (Section 6.2).  If the record
+       holds the application's tenant, app.tenant MUST still be present
+       and equal that tenant.
 
    2.  For sign-in, repeat the document, identifier and origin checks of
        Section 7.1 or Section 7.2, including for enrollment.
@@ -714,8 +724,8 @@ Table of Contents
 
    If the checks pass but earlier ID-JAGs must expire before activation
    (Section 7.3), the identity provider leaves the request Approved and
-   returns slow_down without enabling issuance.  It repeats all checks
-   on the next collection.
+   returns authorization_pending without enabling issuance.  It repeats
+   all checks on the next eligible collection.
 
    The collect that activates the request is verified with a Pairing Key
    that the current record gives (Section 6.3): a key that the
@@ -734,51 +744,53 @@ Table of Contents
    records the verified origins with the approval (Section 4.2).
 
    Before activating, the application MUST verify that its original
-   connection, if any, is active in the same tenant and still designates
-   the key used to verify the Pairing Token.  When recovering after the
-   peer withdrew sign-in (Section 5.3.2), it MUST instead check the same
+   connection, if any, is active in the same tenant and designates the
+   key used to verify the Pairing Token.  When recovering after the peer
+   withdrew sign-in (Section 5.3.2), it MUST instead check the same
    peer, tenant, original reference and key against the retained record.
-   This exception applies only to a service whose dependency is
-   independent of the retired connection.  In all cases the application
-   MUST repeat the service, ambiguity (Section 4.1) and local ownership
-   checks (Section 5.1).  For enrollment it checks on receipt of the
-   token and again at confirmation.  A failed re-check at confirmation
-   requires removal (Section 5.5).
+   This exception applies only if the service does not depend on the
+   removed connection.  In all cases the application MUST repeat the
+   service, ambiguity (Section 4.1) and local ownership checks
+   (Section 5.1).  For enrollment it checks on receipt of the token and
+   again at confirmation.  A failed re-check at confirmation requires
+   removal (Section 5.5).
 
 5.3.2.  Recovering a Lost Response
 
    The identity provider can be Active while the application is still
    Requested.  Collection is outstanding from the first collect until
-   the application leaves Requested.  An Active approval that survives
-   removal of its original connection (Section 7) MUST remain
-   collectible.
+   the application leaves Requested.  The recovery window starts when
+   the identity provider first activates the request and ends 24 hours
+   later.  Retries, suspension and connection removal do not reset that
+   clock.
 
-   Both parties MUST retain the original connection reference, tenant
-   binding, Party Identifiers and the means to sign and verify collect
-   and the Pairing Token for that request.  This includes trusted key
-   sources and registered keys that would disappear with the connection.
-   The identity provider retains them while the approval is Active.  The
-   application retains them from its first collection until it activates
-   or ends the request.  Both parties retain the key sources for delete
-   as required by Section 5.5.
+   During the window the identity provider MUST allow recovery for each
+   Active approval even after removing the setup connection.  It retains
+   the original reference, tenant binding, Party Identifiers and means
+   to verify collect and sign the token.  The application retains the
+   corresponding material while collection is outstanding.  It retries
+   with the original request_jti and connection, omitting connection for
+   enrollment.  Recovery MUST NOT override key revocation, authorize a
+   new create or restore an ended approval.
 
-   The application retries with the same request_jti and original
-   connection and a fresh jti.  The identity provider verifies the
-   request and returns a newly signed token for the same terms.  Removal
-   of the original connection alone MUST NOT cause invalid_grant for a
-   surviving Active approval.  A party MUST NOT use retained material to
-   authorize a new create, reactivate a removed approval or override key
-   revocation.
+   At the deadline the identity provider MUST stop issuing Pairing
+   Tokens for that request and return invalid_grant to later
+   collections.  It can discard keys kept solely for recovery.  Expiry
+   alone changes neither party's approval and sends no delete.  An
+   application still in Requested that receives invalid_grant cancels
+   the unfinished request (Section 5.6).  An Active application ignores
+   that response.  The key sources needed for withdrawal remain
+   available under Section 5.5.
 
-   Before retiring a connection locally, the application MUST resolve
-   any outstanding collection for a service that can survive retirement
-   or explicitly cancel the request.  If the identity provider withdraws
-   the original sign-in approval while such a collection is outstanding,
-   the application MUST keep that request in Requested and retry using
-   the retained material (Section 5.5).  The identity provider MUST
-   commit all dependent removals before sending the withdrawal so that a
-   retry cannot activate an unfinished request.  A verified delete
-   naming the outstanding request itself always ends recovery.
+   Before removing a connection locally, the application MUST resolve
+   any outstanding collection for a service that can survive removal or
+   explicitly cancel the request.  If the peer withdraws sign-in first,
+   the application continues an outstanding collection only when the
+   service does not depend on the removed connection (Section 7).  It
+   uses the retained record for the re-check (Section 5.3.1).  The
+   identity provider MUST commit dependent removals before sending the
+   withdrawal.  A verified delete naming the outstanding request itself
+   always ends recovery.
 
 5.4.  Pairing Token
 
@@ -877,19 +889,40 @@ Table of Contents
    created by that approval.  The connection used only to verify setup
    remains in place.
 
-   For this protocol a party removes a connection when it deletes the
-   record, disables it or changes an identifier so that the original
-   reference no longer selects the same record (Section 6.1).  An in-
-   place key rotation or a temporary failure to retrieve a document does
-   not remove a connection.  Re-enabling or recreating a connection does
-   not restore any request or approval that ended.
+5.5.1.  Suspending and Removing a Connection
+
+   Disabling a connection suspends it locally.  Suspension leaves
+   request states and approvals in place and sends no delete.  The
+   suspending party MUST stop issuing and accepting assertions under the
+   connection and approvals that depend on it.  It MUST NOT use the
+   connection to create or activate requests.  Other services, including
+   active workload issuer trust, continue.  Suspension does not signal
+   the peer.
+
+   Pending and Approved requests keep their expiry times.  While the
+   setup connection is suspended, an otherwise eligible collect for an
+   Approved request receives authorization_pending.  The application
+   defers collection and activation on a locally suspended connection
+   (Section 5.6).  On re-enabling the same connection, the party can
+   resume use of surviving approvals.  Outstanding requests still
+   require all activation checks.  Withdrawal and delete remain
+   available throughout.
+
+   Removal occurs when a party deletes the record, explicitly withdraws
+   the sign-in approval that created it, or changes its identifiers so
+   that the original reference no longer selects it (Section 6.1).
+   Switching the sign-in route, rotating a key in place or temporarily
+   losing access to a document does not remove a connection.  Recreating
+   a removed record restores no approvals.
 
    On removal the party MUST stop issuing and accepting assertions under
    the affected approvals and MUST remove:
 
    *  each nonfinal request verified through that connection that it has
       not activated, including partial configuration, except for an
-      outstanding collection at the application under Section 5.3.2, and
+      outstanding collection at the application after peer withdrawal
+      for a service that does not depend on the removed connection
+      (Section 5.3.2), and
 
    *  each active approval whose dependency in Section 7 is that
       connection, including the sign-in approval that established it.
@@ -922,26 +955,24 @@ Table of Contents
    At the identity provider, a request is Pending until it is decided or
    expires.  Activation enables the approved capabilities that the
    identity provider enables and fixes every member of the Pairing Token
-   except iat, exp, and jti.  Each collect for an Approved request
-   attempts it, resuming an activation that was interrupted.  The
-   identity provider MUST enable the capabilities of a request at most
-   once, also when an activation is interrupted and repeated, and MUST
-   NOT return a Pairing Token for a request until enabling has
-   completed.  It MUST NOT enable a capability for a request that has
-   left Approved, so that an interrupted activation cannot enable
-   anything after the request has expired, failed, or been removed.
-   When a request leaves Approved for any state other than Active, the
-   identity provider disables whatever it had enabled for it.  Declined,
-   Expired, Failed, and Removed are final.
+   except iat, exp, and jti.  Each eligible collect for an Approved
+   request resumes any interrupted activation.  The identity provider
+   MUST enable the capabilities of a request at most once, also when an
+   activation is interrupted and repeated, and MUST NOT return a Pairing
+   Token for a request until enabling has completed.  It MUST NOT enable
+   a capability for a request that has left Approved, so that an
+   interrupted activation cannot enable anything after the request has
+   expired, failed, or been removed.  When a request leaves Approved for
+   any state other than Active, the identity provider disables whatever
+   it had enabled for it.  Declined, Expired, Failed, and Removed are
+   final.
 
    For an Approved request without a connection, presenting the correct
    code is a durable change of its own.  Once a collect has been
    verified and its connection checked (Section 5.3), the identity
-   provider records a correct code in it as presented before it matches
-   the collect against the table, and keeps that record whatever
-   response the collect receives, including slow_down for collecting
-   more often than interval.  The collect that presents the code can
-   therefore also activate the request.
+   provider records a correct code as presented before matching the
+   table.  This survives an early poll answered with slow_down.  An on-
+   time collection can both present the code and activate the request.
 
    +==============+=========+=======+=========+=======================+
    | Event        |In state |Checks |Change   | Response              |
@@ -956,6 +987,9 @@ Table of Contents
    | connection   |not bound|6.5    |bound to |                       |
    |              |         |       |a tenant |                       |
    +--------------+---------+-------+---------+-----------------------+
+   | Resume       |Pending, |Section|None     | Same request          |
+   | enrollment   |bound    |6.5    |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
    | Decision     |Pending  |Section|Approved | None                  |
    |              |         |5.2    |or       |                       |
    |              |         |       |Declined |                       |
@@ -964,6 +998,10 @@ Table of Contents
    |              |Approved |       |disabling|                       |
    |              |         |       |what it  |                       |
    |              |         |       |enabled  |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect,     |Active   |Section|None     | invalid_grant         |
+   | recovery     |         |5.3.2  |         |                       |
+   | window ended |         |       |         |                       |
    +--------------+---------+-------+---------+-----------------------+
    | collect, key |Pending, |Section|None     | slow_down             |
    | unavailable  |Approved,|5.3    |         |                       |
@@ -977,8 +1015,16 @@ Table of Contents
    | wrong        |Approved,|5.3    |         |                       |
    | connection   |Active   |       |         |                       |
    +--------------+---------+-------+---------+-----------------------+
+   | collect      |Pending, |Section|None     | slow_down             |
+   | before       |Approved,|5.3    |         |                       |
+   | interval     |Active   |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
    | collect      |Pending  |Section|None     | authorization_pending |
    |              |         |5.3    |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect,     |Approved |Section|None     | authorization_pending |
+   | setup        |         |5.5.1  |         |                       |
+   | suspended    |         |       |         |                       |
    +--------------+---------+-------+---------+-----------------------+
    | collect with |Approved,|Section|Failed   | invalid_grant         |
    | a wrong or   |code not |6.5    |         |                       |
@@ -996,7 +1042,7 @@ Table of Contents
    |              |         |       |what it  |                       |
    |              |         |       |enabled  |                       |
    +--------------+---------+-------+---------+-----------------------+
-   | collect,     |Approved |Section|None     | slow_down             |
+   | collect,     |Approved |Section|None     | authorization_pending |
    | awaiting ID- |         |7.3    |         |                       |
    | JAG expiry   |         |       |         |                       |
    +--------------+---------+-------+---------+-----------------------+
@@ -1053,75 +1099,81 @@ Table of Contents
    Ended when the identity provider rejects the request at creation,
    declines it or lets it expire.
 
-   +=================+=============+=======+==========+================+
-   | Event           | In state    |Checks |Change    | Response       |
-   +=================+=============+=======+==========+================+
-   | create          | Requested   |Section|Ended     | None           |
-   | rejected        |             |5.1.1  |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Peer withdraws  | Requested   |Section|None      | Collect again  |
-   | setup           |             |5.3.2  |          |                |
-   | connection      |             |       |          |                |
-   | during          |             |       |          |                |
-   | recovery        |             |       |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Pairing Token,  | Requested   |Section|None      | Collect again  |
-   | key             |             |5.4    |          |                |
-   | unavailable     |             |       |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Pairing Token,  | Requested   |Section|Removed;  | None           |
-   | checks fail     |             |5.4,   |sends     |                |
-   |                 |             |Section|delete    |                |
-   |                 |             |5.3.1  |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Pairing Token   | Requested   |Section|Active, or| None           |
-   |                 |             |5.4,   |Confirming|                |
-   |                 |             |Section|without a |                |
-   |                 |             |5.3.1  |connection|                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Decline,        | Confirming  |Section|Removed;  | None           |
-   | timeout, or     |             |6.5    |sends     |                |
-   | idp_tenant      |             |       |delete    |                |
-   | mismatch        |             |       |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Confirmation,   | Confirming  |Section|Removed;  | None           |
-   | re-check fails  |             |5.3.1  |sends     |                |
-   |                 |             |       |delete    |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Confirmation    | Confirming  |Section|Active    | None           |
-   |                 |             |6.5,   |          |                |
-   |                 |             |Section|          |                |
-   |                 |             |5.3.1  |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | access_denied   | Requested   |None   |Ended     | None           |
-   | or              |             |       |          |                |
-   | expired_token   |             |       |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | invalid_grant   | Requested   |None   |Removed;  | None           |
-   |                 |             |       |sends     |                |
-   |                 |             |       |delete    |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | Removal         | Requested,  |Section|Removed,  | None           |
-   |                 | Confirming, |5.5    |disabling |                |
-   |                 | Active      |       |if Active;|                |
-   |                 |             |       |sends     |                |
-   |                 |             |       |delete    |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | delete,         | Requested,  |Section|None      | 401            |
-   | verification    | Confirming, |5.5    |          | invalid_client |
-   | fails           | Active      |       |          |                |
-   +-----------------+-------------+-------+----------+----------------+
-   | delete          | Requested,  |Section|Removed,  | 204            |
-   |                 | Confirming, |5.5    |disabling |                |
-   |                 | Active      |       |if Active |                |
-   +-----------------+-------------+-------+----------+----------------+
+   +=====================+===========+=======+==========+==============+
+   |Event                |In state   |Checks |Change    |Response      |
+   +=====================+===========+=======+==========+==============+
+   |create rejected      |Requested  |Section|Ended     |None          |
+   |                     |           |5.1.1  |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Peer removes setup   |Requested  |Section|None      |Collect again |
+   |connection,          |           |5.3.2  |          |              |
+   |collection           |           |       |          |              |
+   |outstanding and      |           |       |          |              |
+   |service independent  |           |       |          |              |
+   |of it                |           |       |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Pairing Token, setup |Requested  |Section|None      |Collect on    |
+   |suspended locally    |           |5.5.1  |          |resumption    |
+   +---------------------+-----------+-------+----------+--------------+
+   |Pairing Token, key   |Requested  |Section|None      |Collect again |
+   |unavailable          |           |5.4    |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Pairing Token, checks|Requested  |Section|Removed;  |None          |
+   |fail                 |           |5.4,   |sends     |              |
+   |                     |           |Section|delete    |              |
+   |                     |           |5.3.1  |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Pairing Token        |Requested  |Section|Active, or|None          |
+   |                     |           |5.4,   |Confirming|              |
+   |                     |           |Section|without a |              |
+   |                     |           |5.3.1  |connection|              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Decline, timeout, or |Confirming |Section|Removed;  |None          |
+   |idp_tenant mismatch  |           |6.5    |sends     |              |
+   |                     |           |       |delete    |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Confirmation, re-    |Confirming |Section|Removed;  |None          |
+   |check fails          |           |5.3.1  |sends     |              |
+   |                     |           |       |delete    |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Confirmation         |Confirming |Section|Active    |None          |
+   |                     |           |6.5,   |          |              |
+   |                     |           |Section|          |              |
+   |                     |           |5.3.1  |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |authorization_pending|Requested  |Section|None      |Wait current  |
+   |                     |           |5.3    |          |interval      |
+   +---------------------+-----------+-------+----------+--------------+
+   |slow_down            |Requested  |Section|Add 5     |Wait new      |
+   |                     |           |5.3    |seconds to|interval      |
+   |                     |           |       |interval  |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |access_denied or     |Requested  |None   |Ended     |None          |
+   |expired_token        |           |       |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |invalid_grant        |Requested  |None   |Removed;  |None          |
+   |                     |           |       |sends     |              |
+   |                     |           |       |delete    |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |invalid_grant        |Active     |Section|None      |None          |
+   |                     |           |5.3.2  |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |Removal              |Requested, |Section|Removed,  |None          |
+   |                     |Confirming,|5.5    |disabling |              |
+   |                     |Active     |       |if Active;|              |
+   |                     |           |       |sends     |              |
+   |                     |           |       |delete    |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |delete, verification |Requested, |Section|None      |401           |
+   |fails                |Confirming,|5.5    |          |invalid_client|
+   |                     |Active     |       |          |              |
+   +---------------------+-----------+-------+----------+--------------+
+   |delete               |Requested, |Section|Removed,  |204           |
+   |                     |Confirming,|5.5    |disabling |              |
+   |                     |Active     |       |if Active |              |
+   +---------------------+-----------+-------+----------+--------------+
 
                  Table 3: Request States at the Application
-
-   A received invalid_grant ends a Requested request.  The application
-   sends delete to cancel any remaining state at the identity provider.
-   A temporary failure to retrieve a verification key follows the retry
-   row instead.
 
 5.7.  Changing Service Terms
 
@@ -1455,10 +1507,14 @@ Table of Contents
       request becomes Failed.  The identity provider displays an error
       and issues no code.  Collection returns invalid_grant.
 
-   *  The identity provider binds and decides such a request once.  If
-      its approval_uri is opened after the request has been bound to a
-      tenant or decided, the identity provider MUST display an error and
-      MUST NOT redirect or issue a code.
+   *  At binding the identity provider MUST record the authenticated
+      user and tenant.  If the session expires, it MUST allow the same
+      user to resume the bound Pending request at its approval_uri after
+      reauthentication and a fresh check of authority for that tenant.
+      Resuming cannot change the tenant, extend the deadline or repeat a
+      decision.  For a different user, lost authority or a request that
+      has left Pending, it MUST display an error without redirecting or
+      issuing a code.
 
    *  The identity provider MUST display the application's Party
       Identifier and state that no existing connection backs the
@@ -1474,15 +1530,17 @@ Table of Contents
       administrator's session and that iss is the Party Identifier it
       sent the request to, and then sends collect with the member code.
       The identity provider activates the request only once the code it
-      issued for that request has been presented in a collect.  It
-      records that the code was presented as Section 5.6 describes, so
-      that a collect answered with slow_down still counts as presenting
-      it, and accepts it only once.  Later collect requests need no
-      code.  A wrong code, or one presented after it expired, fails the
-      request (Section 5.6).  PKCE [RFC7636] is not used: a party that
-      intercepts the code cannot redeem it, because only a collect
-      signed with the application's Pairing Key and naming request_jti
-      can.
+      issued for that request has been presented in a verified collect.
+      It records a correct code once, even on an early poll
+      (Section 5.6).  If the key was unavailable, the code was not
+      recorded.  After slow_down or a lost response the application
+      sends the code again if it cannot tell whether it was recorded.
+      Once recorded, later collections need no code and the identity
+      provider ignores any repetition.  A wrong or expired code on the
+      first eligible attempt fails the request (Section 5.6).  PKCE
+      [RFC7636] is not used: a party that intercepts the code cannot
+      redeem it, because only a collect signed with the application's
+      Pairing Key and naming request_jti can.
 
    *  The application MUST NOT activate sign-in until its administrator,
       in the session that state belongs to, has been shown idp.issuer
@@ -1577,14 +1635,16 @@ Table of Contents
    [RFC9493].
 
    Switching sign-in to OpenID Connect, and rolling back, is the
-   application's own decision (Section 9 of [SAML-MIGRATION]).  Before
-   planned retirement the administrators should confirm that the
-   application can use OIDC.  Active at the identity provider alone does
-   not establish that the application received the Pairing Token.
+   application's own decision (Section 9 of [SAML-MIGRATION]).  Routing
+   users back to SAML leaves the OIDC approval intact.  Disabling OIDC
+   suspends it locally (Section 5.5.1).  Before removing SAML the
+   administrators should confirm that the application can use OIDC.
+   Active at the identity provider alone does not establish that the
+   application received the Pairing Token.
 
    Removing SAML leaves the new OIDC sign-in approval in place.  Acme's
    ID-JAG approval still uses its SAML subject mapping and ends when
-   SAML is retired.  Active workload issuer trust continues because it
+   SAML is removed.  Active workload issuer trust continues because it
    uses neither subject mapping (Section 7).
 
    To use OIDC for ID-JAG, Payroll needs a separate approval on OIDC.
@@ -1593,10 +1653,10 @@ Table of Contents
    check in Section 7.3 excludes grants issued under the old approval.
 
    If Payroll loses the first OIDC Pairing Token and the identity
-   provider then retires SAML, Payroll collects again with the original
-   SAML reference.  The identity provider returns a new signature over
-   the approved terms (Section 5.3.2).  Payroll verifies the token and
-   activates OIDC without restoring SAML.
+   provider then removes SAML, Payroll can collect again within the
+   24-hour window using the original SAML reference (Section 5.3.2).
+   Payroll verifies the newly signed token and activates OIDC without
+   restoring SAML.
 
    TODO: carry the continuity and downgrade rules of Sections 8 and
    12.10 of [SAML-MIGRATION] into this document.  Specify how to verify
@@ -1612,21 +1672,42 @@ Table of Contents
       the saml_metadata_uri that the identity provider adds to this
       object.
 
-   The application supplies saml_metadata_uri in saml_sp.  The identity
-   provider supplies it in saml_idp.  Before fetching either document,
-   including on refresh, the receiving party MUST apply Section 9.10.
-   The following rules determine the permitted origin and entity.
+   The application MUST supply saml_metadata_uri in saml_sp.  The
+   identity provider MUST supply it in saml_idp.  Before fetching either
+   document, including on refresh, the receiving party MUST apply
+   Section 9.10.
 
    *  For saml_sp with an existing connection, the metadata URL and each
       AssertionConsumerService location MUST have a Delivery Origin of
-      that connection.  For enrollment the metadata URL, service
-      provider entityID and every assertion consumer service location
-      MUST be HTTPS URLs with the origin of app.client_id.
+      that connection.  For enrollment they MUST be HTTPS URLs with the
+      origin of app.client_id.
 
    *  For saml_idp the application MUST verify the Pairing Token before
-      using its metadata URL.  The metadata URL MUST have the origin of
-      the verified idp.issuer.  For enrollment the identity provider
-      entityID MUST also be an HTTPS URL with that origin.
+      using the metadata URL.  The URL MUST have the origin of the
+      verified idp.issuer.
+
+   For enrollment and for setup over an existing connection, each party
+   MUST verify that the peer is authorized to use the exact entityID and
+   signing keys in its metadata for the intended tenant.  The
+   application checks the binding to idp.issuer and the identity
+   provider checks the binding to app.client_id.  Either of the
+   following can establish that binding.
+
+   *  An HTTPS entityID shares the verified Party Identifier's origin,
+      the metadata comes from that origin, and the verifier knows that
+      the peer controls that namespace exclusively.  Origin equality
+      alone is insufficient when tenants share an origin.
+
+   *  A record the verifier trusts independently of this request binds
+      the Party Identifier, tenant, entityID and keys.  Examples include
+      an administrator-provisioned mapping and a federation record
+      authenticated under a preconfigured trust anchor.  This path
+      admits URNs and identifiers on other hosts.
+
+   A signature checked only with a key supplied by the peer does not
+   establish authority over an identifier.  If neither check succeeds,
+   the receiving party MUST reject the proposed configuration.  The
+   following checks also apply.
 
    *  Within the identity provider tenant that will hold the connection,
       the identity provider MUST reject a service provider entityID
@@ -1647,10 +1728,10 @@ Table of Contents
       A PairingClient in the metadata MUST name that same document.
 
    Each party checks as soon as the inputs are known, again at
-   activation and on refresh (Section 4.1, Section 4.2).  It excludes
-   only the record of this request itself.  Neither party can use a
-   metadata refresh to change the approved entity or to introduce a
-   conflict.
+   activation and on refresh.  The conflict rules in Section 4.1
+   determine which other records count.  A refresh cannot change the
+   approved entity or introduce a conflict.  For enrollment the identity
+   provider repeats tenant-specific checks when binding the request.
 
    At activation both parties MUST record a new saml2 connection for the
    paired tenants with the two entity identifiers, the allowed assertion
@@ -1759,6 +1840,12 @@ Table of Contents
       [I-D.carleton-workload-authz-grant]).  Default tenant.
 
 8.  Discovery
+
+   Each tenant_pairing_endpoint MUST be an HTTPS URL on the origin of
+   the metadata document that advertises it.  Before sending a Pairing
+   Request the sender MUST check this binding and apply Section 9.10,
+   including on every retry of a delete.  It MUST NOT send a request to
+   an endpoint that fails these checks.
 
    Either party can advertise the complete services it supports using
    tenant_pairing_services_supported.  Each value is a registered
@@ -1927,22 +2014,37 @@ Table of Contents
 
    See Section 6.5.
 
-9.10.  Retrieving Client and SAML Metadata
+9.10.  Outbound Requests
 
-   A signed URL can still direct the recipient to a private service.
-   Both parties MUST apply the retrieval protections in Section 10.7 of
-   [I-D.ietf-oauth-client-id-metadata-document] to Client ID Metadata
-   Documents and to every retrieval of SAML metadata.
+   A signature authenticates the sender of a URL.  It does not establish
+   that the destination is safe.  Each party MUST apply the following
+   checks before every outbound HTTP request it makes under this
+   protocol, including initial discovery, refreshes, key retrieval,
+   Pairing Request POSTs and retries.  They apply even before a
+   signature can be checked, including to an enrollment jwks_uri.
 
-   Before the initial fetch, each refresh and each redirect, the
-   fetching party MUST require HTTPS and verify the origin against
-   Section 7.2 for SAML metadata or Section 6.2 for a designated client
-   document.  For SAML metadata it MUST reject redirects outside the
-   original origin.  The check applies before connecting, including
-   during create processing.  Each party MUST validate the destination
-   address it actually connects to against its network policy and block
-   access to local and private services through untrusted metadata URLs.
-   Each party MUST discard a document that fails these checks.
+   1.  Require HTTPS and verify the server identity.  Apply any origin
+       restriction before connecting.  This includes Section 8 for
+       pairing endpoints, Section 6.2 for designated client documents
+       and key sets, and Section 7.2 for SAML metadata.
+
+   2.  Validate the actual destination address against local network
+       policy for each connection.  Block access to loopback, link-
+       local, private and other nonpublic destinations through peer-
+       supplied URLs.  Use only an address that passed the check,
+       including when DNS results change.
+
+   3.  Do not follow redirects for Pairing Request POSTs.  For permitted
+       retrieval redirects, check each new URL before following it and
+       reject any change of origin.  Discard responses that fail a
+       check.
+
+   These rules cover OAuth and OpenID Provider metadata, the
+   application's well-known document, Client ID Metadata Documents, SAML
+   metadata and all key sets, including URLs learned indirectly.  The
+   protections in Section 10.7 of
+   [I-D.ietf-oauth-client-id-metadata-document] also apply to these
+   retrievals.
 
 10.  Privacy Considerations
 
@@ -2216,10 +2318,10 @@ Appendix A.  Open Issues
    14.  How an identity provider tells its administrators that a request
         is waiting in its console (Section 5.2).
 
-   15.  Reconciling a lost delete.  The application can collect again,
-        but the identity provider has no corresponding way to check the
-        application's state.  How should a party detect a removal that
-        remains unacknowledged (Section 5.5)?
+   15.  Reconciling a lost delete.  Once the recovery window closes,
+        invalid_grant cannot distinguish a removed request from an
+        active approval (Section 5.3.2).  How should a party detect a
+        removal that remains unacknowledged (Section 5.5)?
 
    16.  Whether to allow workload issuer trust without an SSO connection
         when the Workload Identity Provider does not provide sign-in.
