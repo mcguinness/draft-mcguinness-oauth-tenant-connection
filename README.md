@@ -8,6 +8,7 @@ Tenant Pairing lets an identity provider and an application use an
 existing single sign-on connection to verify each other and approve
 additional identity services (OpenID Connect, SAML, ID-JAG, WAG)
 for a specific pair of tenants. Each request covers one complete service.
+Disabling a connection pauses local use and preserves approvals.
 Withdrawing sign-in removes the connection it established and ends
 approvals that depend on it. Active workload issuer trust survives
 removal of the sign-in connection used to verify its request.
