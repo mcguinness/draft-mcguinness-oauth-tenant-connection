@@ -33,6 +33,13 @@ normative:
   I-D.carleton-workload-authz-grant:
   I-D.ietf-oauth-client-id-metadata-document:
   I-D.ietf-oauth-identity-assertion-authz-grant:
+  OIDC-ENTERPRISE:
+    title: "OpenID Connect Enterprise Extensions 1.0 - draft 01"
+    target: "https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html"
+    author:
+      - ins: D. Hardt
+      - ins: K. McGuinness
+    date: false
   OIDC-CORE:
     title: "OpenID Connect Core 1.0 incorporating errata set 2"
     target: "https://openid.net/specs/openid-connect-core-1_0.html"
@@ -110,7 +117,8 @@ Payroll needs to answer three questions for each change:
 
 The answers can name three different organizations. For instance,
 Acme can authorize its workforce identity provider to introduce a
-workload issuer to Payroll. Payroll verifies workload grants with
+workload issuer to Payroll. The workload provider then confirms
+the mapping directly. Payroll verifies workload grants with
 the workload issuer's keys. A workforce sign-in key has no role in
 verifying those grants.
 
@@ -124,10 +132,11 @@ and the scope of its authority. Both require local authorization.
 | --- | --- | --- |
 | First sign-in | Administrator verifies Acme's identity provider and tenant | SAML connection |
 | Move to OpenID Connect | Existing SAML relationship identifies Acme's operator and tenant | OpenID Connect connection |
-| Add workload issuer | Administrator or authorized introducer identifies Acme's workload tenant | Workload issuer registration |
+| Add workload issuer | Workload provider confirms the tenant, with or without an introduction | Workload issuer registration |
 
-The two parties can use different evidence. An application can also
-register a workload issuer directly, without first setting up sign-in.
+The parties can use different evidence. A direct workload registration
+takes one exchange and requires no sign-in connection. An optional
+introduction precedes that exchange and installs nothing ({{wag}}).
 
 ## Relationship to Other Work
 
@@ -209,12 +218,11 @@ has no effect on either party's configuration.
 
 ## Publish a Request {#request}
 
-An authorized application administrator selects the local tenant,
-the expected publisher origin, one service and, if applicable, an
-anchor. The application takes the tenant and service parameters from
-its own configuration. It MUST check that the administrator can
-request that service for that tenant. It records those choices and
-the exact document and link it publishes ({{links}}).
+The application selects the local tenant, expected publisher origin
+and tenant, one service and, if applicable, an anchor. It obtains its
+own terms from local configuration and verifies the intended publisher
+and tenant under {{authority}} before publishing. Record these choices
+and the exact document and link ({{links}}).
 
 A request is a JSON object with the following members:
 
@@ -225,38 +233,36 @@ A request is a JSON object with the following members:
 : The HTTPS origin from which the application will accept an answer.
 
 `publisher_tenant`:
-: The expected tenant at that publisher. REQUIRED when known, including
-  when the application's anchor supplies it. Otherwise omitted.
+: REQUIRED. The exact tenant identifier at the expected publisher.
 
 `service`:
 : An object containing `type` and the request members for exactly one
   service ({{services}}).
 
 `expires_at`:
-: The last instant before which the exchange can be completed, in
-  integer seconds since 1970-01-01T00:00:00Z, ignoring leap seconds.
+: Expiry as a JSON integer in seconds since 1970-01-01T00:00:00Z,
+  ignoring leap seconds. Use decimal digits without a fraction or
+  exponent.
 
-The application MUST retain the original choices until it accepts an
-answer, cancels the request or the link expires. If it omits
-`publisher_tenant`, the application delegates no choice of tenant
-to the holder of the link. An administrator has to confirm the
-publisher tenant independently at import ({{accept}}).
+The application retains the original choices until acceptance,
+cancellation or expiry.
 
 ## Answer a Request {#answer}
 
-The publisher selects the local tenant from its own authenticated
-context. It verifies the request origin before fetching the document,
-then checks the application tenant ({{authority}}). It checks that
-`publisher` names its own origin and, if supplied, that
-`publisher_tenant` equals its selected tenant. It MUST reject any
-mismatch. A value in the request never selects the tenant in which
-the publisher acts.
+The publisher selects the local tenant from its authenticated session
+and verifies the request origin before fetching the document. It MUST
+match `publisher` to its own origin and `publisher_tenant` to the
+selected tenant before reserving the request or showing it for
+approval. A missing or mismatched value stops this import without
+binding or consuming the link. Verify the application tenant under
+{{authority}}. A value in a document never selects the local tenant.
 
 The publisher checks the service requirements and obtains local
 approval ({{approval}}). It records its part of the service, if any,
 and makes the following JSON answer available. It MUST NOT publish
-an answer until it commits that configuration. This need not switch
-live traffic or start issuance ({{interrupted}}).
+an answer until it commits that configuration. ID-JAG issuance remains
+disabled pending confirmation ({{id-jag}}). A workload introduction
+creates no registration ({{wag}}).
 
 `request_hash`:
 : The digest of the request link and request document ({{binding}}).
@@ -281,17 +287,16 @@ to exchange links. There is no polling step.
 For a new import, the application MUST select a live request in the
 local tenant and match the answer link's origin to the recorded
 publisher before fetching the answer. It MUST verify the digest,
-match the service type and check both expiry times. It MUST compare
-the answer's tenant to the expected publisher tenant when recorded.
-If the application has no expected tenant, its administrator MUST
-independently verify the answer's tenant before approval ({{direct}}).
+match the service type and check both expiry times. The answer's
+`tenant` MUST equal the recorded `publisher_tenant`.
 
 The application verifies the publisher's authority and the service
-terms, including the actual issuer and its tenant. It obtains local
-approval for the complete result and installs the service. It MUST
-bind the result to the original local tenant. It MUST NOT accept a
-second answer for that request or let an answer change an existing
-configuration.
+terms, including the actual issuer and its tenant. It obtains approval
+for the complete result in the original local tenant ({{approval}}).
+For an introduction, the only permitted result is a proposal for
+direct confirmation ({{wag}}). Otherwise it installs the approved
+service. It MUST NOT accept a second answer for that request or let
+an answer change existing configuration.
 
 ## Link and Document Format {#links}
 
@@ -301,33 +306,40 @@ Each link is an absolute HTTPS URL with this path:
 /.well-known/tenant-pairing/{secret}
 ~~~
 
-Each party MUST generate an independent, unpredictable value of at
-least 128 random bits for its link and encode it as unpadded base64url
-(Section 5 of {{RFC4648}}) for `{secret}`. A link MUST NOT contain
-userinfo, a query or a fragment. A party MUST NOT reuse a link or
-change the document it serves. Only the operator of the origin can
-publish documents under this well-known path ({{RFC8615}}). It MUST
-derive tenant identifiers from authenticated records and prevent
-tenants from serving arbitrary content there.
+The link MUST be the ASCII concatenation of the publishing origin
+and the path above. An origin consists of `https://`, a lowercase
+ASCII DNS host without a trailing dot and, only for a port other
+than 443, a colon and its decimal number without leading zeroes.
+Generate an independent secret of at least 16 cryptographically
+random octets per document. Encode it as unpadded base64url with
+zero pad bits (Sections 3.5 and 5 of {{RFC4648}}). Reject any other
+form before URL parsing can normalize it. This excludes percent
+escapes, userinfo, queries, fragments and additional path segments.
+A party MUST NOT reuse a link or change the bytes served there.
 
-A server retrieves a document with HTTPS GET ({{RFC9110}}), subject
-to {{fetch}}. A successful response has status 200, media type
-`application/json` and `Cache-Control: no-store` ({{RFC9111}}).
-The body is UTF-8 JSON ({{RFC8259}}) without content coding. A link
-MUST expire within 24 hours of publication. A recipient MUST reject
-a document whose expiry is more than 24 hours ahead of its clock.
-A server MUST stop serving the document at expiry or earlier local
-withdrawal. It returns 404 for an unknown, withdrawn or expired link.
+Retrieve the link with HTTPS GET ({{RFC9110}}, {{fetch}}) and
+`Accept-Encoding: identity`. The server MUST send 200,
+`Content-Type: application/json`, `Cache-Control: no-store`
+({{RFC9111}}) and UTF-8 JSON ({{RFC8259}}) without content coding.
+Check the media type case-insensitively, ignoring parameters. Reject
+any `Content-Encoding` field, including one added by an intermediary,
+and any status other than 200. Always fetch directly without a cache,
+regardless of response cache directives. Those directives do not
+affect validity. The server returns 404 for an unknown, withdrawn
+or expired link.
 
-All members defined here are required unless stated otherwise.
-Identifiers and URLs are nonempty strings. HTTPS origins use
-`https://`, a lowercase ASCII host and, for a non-default port,
-a colon and decimal port, with no trailing slash. Compare identifiers
-and URLs by simple string comparison (Section 6.2.1 of {{RFC3986}}).
-Both parties MUST reject duplicate JSON member names, missing required
-members, unknown members, incorrect types, unsupported services and
-invalid or expired documents. These rules apply to the setup documents.
-Referenced metadata and assertions follow their own specifications.
+A document expires within 24 hours of publication. Each party MUST
+check its own UTC clock at import and again at commit. Require
+`now < expires_at <= now + 86400`. Use synchronized clocks with no
+grace after expiry. The server MUST stop serving the document at
+expiry or earlier local withdrawal.
+
+All members are required unless stated otherwise. Identifiers and
+URLs are nonempty strings. Compare them by simple string comparison
+(Section 6.2.1 of {{RFC3986}}). Reject duplicate JSON member names,
+missing required members, unknown members, incorrect types and
+unsupported services in either setup document. Referenced metadata
+and assertions follow their own specifications.
 
 ## Binding and Retries {#binding}
 
@@ -340,10 +352,12 @@ including its origin and all terms, without disclosing the request
 link in the answer. The digest is a correlation value. HTTPS and the
 checks in {{authority}} establish who supplied the configuration.
 
-Retry a failed read with the same GET. If the response is lost, the
-same link returns the same bytes while live. On repeated submission
-of an approved request link the publisher MUST return the existing
-answer link to an authorized administrator while both links are live.
+For a transport failure, 429 or 5xx, retry the same GET at most
+twice per import, waiting at least one second and observing any
+`Retry-After`. Stop at known expiry. Do not retry other failures
+automatically. On repeated submission of an approved request link
+the publisher MUST return the existing answer link to an authorized
+administrator while both links are live.
 It MUST reject a changed document at a known link, a different tenant
 attempting to claim a bound request, or reuse after local cancellation
 or withdrawal. A request with an expired answer needs a new exchange.
@@ -354,21 +368,43 @@ For the publisher the lookup key is the request URL. For the
 application it is the local request that matches the digest. Retain
 the outcome at least through request expiry. During that period, a
 repeat import of the same answer link reports the local result without
-fetching or installing again. A new request
-is subject to the conflict checks in {{lifecycle}}.
+fetching or installing again.
 
-If a link expires before both parties finish, the administrator
-checks for existing configuration before starting again. An exact
-match to an existing, locally approved service can be confirmed again
-after all checks, without creating another registration or changing
-ownership. An expired link cannot authorize that operation.
+After expiry, start a fresh exchange. An exact match means the
+same active, locally managed service with the same parties, tenants,
+authority, dependency and approved configuration ({{lifecycle}}).
+Compare JSON by value, ignoring object member order. Exclude links,
+digests, expiry times and rotated key material. After repeating all
+checks a party can confirm that single record in place. Never create
+a second record, revive a suspended or withdrawn service, or adopt
+manual configuration through this exception.
 
 # Authority and Approval {#authority}
 
-Before installing configuration each party MUST establish who operates
-the peer's document origin and which tenant it represents. There are
-two ways to do so. The choice is local and cannot be overridden by
-a document.
+Each party verifies the peer origin and tenant before relying on a
+document. Service rules can require a particular source of evidence.
+A document cannot select a weaker method.
+
+## What an Origin Can Assert {#origin}
+
+This protocol assumes the operator exclusively controls publication
+under its well-known path and generates documents from authenticated
+tenant records. Section 4.1 of {{RFC8615}} discusses control of that
+path. Implementations MUST reject an origin where tenants can serve
+arbitrary documents there.
+
+Within that assumption, an operator binds the named tenant to HTTPS
+identifiers on that exact origin, including client and entity IDs.
+For service metadata it also vouches for same-origin endpoints and
+keys at those endpoints only when it controls the tenant assignment
+of the metadata, endpoints and key source. An operator MUST verify
+those assignments before publishing. A tenant-editable document, a
+shared hostname alone or a matching DNS suffix is insufficient.
+
+For an off-origin identifier, including a different subdomain, or a
+non-HTTPS identifier, require independent evidence of the exact
+binding. Apply stricter service rules where specified. In particular
+a workload introduction cannot establish a workload tenant binding.
 
 ## Direct Establishment {#direct}
 
@@ -395,13 +431,17 @@ all of them again before installation. An ambiguous, suspended or
 removed anchor fails the exchange. Failure MUST NOT cause automatic
 fallback to direct establishment.
 
-An authenticated management record can supply these bindings. A SAML
-deployment can also record an operator's publishing origin and tenant
-in authenticated metadata as described below. Sharing a DNS suffix,
-an assertion consumer service origin or an OAuth discovery hint does
-not by itself authorize an introduction.
+An authenticated management record can supply these bindings except
+where a service requires stronger evidence. For SAML migration and
+ID-JAG on SAML, both parties MUST apply {{saml-binding}}.
 
 ### SAML Publisher Binding {#saml-binding}
+
+Use the peer origin and tenant verified and saved when establishing
+the SAML connection ({{saml}}). If either was absent at establishment,
+the only alternative is the following authenticated metadata binding.
+A later administrator entry, a link or a fresh direct exchange cannot
+supply or replace this evidence for an existing connection.
 
 Within the `md:Extensions` of the peer's `md:EntityDescriptor`, a
 `tp:Publisher` element can identify the origin and tenant that speak
@@ -416,40 +456,57 @@ provider can publish:
 </md:Extensions>
 ~~~
 
-The empty element has two required attributes, `origin` and `tenant`.
-It applies only to the entity containing it. A party relying on it
-MUST verify the metadata using an independently trusted metadata
-authority for that entity and check its validity and freshness
-({{SAML2-METADATA}}). A certificate supplied by the document alone
-does not establish this authority. The verifier MUST reject multiple
-bindings or a conflict with the saved tenant. A shared entity that
-cannot identify a single tenant this way requires a per-connection
-administrative record.
+The element requires `origin` and `tenant`. It applies only to its
+enclosing entity. Accept it only from one of these sources:
 
-The element designates where to obtain configuration for that entity.
-Only local policy determines whether the peer may introduce other
-issuers. An unverified `OpenIDProvider` hint as described in Sections
-3.2 and 3.3 of {{SAML-MIGRATION}} can assist discovery but cannot
-serve as this binding.
+* Metadata fetched from the exact HTTPS metadata URL trusted for
+  this entity when the connection was established. Use the saved URL,
+  never a URL from this exchange. Do not follow redirects for this
+  proof. Apply any signature requirements of the original record.
+* Metadata whose signature covers the selected entity descriptor and
+  extension, verified under a key authorized for metadata at setup
+  or a federation authority then trusted for that entity. Such an
+  authority is a federation metadata signer whose verification key
+  and entity scope the verifier already holds for this connection.
+  A certificate supplied by the new document is insufficient.
+
+Verify metadata validity, freshness, entity identifier and role
+({{SAML2-METADATA}}). Require one binding for the selected entity and
+one unambiguous match to the existing connection and tenant. Reject
+conflicts with saved values. A shared entity without evidence specific
+to the intended tenant cannot supply this binding. Preserve the
+evidence and pin the verified values. Never retrofit a publisher by
+editing the record, replacing its metadata URL or uploading unsigned
+metadata. An `OpenIDProvider` hint (Sections 3.2 and 3.3 of
+{{SAML-MIGRATION}}) does not suffice.
+
+If neither source nor an original verified binding is available, stop.
+The parties can set up a new connection independently, without linking
+existing accounts or authorizing grants on the old connection.
 
 ## Local Approval {#approval}
 
-Each party MUST check authority for the particular action, tenant and
-service. It presents the verified peer origin, both tenant identifiers,
+These are local controls. Each party MUST check the actor's authority
+for the tenant, service and action, including publication, approval,
+policy changes and withdrawal. Before approval it presents the
+verified peer origin, both tenant identifiers,
 the service, all relevant identifiers and endpoints, and any distinct
 issuer and tenant to an authorized administrator. Local policy can
 make the decision automatically only when it covers all these terms.
 A party approves the service as a whole or declines it.
 
-An introduction of a third party requires separate authorization.
-It MUST cover the target service, recipient tenant, authorization
-server and permitted issuer and tenant scope. It never grants a
-further right of delegation. A party that can administer sign-in
-need not have authority to add an issuer.
+An introduction requires a separate delegation naming the introducer
+origin and tenant, service, recipient tenant, exact authorization
+server and exact workload issuer, with the permitted workload tenant
+scope. It never confers a further right to delegate. Sign-in authority
+alone is insufficient.
 
-A failed check stops the local operation without installing any part
-of the service. A party MUST NOT interpret a successful fetch as
-approval by its own administrator.
+A failed check stops local installation. To the authorized operator,
+report the reason, such as an invalid link or document, expired link,
+failed fetch, wrong origin or tenant, digest mismatch, insufficient
+anchor evidence, unsupported terms, missing authority or configuration
+conflict. Do not reveal another tenant's data or a link secret.
+There is no remote error callback.
 
 # Services {#services}
 
@@ -465,22 +522,37 @@ for operation.
 | `wag` | `authorization_server` | `issuer`, conditional `selector` |
 | `id_jag` | `authorization_server`, `connection` | `issuer` |
 
-For the API services, `authorization_server` is the HTTPS issuer
+For API services, `authorization_server` is the exact HTTPS issuer
 identifier of the application's resource authorization server. The
-application MUST verify that it serves the requesting tenant. The
-publisher MUST verify the application's authority to designate that
-server before configuring issuance.
+application checks that it serves the requesting tenant. The publisher
+MUST check the binding under {{origin}}. For another origin, require
+an existing trusted mapping of application origin, application tenant
+and exact authorization server, or have an authorized administrator
+verify those three values with the known customer contact through
+an independent channel and record the confirmation. The request alone
+cannot establish this mapping. In the examples Payroll's API server
+at `https://as.payroll.example` requires this separate check.
 
-For every OAuth issuer, the verifier MUST use the exact approved
-issuer identifier and obtain keys from its authenticated metadata
-({{RFC8414}} or {{OIDC-DISCOVERY}}, as applicable). A metadata issuer
-mismatch fails verification. A publisher claiming its own issuer
-MUST be authorized to operate that exact issuer for the approved
-tenant. A shared host, or an issuer repeating a tenant's claim about
-itself, is insufficient. Check the binding against a known operator
-namespace or an independent administrative record ({{authority}}).
-{{wag}} covers the case where the publisher operates a different
-service from the issuer.
+## Issuer Metadata {#issuer-metadata}
+
+Verify authority over the exact issuer and tenant under {{origin}}
+and the applicable service rules. For OpenID Connect use Section 4
+of {{OIDC-DISCOVERY}}. For WAG and ID-JAG first use Section 3 of
+{{RFC8414}}. Only an HTTP 404 permits fallback to OpenID Connect
+Discovery. For issuer `https://login.example/acme`, the respective
+paths for the two attempts are:
+
+~~~
+/.well-known/oauth-authorization-server/acme
+/acme/.well-known/openid-configuration
+~~~
+
+Require an exact metadata `issuer` match and an HTTPS `jwks_uri`.
+Reject malformed metadata or a mismatch without fallback. Obtain
+issuer keys only from that authenticated source. This profile requires
+metadata even for WAG. Directly entered keys and independently
+supplied key set URLs allowed by Section 6.1 of
+{{I-D.carleton-workload-authz-grant}} are outside this exchange.
 
 ## First Sign-In with SAML {#saml}
 
@@ -490,16 +562,13 @@ The application describes its service provider. The publisher
 describes its identity provider. Neither party needs an OAuth issuer
 for this service.
 
-Each side MUST retrieve and validate the peer's metadata
-({{SAML2-METADATA}}), select exactly the named entity and role, and
-verify authority over the entity identifier, endpoints and signing
-keys for the peer tenant. Accept either an independently authenticated
-metadata binding or an HTTPS entity identifier and metadata under
-a namespace known to be controlled exclusively by that peer. Merely
+Each side MUST validate the peer's metadata ({{SAML2-METADATA}}),
+select exactly the named entity and role, and verify the entity,
+endpoints and keys for the peer tenant under {{origin}}. For an
+independent binding require an authenticated federation record
+or a previously verified mapping of those exact values. Merely
 copying a public certificate does not establish control of an entity.
-For shared origins and non-HTTPS identifiers, require an independent
-binding. Reject a conflicting or ambiguous record, including one
-configured manually.
+Reject a conflicting or ambiguous record, including a manual one.
 
 The publisher records the service provider and its approved HTTPS
 assertion consumer service locations for its tenant. The application
@@ -521,14 +590,14 @@ identifier, `jwks_uri` and all redirect URIs MUST use the verified
 application origin. Each URI MUST be authorized for the identified
 application tenant. The publisher registers the exact redirect URIs.
 
-The publisher's `issuer` is the OpenID Provider issuer identifier.
-The application validates discovery and ID Tokens as specified by
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. It MUST bind the client and
-issuer to the local tenant. If tenants share an issuer, the ID Token
-MUST carry a `tenant` claim equal to the answer's `tenant`. The issuer,
-client identifier and, when needed, issuing tenant MUST select one
-connection. When an ID Token carries a `tenant` claim, the application
-MUST check it even if the issuer serves a single tenant.
+The publisher's `issuer` identifies the OpenID Provider. Validate
+discovery and ID Tokens under {{issuer-metadata}} and {{OIDC-CORE}}.
+For every paired client the provider MUST include the `tenant` claim
+of Section 2.2 of {{OIDC-ENTERPRISE}} in every ID Token. Require the
+stable identifier equal to the answer's `tenant`, even for a dedicated
+issuer. The generic values `personal` and `organization` cannot identify
+a paired tenant. The application MUST reject a missing or mismatched
+claim. Issuer, client identifier and tenant MUST select one connection.
 
 ### Upgrading SAML to OpenID Connect {#migration}
 
@@ -537,22 +606,21 @@ connection. It contains `idp_entity_id`, `sp_entity_id` and `acs_url`,
 the exact identifiers and one registered assertion consumer service
 location from the application's record. Both parties MUST resolve
 these values and the verified tenants to one active SAML connection.
-Both MUST use that connection as an anchor ({{anchor}}). An ordinary
-new sign-in registration cannot link old accounts.
+Both MUST use that connection as an anchor under {{saml-binding}}.
+An ordinary new sign-in registration cannot link old accounts.
 
-The application MUST confirm that the operator authorized by the
-existing SAML record also operates the proposed OpenID Provider
-(Section 12 of {{SAML-MIGRATION}}). For example, authenticated
-metadata can designate the publisher for this entity ({{saml-binding}})
-and that operator can identify its own issuer within its verified
-namespace. Authority to introduce a third-party issuer does not
-suffice. The publisher MUST verify the same service provider controls
-the proposed client and that its origin equals that of `acs_url`.
-A shared origin requires a tenant-specific binding of the client and
-its endpoints. If either party lacks the evidence, it MUST refuse
-migration. A new direct setup does not bypass these checks.
+The application MUST confirm continuity of the SAML operator under
+Section 12 of {{SAML-MIGRATION}}. The OpenID issuer MUST be on the
+verified publisher origin and bound to the original provider tenant
+under {{origin}}. An introduction cannot substitute for this proof.
+The publisher verifies the client and its endpoints under {{oidc}}
+and requires the client's origin to equal the origin of `acs_url`.
+Refuse migration if any check fails.
 
-The parties install OpenID Connect alongside SAML. They MUST follow
+The parties install OpenID Connect alongside SAML. The resulting
+client is a Migrated Client under Section 8 of {{SAML-MIGRATION}}.
+The OpenID Provider MUST include the SAML NameID in `sub_id` in every
+ID Token for that client. The parties MUST follow
 the identity continuity, cutover and downgrade rules in Sections 8,
 10 and 13.10 of {{SAML-MIGRATION}}. For identity provider initiated
 sign-in, they also follow Section 9. These references use the editor's
@@ -583,19 +651,38 @@ application MUST verify whether the issuer is shared and how it
 distinguishes tenants. Lack of a selector is insufficient evidence
 that an issuer is dedicated.
 
-There are two ways to supply this answer:
+Only a direct exchange with the workload provider can establish
+a registration. An introduction is optional.
 
-* The workload provider publishes its own configuration. The parties
-  can use direct establishment without a workforce sign-in connection.
-* An authorized introducer publishes the workload provider's issuer
-  and selector. The application MUST check the introduction against
-  the delegation in {{approval}}. The introducer MUST verify the
-  issuer and the assignment of that workload tenant to its customer
-  through an existing authenticated workload registration. The
-  application MUST verify the issuer's metadata and selector semantics
-  independently of the introducer, for example against its approved
-  issuer catalog. If it cannot verify the mapping or delegation, it
-  rejects the answer.
+1. If an introducer answers, check the delegation in {{approval}}
+   against the exact issuer, selector and request. Its answer is a
+   suggestion. It MUST NOT create, reserve, replace or block any
+   registration. Discard it on mismatch.
+2. Use {{direct}} to verify the workload provider and its tenant.
+   The provider MUST publish from the origin of the exact workload
+   issuer. If starting from an introduction, make a fresh request
+   to that provider for the same application origin, application
+   tenant and authorization server. Record the proposed issuer and
+   selector locally for comparison. Otherwise start here with a
+   single request.
+3. The workload provider verifies the application, tenant and server
+   and obtains approval in its own tenant. It MUST derive the exact
+   issuer and any selector from its own authenticated record for
+   that tenant. It confirms the assignment to this recipient by
+   answering the request under {{answer}}. A selector value can
+   differ from the provider's local tenant identifier.
+4. The application MUST verify the direct answer under {{accept}},
+   including its binding to this fresh request, the provider tenant
+   and the issuer's authority under {{origin}}. Verify issuer metadata
+   under {{issuer-metadata}}. For an introduction also require the
+   same issuer and the same selector (both absent or identical claim
+   and value), and recheck the delegation. Reject a mismatch. Never
+   accept an introduction as confirmation, even if a grant carries
+   `aud_tenant`.
+
+This check prevents an administrator of another application tenant
+from claiming a customer's workloads by naming that customer's
+selector first (Section 10 of {{I-D.carleton-workload-authz-grant}}).
 
 Only the application's authorization server installs issuer trust.
 It records the issuer, its key source and any selector for the
@@ -609,10 +696,9 @@ Use only the workload issuer's keys to verify workload grants.
 Registration grants no permissions and creates no OAuth client.
 A separate local policy decides which workloads may obtain which
 permissions. Each new issuer requires its own exchange. Removing
-one registration leaves the others in place. A direct answer from a
-workload provider uses its own origin and tenant. With a shared issuer
-the provider MUST bind the selector to that tenant even if it uses a
-different identifier for the workload account.
+one registration leaves the others in place. A direct registration
+can proceed even while an introduction for the same issuer and
+selector awaits confirmation.
 
 ## Identity Assertion JWT Authorization Grants {#id-jag}
 
@@ -627,19 +713,38 @@ object has one of these forms:
   `client_id`. The answer's `issuer` MUST equal that issuer.
 
 Both parties MUST resolve the reference and tenants to one active
-record and verify that the answer's issuer represents that identity
-provider. The publisher records the authorization server as audience
-and the request tenant as recipient. The application records the
-answer's issuer and tenant as trusted for that audience and recipient.
+record. On SAML both MUST use {{saml-binding}}. The answer's issuer
+MUST be on the origin verified for that identity provider and bound
+to its original tenant under {{origin}}. A later administrative
+association cannot authorize an issuer for this connection.
 
-Apply {{I-D.ietf-oauth-identity-assertion-authz-grant}}. In this
-profile the issuer MUST include `tenant` and `aud_tenant` with the
-answer and request tenant values, respectively. The application MUST
-check them, `iss` and `aud` against a single active mapping. For
-OpenID Connect the issuer supplies the `sub` it uses for that sign-in
-client. For SAML both parties apply {{nameid}}. Issuance and acceptance
-require their own local enablement. Neither action grants a client
-permission to call the API.
+The publisher records the server as audience and the application
+tenant as recipient, initially with issuance disabled. The application
+imports the answer and records the trusted issuer and tenant for that
+audience and recipient. Before enabling issuance, the publisher MUST
+have an authorized administrator confirm the import with the known
+application administrator, matching the request digest, tenants and
+audience. Recheck the active connection and conflicts at enablement.
+An abandoned setup cannot issue grants. No receipt message is needed.
+
+Apply {{I-D.ietf-oauth-identity-assertion-authz-grant}}. Section 3.1
+of that draft conditions the tenant claims on deployment. This
+profile requires both claims on every paired grant. The issuer MUST
+set `tenant` to the answer tenant and `aud_tenant` to the request
+tenant. The application MUST match both claims, `iss` and `aud` to a
+single active mapping. Deployments unable to supply both identifiers
+cannot use this profile.
+
+The grant's REQUIRED `client_id` identifies the calling client at the
+resource authorization server. The issuer MUST use the independently
+established mapping in Section 5.1 of that draft and refuse issuance
+when it cannot identify that client. The OpenID Connect identifier
+`connection.client_id` selects the sign-in subject mapping. It does
+not establish the calling client's identity. Pairing confers no API
+permissions.
+
+For OpenID Connect the issuer supplies the `sub` it uses for the
+sign-in client. For SAML both parties apply {{nameid}}.
 
 ### SAML Subject Mapping {#nameid}
 
@@ -673,16 +778,22 @@ switches off an installed service.
 | Remove a workload issuer | Stop accepting its grants under that registration |
 | Remove an introduction authority | Prevent further introductions and review earlier ones |
 
-Before any local change a party MUST check the actor's authority for
-that tenant and action. It MUST NOT take ownership of independently
-managed configuration. A party MUST reject any setup or change that
+Apply {{approval}} to local changes. A party MUST NOT take ownership
+of independently managed configuration. Confirming an exact match
+under {{binding}} reuses one record. Reject any setup or change that
 would allow a single assertion to match more than one tenant or
 service configuration. Include manual and suspended records. Check
 again at commit. At use, reject an ambiguous match.
 
-A change of identifiers removes the old connection. Key rotation under
-the same verified authority can update keys in place. Apply the same
-authority, endpoint and conflict checks on every metadata refresh.
+On metadata refresh a party MUST update only keys under the same
+verified authority. Repeat all origin, endpoint and conflict checks.
+Pin the approved identifiers, publishing origins, tenant assignments,
+selectors, metadata and key set URLs, redirect URIs, assertion consumer
+service locations and other service endpoints. Reject a refresh
+changing any of those values, even if it also rotates keys. Never use
+an expired or revoked key on the strength of the previous configuration.
+Obtaining evidence under {{saml-binding}} does not change the original
+connection's identifiers or endpoints.
 
 A new exchange is required to change approved terms. Where assertion
 inputs distinguish old and new configurations, the parties can run
@@ -707,11 +818,11 @@ revoking that trust removes the issuer registration at Payroll.
 
 # Worked Examples {#examples}
 
-These examples follow {{exchange}}. Each is a separate exchange
-between Payroll tenant `P42` and Acme's directory tenant `A17`.
-Payroll serves requests from
-`https://payroll.example` and Acme's directory serves answers from
-`https://login.example`. Each path below follows its corresponding
+Payroll tenant `P42` serves requests from `https://payroll.example`.
+Acme's directory tenant `A17` serves answers from `https://login.example`
+except where the build platform answers directly. The publishers
+independently confirmed that `https://as.payroll.example` serves
+Payroll tenant `P42`. Each path below follows its corresponding
 origin without a separating space. The illustrations use deterministic
 link secrets for reproducibility. A deployment uses fresh random
 values. Request bodies below use LF between lines and no final LF.
@@ -798,12 +909,10 @@ Answer at `/.well-known/tenant-pairing/MDEyMzQ1Njc4OTo7PD0-Pw`
 
 ## Introducing an Independent Workload Issuer
 
-Payroll has separately authorized the directory operator for A17 to
-introduce Acme's workload tenant at the approved build platform for
-P42. Acme verifies its build account `B9`. Payroll checks the delegation,
-the issuer and its use of the `org` claim. A grant issued by
-`https://build.example` for another organization cannot match this
-registration. A grant signed by the directory cannot match it either.
+Payroll has authorized directory tenant `A17` to introduce Acme's
+workload tenant at exactly `https://build.example` for `P42` at
+`https://as.payroll.example`. The following answer proposes
+`org=B9`. It reserves nothing.
 
 Request at `/.well-known/tenant-pairing/QEFCQ0RFRkdISUpLTE1OTw`
 
@@ -838,18 +947,59 @@ Answer at `/.well-known/tenant-pairing/UFFSU1RVVldYWVpbXF1eXw`
 }
 ~~~
 
-For direct registration Payroll would instead address a new request
-to `https://build.example`, with `publisher_tenant` set to `B9`.
-The build platform would answer for tenant `B9` with the same
-`service` object. The new request would have a different digest.
-No directory administrator or sign-in configuration is involved.
+Payroll verifies the build account independently and requests
+confirmation directly from the build platform. A customer starting
+without an introduction begins here.
+
+Request at `/.well-known/tenant-pairing/gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaX`
+
+~~~ json
+{
+  "tenant": "P42",
+  "publisher": "https://build.example",
+  "publisher_tenant": "B9",
+  "service": {
+    "type": "wag",
+    "authorization_server": "https://as.payroll.example"
+  },
+  "expires_at": 1800173100
+}
+~~~
+
+The operator of `https://build.example` verifies Payroll and derives
+`org=B9` from its record for the approving tenant. It serves this
+answer at that origin.
+
+Answer at `/.well-known/tenant-pairing/mJmam5ydnp-goaKjpKWmp6ipqqusra6v`
+
+~~~ json
+{
+  "request_hash": "58j3Kpq7hl1xPfA4fbbegbtnjvGXcvOOCXMB9_wQZl4",
+  "tenant": "B9",
+  "service": {
+    "type": "wag",
+    "issuer": "https://build.example",
+    "selector": {
+      "claim": "org",
+      "value": "B9"
+    }
+  },
+  "expires_at": 1800173040
+}
+~~~
+
+Payroll verifies this second digest, the provider, tenant and
+selector before registering the issuer. An answer for `P42` cannot
+confirm a request from `P99`. Only the workload issuer's keys can
+verify the grants.
 
 ## Adding ID-JAG After Migration
 
 The sign-in client from the second exchange now supplies the subject
 mapping. The API audience is distinct from that client. Removing
 SAML leaves this mapping intact. Removing the OpenID Connect client
-ends it locally.
+ends it locally. After Payroll imports the answer, Acme's administrator
+confirms that import before enabling issuance.
 
 Request at `/.well-known/tenant-pairing/YGFiY2RlZmdoaWprbG1ubw`
 
@@ -893,8 +1043,15 @@ Every fetch in this protocol, including metadata, key sets and
 refreshes, MUST use HTTPS and validate the server certificate and
 host. The verifier MUST check the destination against local policy
 before connecting. For an administrator-supplied link, confirm the
-intended origin before retrieval. Never follow redirects or send
-cookies, bearer tokens or other ambient credentials.
+intended origin before retrieval. Do not send cookies, bearer tokens
+or other ambient credentials.
+
+Reject redirects for setup links and for the original metadata URL
+used as evidence in {{saml-binding}}. For other metadata and key sets
+a fetcher MAY follow up to three HTTPS redirects within the original
+origin when the underlying specification permits. Before each hop
+repeat all destination, origin and address checks. A redirect never
+updates a pinned URL.
 
 Implementations MUST restrict actual connection addresses, including
 after DNS changes, to prevent server-side requests to unintended
@@ -916,20 +1073,20 @@ the intended tenant even if the host is familiar.
 
 A publisher can name a workload issuer whose keys it does not hold.
 A grant from that issuer proves nothing about the administrator who
-authorized the registration. Enforce the delegation check at setup
-and the issuer, audience, tenant, signature and permissions checks at
-use. Never use a setup link or digest as an API credential. Never use
-a SAML certificate to verify an OAuth token on the strength of this
-exchange.
+authorized the registration. Require direct confirmation at setup
+and check delegation for any introduction. Verify issuer, audience,
+tenant, signature and permissions at use. Never use a setup link or
+digest as an API credential. Never use a SAML certificate to verify
+an OAuth token on the strength of this exchange.
 
 ## Interrupted Setup {#interrupted}
 
 A publisher's decision can precede the application's decision.
 Before issuing anything, the publisher MUST independently verify
 the intended recipient and enforce normal client and user policy.
-If that is unsafe without confirmation of installation, keep the
-local service disabled until an administrator verifies readiness.
-A GET, including one made by a link previewer, never signals readiness.
+ID-JAG requires confirmation of import ({{id-jag}}). Sign-in has
+no such step and a workload answer enables no issuance. A GET,
+including one made by a link previewer, never signals readiness.
 
 A withdrawn document cannot recall a copy already retrieved. Recheck
 expiry, local cancellation, authority and conflicts immediately before
@@ -958,7 +1115,8 @@ This document requests registration of the following well-known URI
 under {{RFC8615}}:
 
 * URI suffix: `tenant-pairing`
-* Change controller: IETF
+* Change controller: Karl McGuinness (the author)
+* Status: provisional
 * Specification document: {{links}}
 * Related information: The suffix is followed by one opaque path
   segment. No discovery document is defined at the bare suffix.
@@ -973,19 +1131,17 @@ No XML schema is provided.
 
 # Open Questions
 
-* Can existing deployment metadata securely identify the origin and
-  tenant without the SAML extension? Test a shared entity identifier
-  with customer-specific administrative records.
-* Which implementations need an authenticated management channel to
-  carry links automatically or require confirmation before enabling
-  issuance? Measure abandoned configurations as well as successful
-  exchanges.
-* Is a one-way import sufficient for workload registration when the
-  issuer has no audience-specific configuration?
-* Are the link lifetime and the exposure of tenant identifiers
-  acceptable to administrators using separate consoles?
-* The intended status, change controller and working group are
-  provisional.
+* Test the availability of authenticated metadata for older SAML
+  deployments and the impact of excluding ambiguous shared entities.
+* Evaluate the handoff cost of workload introductions compared with
+  going directly to the workload provider.
+* Check the exposure of tenant identifiers and the 24-hour link
+  lifetime with administrators working in separate consoles.
+* Before publication, review the normative dependencies on the
+  editor's copy of {{SAML-MIGRATION}} and the individual Internet-Draft
+  {{I-D.carleton-workload-authz-grant}}. Recheck the referenced sections
+  and replace unstable references when published revisions are available.
+* The intended status and working group are provisional.
 
 # Acknowledgments
 {:numbered="false"}

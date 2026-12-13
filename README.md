@@ -12,7 +12,8 @@ sign-in mapping for API access.
 
 ## How it works
 
-1. Payroll publishes one service request and shares its HTTPS link.
+1. Payroll verifies the publisher origin and tenant, then shares an
+   HTTPS link to a request for one service.
 2. The publisher reads the request, checks the tenant, approves the
    configuration and returns a link to its answer.
 3. Payroll reads the answer, verifies the binding to the original
@@ -22,11 +23,18 @@ An administrator or an existing management channel carries each link.
 Both network reads use GET. Retry a lost response at the same link.
 Neither link grants access to the API.
 
-The parties verify each other through independent administrator
-checks or an existing trusted record. For example, a directory can
-introduce a workload issuer only if Payroll has granted that authority
-for this customer. Payroll still checks workload grants with the
-workload issuer's keys.
+For a SAML upgrade or ID-JAG on SAML, each party needs the binding
+verified at setup or metadata authenticated through the original
+connection. Adding an origin to an old record by hand cannot authorize
+account linking.
+
+For workload trust, go straight to the workload provider. An authorized
+directory can optionally suggest an issuer and tenant first. Payroll
+then runs the same exchange with the workload provider. The suggestion
+reserves nothing. Only the provider can confirm the mapping.
+
+For ID-JAG, the publisher waits for an administrator to confirm that
+Payroll imported the mapping before enabling issuance.
 
 This is an experimental, incompatible revision of the unsubmitted
 draft. It removes polling, signed Pairing Tokens and remote deletion.
@@ -34,8 +42,8 @@ Revocation is local. Removing a document prevents later fetches and
 does not retract installed configuration. The other party may need
 to remove its configuration separately.
 
-Status: unsubmitted. Workgroup and category are placeholders; see the
-Open Issues appendix.
+The draft is unsubmitted. The working group and category are provisional.
+See Open Questions in the draft.
 
 * [Editor's Copy](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.html)
 * [Datatracker Page](https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing)
@@ -45,29 +53,42 @@ Open Issues appendix.
 
 ## Checking the examples
 
-Run `python3 tests/check_examples.py` with Python 3.9 or newer. It
-checks the exact bytes and request digests of the four exchanges in
-the draft, including the links between the SAML, OIDC and ID-JAG
-examples. It needs no network access.
+Run `python3 tests/check_examples.py -v` with Python 3.9 or newer.
+It checks five request and answer pairs across four scenarios, including
+the separate introduction and confirmation, without using the network.
+It checks the examples only. It cannot authenticate the operators.
 
 ## Interoperability cases
 
-Use separate implementations for Payroll and the publisher. Start
-with the tenant identifiers in the worked examples. Use fresh links
-and expiry times for live tests.
+Use separate implementations for Payroll and the publisher, the example
+tenant identifiers, fresh secrets and current expiry times. Copy the
+request link as text into the publisher's console and the answer link
+into Payroll's console. Let the servers perform both GETs. Repeat the
+handoff with the build platform if testing an introduction.
+
+On rejection, check that the authorized administrator sees the reason
+(invalid link or document, expiry, fetch failure, wrong origin or tenant,
+digest mismatch, insufficient evidence, unsupported terms, missing
+authority or conflict) without a secret or another tenant's details.
 
 | Scenario | Expected result |
 | --- | --- |
-| First sign-in, no existing anchor | Independently verify both origins and tenants. Only P42 accepts the assertions from A17 for the selected service provider. |
-| Use the SAML connection for OpenID Connect | Verify both operator bindings. The employee reaches the original account. A test sign-in does not switch production traffic. |
-| Substitute an unverified OpenID Provider hint | Migration fails. No account is linked and SAML keeps working. |
-| Introduce the build platform via A17 | Only a delegation covering the service, server, issuer and tenant allows registration. Only grants from the approved issuer for B9 match. |
-| Register the same workload issuer directly in a fresh installation | The workload operator answers for B9. No workforce connection is required. |
-| Add ID-JAG on the new OIDC connection | Payroll resolves the sign-in client's subject in P42. Retiring SAML preserves that mapping. |
-| Drop either GET response or submit an answer twice | A retry while live returns identical bytes. Imports create at most one local configuration. |
-| Modify a request, answer for the wrong tenant or swap answer links | Reject the import. An earlier installation remains unchanged. |
-| Cancel before import, then try a previously fetched answer | Local cancellation prevents installation. The publisher can independently remove any unused client. |
-| Withdraw workload trust at Payroll | New grants under that registration fail. Other registrations and sign-in continue. |
+| First sign-in, no existing anchor | Verify both origins and tenants independently. Only P42 accepts assertions from A17 for this service provider. |
+| Missing `publisher_tenant` or import in another directory tenant | Reject before reserving the link. A wrong-tenant attempt leaves the valid request available to A17. |
+| Upgrade the first connection to OpenID Connect | Verify both saved bindings and require a matching `tenant` and SAML `sub_id`. Test the original account before switching traffic. |
+| Upgrade a legacy connection | Accept the tenant-specific binding from the original trusted metadata URL or metadata signed by an originally trusted signer. |
+| Supply only an issuer hint, a later administrator entry or a replacement metadata URL | Refuse both migration and ID-JAG on that SAML connection. No account is linked. |
+| Introduce the build platform through A17 | Check the exact delegation. No grant matches until the build platform confirms the same issuer and selector for P42 in a fresh exchange. |
+| A P99 introducer proposes Acme's `org=B9` | The proposal cannot receive grants or block P42. P42's direct answer cannot confirm P99. |
+| Register the build platform directly | B9 approves P42 and the exact API server. Only the workload issuer's keys verify grants. No workforce connection is required. |
+| Supply an unverified off-origin API server | Refuse approval until the publisher independently confirms that server for the application origin and tenant. |
+| Add ID-JAG on OIDC | Keep issuance off until import is confirmed. Check both tenant claims and resolve the sign-in subject in P42. Removing SAML preserves this mapping. |
+| Add ID-JAG on SAML | Require a stable NameID scoped to the approved connection. Reject another connection's subject. |
+| Drop a GET response or import an answer twice | Retry returns identical bytes while live. Install at most once. |
+| Modify a request, swap answers or import at expiry | Reject the import and preserve earlier installations. |
+| Rotate keys, then change a redirect URI or assertion consumer service location | Accept the verified key rotation. Refuse the endpoint change on refresh. |
+| Cancel before import, then use a fetched answer | Local cancellation prevents installation. The publisher can remove an unused client. |
+| Withdraw workload trust at Payroll | Reject new grants under that registration. Other registrations and sign-in continue. |
 
 ## Contributing
 

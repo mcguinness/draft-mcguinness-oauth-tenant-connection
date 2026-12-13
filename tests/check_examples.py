@@ -28,7 +28,7 @@ def unique(pairs):
 
 class Examples(unittest.TestCase):
     def setUp(self):
-        self.assertEqual([kind for kind, _, _ in LINKS], ["Request", "Answer"] * 4)
+        self.assertEqual([kind for kind, _, _ in LINKS], ["Request", "Answer"] * 5)
         self.pairs = []
         for (_, path, body), (_, _, reply) in zip(LINKS[::2], LINKS[1::2]):
             self.pairs.append(("https://payroll.example" + path, body,
@@ -38,8 +38,11 @@ class Examples(unittest.TestCase):
     def test_links(self):
         self.assertEqual(len({path for _, path, _ in LINKS}), len(LINKS))
         for _, path, _ in LINKS:
-            self.assertRegex(path, r"^/\.well-known/tenant-pairing/[A-Za-z0-9_-]{22}$")
-            self.assertEqual(len(base64.urlsafe_b64decode(path.split("/")[-1] + "==")), 16)
+            self.assertRegex(path, r"^/\.well-known/tenant-pairing/[A-Za-z0-9_-]+$")
+            secret = path.split("/")[-1]
+            raw = base64.urlsafe_b64decode(secret + "=" * (-len(secret) % 4))
+            self.assertGreaterEqual(len(raw), 16)
+            self.assertEqual(base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii"), secret)
 
     def test_request_binding(self):
         for url, body, req, ans in self.pairs:
@@ -52,16 +55,20 @@ class Examples(unittest.TestCase):
                         self.assertNotEqual(ans["request_hash"], other["request_hash"])
 
     def test_tenants_and_expirations(self):
-        for _, _, req, ans in self.pairs:
+        for index, (_, _, req, ans) in enumerate(self.pairs):
             self.assertEqual(req["tenant"], "P42")
-            self.assertEqual(req["publisher"], "https://login.example")
-            self.assertEqual(req["publisher_tenant"], "A17")
+            origin, tenant = (("https://build.example", "B9") if index == 3
+                              else ("https://login.example", "A17"))
+            self.assertEqual(req["publisher"], origin)
+            self.assertEqual(req["publisher_tenant"], tenant)
+            for document in (req, ans):
+                self.assertIs(type(document["expires_at"]), int)
             self.assertEqual(ans["tenant"], req["publisher_tenant"])
             self.assertEqual(ans["service"]["type"], req["service"]["type"])
             self.assertLessEqual(ans["expires_at"], req["expires_at"])
 
     def test_sign_in_continuity(self):
-        saml, oidc, _, jag = [(req["service"], ans["service"]) for _, _, req, ans in self.pairs]
+        saml, oidc, _, _, jag = [(req["service"], ans["service"]) for _, _, req, ans in self.pairs]
         self.assertEqual(oidc[0]["saml"]["sp_entity_id"], saml[0]["entity_id"])
         self.assertEqual(oidc[0]["saml"]["idp_entity_id"], saml[1]["entity_id"])
         self.assertEqual(jag[0]["connection"], {"type": "oidc", "issuer": oidc[1]["issuer"],
@@ -71,12 +78,28 @@ class Examples(unittest.TestCase):
         binding = metadata.find("{urn:ietf:params:xml:ns:tenant-pairing}Publisher")
         self.assertEqual(binding.attrib, {"origin": oidc[1]["issuer"], "tenant": "A17"})
 
-    def test_introducer_is_distinct(self):
-        _, _, req, ans = self.pairs[2]
-        self.assertEqual(req["service"]["type"], "wag")
-        self.assertEqual(ans["service"]["issuer"], "https://build.example")
-        self.assertNotEqual(req["publisher"], ans["service"]["issuer"])
-        self.assertEqual(ans["service"]["selector"], {"claim": "org", "value": "B9"})
+    def test_workload_confirmation(self):
+        _, _, intro, proposal = self.pairs[2]
+        url, body, direct, answer = self.pairs[3]
+        self.assertEqual(intro["service"], {"type": "wag",
+                                            "authorization_server": "https://as.payroll.example"})
+        self.assertEqual(proposal["service"]["issuer"], "https://build.example")
+        self.assertNotEqual(intro["publisher"], proposal["service"]["issuer"])
+        self.assertEqual(proposal["service"]["selector"], {"claim": "org", "value": "B9"})
+        self.assertEqual(direct["publisher"], proposal["service"]["issuer"])
+        self.assertEqual(direct["service"], intro["service"])
+        self.assertEqual(answer["service"], proposal["service"])
+        self.assertNotEqual(proposal["request_hash"], digest(url, body))
+        self.assertNotEqual(proposal["tenant"], direct["publisher_tenant"])
+
+    def test_workload_confirmation_scope(self):
+        url, body, req, answer = self.pairs[3]
+        for before, after in (("P42", "P99"), ("B9", "B8"),
+                              ("as.payroll.example", "other.payroll.example")):
+            with self.subTest(change=before):
+                changed = body.replace(before, after)
+                self.assertNotEqual(json.loads(changed), req)
+                self.assertNotEqual(answer["request_hash"], digest(url, changed))
 
 
 if __name__ == "__main__":
