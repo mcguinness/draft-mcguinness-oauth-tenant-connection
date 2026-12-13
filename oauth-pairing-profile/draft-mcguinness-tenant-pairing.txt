@@ -167,10 +167,17 @@ Table of Contents
 
    Retrieve AS metadata for the verified issuer using the well-known
    suffix oauth-authorization-server (Section 3 of [RFC8414]).  For an
-   OpenID Provider, only an HTTP 404 there permits fallback to
-   [OIDC-DISCOVERY].  Require an exact issuer match, the authorization,
-   token and pushed authorization request endpoints, and the following
-   values:
+   OpenID Provider, if and only if that request returns HTTP 404, try
+   the same issuer's openid-configuration document under Section 4 of
+   [OIDC-DISCOVERY].  Never combine documents or fall back after a
+   validation failure.  For example, the paths for
+   https://login.example/acme, in order, are:
+
+   /.well-known/oauth-authorization-server/acme
+   /acme/.well-known/openid-configuration
+
+   In either document require an exact issuer match, the authorization,
+   token and pushed authorization request endpoints and these values:
 
    *  authorization_details_types_supported includes tenant_pairing.
 
@@ -196,8 +203,8 @@ Table of Contents
    Use a client registered with the publisher or an HTTPS Client ID
    Metadata Document ([I-D.ietf-oauth-client-id-metadata-document]) when
    supported.  A document lets the publisher obtain client metadata
-   before the first service exists.  It supplies metadata, not trust,
-   and does not prove tenant ownership.
+   before the first service exists.  The publisher still verifies the
+   tenant binding independently under Section 3.1.
 
    For a document, the publisher MUST verify the client origin before
    retrieval, require the exact URL as client_id, and require the
@@ -307,14 +314,15 @@ Table of Contents
    terms.  Protect local actions against cross-site request forgery.
 
    The publisher MUST authenticate the client and, before accepting PAR,
-   find the client and tenant in a record from Section 3.1 for
-   publisher_tenant.  Otherwise reject the request without showing an
-   approval.  Validate service terms and evidence, including any
-   migration binding.  Pin the verified metadata and recheck it before
-   committing.  If terms change, stop.  Reject invalid details with
-   invalid_authorization_details ([RFC9396]).  The publisher MUST reject
-   authorization requests for this type outside PAR and any attempt to
-   override pushed terms.  Require an S256 code challenge.
+   verify that one record under Section 3.1 binds that client and tenant
+   to publisher_tenant.  If the binding is absent, reject the request
+   before approval without disclosing which identifier failed.  Validate
+   service terms and any migration evidence.  Pin the verified metadata
+   and recheck it before committing.  Stop if terms change.  Reject
+   invalid details with invalid_authorization_details ([RFC9396]).  The
+   publisher MUST reject authorization requests for this type outside
+   PAR and any attempt to override pushed terms.  Require an S256 code
+   challenge.
 
    Redirect to the verified authorization endpoint with only client_id
    and the returned request_uri, once and before expiry.
@@ -403,7 +411,10 @@ Table of Contents
 
 5.6.  Errors
 
-   Use these errors.  Section 7 says when to start again.
+   Use these errors.  A code that reaches the final recheck is consumed
+   even if the grant has become invalid or the publisher cannot commit.
+   Issue no token on failure.  The client MUST start a fresh transaction
+   to try again (Section 7).
 
     +=============+=====================+=============================+
     |Step         |Condition            |Error                        |
@@ -429,10 +440,15 @@ Table of Contents
     |             |authority            |                             |
     +-------------+---------------------+-----------------------------+
     |Token        |Invalid code,        |invalid_grant                |
-    |             |redirect URI or      |                             |
-    |             |verifier, or a failed|                             |
-    |             |recheck or commit;   |                             |
-    |             |the code is consumed |                             |
+    |             |mismatched redirect  |                             |
+    |             |URI or verifier, or a|                             |
+    |             |recheck invalidates  |                             |
+    |             |the grant            |                             |
+    +-------------+---------------------+-----------------------------+
+    |Token        |Server failure       |HTTP 5xx ([RFC9110])         |
+    |             |prevents rechecking  |                             |
+    |             |or committing the    |                             |
+    |             |approved setup       |                             |
     +-------------+---------------------+-----------------------------+
     |Token        |authorization_details|invalid_request              |
     |             |present              |                             |
@@ -632,8 +648,11 @@ Table of Contents
    signs only for that tenant's workloads and to shared otherwise.  For
    shared include selector with claim naming a top-level claim and value
    its exact string value.  For dedicated omit it.  The application MUST
-   reject a result that lacks issuer_tenancy, a shared result without
-   selector and a dedicated result with one.
+   reject missing or unknown issuer_tenancy values, a shared result
+   without selector or a dedicated result with one.  A provider MUST NOT
+   start signing for a second tenant under an issuer still trusted as
+   dedicated.  Use a distinct issuer unless every relying AS has
+   confirmed removal of the dedicated registration.
 
    For example, in Section 5.5 the build platform confirms that its
    workloads with org equal to acme belong to Payroll tenant P42.  A
@@ -652,33 +671,31 @@ Table of Contents
 
 7.  Failure and Local Lifecycle
 
-   +=======================+===========================================+
-   | Event                 | Action                                    |
-   +=======================+===========================================+
-   | Lost PAR response or  | Start a fresh transaction                 |
-   | expired request URI   |                                           |
-   +-----------------------+-------------------------------------------+
-   | Denial or callback    | Stop without installing at the            |
-   | mismatch              | application                               |
-   +-----------------------+-------------------------------------------+
-   | Lost token response   | Start again.  Never redeem a code         |
-   |                       | twice.  After fresh approval an           |
-   |                       | identical request returns the             |
-   |                       | committed configuration                   |
-   +-----------------------+-------------------------------------------+
-   | Interrupted           | Retry the same GET with the same          |
-   | configuration GET     | valid token                               |
-   +-----------------------+-------------------------------------------+
-   | Token expired before  | Obtain fresh approval for a new           |
-   | a validated response, | import                                    |
-   | or abandoned          |                                           |
-   | transaction           |                                           |
-   +-----------------------+-------------------------------------------+
-   | Local suspension or   | Stop using the affected service           |
-   | removal               | locally                                   |
-   +-----------------------+-------------------------------------------+
+   +========================+=========================================+
+   | Event                  | Action                                  |
+   +========================+=========================================+
+   | Lost PAR response or   | Start a fresh transaction               |
+   | expired request URI    |                                         |
+   +------------------------+-----------------------------------------+
+   | Denial or callback     | Stop without installing at the          |
+   | mismatch               | application                             |
+   +------------------------+-----------------------------------------+
+   | Token endpoint 5xx or  | Start again.  Never redeem a code       |
+   | lost token response    | twice.  If setup committed, reuse it    |
+   |                        | after fresh approval of identical terms |
+   +------------------------+-----------------------------------------+
+   | Interrupted            | Retry the same GET with the same valid  |
+   | configuration GET      | token                                   |
+   +------------------------+-----------------------------------------+
+   | Token expired before a | Obtain fresh approval for a new import  |
+   | validated response, or |                                         |
+   | abandoned transaction  |                                         |
+   +------------------------+-----------------------------------------+
+   | Local suspension or    | Stop using the affected service locally |
+   | removal                |                                         |
+   +------------------------+-----------------------------------------+
 
-                                  Table 6
+                                 Table 6
 
    A live grant returns the same approved configuration on every read.
    The publisher MUST invalidate outstanding reads on withdrawal or a

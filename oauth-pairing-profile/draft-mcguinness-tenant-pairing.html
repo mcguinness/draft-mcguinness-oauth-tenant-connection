@@ -1344,36 +1344,45 @@ establishes which two customers correspond.<a href="#section-3.1-2" class="pilcr
 <a href="#section-3.2" class="section-number selfRef">3.2. </a><a href="#name-discover-the-publisher" class="section-name selfRef">Discover the Publisher</a>
         </h3>
 <p id="section-3.2-1">Retrieve AS metadata for the verified issuer using the well-known
-suffix <code>oauth-authorization-server</code> (Section 3 of <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>). For
-an OpenID Provider, only an HTTP 404 there permits fallback to
-<span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span>. Require an exact <code>issuer</code> match, the
-authorization, token and pushed authorization request endpoints,
-and the following values:<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+suffix <code>oauth-authorization-server</code> (Section 3 of <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>).
+For an OpenID Provider, if and only if that request returns HTTP
+404, try the same issuer's <code>openid-configuration</code> document under
+Section 4 of <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span>. Never combine documents or fall
+back after a validation failure. For example, the paths for
+<code>https://login.example/acme</code>, in order, are:<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-3.2-2">
+<pre>
+/.well-known/oauth-authorization-server/acme
+/acme/.well-known/openid-configuration
+</pre><a href="#section-3.2-2" class="pilcrow">¶</a>
+</div>
+<p id="section-3.2-3">In either document require an exact <code>issuer</code> match, the authorization,
+token and pushed authorization request endpoints and these values:<a href="#section-3.2-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-3.2-2.1">
-            <p id="section-3.2-2.1.1"><code>authorization_details_types_supported</code> includes <code>tenant_pairing</code>.<a href="#section-3.2-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-3.2-4.1">
+            <p id="section-3.2-4.1.1"><code>authorization_details_types_supported</code> includes <code>tenant_pairing</code>.<a href="#section-3.2-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-3.2-2.2">
-            <p id="section-3.2-2.2.1"><code>authorization_response_iss_parameter_supported</code> is true.<a href="#section-3.2-2.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-3.2-4.2">
+            <p id="section-3.2-4.2.1"><code>authorization_response_iss_parameter_supported</code> is true.<a href="#section-3.2-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-3.2-2.3">
-            <p id="section-3.2-2.3.1"><code>code_challenge_methods_supported</code> includes <code>S256</code>.<a href="#section-3.2-2.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-3.2-4.3">
+            <p id="section-3.2-4.3.1"><code>code_challenge_methods_supported</code> includes <code>S256</code>.<a href="#section-3.2-4.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-3.2-2.4">
-            <p id="section-3.2-2.4.1"><code>token_endpoint_auth_methods_supported</code> includes <code>private_key_jwt</code>,
+          <li class="normal" id="section-3.2-4.4">
+            <p id="section-3.2-4.4.1"><code>token_endpoint_auth_methods_supported</code> includes <code>private_key_jwt</code>,
 and <code>token_endpoint_auth_signing_alg_values_supported</code> includes an
-algorithm the client supports.<a href="#section-3.2-2.4.1" class="pilcrow">¶</a></p>
+algorithm the client supports.<a href="#section-3.2-4.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-3.2-2.5">
-            <p id="section-3.2-2.5.1"><code>tenant_pairing_endpoint</code> is the absolute HTTPS URL of the
+          <li class="normal" id="section-3.2-4.5">
+            <p id="section-3.2-4.5.1"><code>tenant_pairing_endpoint</code> is the absolute HTTPS URL of the
 protected resource in <a href="#read" class="auto internal xref">Section 5.5</a>, on the issuer's origin, without
-userinfo, query or fragment.<a href="#section-3.2-2.5.1" class="pilcrow">¶</a></p>
+userinfo, query or fragment.<a href="#section-3.2-4.5.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-3.2-3">Use only endpoints from this verified metadata. Pin them for the
+<p id="section-3.2-5">Use only endpoints from this verified metadata. Pin them for the
 exchange. The path <code>/pairing</code> below is illustrative. If the profile
 is unavailable, stop. A generic OAuth grant cannot substitute for
-a pairing approval.<a href="#section-3.2-3" class="pilcrow">¶</a></p>
+a pairing approval.<a href="#section-3.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="client">
@@ -1384,8 +1393,8 @@ a pairing approval.<a href="#section-3.2-3" class="pilcrow">¶</a></p>
 <p id="section-3.3-1">Use a client registered with the publisher or an HTTPS Client ID
 Metadata Document (<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>)
 when supported. A document lets the publisher obtain client metadata
-before the first service exists. It supplies metadata, not trust,
-and does not prove tenant ownership.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
+before the first service exists. The publisher still verifies the
+tenant binding independently under <a href="#customer" class="auto internal xref">Section 3.1</a>.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
 <p id="section-3.3-2">For a document, the publisher <span class="bcp14">MUST</span> verify the client origin before
 retrieval, require the exact URL as <code>client_id</code>, and require the
 redirect URIs and <code>jwks_uri</code> on that origin. For a registered client
@@ -1534,12 +1543,12 @@ Do not request additional permissions, scopes or resources.<a href="#section-5.2
 tenant, issuer, client, redirect URI, verifier and exact requested
 terms. Protect local actions against cross-site request forgery.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
 <p id="section-5.2-3">The publisher <span class="bcp14">MUST</span> authenticate the client and, before accepting
-PAR, find the client and <code>tenant</code> in a record from <a href="#customer" class="auto internal xref">Section 3.1</a> for
-<code>publisher_tenant</code>. Otherwise reject the request without showing an
-approval. Validate service terms and
-evidence, including any migration binding. Pin the verified
-metadata and recheck it before committing. If terms change, stop.
-Reject invalid details with <code>invalid_authorization_details</code>
+PAR, verify that one record under <a href="#customer" class="auto internal xref">Section 3.1</a> binds that client
+and <code>tenant</code> to <code>publisher_tenant</code>. If the binding is absent, reject
+the request before approval without disclosing which identifier
+failed. Validate service terms and any migration evidence. Pin the
+verified metadata and recheck it before committing. Stop if terms
+change. Reject invalid details with <code>invalid_authorization_details</code>
 (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The publisher <span class="bcp14">MUST</span> reject authorization requests
 for this type outside PAR and any attempt to override pushed terms.
 Require an S256 code challenge.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
@@ -1651,7 +1660,10 @@ validated response. A GET has no activation effect.<a href="#section-5.5-6" clas
         <h3 id="name-errors">
 <a href="#section-5.6" class="section-number selfRef">5.6. </a><a href="#name-errors" class="section-name selfRef">Errors</a>
         </h3>
-<p id="section-5.6-1">Use these errors. <a href="#lifecycle" class="auto internal xref">Section 7</a> says when to start again.<a href="#section-5.6-1" class="pilcrow">¶</a></p>
+<p id="section-5.6-1">Use these errors. A code that reaches the final recheck is consumed
+even if the grant has become invalid or the publisher cannot commit.
+Issue no token on failure. The client <span class="bcp14">MUST</span> start a fresh transaction
+to try again (<a href="#lifecycle" class="auto internal xref">Section 7</a>).<a href="#section-5.6-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-3">
           <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
 <thead>
@@ -1700,10 +1712,15 @@ validated response. A GET has no activation effect.<a href="#section-5.5-6" clas
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Token</td>
-              <td class="text-left" rowspan="1" colspan="1">Invalid code, redirect URI or verifier, or a failed recheck or commit; the code is consumed</td>
+              <td class="text-left" rowspan="1" colspan="1">Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>invalid_grant</code>
 </td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Token</td>
+              <td class="text-left" rowspan="1" colspan="1">Server failure prevents rechecking or committing the approved setup</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 5xx (<span>[<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>)</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Token</td>
@@ -1992,9 +2009,12 @@ for <code>publisher_tenant</code>. Set <code>issuer_tenancy</code> to <code>dedi
 the issuer signs only for that tenant's workloads and to <code>shared</code>
 otherwise. For <code>shared</code> include <code>selector</code> with <code>claim</code> naming a
 top-level claim and <code>value</code> its exact string value. For <code>dedicated</code>
-omit it. The application <span class="bcp14">MUST</span> reject a result that lacks
-<code>issuer_tenancy</code>, a <code>shared</code> result without <code>selector</code> and a
-<code>dedicated</code> result with one.<a href="#section-6.3-2" class="pilcrow">¶</a></p>
+omit it. The application <span class="bcp14">MUST</span> reject missing or unknown
+<code>issuer_tenancy</code> values, a <code>shared</code> result without <code>selector</code> or a
+<code>dedicated</code> result with one. A provider <span class="bcp14">MUST NOT</span> start signing for
+a second tenant under an issuer still trusted as <code>dedicated</code>.
+Use a distinct issuer unless every relying AS has confirmed removal
+of the dedicated registration.<a href="#section-6.3-2" class="pilcrow">¶</a></p>
 <p id="section-6.3-3">For example, in <a href="#read" class="auto internal xref">Section 5.5</a> the build platform confirms that its
 workloads with <code>org</code> equal to <code>acme</code> belong to Payroll tenant <code>P42</code>.
 A directory suggestion cannot reserve this mapping. The workload
@@ -2035,8 +2055,8 @@ no workload client or credential.<a href="#section-6.3-4" class="pilcrow">¶</a>
             <td class="text-left" rowspan="1" colspan="1">Stop without installing at the application</td>
           </tr>
           <tr>
-            <td class="text-left" rowspan="1" colspan="1">Lost token response</td>
-            <td class="text-left" rowspan="1" colspan="1">Start again. Never redeem a code twice. After fresh approval an identical request returns the committed configuration</td>
+            <td class="text-left" rowspan="1" colspan="1">Token endpoint 5xx or lost token response</td>
+            <td class="text-left" rowspan="1" colspan="1">Start again. Never redeem a code twice. If setup committed, reuse it after fresh approval of identical terms</td>
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">Interrupted configuration GET</td>
