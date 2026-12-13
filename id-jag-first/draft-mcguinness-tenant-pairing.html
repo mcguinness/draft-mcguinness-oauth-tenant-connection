@@ -1240,6 +1240,11 @@ Parties without an existing connection can establish sign-in first.<a href="#sec
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2">
                 <p id="section-toc.1-1.6.2.2.1"><a href="#section-6.2" class="auto internal xref">6.2</a>.  <a href="#name-pairing-keys" class="internal xref">Pairing Keys</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2.2.1">
+                    <p id="section-toc.1-1.6.2.2.2.1.1"><a href="#section-6.2.1" class="auto internal xref">6.2.1</a>.  <a href="#name-pairing-tokens-for-saml-con" class="internal xref">Pairing Tokens for SAML Connections</a></p>
+</li>
+                </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3">
                 <p id="section-toc.1-1.6.2.3.1"><a href="#section-6.3" class="auto internal xref">6.3</a>.  <a href="#name-signed-pairing-messages" class="internal xref">Signed Pairing Messages</a></p>
@@ -1406,7 +1411,9 @@ sign-on relationship to out-of-band configuration. The <code>id_jag</code>
 service (<a href="#assertion-grants" class="auto internal xref">Section 7.3</a>) establishes that association. It also
 supplies the recipient tenant for <code>aud_tenant</code> and the issuer and
 tenant the resource authorization server trusts for that recipient
-(Sections 6.4 and 4.4.1 of that document).<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+(Sections 6.4 and 4.4.1 of that document). For SAML, the connection
+selects the NameID mapping used to resolve the subject as described
+in Section 3.2.2 of that document.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
 <p id="section-1.1-2">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> negotiates authentication and provisioning profiles.
 The application requests attributes and administrators review their
 release (Section 3.3.5). FastFed also supports updates to an existing
@@ -1424,10 +1431,12 @@ through signed requests while the identity provider's administrator
 acts in a separate console.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
 <p id="section-1.1-4">Section 12 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span> allows other configuration mechanisms
 that give equivalent assurance that the same operator controls the SAML
-identity provider and the OpenID Provider. <a href="#replace" class="auto internal xref">Section 7.1.1</a> describes the
-sign-in service for that case. The application still has to preserve
-user identities and decide when to switch sign-in. Section numbers
-for <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span> refer to its editor's copy of 11 December 2026.<a href="#section-1.1-4" class="pilcrow">¶</a></p>
+identity provider and the OpenID Provider. Using the sign-in service
+in <a href="#replace" class="auto internal xref">Section 7.1.1</a> for that purpose depends on resolving the SAML key
+restriction in issue 10 of <a href="#open-issues" class="auto internal xref">Appendix A</a>. The application still has
+to preserve user identities and decide when to switch sign-in. Section
+numbers for <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span> refer to its editor's copy of
+11 December 2026.<a href="#section-1.1-4" class="pilcrow">¶</a></p>
 <p id="section-1.1-5">The Workload Authorization Grant <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>
 leaves Workload Identity Provider registration out of scope (Section 6).
 The <code>wag_issuer</code> capability (<a href="#workload-grants" class="auto internal xref">Section 7.4</a>) supplies the issuer
@@ -1672,8 +1681,9 @@ Document (<a href="#pairing-keys" class="auto internal xref">Section 6.2</a>).<a
             <p id="section-3.1-3.3.1">The parties implement the complete approval lifecycle
 (<a href="#establishing" class="auto internal xref">Section 5</a>), including recovery and withdrawal in either
 direction. They verify signed messages as in <a href="#verifying" class="auto internal xref">Section 6</a>. The
-identity provider signs the Pairing Token with its SAML key and
-signs a <code>delete</code> with a key from its issuer's <code>jwks_uri</code> (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-3.1-3.3.1" class="pilcrow">¶</a></p>
+identity provider signs the Pairing Token with its SAML key
+(<a href="#saml-token" class="auto internal xref">Section 6.2.1</a>) and signs a <code>delete</code> with a key from its issuer's
+<code>jwks_uri</code> (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-3.1-3.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.1-3.4">
             <p id="section-3.1-3.4.1">The application requests both <code>id_jag_audience</code> and <code>id_jag_issuer</code>
@@ -2016,12 +2026,13 @@ with the key specified in <a href="#pairing-keys" class="auto internal xref">Sec
 </li>
             <li id="section-5.1.1-2.3">
               <p id="section-5.1.1-2.3.1">Verify that the types form one complete service (<a href="#capabilities" class="auto internal xref">Section 7</a>)
-with no duplicate, missing or extra type and that the identity
-provider supports that service on the requested connection type
-or, when no connection is given, for enrollment. Check
-the required members of <code>app</code> and the capability objects and the
-service's requirements for the selected connection. For enrollment,
-enforce <a href="#no-connection" class="auto internal xref">Section 6.5</a>.<a href="#section-5.1.1-2.3.1" class="pilcrow">¶</a></p>
+with no duplicate, missing or extra type. Check the required members
+of <code>app</code> and the capability objects. If the request names a
+connection, verify support for the service on <code>connection.type</code>
+and check the service's requirements for that connection. For
+<code>saml2</code>, check for a suitable signing key (<a href="#saml-token" class="auto internal xref">Section 6.2.1</a>).
+If the request omits <code>connection</code>, verify support for enrollment
+for that service and enforce <a href="#no-connection" class="auto internal xref">Section 6.5</a>.<a href="#section-5.1.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-5.1.1-2.4">
               <p id="section-5.1.1-2.4.1">For sign-in, perform the document, identifier and origin checks
@@ -2194,9 +2205,11 @@ and equal that tenant.<a href="#section-5.3.1-2.1.1" class="pilcrow">¶</a></p>
 of <a href="#oidc-sign-in" class="auto internal xref">Section 7.1</a> or <a href="#saml-sign-in" class="auto internal xref">Section 7.2</a>, including for enrollment.<a href="#section-5.3.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-5.3.1-2.3">
-              <p id="section-5.3.1-2.3.1">Verify continued support for the service on the requested connection
-type or for enrollment, as applicable. Check for conflicts with all
-other service records (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>).<a href="#section-5.3.1-2.3.1" class="pilcrow">¶</a></p>
+              <p id="section-5.3.1-2.3.1">If the request names a connection, repeat the checks in step 3
+of <a href="#request-processing" class="auto internal xref">Section 5.1.1</a>, including the signing key check for
+<code>saml2</code>. For enrollment, verify continued support for establishing
+the requested sign-in service without a connection. Check for
+conflicts with all other service records (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>).<a href="#section-5.3.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
 <p id="section-5.3.1-3">If the checks pass but earlier ID-JAGs must expire before activation
@@ -3217,7 +3230,7 @@ For <code>delete</code> in either direction, <a href="#unpair" class="auto inter
               <td class="text-left" rowspan="1" colspan="1">
                 <code>saml2</code>
 </td>
-              <td class="text-left" rowspan="1" colspan="1">A signing key from the IdP's <code>KeyDescriptor</code> in the application's record</td>
+              <td class="text-left" rowspan="1" colspan="1">A SAML signing key (<a href="#saml-token" class="auto internal xref">Section 6.2.1</a>)</td>
               <td class="text-left" rowspan="1" colspan="1">A key from the designated Client ID Metadata Document</td>
             </tr>
             <tr>
@@ -3282,6 +3295,45 @@ issuer. Its Pairing Token carries that issuer in <code>iss</code> and the SAML
 entity identifier in <code>connection</code>. The application verifies the token
 with the key for that entity, retained as in <a href="#recovery" class="auto internal xref">Section 5.3.2</a> if needed.
 A <code>delete</code> from the identity provider uses the issuer's keys (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-6.2-9" class="pilcrow">¶</a></p>
+<div id="saml-token">
+<section id="section-6.2.1">
+          <h4 id="name-pairing-tokens-for-saml-con">
+<a href="#section-6.2.1" class="section-number selfRef">6.2.1. </a><a href="#name-pairing-tokens-for-saml-con" class="section-name selfRef">Pairing Tokens for SAML Connections</a>
+          </h4>
+<p id="section-6.2.1-1">For a request with <code>connection.type</code> equal to <code>saml2</code>, the identity
+provider <span class="bcp14">MUST</span> sign the Pairing Token with a key it uses to sign SAML
+assertions for that service provider. It <span class="bcp14">MUST</span> use one of the following
+combinations of key and JWS <code>alg</code> value (Sections 3.3 and 3.4 of
+<span>[<a href="#RFC7518" class="cite xref">RFC7518</a>]</span>):<a href="#section-6.2.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.2.1-2.1">
+              <p id="section-6.2.1-2.1.1">An RSA key of at least 2048 bits with <code>RS256</code>.<a href="#section-6.2.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-6.2.1-2.2">
+              <p id="section-6.2.1-2.2.1">An EC key on the P-256 curve with <code>ES256</code>.<a href="#section-6.2.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-6.2.1-3">The application <span class="bcp14">MUST</span> support both combinations and <span class="bcp14">MUST</span> reject all
+others for this token. If the identity provider has no suitable
+signing key, the request fails the key check in
+<a href="#request-processing" class="auto internal xref">Section 5.1.1</a> or <a href="#recheck" class="auto internal xref">Section 5.3.1</a>, as applicable.<a href="#section-6.2.1-3" class="pilcrow">¶</a></p>
+<p id="section-6.2.1-4">The application selects keys from its record of the connection named
+in the original request, including a retained record when permitted by
+<a href="#recovery" class="auto internal xref">Section 5.3.2</a>. It <span class="bcp14">MUST</span> consider only keys trusted for assertion signing
+on that connection. An eligible <code>KeyDescriptor</code> has <code>use="signing"</code>
+or omits <code>use</code> (Section 2.4.1.1 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). The application
+<span class="bcp14">MUST</span> apply the same certificate validity policy, including any checks
+of <code>notBefore</code> and <code>notAfter</code>, that it applies to SAML assertions on
+that connection.<a href="#section-6.2.1-4" class="pilcrow">¶</a></p>
+<p id="section-6.2.1-5">During rollover several signing keys can qualify. The application
+<span class="bcp14">MUST</span> try each eligible key compatible with <code>alg</code> until one verifies the
+signature or all have failed. It <span class="bcp14">MAY</span> use <code>kid</code> to order the attempts.
+The presence, absence or value of <code>kid</code> <span class="bcp14">MUST NOT</span> change which keys
+qualify. If no eligible key verifies the signature, verification fails.
+<a href="#pairing-token" class="auto internal xref">Section 5.4</a> distinguishes failure from temporary unavailability
+of verification keys.<a href="#section-6.2.1-5" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 <div id="messages">
@@ -3775,11 +3827,22 @@ of <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite x
 SAML NameID Subject Identifier Format of Sections 3.2.1 and 3.2.2
 of <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>. It <span class="bcp14">MUST</span> use
 the stable NameID and applicable qualifiers for that connection.
-The application <span class="bcp14">MUST</span> apply the required-identifier checks in
-Section 3.2.2 and reject a missing or invalid <code>sub_id</code> with
-<code>invalid_grant</code>. It <span class="bcp14">MUST NOT</span> fall back to <code>sub</code>. The identity
-provider <span class="bcp14">MUST</span> reject a request to set up this service on a connection
-that supplies only transient NameIDs (<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>).<a href="#section-7.3-4.1.1" class="pilcrow">¶</a></p>
+The <code>issuer</code> member of <code>sub_id</code> <span class="bcp14">MUST</span> equal the approved connection's
+<code>idp_entity_id</code>. When present, <code>sp_name_qualifier</code> <span class="bcp14">MUST</span> equal that
+connection's <code>sp_entity_id</code>. This service does not support a NameID
+scoped to an affiliation of service providers. The identity provider
+<span class="bcp14">MUST</span> reject setup if the connection supplies only transient NameIDs
+or its mapping cannot meet these requirements (<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>).<a href="#section-7.3-4.1.1" class="pilcrow">¶</a></p>
+<p id="section-7.3-4.1.2">
+The application <span class="bcp14">MUST</span> compare <code>issuer</code> and, when present,
+<code>sp_name_qualifier</code> with the identifiers above using simple string
+comparison (Section 6.2.1 of <span>[<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>). It <span class="bcp14">MUST</span> apply the checks
+for a required SAML identifier in Section 3.2.2 of
+<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>. It <span class="bcp14">MUST</span>
+resolve the subject only among accounts linked to that connection
+in the approved recipient tenant. A missing or invalid <code>sub_id</code>, a
+mismatch or failure to resolve a unique account <span class="bcp14">MUST</span> result in
+<code>invalid_grant</code>. The application <span class="bcp14">MUST NOT</span> fall back to <code>sub</code>.<a href="#section-7.3-4.1.2" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-7.3-4.2">
             <p id="section-7.3-4.2.1">For <code>oidc</code> the identity provider <span class="bcp14">MUST</span> supply the <code>sub</code> it uses for
@@ -3869,12 +3932,13 @@ Pairing Request the sender <span class="bcp14">MUST</span> check this binding an
 send a request to an endpoint that fails these checks.<a href="#section-8-1" class="pilcrow">¶</a></p>
 <p id="section-8-2">Either party can advertise the complete services it supports using
 <code>tenant_pairing_services_supported</code>. Each value is a registered service
-identifier (<a href="#capability-registry" class="auto internal xref">Section 11.1</a>). The list does not identify which
-connection types or enrollment modes a party supports for each service
-(<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>). Support includes processing the
-entire request even when only the peer enables a capability. For
-example, an identity provider that supports workload issuer trust
-includes <code>wag</code> when it publishes this list.<a href="#section-8-2" class="pilcrow">¶</a></p>
+identifier (<a href="#capability-registry" class="auto internal xref">Section 11.1</a>). For each service the list leaves
+open which values of <code>connection.type</code> the party supports and whether
+it accepts requests without a connection (<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>).
+Support includes processing the entire request even when only the
+peer enables a capability. For example, an identity provider that
+supports workload issuer trust includes <code>wag</code> when it publishes this
+list.<a href="#section-8-2" class="pilcrow">¶</a></p>
 <p id="section-8-3">The identity provider publishes the following members in its
 authorization server metadata <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>:<a href="#section-8-3" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-8-4">
@@ -4373,6 +4437,10 @@ mode (<a href="#no-connection" class="auto internal xref">Section 6.5</a>).<a hr
         <dd>
 <span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Bradley, J.</span>, and <span class="refAuthor">N. Sakimura</span>, <span class="refTitle">"JSON Web Signature (JWS)"</span>, <span class="seriesInfo">RFC 7515</span>, <span class="seriesInfo">DOI 10.17487/RFC7515</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7515">https://www.rfc-editor.org/rfc/rfc7515</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="RFC7518">[RFC7518]</dt>
+        <dd>
+<span class="refAuthor">Jones, M.</span>, <span class="refTitle">"JSON Web Algorithms (JWA)"</span>, <span class="seriesInfo">RFC 7518</span>, <span class="seriesInfo">DOI 10.17487/RFC7518</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7518">https://www.rfc-editor.org/rfc/rfc7518</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="RFC7519">[RFC7519]</dt>
         <dd>
 <span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Bradley, J.</span>, and <span class="refAuthor">N. Sakimura</span>, <span class="refTitle">"JSON Web Token (JWT)"</span>, <span class="seriesInfo">RFC 7519</span>, <span class="seriesInfo">DOI 10.17487/RFC7519</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7519">https://www.rfc-editor.org/rfc/rfc7519</a>&gt;</span>. </dd>
@@ -4459,8 +4527,12 @@ mode (<a href="#no-connection" class="auto internal xref">Section 6.5</a>).<a hr
 <span class="refAuthor">Backman, A., Ed.</span>, <span class="refAuthor">Scurtescu, M.</span>, and <span class="refAuthor">P. Jain</span>, <span class="refTitle">"Subject Identifiers for Security Event Tokens"</span>, <span class="seriesInfo">RFC 9493</span>, <span class="seriesInfo">DOI 10.17487/RFC9493</span>, <time datetime="2023-12" class="refDate">December 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9493">https://www.rfc-editor.org/rfc/rfc9493</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="SAML-MIGRATION">[SAML-MIGRATION]</dt>
-      <dd>
+        <dd>
 <span class="refAuthor">Parecki, A.</span>, <span class="refTitle">"SAML Connection Migration to OpenID Connect"</span>, <span>&lt;<a href="https://drafts.aaronpk.com/draft-openid-ipsie-saml-connection-migration/draft-openid-ipsie-saml-connection-migration.html">https://drafts.aaronpk.com/draft-openid-ipsie-saml-connection-migration/draft-openid-ipsie-saml-connection-migration.html</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SAML-SP-PROFILE">[SAML-SP-PROFILE]</dt>
+      <dd>
+<span class="refAuthor">McGuinness, K.</span>, <span class="refTitle">"OpenID Connect Migration Profile for SAML 2.0 Service Providers"</span>, <span>&lt;<a href="https://mcguinness.github.io/connect-saml-profiles/draft-connect-saml-migration-profile.html">https://mcguinness.github.io/connect-saml-profiles/draft-connect-saml-migration-profile.html</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 </dl>
 </section>
@@ -4485,10 +4557,10 @@ which defers client-side discovery.<a href="#appendix-A-1.2.1" class="pilcrow">�
           <p id="appendix-A-1.3.1">Provisioning, Shared Signals, and logout capabilities.<a href="#appendix-A-1.3.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-A-1.4">
-          <p id="appendix-A-1.4.1">The OpenID Connect Migration Profile for SAML 2.0 Service Providers
-requires OAuth or OpenID Connect key discovery for JOSE objects
-(Protocol Confusion and Transport Security). A SAML-signed Pairing
-Token (<a href="#connection-key-use" class="auto internal xref">Section 6.4</a>) would require an exception.<a href="#appendix-A-1.4.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-1.4.1">The Protocol Confusion and Transport Security section of
+<span>[<a href="#SAML-SP-PROFILE" class="cite xref">SAML-SP-PROFILE</a>]</span> requires OAuth or OpenID Connect key discovery
+for JOSE objects. A SAML-signed Pairing Token (<a href="#connection-key-use" class="auto internal xref">Section 6.4</a>)
+would require an exception.<a href="#appendix-A-1.4.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-A-1.5">
           <p id="appendix-A-1.5.1">Whether every identity provider must have an OAuth issuer.<a href="#appendix-A-1.5.1" class="pilcrow">¶</a></p>

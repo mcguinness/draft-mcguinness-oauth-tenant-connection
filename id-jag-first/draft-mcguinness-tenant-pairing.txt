@@ -89,6 +89,7 @@ Table of Contents
    6.  Verifying the Parties
      6.1.  Connection Reference
      6.2.  Pairing Keys
+       6.2.1.  Pairing Tokens for SAML Connections
      6.3.  Signed Pairing Messages
      6.4.  Connection Key Use
      6.5.  Establishing Sign-In Without a Connection
@@ -182,7 +183,9 @@ Table of Contents
    service (Section 7.3) establishes that association.  It also supplies
    the recipient tenant for aud_tenant and the issuer and tenant the
    resource authorization server trusts for that recipient (Sections 6.4
-   and 4.4.1 of that document).
+   and 4.4.1 of that document).  For SAML, the connection selects the
+   NameID mapping used to resolve the subject as described in
+   Section 3.2.2 of that document.
 
    FastFed [FASTFED] negotiates authentication and provisioning
    profiles.  The application requests attributes and administrators
@@ -204,11 +207,12 @@ Table of Contents
 
    Section 12 of [SAML-MIGRATION] allows other configuration mechanisms
    that give equivalent assurance that the same operator controls the
-   SAML identity provider and the OpenID Provider.  Section 7.1.1
-   describes the sign-in service for that case.  The application still
-   has to preserve user identities and decide when to switch sign-in.
-   Section numbers for [SAML-MIGRATION] refer to its editor's copy of 11
-   December 2026.
+   SAML identity provider and the OpenID Provider.  Using the sign-in
+   service in Section 7.1.1 for that purpose depends on resolving the
+   SAML key restriction in issue 10 of Appendix A.  The application
+   still has to preserve user identities and decide when to switch sign-
+   in.  Section numbers for [SAML-MIGRATION] refer to its editor's copy
+   of 11 December 2026.
 
    The Workload Authorization Grant [I-D.carleton-workload-authz-grant]
    leaves Workload Identity Provider registration out of scope
@@ -392,8 +396,9 @@ Table of Contents
    *  The parties implement the complete approval lifecycle (Section 5),
       including recovery and withdrawal in either direction.  They
       verify signed messages as in Section 6.  The identity provider
-      signs the Pairing Token with its SAML key and signs a delete with
-      a key from its issuer's jwks_uri (Section 5.5).
+      signs the Pairing Token with its SAML key (Section 6.2.1) and
+      signs a delete with a key from its issuer's jwks_uri
+      (Section 5.5).
 
    *  The application requests both id_jag_audience and id_jag_issuer
       (Section 7.3).  If the parties advertise supported services, they
@@ -624,12 +629,13 @@ Table of Contents
        specified in Section 6.2.
 
    3.  Verify that the types form one complete service (Section 7) with
-       no duplicate, missing or extra type and that the identity
-       provider supports that service on the requested connection type
-       or, when no connection is given, for enrollment.  Check the
-       required members of app and the capability objects and the
-       service's requirements for the selected connection.  For
-       enrollment, enforce Section 6.5.
+       no duplicate, missing or extra type.  Check the required members
+       of app and the capability objects.  If the request names a
+       connection, verify support for the service on connection.type and
+       check the service's requirements for that connection.  For saml2,
+       check for a suitable signing key (Section 6.2.1).  If the request
+       omits connection, verify support for enrollment for that service
+       and enforce Section 6.5.
 
    4.  For sign-in, perform the document, identifier and origin checks
        in Section 7.1 or Section 7.2, as applicable.
@@ -783,8 +789,10 @@ Table of Contents
    2.  For sign-in, repeat the document, identifier and origin checks of
        Section 7.1 or Section 7.2, including for enrollment.
 
-   3.  Verify continued support for the service on the requested
-       connection type or for enrollment, as applicable.  Check for
+   3.  If the request names a connection, repeat the checks in step 3 of
+       Section 5.1.1, including the signing key check for saml2.  For
+       enrollment, verify continued support for establishing the
+       requested sign-in service without a connection.  Check for
        conflicts with all other service records (Section 4.1).
 
    If the checks pass but earlier ID-JAGs must expire before activation
@@ -1416,29 +1424,29 @@ Table of Contents
    The table gives the keys for create, collect and the Pairing Token.
    For delete in either direction, Section 5.5 specifies the keys.
 
-   +============+======================+===============================+
-   | Connection | Identity provider    | Application (create, collect) |
-   |            | (Pairing Token)      |                               |
-   +============+======================+===============================+
-   | saml2      | A signing key        | A key from the designated     |
-   |            | from the IdP's       | Client ID Metadata Document   |
-   |            | KeyDescriptor in     |                               |
-   |            | the application's    |                               |
-   |            | record               |                               |
-   +------------+----------------------+-------------------------------+
-   | oidc       | A key from the       | For sign-in, a key from the   |
-   |            | jwks_uri of the      | designated document.          |
-   |            | connection's         | Otherwise a registered client |
-   |            | issuer               | key when present, or a key    |
-   |            |                      | from the designated document  |
-   +------------+----------------------+-------------------------------+
-   | No         | A key from the       | A key from the Client ID      |
-   | connection | jwks_uri of the      | Metadata Document at iss      |
-   |            | identity             |                               |
-   |            | provider's issuer    |                               |
-   +------------+----------------------+-------------------------------+
+     +============+=================+===============================+
+     | Connection | Identity        | Application (create, collect) |
+     |            | provider        |                               |
+     |            | (Pairing Token) |                               |
+     +============+=================+===============================+
+     | saml2      | A SAML signing  | A key from the designated     |
+     |            | key             | Client ID Metadata Document   |
+     |            | (Section 6.2.1) |                               |
+     +------------+-----------------+-------------------------------+
+     | oidc       | A key from the  | For sign-in, a key from the   |
+     |            | jwks_uri of the | designated document.          |
+     |            | connection's    | Otherwise a registered client |
+     |            | issuer          | key when present, or a key    |
+     |            |                 | from the designated document  |
+     +------------+-----------------+-------------------------------+
+     | No         | A key from the  | A key from the Client ID      |
+     | connection | jwks_uri of the | Metadata Document at iss      |
+     |            | identity        |                               |
+     |            | provider's      |                               |
+     |            | issuer          |                               |
+     +------------+-----------------+-------------------------------+
 
-                                  Table 4
+                                 Table 4
 
    On an oidc connection, a sign-in request uses the designated Client
    ID Metadata Document even if the existing client has a registered
@@ -1490,6 +1498,40 @@ Table of Contents
    with the key for that entity, retained as in Section 5.3.2 if needed.
    A delete from the identity provider uses the issuer's keys
    (Section 5.5).
+
+6.2.1.  Pairing Tokens for SAML Connections
+
+   For a request with connection.type equal to saml2, the identity
+   provider MUST sign the Pairing Token with a key it uses to sign SAML
+   assertions for that service provider.  It MUST use one of the
+   following combinations of key and JWS alg value (Sections 3.3 and 3.4
+   of [RFC7518]):
+
+   *  An RSA key of at least 2048 bits with RS256.
+
+   *  An EC key on the P-256 curve with ES256.
+
+   The application MUST support both combinations and MUST reject all
+   others for this token.  If the identity provider has no suitable
+   signing key, the request fails the key check in Section 5.1.1 or
+   Section 5.3.1, as applicable.
+
+   The application selects keys from its record of the connection named
+   in the original request, including a retained record when permitted
+   by Section 5.3.2.  It MUST consider only keys trusted for assertion
+   signing on that connection.  An eligible KeyDescriptor has
+   use="signing" or omits use (Section 2.4.1.1 of [SAML2-METADATA]).
+   The application MUST apply the same certificate validity policy,
+   including any checks of notBefore and notAfter, that it applies to
+   SAML assertions on that connection.
+
+   During rollover several signing keys can qualify.  The application
+   MUST try each eligible key compatible with alg until one verifies the
+   signature or all have failed.  It MAY use kid to order the attempts.
+   The presence, absence or value of kid MUST NOT change which keys
+   qualify.  If no eligible key verifies the signature, verification
+   fails.  Section 5.4 distinguishes failure from temporary
+   unavailability of verification keys.
 
 6.3.  Signed Pairing Messages
 
@@ -1857,11 +1899,23 @@ Table of Contents
       NameID Subject Identifier Format of Sections 3.2.1 and 3.2.2 of
       [I-D.ietf-oauth-identity-assertion-authz-grant].  It MUST use the
       stable NameID and applicable qualifiers for that connection.  The
-      application MUST apply the required-identifier checks in
-      Section 3.2.2 and reject a missing or invalid sub_id with
-      invalid_grant.  It MUST NOT fall back to sub.  The identity
-      provider MUST reject a request to set up this service on a
-      connection that supplies only transient NameIDs (Section 5.1.1).
+      issuer member of sub_id MUST equal the approved connection's
+      idp_entity_id.  When present, sp_name_qualifier MUST equal that
+      connection's sp_entity_id.  This service does not support a NameID
+      scoped to an affiliation of service providers.  The identity
+      provider MUST reject setup if the connection supplies only
+      transient NameIDs or its mapping cannot meet these requirements
+      (Section 5.1.1).
+
+      The application MUST compare issuer and, when present,
+      sp_name_qualifier with the identifiers above using simple string
+      comparison (Section 6.2.1 of [RFC3986]).  It MUST apply the checks
+      for a required SAML identifier in Section 3.2.2 of
+      [I-D.ietf-oauth-identity-assertion-authz-grant].  It MUST resolve
+      the subject only among accounts linked to that connection in the
+      approved recipient tenant.  A missing or invalid sub_id, a
+      mismatch or failure to resolve a unique account MUST result in
+      invalid_grant.  The application MUST NOT fall back to sub.
 
    *  For oidc the identity provider MUST supply the sub it uses for the
       application's sign-in client on that connection.  The application
@@ -1929,12 +1983,13 @@ Table of Contents
 
    Either party can advertise the complete services it supports using
    tenant_pairing_services_supported.  Each value is a registered
-   service identifier (Section 11.1).  The list does not identify which
-   connection types or enrollment modes a party supports for each
-   service (Section 5.1.1).  Support includes processing the entire
-   request even when only the peer enables a capability.  For example,
-   an identity provider that supports workload issuer trust includes wag
-   when it publishes this list.
+   service identifier (Section 11.1).  For each service the list leaves
+   open which values of connection.type the party supports and whether
+   it accepts requests without a connection (Section 5.1.1).  Support
+   includes processing the entire request even when only the peer
+   enables a capability.  For example, an identity provider that
+   supports workload issuer trust includes wag when it publishes this
+   list.
 
    The identity provider publishes the following members in its
    authorization server metadata [RFC8414]:
@@ -2262,6 +2317,10 @@ Table of Contents
               Signature (JWS)", RFC 7515, DOI 10.17487/RFC7515, May
               2015, <https://www.rfc-editor.org/rfc/rfc7515>.
 
+   [RFC7518]  Jones, M., "JSON Web Algorithms (JWA)", RFC 7518,
+              DOI 10.17487/RFC7518, May 2015,
+              <https://www.rfc-editor.org/rfc/rfc7518>.
+
    [RFC7519]  Jones, M., Bradley, J., and N. Sakimura, "JSON Web Token
               (JWT)", RFC 7519, DOI 10.17487/RFC7519, May 2015,
               <https://www.rfc-editor.org/rfc/rfc7519>.
@@ -2361,6 +2420,12 @@ Table of Contents
               saml-connection-migration/draft-openid-ipsie-saml-
               connection-migration.html>.
 
+   [SAML-SP-PROFILE]
+              McGuinness, K., "OpenID Connect Migration Profile for SAML
+              2.0 Service Providers", <https://mcguinness.github.io/
+              connect-saml-profiles/draft-connect-saml-migration-
+              profile.html>.
+
 Appendix A.  Open Issues
 
    1.   The workgroup and category are placeholders.
@@ -2371,11 +2436,10 @@ Appendix A.  Open Issues
 
    3.   Provisioning, Shared Signals, and logout capabilities.
 
-   4.   The OpenID Connect Migration Profile for SAML 2.0 Service
-        Providers requires OAuth or OpenID Connect key discovery for
-        JOSE objects (Protocol Confusion and Transport Security).  A
-        SAML-signed Pairing Token (Section 6.4) would require an
-        exception.
+   4.   The Protocol Confusion and Transport Security section of
+        [SAML-SP-PROFILE] requires OAuth or OpenID Connect key discovery
+        for JOSE objects.  A SAML-signed Pairing Token (Section 6.4)
+        would require an exception.
 
    5.   Whether every identity provider must have an OAuth issuer.
 
