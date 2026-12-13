@@ -316,7 +316,8 @@ transaction binding is lost, start again.
 
 Send `grant_type=authorization_code`, the code, original redirect
 URI, client authentication and PKCE verifier to the token endpoint
-once. Do not resubmit or change the authorization details.
+once. Do not resubmit or change the authorization details. The
+publisher MUST reject `authorization_details` in the token request.
 Before issuing a token the publisher MUST recheck authority,
 dependencies and conflicts and commit its approved local setup,
 if any. A failed local commit MUST NOT leave a partially enabled service.
@@ -379,6 +380,22 @@ complete configuration to the same administrator.
 Install only after local confirmation and a final authority and
 conflict check. Token expiry does not limit confirmation after a
 validated response. A GET has no activation effect.
+
+## Errors {#errors}
+
+Use these errors. {{lifecycle}} says when to start again.
+
+| Step | Condition | Error |
+| --- | --- | --- |
+| PAR or token | Client authentication fails | `invalid_client` |
+| PAR | No record for the client, `tenant` and `publisher_tenant`, or invalid terms or evidence | `invalid_authorization_details` |
+| PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
+| Authorization | Request without a pushed `request_uri` | `invalid_request` |
+| Authorization | Denial, tenant mismatch or missing authority | `access_denied` |
+| Token | Invalid code, redirect URI or verifier, or a failed recheck or commit; the code is consumed | `invalid_grant` |
+| Token | `authorization_details` present | `invalid_request` |
+| Resource | Invalid, expired or withdrawn token | 401 `invalid_token` |
+| Resource | Caller-supplied selector | 400 `invalid_request` |
 
 # Services {#services}
 
