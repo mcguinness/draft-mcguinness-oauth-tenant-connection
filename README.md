@@ -188,7 +188,7 @@ the WAG example, then reuse the flow for the two sign-in cases.
 | Unknown client, unauthorized application tenant or wrong publisher tenant | Stop before approval or configuration changes. |
 | Change a pushed parameter in the browser or swap callback issuers | Reject without sending a code to the wrong endpoint. |
 | Deny approval or cancel at Payroll | No local installation at Payroll. Review any configuration already committed at the publisher. |
-| Lose the token response | Restart with fresh state and PKCE. No code replay or duplicate configuration. |
+| Lose the token response | Restart with fresh state and PKCE. After fresh approval the publisher returns the committed configuration. No code replay or duplicate configuration. |
 | Lose the configuration response | Repeat GET during the token lifetime. Reject expired or withdrawn grants. |
 | Rotate a key or change a redirect URI | Accept verified rotation. Require fresh approval for a changed endpoint. |
 | Remove workload trust locally | Reject subsequent grants under that registration. Keep sign-in active. |

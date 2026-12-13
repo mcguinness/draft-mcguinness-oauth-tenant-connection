@@ -376,8 +376,8 @@ MUST match the client and every requested member to its saved
 transaction, validate the publisher's additions and present the
 complete configuration to the same administrator.
 Install only after local confirmation and a final authority and
-conflict check. If the token expires while awaiting confirmation,
-restart. A GET has no activation effect.
+conflict check. Token expiry does not limit confirmation after a
+validated response. A GET has no activation effect.
 
 # Services {#services}
 
@@ -568,9 +568,9 @@ no workload client or credential.
 | --- | --- |
 | Lost PAR response or expired request URI | Start a fresh transaction |
 | Denial or callback mismatch | Stop without installing at the application |
-| Lost token response | Start again. Never redeem a code twice |
+| Lost token response | Start again. Never redeem a code twice. After fresh approval an identical request returns the committed configuration |
 | Interrupted configuration GET | Retry the same GET with the same valid token |
-| Expired token or abandoned transaction | Obtain fresh approval for a new import |
+| Token expired before a validated response, or abandoned transaction | Obtain fresh approval for a new import |
 | Local suspension or removal | Stop using the affected service locally |
 
 A live grant returns the same approved configuration on every read.
@@ -584,7 +584,9 @@ independently. There is no synchronized activation or remote delete.
 Make local installation atomic with conflict checks and cancellation.
 Recheck authorizations and anchors at commit. A repeated setup for
 the same active service, parties, tenants, client, evidence and terms
-can reuse one local record. Never adopt manual configuration, revive
+reuses one local record. The publisher MUST NOT refuse it as an
+overlap and, after fresh approval, returns that record's
+configuration. Never adopt manual configuration, revive
 a disabled service or create overlapping matches, including with
 suspended records. Check uniqueness again at use.
 
