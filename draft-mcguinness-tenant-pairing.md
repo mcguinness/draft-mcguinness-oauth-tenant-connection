@@ -176,7 +176,8 @@ a pairing approval.
 Use a client registered with the publisher or an HTTPS Client ID
 Metadata Document ({{I-D.ietf-oauth-client-id-metadata-document}})
 when supported. A document lets the publisher obtain client metadata
-before the first service exists. It does not prove tenant ownership.
+before the first service exists. It supplies metadata, not trust,
+and does not prove tenant ownership.
 
 For a document, the publisher MUST verify the client origin before
 retrieval, require the exact URL as `client_id`, and require the
@@ -281,8 +282,10 @@ Bind the transaction to the initiating browser, administrator,
 tenant, issuer, client, redirect URI, verifier and exact requested
 terms. Protect local actions against cross-site request forgery.
 
-The publisher MUST authenticate the client and check its authority
-for `tenant` before accepting PAR. Validate service terms and
+The publisher MUST authenticate the client and, before accepting
+PAR, find the client and `tenant` in a record from {{customer}} for
+`publisher_tenant`. Otherwise reject the request without showing an
+approval. Validate service terms and
 evidence, including any migration binding. Pin the verified
 metadata and recheck it before committing. If terms change, stop.
 Reject invalid details with `invalid_authorization_details`
