@@ -111,7 +111,7 @@ class Examples(unittest.TestCase):
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)
         self.assertEqual(self.workload["issuer_tenancy"], "shared")
-        self.assertEqual(self.workload["selector"], {"claim": "org", "value": "B9"})
+        self.assertEqual(self.workload["selector"], {"claim": "org", "value": "acme"})
         self.assertEqual(self.workload["authorization_server"], "https://as.payroll.example")
         self.assertNotEqual(self.workload["authorization_server"], self.metadata["issuer"])
 

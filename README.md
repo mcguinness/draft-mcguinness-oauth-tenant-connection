@@ -44,8 +44,9 @@ and remote removal are outside this version.
 ## Worked flow for workload trust
 
 Acme's administrator confirms Payroll account `P42`. The build
-platform has already verified the Payroll client and its authority
-for that tenant. Payroll verifies the platform's issuer and Acme's
+platform has already verified the Payroll client, its authority
+for that tenant and Payroll's AS `https://as.payroll.example`.
+Payroll verifies the platform's issuer and Acme's
 build account `B9` independently.
 
 These JSON examples show selected metadata and decoded parameter
@@ -164,7 +165,7 @@ Payroll checks the entire grant before using the token.
 
 Send the token to `https://build.example/pairing`. Section 5.5 of
 the draft shows the HTTP request and result. The build platform
-reports a shared issuer and derives `org=B9` from its own records.
+reports a shared issuer and derives `org=acme` from its own records.
 Payroll verifies the result
 and asks for confirmation before installing the registration at
 `https://as.payroll.example`. Payroll never forwards the setup token

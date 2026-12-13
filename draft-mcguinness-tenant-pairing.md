@@ -224,8 +224,8 @@ combinations. Object member order is immaterial. OAuth envelopes
 and referenced metadata follow their own extension rules.
 
 For example, Payroll wants to accept grants from Acme's build
-platform. This is the decoded authorization detail for the request
-in {{flow}}.
+platform. This is the decoded authorization detail it pushes
+({{flow}}).
 
 ~~~ json
 [
@@ -378,7 +378,7 @@ Cache-Control: no-store
   "client_id": "https://payroll.example/clients/P42",
   "issuer": "https://build.example",
   "issuer_tenancy": "shared",
-  "selector": {"claim": "org", "value": "B9"}
+  "selector": {"claim": "org", "value": "acme"}
 }
 ~~~
 
@@ -593,9 +593,11 @@ omit it. The application MUST reject a result that lacks
 `dedicated` result with one.
 
 For example, in {{read}} the build platform confirms that its
-workloads with `org` equal to `B9` belong to Payroll tenant `P42`.
+workloads with `org` equal to `acme` belong to Payroll tenant `P42`.
 A directory suggestion cannot reserve this mapping. The workload
 provider's tenant identifier and selector value need not coincide.
+The build platform already holds a trusted mapping of Payroll's AS
+`https://as.payroll.example`.
 
 Payroll's AS records the issuer, verified `jwks_uri` from its AS
 metadata, and any selector for this tenant. Apply Section 6 of
