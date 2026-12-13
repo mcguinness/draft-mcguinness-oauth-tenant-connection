@@ -206,7 +206,7 @@ may verify the assertion. Never fall back to unauthenticated access.
 # Requesting One Service {#details}
 
 Use `authorization_details` from {{RFC9396}}. The array MUST contain
-one object. This lets the parties approve, replace and remove each
+one object. This lets the parties approve and remove each
 service independently. The following members are required:
 
 | Member | Value |
