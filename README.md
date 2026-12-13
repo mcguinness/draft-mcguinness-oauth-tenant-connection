@@ -72,7 +72,28 @@ values in a real deployment.
 }
 ~~~
 
-### 2. Push one request to the PAR endpoint
+### 2. Check the client registration
+
+The server advertises support in `authorization_details_types_supported`.
+The client registration uses a different field, `authorization_details_types`
+([RFC 9396 §10](https://www.rfc-editor.org/rfc/rfc9396.html#section-10)).
+Here the publisher has registered the following client metadata and
+verified the client's signing key separately.
+
+~~~ json
+{
+  "client_id": "https://payroll.example/clients/P42",
+  "redirect_uris": ["https://payroll.example/pairing/callback"],
+  "token_endpoint_auth_method": "private_key_jwt",
+  "token_endpoint_auth_signing_alg": "ES256",
+  "authorization_details_types": ["tenant_pairing"]
+}
+~~~
+
+The registration permits this request type. The record for B9
+determines which tenant pair this client can request.
+
+### 3. Push one request to the PAR endpoint
 
 ~~~ json
 {
@@ -105,7 +126,7 @@ The publisher returns a short-lived reference.
 }
 ~~~
 
-### 3. Redirect and obtain approval
+### 4. Redirect and obtain approval
 
 Send these parameters to the authorization endpoint.
 
@@ -127,7 +148,7 @@ Payroll checks the callback against its original browser transaction.
 }
 ~~~
 
-### 4. Redeem once at the token endpoint
+### 5. Redeem once at the token endpoint
 
 ~~~ json
 {
@@ -160,7 +181,7 @@ Payroll checks the entire grant before using the token.
 }
 ~~~
 
-### 5. Retrieve the approved configuration
+### 6. Retrieve the approved configuration
 
 Send the token to `https://build.example/pairing`. Section 5.5 of
 the draft shows the HTTP request and result. The build platform
@@ -181,9 +202,16 @@ an OAuth server or verify live credentials.
 
 Use independent implementations and fresh credentials. Start with
 the WAG example, then reuse the flow for the two sign-in cases.
+For each, record whether the publisher can serve the profile at the
+required issuer, which client permissions were needed and whether
+one administrator can complete both approvals under existing policy.
+Report unsupported deployments separately from failed exchanges.
 
 | Scenario | Expected result |
 | --- | --- |
+| Publisher offers only SAML metadata or workload keys | Stop before PAR. Record which OAuth capabilities are unavailable. |
+| Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even with a valid tenant binding. |
+| Application administrator lacks publisher approval rights | Expect `access_denied` at authorization. No code or configuration. Do not forward the browser transaction to another administrator. |
 | New customer | Verify both tenants independently. Test SAML and OIDC separately. Neither links old accounts. |
 | Migrating the SAML example | Resolve the existing connection on both sides. Verify a stable qualified NameID and test account continuity before cutover. |
 | Supply only a new issuer hint or change the saved SAML metadata URL | Refuse migration. The old route keeps working. |

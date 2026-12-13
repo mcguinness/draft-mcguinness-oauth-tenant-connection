@@ -109,15 +109,25 @@ configuration for a particular Payroll tenant.
 | Add a workload issuer | Acme's build platform administrator | The issuer and its assignment of workloads to Acme |
 
 The OAuth authorization code grant lets the application retrieve
-the approved configuration for one service.
-The access token conveys no permission to sign in, run a workload,
-access Payroll's API or manage the relationship. The configuration
-can remain in use after the token expires.
+the approved configuration for one service. The token response
+identifies what was approved. A protected GET returns the resulting
+configuration and can be retried while the token is valid.
+The token conveys no permission to sign in, run a workload, access
+Payroll's API or manage the relationship.
 
-Both parties need OAuth support for setup, even for SAML. The
-exchange assumes an administrator can complete both approvals in
-one browser flow. Separate administrator handoff, remote removal
-and configuring ID-JAG issuance are outside this profile.
+## Applicability
+
+The publisher operates an OAuth authorization server and a protected
+resource, even for SAML setup. For OpenID Connect and workload trust
+the setup issuer is the service issuer. A SAML-only provider or a
+workload issuer that only publishes keys cannot use this profile.
+
+One administrator needs authority at both parties and completes
+the flow in one browser. Each party checks its own account and
+permissions independently. The account identifiers can differ.
+Separate administrator handoff, remote removal and configuring
+ID-JAG issuance are outside this profile. Migration uses the SAML
+NameID format defined by ID-JAG.
 
 # Roles and Conventions
 
@@ -204,6 +214,12 @@ local client identifiers to the issuing AS. In both cases verify
 the exact redirect URI, key source and permitted application tenant
 against the operator's assignments. Reject a client allowed to
 assert arbitrary tenant identifiers.
+
+Where client registration uses `authorization_details_types`
+(Section 10 of {{RFC9396}}), include `tenant_pairing` in that array.
+The server's advertised support alone does not grant client access.
+Check the publisher's policy for the authenticated client separately
+from the tenant binding in {{customer}}.
 
 Authenticate the client at the pushed request and token endpoints
 using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}). The client
@@ -301,12 +317,13 @@ tenant, issuer, client, redirect URI, verifier and exact requested
 terms. Protect local actions against cross-site request forgery.
 
 The publisher MUST authenticate the client and, before accepting
-PAR, verify that one record under {{customer}} binds that client
-and `tenant` to `publisher_tenant`. If the binding is absent, reject
-the request before approval without disclosing which identifier
-failed. Validate service terms and any migration evidence. Pin the
-verified metadata and recheck it before committing. Stop if terms
-change. Reject invalid details with `invalid_authorization_details`
+PAR, check the client's permission under {{client}} and verify that
+one record under {{customer}} binds that client and `tenant` to
+`publisher_tenant`. If either check fails, reject the request
+before approval without disclosing other tenants' data. Validate
+service terms and any migration evidence. Pin the verified metadata
+and recheck it before committing. Stop if terms change.
+Reject invalid details with `invalid_authorization_details`
 ({{RFC9396}}). The publisher MUST reject authorization requests
 for this type outside PAR and any attempt to override pushed terms.
 Require an S256 code challenge.
@@ -348,10 +365,11 @@ access. The token response MUST include the complete granted
 `authorization_details` (Section 7 of {{RFC9396}}). The client MUST
 reject a missing or changed grant before using the token. Require
 the same one-element array by JSON value, including every member.
-This type permits neither omitted nor enriched values (Section 7 of
-{{RFC9396}}).
-The publisher MUST bind the token to the approved terms, client
-and result. The resource can obtain them from a local grant record.
+The publisher MUST return service result fields only at the
+protected resource. This type permits no omission or enrichment
+(Section 7.1 of {{RFC9396}}). The publisher MUST bind the token to
+the approved terms, client and result. The resource can obtain them
+from a local grant record.
 
 ## Retrieve and Confirm {#read}
 
@@ -412,7 +430,7 @@ to try again ({{lifecycle}}).
 | Step | Condition | Error |
 | --- | --- | --- |
 | PAR or token | Client authentication fails | `invalid_client` |
-| PAR | No record for the client, `tenant` and `publisher_tenant`, or invalid terms or evidence | `invalid_authorization_details` |
+| PAR | Client cannot request this type, no matching tenant binding, or invalid terms or evidence | `invalid_authorization_details` |
 | PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
 | Authorization | Request without a pushed `request_uri` | `invalid_request` |
 | Authorization | Denial, tenant mismatch or missing authority | `access_denied` |
@@ -713,14 +731,14 @@ identifies the `Publisher` metadata extension in {{anchor}}.
 
 # Open Questions
 
-* Can SAML and workload providers operate the required OAuth endpoints
-  and support PAR, rich authorization requests and confidential clients?
 * Would a collision-resistant URI for the experimental
   `tenant_pairing` type improve interoperability (Section 2.1 of
   {{RFC9396}})?
-* Test how often setup needs different administrators. Review the
-  dependencies on the SAML Migration editor's copy and the workload
-  grant draft before publication.
+* Which deployments require a separate setup issuer or different
+  administrators? Collect implementation experience before defining
+  extensions for these cases.
+* Review the dependencies on the SAML Migration editor's copy and
+  the workload grant draft before publication.
 
 # Acknowledgments
 {:numbered="false"}

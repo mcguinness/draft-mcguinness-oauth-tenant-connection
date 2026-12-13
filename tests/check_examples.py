@@ -34,7 +34,7 @@ class Examples(unittest.TestCase):
     def setUpClass(cls):
         (cls.wag, cls.workload, cls.saml, cls.sign_in,
          cls.oidc, cls.migration) = examples(DRAFT)
-        (cls.metadata, cls.par, cls.reference, cls.redirect,
+        (cls.metadata, cls.registration, cls.par, cls.reference, cls.redirect,
          cls.callback, cls.redemption, cls.token) = examples(README)
 
     def test_one_service_per_approval(self):
@@ -66,6 +66,18 @@ class Examples(unittest.TestCase):
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
                      "token_endpoint", "tenant_pairing_endpoint", "jwks_uri"):
             self.assertTrue(m[name].startswith(BUILD + "/"), name)
+
+    def test_registered_client(self):
+        client = self.registration
+        self.assertEqual(client["client_id"], self.par["client_id"])
+        self.assertIn(self.par["redirect_uri"], client["redirect_uris"])
+        self.assertIn(self.wag[0]["type"], client["authorization_details_types"])
+        self.assertEqual(client["token_endpoint_auth_method"], "private_key_jwt")
+        self.assertIn(client["token_endpoint_auth_method"],
+                      self.metadata["token_endpoint_auth_methods_supported"])
+        self.assertEqual(client["token_endpoint_auth_signing_alg"], "ES256")
+        self.assertIn(client["token_endpoint_auth_signing_alg"],
+                      self.metadata["token_endpoint_auth_signing_alg_values_supported"])
 
     def test_pushed_request_and_callback(self):
         self.assertEqual(self.par["response_type"], "code")
