@@ -4,19 +4,46 @@
 
 This is the working area for the individual Internet-Draft, "Tenant Pairing for Identity Services".
 
-Acme employees already sign in to Payroll with SAML. To accept Identity
-Assertion JWT Authorization Grants (ID-JAGs), Payroll and Acme's identity
-provider also need to agree on the API's authorization server, the two
-tenants and the identifier that selects the employee's account.
+Payroll can set up sign-in for a new customer, use a SAML relationship
+to add OpenID Connect, or register an independent workload issuer.
+The [draft](draft-mcguinness-tenant-pairing.md) defines one exchange
+for all three. An ID-JAG example shows how to reuse the resulting
+sign-in mapping for API access.
 
-Tenant Pairing lets the parties verify each other through the existing
-connection and approve that service independently. Either party
-can withdraw ID-JAG while employees continue to sign in. The draft also
-defines services for OpenID Connect sign-in, SAML sign-in and workload
-issuer trust. Parties without a connection can establish sign-in first.
+## How it works
 
-Status: unsubmitted. Workgroup and category are placeholders; see the
-Open Issues appendix.
+1. Payroll verifies the publisher origin and tenant, then shares an
+   HTTPS link to a request for one service.
+2. The publisher reads the request, checks the tenant, approves the
+   configuration and returns a link to its answer.
+3. Payroll reads the answer, verifies the binding to the original
+   request and decides whether to install the service.
+
+An administrator or an existing management channel carries each link.
+Both network reads use GET. Retry a lost response at the same link.
+Neither link grants access to the API.
+
+For a SAML upgrade or ID-JAG on SAML, each party needs the binding
+verified at setup or metadata authenticated through the original
+connection. Adding an origin to an old record by hand cannot authorize
+account linking.
+
+For workload trust, go straight to the workload provider. An authorized
+directory can optionally suggest an issuer and tenant first. Payroll
+then runs the same exchange with the workload provider. The suggestion
+reserves nothing. Only the provider can confirm the mapping.
+
+For ID-JAG, the publisher waits for an administrator to confirm that
+Payroll imported the mapping before enabling issuance.
+
+This is an experimental, incompatible revision of the unsubmitted
+draft. It removes polling, signed Pairing Tokens and remote deletion.
+Revocation is local. Removing a document prevents later fetches and
+does not retract installed configuration. The other party may need
+to remove its configuration separately.
+
+The draft is unsubmitted. The working group and category are provisional.
+See Open Questions in the draft.
 
 * [Editor's Copy](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.html)
 * [Datatracker Page](https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing)
@@ -24,46 +51,44 @@ Open Issues appendix.
 * [Compare Editor's Copy to Individual Draft](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.diff)
 
 
-## First interoperability test
+## Checking the examples
 
-Use an independently implemented identity provider and application.
-Start with an existing SAML connection that supplies a stable NameID.
-[Section 3.1](draft-mcguinness-tenant-pairing.md#implementing-id-jag-over-an-existing-saml-connection-id-jag-saml) lists the
-endpoint and key requirements. Record any changes needed to meet them
-and any values an administrator has to copy between consoles.
+Run `python3 tests/check_examples.py -v` with Python 3.9 or newer.
+It checks five request and answer pairs across four scenarios, including
+the separate introduction and confirmation, without using the network.
+It checks the examples only. It cannot authenticate the operators.
 
-Use OAuth issuer `https://idp.example`, issuing tenant `A17`, resource
-authorization server `https://as.payroll.example` and recipient tenant
-`P42`. Use distinct SAML entity IDs `https://idp.example/saml` and
-`https://payroll.example/sp`. Have each party obtain its own tenant
-from local configuration. Link one P42 employee account to this
-connection. Use a second Payroll tenant on the same server and a second
-SAML connection in P42 to check isolation.
+## Interoperability cases
 
-Start each case independently. Unless a row says otherwise, the SAML
-connection selects one active record, both parties support `id_jag` on
-`saml2`, and both administrators have authority to approve it. For
-cases that need an active approval, first complete case 4. Run the
-optional cases when the implementation supports the stated setup.
+Use separate implementations for Payroll and the publisher, the example
+tenant identifiers, fresh secrets and current expiry times. Copy the
+request link as text into the publisher's console and the answer link
+into Payroll's console. Let the servers perform both GETs. Repeat the
+handoff with the build platform if testing an introduction.
 
-| Case and preconditions | Expected result |
+On rejection, check that the authorized administrator sees the reason
+(invalid link or document, expiry, fetch failure, wrong origin or tenant,
+digest mismatch, insufficient evidence, unsupported terms, missing
+authority or conflict) without a secret or another tenant's details.
+
+| Scenario | Expected result |
 | --- | --- |
-| 1. Send `create` with a connection reference that matches two active records. | The identity provider returns `invalid_request` before approval. |
-| 2. Optional. Configure support for a service on another connection type only. Send a complete proposal for that service on SAML. | Expect `invalid_request`. Check whether `error_description` identifies the service and `saml2`. |
-| 3. Optional. With no automatic approval policy, give the identity provider administrator permission to manage SAML only. Submit a valid request from Payroll. | That administrator cannot approve ID-JAG or set a policy to approve it. |
-| 4. Start without an ID-JAG approval or conflicting configuration. Request both capabilities, approve the service and collect the Pairing Token. | Both parties activate one approval. SAML sign-in continues. |
-| 5. With an active approval, issue a grant for the linked employee with `iat` later than the Pairing Token's. Present it to Payroll. | The grant has `iss=https://idp.example`, `aud=https://as.payroll.example`, `tenant=A17`, `aud_tenant=P42` and `sub_id.issuer=https://idp.example/saml`. Payroll resolves the same account as SAML sign-in in P42 only. |
-| 6. Drop the first successful collection response after approval. | A new `collect` for the same request within 24 hours recovers the terms without creating another approval. |
-| 7. Suspend the SAML connection at Payroll after activation, then re-enable it. | Payroll stops accepting grants during suspension and can resume under the surviving approval. |
-| 8. Optional. With an active approval, grant an administrator approval permission but withhold withdrawal permission. Attempt direct withdrawal. | The approval remains active and the party sends no `delete`. |
-| 9. Withdraw the active approval with withdrawal permission, once from each side in separate runs. | After delivery of `delete`, issuance and acceptance stop. SAML sign-in still works. Retrying `delete` is harmless. |
-| 10. Remove support for `id_jag` on `saml2` after approval but before the first eligible `collect`. | The identity provider enters Failed and returns `invalid_grant`. Payroll enters Removed and sends `delete`. Neither side enables ID-JAG. |
-| 11. Request ID-JAG on a connection that supplies only transient NameIDs. | The identity provider rejects `create` with `invalid_request` before approval. |
-| 12. Run case 4 with a 2048-bit RSA signing key, then with a P-256 signing key. | The application verifies the Pairing Token using `RS256` and `ES256`, respectively. |
-| 13. During rollover, trust two signing keys of the same type. Sign with the second. Repeat with `kid` missing, unknown and pointing to the first. | The application verifies with the second key in all three runs. |
-| 14. With an active approval, present otherwise valid signed grants with a different `sub_id.issuer`, a different `sp_name_qualifier`, or a NameID linked only to the second connection. | Payroll returns `invalid_grant` in each run, even if `sub` identifies a local account. |
-| 15. Give Payroll an RSA signing key and an encryption-only key. In separate runs, send a Pairing Token signed with `PS256` and one signed with the encryption-only key. | Both checks fail. Payroll removes the request and sends `delete`. |
-| 16. Use a signing certificate outside its validity dates with the same key still in the SAML record. | Payroll applies the same date checks as for assertions on this connection. A certificate excluded by that policy cannot verify the token. |
+| First sign-in, no existing anchor | Verify both origins and tenants independently. Only P42 accepts assertions from A17 for this service provider. |
+| Missing `publisher_tenant` or import in another directory tenant | Reject before reserving the link. A wrong-tenant attempt leaves the valid request available to A17. |
+| Upgrade the first connection to OpenID Connect | Verify both saved bindings and require a matching `tenant` and SAML `sub_id`. Test the original account before switching traffic. |
+| Upgrade a legacy connection | Accept the tenant-specific binding from the original trusted metadata URL or metadata signed by an originally trusted signer. |
+| Supply only an issuer hint, a later administrator entry or a replacement metadata URL | Refuse both migration and ID-JAG on that SAML connection. No account is linked. |
+| Introduce the build platform through A17 | Check the exact delegation. No grant matches until the build platform confirms the same issuer and selector for P42 in a fresh exchange. |
+| A P99 introducer proposes Acme's `org=B9` | The proposal cannot receive grants or block P42. P42's direct answer cannot confirm P99. |
+| Register the build platform directly | B9 approves P42 and the exact API server. Only the workload issuer's keys verify grants. No workforce connection is required. |
+| Supply an unverified off-origin API server | Refuse approval until the publisher independently confirms that server for the application origin and tenant. |
+| Add ID-JAG on OIDC | Keep issuance off until import is confirmed. Check both tenant claims and resolve the sign-in subject in P42. Removing SAML preserves this mapping. |
+| Add ID-JAG on SAML | Require a stable NameID scoped to the approved connection. Reject another connection's subject. |
+| Drop a GET response or import an answer twice | Retry returns identical bytes while live. Install at most once. |
+| Modify a request, swap answers or import at expiry | Reject the import and preserve earlier installations. |
+| Rotate keys, then change a redirect URI or assertion consumer service location | Accept the verified key rotation. Refuse the endpoint change on refresh. |
+| Cancel before import, then use a fetched answer | Local cancellation prevents installation. The publisher can remove an unused client. |
+| Withdraw workload trust at Payroll | Reject new grants under that registration. Other registrations and sign-in continue. |
 
 ## Contributing
 
