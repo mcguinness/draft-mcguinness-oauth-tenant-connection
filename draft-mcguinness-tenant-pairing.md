@@ -158,11 +158,20 @@ establishes which two customers correspond.
 ## Discover the Publisher {#discovery}
 
 Retrieve AS metadata for the verified issuer using the well-known
-suffix `oauth-authorization-server` (Section 3 of {{RFC8414}}). For
-an OpenID Provider, only an HTTP 404 there permits fallback to
-{{OIDC-DISCOVERY}}. Require an exact `issuer` match, the
-authorization, token and pushed authorization request endpoints,
-and the following values:
+suffix `oauth-authorization-server` (Section 3 of {{RFC8414}}).
+For an OpenID Provider, if and only if that request returns HTTP
+404, try the same issuer's `openid-configuration` document under
+Section 4 of {{OIDC-DISCOVERY}}. Never combine documents or fall
+back after a validation failure. For example, the paths for
+`https://login.example/acme`, in order, are:
+
+~~~
+/.well-known/oauth-authorization-server/acme
+/acme/.well-known/openid-configuration
+~~~
+
+In either document require an exact `issuer` match, the authorization,
+token and pushed authorization request endpoints and these values:
 
 * `authorization_details_types_supported` includes `tenant_pairing`.
 * `authorization_response_iss_parameter_supported` is true.
@@ -184,8 +193,8 @@ a pairing approval.
 Use a client registered with the publisher or an HTTPS Client ID
 Metadata Document ({{I-D.ietf-oauth-client-id-metadata-document}})
 when supported. A document lets the publisher obtain client metadata
-before the first service exists. It supplies metadata, not trust,
-and does not prove tenant ownership.
+before the first service exists. The publisher still verifies the
+tenant binding independently under {{customer}}.
 
 For a document, the publisher MUST verify the client origin before
 retrieval, require the exact URL as `client_id`, and require the
@@ -292,12 +301,12 @@ tenant, issuer, client, redirect URI, verifier and exact requested
 terms. Protect local actions against cross-site request forgery.
 
 The publisher MUST authenticate the client and, before accepting
-PAR, find the client and `tenant` in a record from {{customer}} for
-`publisher_tenant`. Otherwise reject the request without showing an
-approval. Validate service terms and
-evidence, including any migration binding. Pin the verified
-metadata and recheck it before committing. If terms change, stop.
-Reject invalid details with `invalid_authorization_details`
+PAR, verify that one record under {{customer}} binds that client
+and `tenant` to `publisher_tenant`. If the binding is absent, reject
+the request before approval without disclosing which identifier
+failed. Validate service terms and any migration evidence. Pin the
+verified metadata and recheck it before committing. Stop if terms
+change. Reject invalid details with `invalid_authorization_details`
 ({{RFC9396}}). The publisher MUST reject authorization requests
 for this type outside PAR and any attempt to override pushed terms.
 Require an S256 code challenge.
@@ -395,7 +404,10 @@ validated response. A GET has no activation effect.
 
 ## Errors {#errors}
 
-Use these errors. {{lifecycle}} says when to start again.
+Use these errors. A code that reaches the final recheck is consumed
+even if the grant has become invalid or the publisher cannot commit.
+Issue no token on failure. The client MUST start a fresh transaction
+to try again ({{lifecycle}}).
 
 | Step | Condition | Error |
 | --- | --- | --- |
@@ -404,7 +416,8 @@ Use these errors. {{lifecycle}} says when to start again.
 | PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
 | Authorization | Request without a pushed `request_uri` | `invalid_request` |
 | Authorization | Denial, tenant mismatch or missing authority | `access_denied` |
-| Token | Invalid code, redirect URI or verifier, or a failed recheck or commit; the code is consumed | `invalid_grant` |
+| Token | Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant | `invalid_grant` |
+| Token | Server failure prevents rechecking or committing the approved setup | HTTP 5xx ({{RFC9110}}) |
 | Token | `authorization_details` present | `invalid_request` |
 | Resource | Invalid, expired or withdrawn token | 401 `invalid_token` |
 | Resource | Caller-supplied selector | 400 `invalid_request` |
@@ -588,9 +601,12 @@ for `publisher_tenant`. Set `issuer_tenancy` to `dedicated` when
 the issuer signs only for that tenant's workloads and to `shared`
 otherwise. For `shared` include `selector` with `claim` naming a
 top-level claim and `value` its exact string value. For `dedicated`
-omit it. The application MUST reject a result that lacks
-`issuer_tenancy`, a `shared` result without `selector` and a
-`dedicated` result with one.
+omit it. The application MUST reject missing or unknown
+`issuer_tenancy` values, a `shared` result without `selector` or a
+`dedicated` result with one. A provider MUST NOT start signing for
+a second tenant under an issuer still trusted as `dedicated`.
+Use a distinct issuer unless every relying AS has confirmed removal
+of the dedicated registration.
 
 For example, in {{read}} the build platform confirms that its
 workloads with `org` equal to `acme` belong to Payroll tenant `P42`.
@@ -613,7 +629,7 @@ no workload client or credential.
 | --- | --- |
 | Lost PAR response or expired request URI | Start a fresh transaction |
 | Denial or callback mismatch | Stop without installing at the application |
-| Lost token response | Start again. Never redeem a code twice. After fresh approval an identical request returns the committed configuration |
+| Token endpoint 5xx or lost token response | Start again. Never redeem a code twice. If setup committed, reuse it after fresh approval of identical terms |
 | Interrupted configuration GET | Retry the same GET with the same valid token |
 | Token expired before a validated response, or abandoned transaction | Obtain fresh approval for a new import |
 | Local suspension or removal | Stop using the affected service locally |

@@ -44,10 +44,9 @@ and remote removal are outside this version.
 ## Worked flow for workload trust
 
 Acme's administrator confirms Payroll account `P42`. The build
-platform has already verified the Payroll client, its authority
-for that tenant and Payroll's AS `https://as.payroll.example`.
-Payroll verifies the platform's issuer and Acme's
-build account `B9` independently.
+platform's record for `B9` already links Payroll's client, `P42` and
+the receiving AS `https://as.payroll.example`. Payroll verifies the
+platform's issuer and Acme's build account `B9` independently.
 
 These JSON examples show selected metadata and decoded parameter
 values. Send PAR and token requests as form data and serialize
@@ -166,8 +165,8 @@ Payroll checks the entire grant before using the token.
 Send the token to `https://build.example/pairing`. Section 5.5 of
 the draft shows the HTTP request and result. The build platform
 reports a shared issuer and derives `org=acme` from its own records.
-Payroll verifies the result
-and asks for confirmation before installing the registration at
+Payroll verifies the result and asks for confirmation before
+installing the registration at
 `https://as.payroll.example`. Payroll never forwards the setup token
 to that AS. Permissions remain a separate policy decision.
 
@@ -189,7 +188,10 @@ the WAG example, then reuse the flow for the two sign-in cases.
 | Migrating the SAML example | Resolve the existing connection on both sides. Verify a stable qualified NameID and test account continuity before cutover. |
 | Supply only a new issuer hint or change the saved SAML metadata URL | Refuse migration. The old route keeps working. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
-| Unknown client, unauthorized application tenant or wrong publisher tenant | Stop before approval or configuration changes. |
+| Unknown client or no record for the tenant pair | Reject failed client authentication with `invalid_client`. For an authenticated client with no matching record return `invalid_authorization_details` at PAR. |
+| Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
+| Test a dedicated workload issuer | Require `issuer_tenancy=dedicated` with no selector. Reject unknown values and shared issuers without a selector. |
+| Withdraw authority before code redemption | Return `invalid_grant` and invalidate the code. A server outage during the check or commit returns 5xx. Restart either way. |
 | Change a pushed parameter in the browser or swap callback issuers | Reject without sending a code to the wrong endpoint. |
 | Deny approval or cancel at Payroll | No local installation at Payroll. Review any configuration already committed at the publisher. |
 | Lose the token response | Restart with fresh state and PKCE. After fresh approval the publisher returns the committed configuration. No code replay or duplicate configuration. |
