@@ -1,0 +1,170 @@
+{
+  "magic": "E!vIA5L86J2I",
+  "timestamp": "2026-12-13T12:47:38.227431+00:00",
+  "repo": "mcguinness/draft-mcguinness-tenant-pairing",
+  "labels": [
+    {
+      "name": "accessibility",
+      "description": "Barrier affecting people with disabilities",
+      "color": "f143ab"
+    },
+    {
+      "name": "bug",
+      "description": "Something isn't working",
+      "color": "d73a4a"
+    },
+    {
+      "name": "documentation",
+      "description": "Improvements or additions to documentation",
+      "color": "0075ca"
+    },
+    {
+      "name": "duplicate",
+      "description": "This issue or pull request already exists",
+      "color": "cfd3d7"
+    },
+    {
+      "name": "enhancement",
+      "description": "New feature or request",
+      "color": "a2eeef"
+    },
+    {
+      "name": "good first issue",
+      "description": "Good for newcomers",
+      "color": "7057ff"
+    },
+    {
+      "name": "help wanted",
+      "description": "Extra attention is needed",
+      "color": "008672"
+    },
+    {
+      "name": "invalid",
+      "description": "This doesn't seem right",
+      "color": "e4e669"
+    },
+    {
+      "name": "question",
+      "description": "Further information is requested",
+      "color": "d876e3"
+    },
+    {
+      "name": "wontfix",
+      "description": "This will not be worked on",
+      "color": "ffffff"
+    }
+  ],
+  "issues": [],
+  "pulls": [
+    {
+      "number": 1,
+      "id": "PR_kwDOWPn8Kc8AAAABWKN3IA",
+      "title": "Use signed HTTP resources for tenant pairing",
+      "url": "https://github.com/mcguinness/draft-mcguinness-tenant-pairing/pull/1",
+      "state": "CLOSED",
+      "author": "mcguinness",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "## Proposal\n\nUse one HTTPS resource per tenant pairing. The application submits a JSON proposal with PUT, collects the decision with POST, and either party removes the pairing with DELETE. First successful collection activates the approved capabilities.\n\nRFC 9421 authenticates the requests and the successful decision. The decision signature covers the originating collection request's signature, and RFC 9530 binds the JSON content. The existing connection and removal rules still determine which peer keys the verifier accepts.\n\n## Design choices for review\n\n- The application chooses a random 128-bit resource identifier before submission. A retried PUT uses a fresh signature and the same identifier. A conflicting proposal receives 409. A retired identifier remains reserved to prevent reopening the pairing.\n- The discovered endpoint is a collection URI. Implementations append the identifier and, for collection, the `collect` path segment.\n- The profile specifies a five-minute signature window and verifier support for RSA-PSS/SHA-512 and ECDSA P-256/SHA-256. Compatibility with deployed signing keys remains an open question.\n- This is a breaking change for implementations of the JWT command format.\n\n## Validation\n\nBuilt both text and HTML with the repository Makefile, verified all 401 distinct internal HTML link targets, checked the rendered resource methods and signature binding, and ran `git diff --check`. Interoperability with running implementations has not been tested.\n",
+      "createdAt": "2026-12-11T19:58:51Z",
+      "updatedAt": "2026-12-11T21:11:43Z",
+      "baseRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "baseRefName": "main",
+      "baseRefOid": "5a4d5e8024c87ea9fc7338632879a50a538082d8",
+      "headRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "headRefName": "http-pairing-resources",
+      "headRefOid": "38708ed1d99985d1886e172c5da652256ae3f2c7",
+      "closedAt": "2026-12-11T21:11:43Z",
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [],
+      "reviews": []
+    },
+    {
+      "number": 2,
+      "id": "PR_kwDOWPn8Kc8AAAABWLD6tQ",
+      "title": "Tighten activation and close state-machine gaps",
+      "url": "https://github.com/mcguinness/draft-mcguinness-tenant-pairing/pull/2",
+      "state": "MERGED",
+      "author": "mcguinness",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "Follow-up to 5a4d5e8 (request states, removal by `request_jti`), from a critique of how it handled activation and a cold review of the \u00a75 state machine.\n\n## Activation (3c08ad0, 7135fbb)\n\n- A `collect` without the enrollment code no longer activates a request. Under the old table it did, which bypassed the browser-return check in \u00a76.5.\n- An unretrievable re-check document gets `slow_down`, naming the document in `error_description`, instead of HTTP 503. RFC 8628 \u00a73.5 tells polling clients to stop on any other error.\n- Activation is stated as outcomes: capabilities are enabled at most once, also when an activation is interrupted and repeated, and no Pairing Token is sent until enabling completes.\n- Removing a connection also removes its requests that have not been activated.\n- Activation is defined once, in Request States. Where several table rows match, the first in table order applies.\n\n## Cold-review fixes (36bc4a3)\n\n- Leaving Approved for any state but Active disables whatever an interrupted activation enabled. Nothing is enabled for a request that has left Approved.\n- Each `collect` for an Approved request resumes an interrupted activation.\n- The enrollment code is recorded as presented when first received, so a `slow_down` doesn't strand the request. A wrong or expired code fails the request. Binding a request to a tenant has its own table row.\n- A `collect` that fails verification gets 401 and changes nothing.\n- The re-check requires an active record.\n- The identity provider records, at `create`, where it found the application's endpoint. A `delete` can then be sent before activation and after the connection's record is removed.\n- Removal and a received `delete` are separate rows, and the recipient sends no `delete` back.\n- The application's checks-fail row comes before its plain Pairing Token row.\n- Removing a connection's requests and pairings is now a MUST.\n\n## Not included\n\n- **An application-side `invalid_grant` row for Active requests.** It would tear down a migrated pairing whose SAML record is gone, because \u00a75.3 returns `invalid_grant` there too.\n- **Reconciling a lost `delete`.** This is recorded as open issue 16.\n\nMost of 36bc4a3 has not had a second cold review.\n",
+      "createdAt": "2026-12-11T20:59:15Z",
+      "updatedAt": "2026-12-11T21:07:05Z",
+      "baseRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "baseRefName": "main",
+      "baseRefOid": "5a4d5e8024c87ea9fc7338632879a50a538082d8",
+      "headRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "headRefName": "activation-fixes",
+      "headRefOid": "516d43779243fc6903688e3ce84892b098e10cee",
+      "closedAt": "2026-12-11T21:07:01Z",
+      "mergedAt": "2026-12-11T21:07:01Z",
+      "mergedBy": "mcguinness",
+      "mergeCommit": {
+        "oid": "866ded62f78f2e0608915fdddf2e1308f9ffd20e"
+      },
+      "comments": [],
+      "reviews": []
+    },
+    {
+      "number": 3,
+      "id": "PR_kwDOWPn8Kc8AAAABWM4AqA",
+      "title": "Approve and withdraw one identity service per request",
+      "url": "https://github.com/mcguinness/draft-mcguinness-tenant-pairing/pull/3",
+      "state": "MERGED",
+      "author": "mcguinness",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "## One service per request\n\nEach party derives the pairing locally. Each request covers one complete service. Administrators or policy approve the whole request or decline it. The application verifies the exact capability set and requested values in the Pairing Token.\n\n## Lifecycle\n\n- Disabling a connection suspends local use. Approvals stay in place and no delete is sent. Switching the sign-in route leaves both connections intact.\n- Withdrawing sign-in removes the connection it established. Deleting a record or changing its identifying values also removes the connection. Dependent approvals end.\n- ID-JAG uses its approved SSO mapping. Active workload issuer trust survives removal of the setup connection. A sender that enables no capability retries withdrawal until acknowledged.\n- Recovery lasts 24 hours from first activation at the identity provider. Removing the setup connection preserves recovery for surviving services. When the window ends, an active approval remains active. An application still waiting for its first token cancels the request if collection returns `invalid_grant`.\n\n## Checks and message handling\n\nBoth parties check for conflicts with live, suspended and manually configured services. Ended approvals and records retained only for recovery or removal are excluded. The identity provider checks a known application tenant at creation and activation.\n\nSAML enrollment and setup over an existing connection require a trusted binding between the peer, tenant, entity identifier and signing keys. Independently trusted mappings support URNs and cross-host identifiers. Outbound HTTP checks cover discovery, metadata, key retrieval, POSTs and retries.\n\nThe state tables cover temporary suspension, recovery expiry, early polling, ID-JAG expiry waits and enrollment resumption by the same administrator. A lost create response leads to collection using the original request identifier.\n\n## Tradeoffs and verification\n\nA conflicting change can interrupt service throughout approval and activation. Distinct audiences can overlap using ordinary create, collect and delete operations. This revision adds no replacement operation or activation acknowledgment.\n\nBuilt text and HTML and ran `git diff --check`. Verified internal references, the registry, JSON example, state-table order and outcomes, and connection-removal scenarios. Independent implementations have yet to test interoperability.\n",
+      "createdAt": "2026-12-11T23:25:40Z",
+      "updatedAt": "2026-12-12T21:48:18Z",
+      "baseRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "baseRefName": "main",
+      "baseRefOid": "866ded62f78f2e0608915fdddf2e1308f9ffd20e",
+      "headRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "headRefName": "proposal/service-approvals",
+      "headRefOid": "4fffa8ac386a10ef413edc094d328870cd3636e9",
+      "closedAt": "2026-12-12T21:48:18Z",
+      "mergedAt": "2026-12-12T21:48:17Z",
+      "mergedBy": "mcguinness",
+      "mergeCommit": {
+        "oid": "9eca6a32526a9d5afb4b4807b95f02ccf2b2460a"
+      },
+      "comments": [],
+      "reviews": []
+    },
+    {
+      "number": 4,
+      "id": "PR_kwDOWPn8Kc8AAAABWZOBhQ",
+      "title": "Start Tenant Pairing with ID-JAG over existing SAML",
+      "url": "https://github.com/mcguinness/draft-mcguinness-tenant-pairing/pull/4",
+      "state": "MERGED",
+      "author": "mcguinness",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "## Why start with ID-JAG?\n\nAcme already signs in to Payroll with SAML. Its identity provider still needs to know which authorization server serves Payroll's API, which tenant should receive the grant and which SSO mapping identifies the employee. [ID-JAG \u00a75.2](https://www.ietf.org/archive/id/draft-ietf-oauth-identity-assertion-authz-grant-06.html#section-5.2) leaves that association to configuration. This PR makes it the first deployment described in the draft.\n\n## Changes to the draft\n\n- Describe how to implement just `id_jag` on an existing `saml2` connection, including prerequisites, recovery and withdrawal. Sign-in configuration, enrollment and workload issuer trust remain available separately.\n- Require both parties to check service-specific approval authority for the local tenant, including when an administrator records policy. A tenant can reserve approval of ID-JAG issuance for a subset of its SSO administrators. Local policy can grant withdrawal separately.\n- Check support for the requested service and connection type at creation and activation. Recommend that `error_description` identify unsupported combinations. Discovery continues to list services. No new messages, claims or registry entries are needed.\n- Compare independently scoped approvals with [FastFed relationship updates](https://openid.net/specs/fastfed-core-1_0.html), account for deferred approval in SAML Migration and correct the migration references.\n- Specify `RS256` with RSA keys of at least 2048 bits and `ES256` with P-256 for SAML-backed Pairing Tokens. Use `kid` only to order eligible keys during rollover and apply the connection\u2019s certificate validity policy.\n- Bind the SAML subject in an ID-JAG to the approved connection and the recipient tenant. Require the SAML issuer and any SP qualifier to match the connection's entity IDs. This excludes affiliation-scoped NameIDs.\n\n## SAML key use and issuer discovery\n\n[SAML Migration \u00a712](https://drafts.aaronpk.com/draft-openid-ipsie-saml-connection-migration/draft-openid-ipsie-saml-connection-migration.html#section-12) allows alternative configuration mechanisms with equivalent assurance. Its \u00a713.6 restricts use of the SAML certificate for JWT verification to the migration response. This PR confines use of the SAML certificate in Tenant Pairing to the Pairing Token. The issuer signs a `delete` using its OAuth keys. Appendix A proposes a shared rule for the migration response and Pairing Token. Agreement with both migration specifications remains open.\n\nSection 3.1 flags issues 4, 6, 10 and 12. The application can use SAML Migration's `<mig:OpenIDProvider>` as an issuer hint. It can avoid a redirect to an unverified site by collecting the decision from an approval made independently in the identity provider's console.\n\n## Verification\n\nThe text and HTML builds passed, as did `git diff --check`. All 522 internal fragment targets resolve and all 31 bibliography entries are cited. A local signing exercise with generated RSA and P-256 keys passed signature and rollover checks, including absent and misleading key IDs. The README lists 16 cases. Testing with two independent implementations remains outstanding.\n",
+      "createdAt": "2026-12-12T22:27:52Z",
+      "updatedAt": "2026-12-13T04:21:39Z",
+      "baseRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "baseRefName": "main",
+      "baseRefOid": "9eca6a32526a9d5afb4b4807b95f02ccf2b2460a",
+      "headRepository": "mcguinness/draft-mcguinness-tenant-pairing",
+      "headRefName": "id-jag-first",
+      "headRefOid": "c517507f615d13b3698fe9aa6556b6100c2bc476",
+      "closedAt": "2026-12-13T04:21:39Z",
+      "mergedAt": "2026-12-13T04:21:39Z",
+      "mergedBy": "mcguinness",
+      "mergeCommit": {
+        "oid": "de4e86c1d5634d51c47908a8f82708dbf485b208"
+      },
+      "comments": [],
+      "reviews": []
+    }
+  ]
+}
