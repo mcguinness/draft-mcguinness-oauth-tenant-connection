@@ -90,10 +90,11 @@ informative:
 --- abstract
 
 Tenant Pairing lets an application tenant establish trust for one
-purpose at a time. Two administrators can set up sign-in for the first
-time, use an existing SAML connection to add OpenID Connect, or
+purpose at a time. Administrators can set up sign-in for the first time,
+use an existing SAML connection to add OpenID Connect, or
 authorize a workload issuer operated by a third party. The parties
-exchange two short-lived HTTPS links. Each party reads the other's
+exchange two short-lived HTTPS links through the administrator's
+browser or by manual handoff. Each party reads the other's
 configuration and decides what to enable in its own tenant. An
 existing relationship can authenticate the source of a new
 configuration without becoming a permanent dependency of the service.
@@ -183,38 +184,162 @@ Pairing:
   Each service has its own terms and lifecycle. The parties exchange
   no pairing identifier and maintain no shared status record.
 
+Console:
+: A party's administrative interface. It can run on a different
+  HTTPS origin from the one serving that party's documents.
+
+Catalog:
+: A locally trusted directory of applications and their configured
+  destinations and supported features.
+
+Launch:
+: An invitation to open the application's setup page.
+
 # Exchange {#exchange}
 
 The application publishes a request. The publisher reads it and
 publishes an answer after local approval. The application reads the
 answer and decides whether to install the service. Either party can
-start the discussion, but the application always writes the request.
+start setup. The application always writes the request ({{start}}).
 
 ~~~
-Application                                            Publisher
-    |                                                      |
-    |  1. Request link via administrator or trusted channel |
-    |----------------------------------------------------->|
-    |<--------------------------------------- GET request  |
-    |---------------------------------------- 200 JSON --->|
-    |                                   Check and approve  |
-    |  2. Answer link via administrator or trusted channel  |
-    |<-----------------------------------------------------|
-    |  GET answer ---------------------------------------->|
-    |<------------------------------------------ 200 JSON  |
-    |  Check and approve                                   |
+Application              Admin browser                 Publisher
+    |                           |                          |
+    |<----- Optional launch via catalog or sign-in ---------|
+    |  Select tenant and service                           |
+    |------ Request link ------>|------------------------->|
+    |<---------------------------------------- GET request |
+    |------------------------------------------ 200 JSON ->|
+    |                                  Check and approve   |
+    |<--------------------------|<------------ Answer link |
+    | GET answer ----------------------------------------->|
+    |<------------------------------------------- 200 JSON |
+    |  Check and confirm        |                          |
 ~~~
 
-For example, the Payroll administrator copies the request link into
-Acme's identity administration console. A different administrator can
-return the answer link to the Payroll administrator. An existing
-authenticated management channel can carry either link. The two
-servers fetch the documents. An administrator need never visit a URL
-supplied by the peer.
+The browser carries links between consoles. The servers fetch the
+documents. A link grants no authority to install, alter or remove
+a service. Reading a document changes no configuration.
 
-The links locate configuration. Possession of either link confers no
-authority to install, alter or remove a service. Reading a document
-has no effect on either party's configuration.
+## Starting Setup {#start}
+
+An administrator can start in the application. A catalog can also
+offer "Configure Payroll" using a destination from its own trusted
+configuration. The catalog has two ways to open setup:
+
+* For an existing OpenID Connect login, use third-party initiated
+  login (Section 4 of {{OIDC-CORE}}). Send `iss` to the application's
+  login initiation endpoint with `target_link_uri` set to its local
+  setup page. The application MUST recognize the exact issuer for
+  administrator login and match the target to a preconfigured local
+  URL before initiating authentication. Reject an unknown issuer or
+  target without redirecting or falling back to the launch form.
+* Otherwise use the launch form in {{browser}}. The application
+  uses its existing session or normal sign-in process. For example,
+  a new customer can use a local administrator account.
+
+A launch MUST NOT silently replace a signed-in session. Require an
+explicit account switch before changing accounts. If each tenant
+has its own login client, the application can use local discovery
+or ask the administrator for a candidate tenant to route login.
+After authentication the application MUST display the signed-in
+account and local tenant and obtain explicit confirmation of both
+before publishing. Check authority under {{approval}}. A launch
+cannot establish an anchor, initiate publication or grant approval.
+
+## Browser Handoff {#browser}
+
+Use browser handoff when each party has recorded the other's
+support for the forms below, for example in a catalog or during
+onboarding. Otherwise use {{manual}}. Submit a top-level HTML form
+by POST to the receiving party's document origin at the exact path
+`/.well-known/tenant-pairing`. Use UTF-8
+`application/x-www-form-urlencoded` (Appendix B of {{RFC6749}}).
+
+| Destination | Form fields | Purpose |
+| --- | --- | --- |
+| Application | `issuer_hint`, optional `tenant` and `service` | Open setup |
+| Publisher | `request_uri` | Review a request |
+| Application | `answer_uri` and `request_hash` | Review an answer |
+
+The receiver MUST decode the body once and reject any submission
+that does not match exactly one form for its role. It MUST reject
+a query string, wrong media type, missing required field, empty
+value, repeated or unexpected field, or mixed forms. No form accepts
+a return URL. Apply {{browser-security}} to every submission.
+
+The launch form suggests an HTTPS issuer identifier, a tenant at
+that issuer and a service type from {{services}}. Use these hints
+only to preselect matching entries already held by the application.
+They MUST NOT supply the publisher origin, publisher tenant or issuer,
+select a login route, cause a fetch or direct browser navigation.
+Ignore unmatched hints. For first-time setup obtain the values
+independently under {{direct}}. The login provider can differ from
+the publisher and the workload issuer.
+
+### Checking the Sender {#sender}
+
+For both link forms the receiver MUST validate the exact document
+link under {{links}} and require a single `Origin` header containing
+one origin. It MUST match the document origin or an exact HTTPS
+console origin previously registered locally for that specific
+document origin. The receiver MUST reject absent, multiple, null
+or mismatched origins. It MUST NOT learn bindings from the form
+or document or match by site or DNS suffix. A sender can relay
+through a page on its document origin that emits only its own
+authorized live links.
+
+Before fetching a `request_uri` or showing an approval, the publisher
+MUST also match the document origin to a trusted catalog entry for
+the selected tenant, an active anchor for it, or a launch the
+publisher initiated for that tenant and application. For a launch,
+require the same administrator and a live local record of the trusted
+application document origin selected when launching. The publisher
+MUST discard an unsolicited submission even if `Origin` matches
+the link. The administrator can separately start a manual import
+with direct verification ({{manual}}, {{direct}}). All service-specific
+evidence requirements still apply.
+
+### Passing the Links {#passing}
+
+1. The application publishes under {{request}} and MUST record the
+   initiating administrator's stable local account identifier and
+   tenant with the request. Send `request_uri` only to the verified
+   publisher origin for that request.
+2. The publisher authenticates its administrator, confirms the
+   local tenant, checks {{sender}} and processes the request under
+   {{answer}}. Before approval it MUST prominently display the
+   verified application origin and application tenant alongside its
+   own tenant. After approval send `answer_uri` and the digest from
+   {{binding}} to the verified origin of the original request.
+   A refusal stops at the publisher.
+3. On return the application MUST check {{sender}} and match the
+   posted digest to one local request for the same authenticated
+   administrator and tenant. It MUST match the answer link's origin
+   to the publisher recorded for that request. On failure stop
+   before fetching or consuming the request. Apply {{binding}} for
+   retries. For a new import apply {{accept}}, matching both digests
+   to the one computed locally. Present the verified result for
+   confirmation. A return cannot confirm import to the publisher
+   ({{id-jag}}).
+
+The application MUST allow the same authorized administrator to
+sign in again while the request and answer remain live. A session
+ID or display name cannot establish the match. To resume an
+interrupted handoff, resend the live link from the originating console.
+
+## Manual Handoff {#manual}
+
+Either link can instead travel as text between authorized
+administrators or over an authenticated management channel. Use this
+option when browser support is unknown, a different administrator
+must approve, or the browser handoff is unavailable. Each
+recipient signs in independently and selects the local tenant. To
+import an answer manually, select the original request in that
+tenant. The same document, authority and approval checks apply.
+A receiver MUST NOT automatically switch a rejected submission to
+manual import. For an unknown peer start afresh, independently
+verify the peer and tenant and obtain the link from that peer.
 
 ## Publish a Request {#request}
 
@@ -316,6 +441,13 @@ zero pad bits (Sections 3.5 and 5 of {{RFC4648}}). Reject any other
 form before URL parsing can normalize it. This excludes percent
 escapes, userinfo, queries, fragments and additional path segments.
 A party MUST NOT reuse a link or change the bytes served there.
+
+When browser handoff is supported, the bare path in {{browser}}
+accepts POST. Document paths accept GET and HEAD. For other
+recognized methods the server MUST return 405 with `Allow: POST`
+on the bare path or `Allow: GET, HEAD` on a document path
+(Section 15.5.6 of {{RFC9110}}). HEAD returns no body and cannot
+replace a document GET.
 
 Retrieve the link with HTTPS GET ({{RFC9110}}, {{fetch}}) and
 `Accept-Encoding: identity`. The server MUST send 200,
@@ -829,8 +961,8 @@ values. Request bodies below use LF between lines and no final LF.
 
 ## First-Time Setup
 
-The two administrators confirm origins and tenant identifiers using
-Acme's onboarding records. Payroll publishes the request. Acme
+Two administrators use {{manual}} and verify origins and tenants
+against Acme's onboarding records. Payroll publishes the request. Acme
 validates the service provider metadata and installs the connection
 before returning the answer. Payroll verifies Acme's metadata and
 installs the identity provider. No previous sign-in is required.
@@ -868,10 +1000,26 @@ Answer at `/.well-known/tenant-pairing/EBESExQVFhcYGRobHB0eHw`
 
 ## Upgrading the Same Tenant
 
-The administrators use the records from the first exchange.
-Acme's operator also controls the OpenID Provider. The client and
-redirects belong to the same Payroll tenant. After verifying user
-continuity, Payroll can switch the sign-in route.
+An administrator selects "Configure Payroll" in Acme's catalog.
+Payroll has no OpenID Connect client at Acme yet. The catalog
+submits this launch form to Payroll. In the form examples, join
+the body lines without whitespace. Other headers are omitted.
+
+~~~
+POST /.well-known/tenant-pairing HTTP/1.1
+Host: payroll.example
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 71
+
+issuer_hint=https%3A%2F%2Flogin.example&tenant=A17&service=oidc_sign_in
+~~~
+
+Payroll uses its usual sign-in discovery to select SAML independently
+of the hints. After sign-in the administrator confirms the displayed
+account and tenant `P42`. Payroll obtains the publisher origin and
+`A17` from the saved SAML connection. Acme previously recorded
+`https://admin.payroll.example` as a console for Payroll's document
+origin. Both parties recorded browser support during onboarding.
 
 Request at `/.well-known/tenant-pairing/ICEiIyQlJicoKSorLC0uLw`
 
@@ -906,6 +1054,45 @@ Answer at `/.well-known/tenant-pairing/MDEyMzQ1Njc4OTo7PD0-Pw`
   "expires_at": 1800086340
 }
 ~~~
+
+Payroll's console submits the request link. Acme stages it without
+fetching the document.
+
+~~~
+POST /.well-known/tenant-pairing HTTP/1.1
+Host: login.example
+Origin: https://admin.payroll.example
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 97
+
+request_uri=https%3A%2F%2Fpayroll.example%2F.well-known%2F
+tenant-pairing%2FICEiIyQlJicoKSorLC0uLw
+~~~
+
+An authenticated administrator at Acme chooses to review the
+request for `A17`. Acme checks the console binding and matches the
+document origin to the SAML connection before fetching. It verifies
+the request and shows Payroll tenant `P42` beside Acme tenant `A17`.
+After approval the browser returns the answer link.
+
+~~~
+POST /.well-known/tenant-pairing HTTP/1.1
+Host: payroll.example
+Origin: https://login.example
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 151
+
+answer_uri=https%3A%2F%2Flogin.example%2F.well-known%2F
+tenant-pairing%2FMDEyMzQ1Njc4OTo7PD0-Pw&
+request_hash=ivtp44IwJtgN8bjWnJ9lsJFudA6IKN6wHSOuSC1g_3k
+~~~
+
+Payroll stages the return. The original session has expired.
+The same administrator signs in again and continues for `P42`.
+Payroll checks the account, tenant, request and publisher before
+fetching the answer and verifying the digest. The administrator
+reviews the issuer and confirms installation.
+Payroll tests account continuity before changing the sign-in route.
 
 ## Introducing an Independent Workload Issuer
 
@@ -995,6 +1182,22 @@ verify the grants.
 
 ## Adding ID-JAG After Migration
 
+Now Acme is an established provider for administrator sign-in.
+Acme can open Payroll's setup page through third-party initiated
+login. This example shows the GET request with line breaks added
+for display. Payroll has configured this exact target.
+
+~~~
+GET /initiate-login?iss=https%3A%2F%2Flogin.example&
+target_link_uri=https%3A%2F%2Fpayroll.example%2Fadmin%2Fpairing
+ HTTP/1.1
+Host: payroll.example
+~~~
+
+After OpenID Connect authentication, the administrator selects
+`P42` and requests ID-JAG. Payroll uses the same two link forms as
+in the previous sign-in example.
+
 The sign-in client from the second exchange now supplies the subject
 mapping. The API audience is distinct from that client. Removing
 SAML leaves this mapping intact. Removing the OpenID Connect client
@@ -1037,9 +1240,40 @@ Answer at `/.well-known/tenant-pairing/cHFyc3R1dnd4eXp7fH1-fw`
 
 # Security Considerations
 
+## Browser Sessions {#browser-security}
+
+A POST under {{browser}} only stages fields for review. It MUST NOT
+fetch a document, publish, approve, import or cancel anything. A
+cross-site POST can arrive without login cookies. The receiver MUST
+isolate each submission, including concurrent tabs, and bind the
+staged fields and received `Origin` to the submitting browser with
+a short-lived, unpredictable, single-use handle.
+
+For example, retain the fields on the server. Return a 303 to a
+local review page with a fresh submission identifier in its path.
+Set a distinct `__Host-` cookie for that identifier containing the
+random handle, with `Secure`, `HttpOnly`, `Path=/`, `SameSite=Lax`,
+a short lifetime and no `Domain`. On the local page verify the
+cookie and atomically redeem the handle into a private review for
+that browser. Clear the cookie. Preserve the review locally through
+login if needed. Missing, expired or reused handles MUST fail
+without affecting the underlying request.
+
+Before fetching a link or applying staged values, the receiver MUST
+require an authenticated, authorized local action protected against
+cross-site request forgery. Prevent framing of setup and approval
+pages. The handle binds only the staging step. Check the account,
+tenant and peer independently under {{passing}}.
+
+Use `Cache-Control: no-store` and `Referrer-Policy: strict-origin`
+on handoff pages. Exclude third-party resources. Encode untrusted
+values as data. Never forward a form body through a redirect, put
+link secrets or handles in navigation URLs or send them through a
+login flow. Apply {{fetch}} to the server's subsequent GETs.
+
 ## Fetching Documents {#fetch}
 
-Every fetch in this protocol, including metadata, key sets and
+Every server fetch, including documents, metadata, key sets and
 refreshes, MUST use HTTPS and validate the server certificate and
 host. The verifier MUST check the destination against local policy
 before connecting. For an administrator-supplied link, confirm the
@@ -1097,12 +1331,13 @@ never as evidence of withdrawal of an installed service.
 # Privacy Considerations
 
 Anyone possessing a live link can read its document. Exchange links
-only over confidential channels between intended administrators.
+only through the protected browser handoff or confidential channels
+between intended administrators.
 Do not embed user identifiers, keys, credentials or shared secrets
 in the documents. Use opaque tenant identifiers where possible.
 Servers MUST redact link secrets from logs, analytics and diagnostics.
-Avoid browser navigation and referrer disclosure. Interfaces SHOULD
-display the peer and tenant without displaying the secret.
+Redact form bodies as well. Never navigate to a document link.
+Interfaces SHOULD display the peer and tenant without the secret.
 
 Keep only the configuration and evidence needed to administer the
 service. After expiry, discard link secrets and unneeded copies.
@@ -1117,9 +1352,10 @@ under {{RFC8615}}:
 * URI suffix: `tenant-pairing`
 * Change controller: Karl McGuinness (the author)
 * Status: provisional
-* Specification document: {{links}}
-* Related information: The suffix is followed by one opaque path
-  segment. No discovery document is defined at the bare suffix.
+* Specification document: {{browser}} and {{links}}
+* Related information: The bare suffix accepts HTTPS form POSTs
+  ({{browser}}). One opaque path segment identifies an HTTPS JSON
+  document retrieved with GET ({{links}}).
 
 This document requests registration of
 `urn:ietf:params:xml:ns:tenant-pairing` in the IETF XML Registry
@@ -1131,6 +1367,8 @@ No XML schema is provided.
 
 # Open Questions
 
+* Test browser handoff across separate administrative and document
+  origins and measure how often administrators need manual handoff.
 * Test the availability of authenticated metadata for older SAML
   deployments and the impact of excluding ambiguous shared entities.
 * Evaluate the handoff cost of workload introductions compared with
