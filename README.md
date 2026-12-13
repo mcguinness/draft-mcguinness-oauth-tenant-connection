@@ -10,7 +10,7 @@ provider also need to agree on the API's authorization server, the two
 tenants and the identifier that selects the employee's account.
 
 Tenant Pairing lets the parties verify each other through the existing
-connection and approve that service independently. Either administrator
+connection and approve that service independently. Either party
 can withdraw ID-JAG while employees continue to sign in. The draft also
 defines services for OpenID Connect sign-in, SAML sign-in and workload
 issuer trust. Parties without a connection can establish sign-in first.
@@ -28,7 +28,7 @@ Open Issues appendix.
 
 Use an independently implemented identity provider and application.
 Start with an existing SAML connection that supplies a stable NameID.
-[Section 3.1](draft-mcguinness-tenant-pairing.md) lists the
+[Section 3.1](draft-mcguinness-tenant-pairing.md#implementing-id-jag-over-an-existing-saml-connection-id-jag-saml) lists the
 endpoint and key requirements. Record any changes needed to meet them
 and any values an administrator has to copy between consoles.
 
@@ -41,11 +41,13 @@ Run each case from the indicated starting state.
 | Case | Expected result |
 | --- | --- |
 | Request `id_jag` with a connection reference that matches two active records | The identity provider returns `invalid_request` before approval. |
+| Request a complete service on a connection type the identity provider does not support for that service | Expect `invalid_request`. Check whether `error_description` identifies the service and connection type. |
 | Give an administrator permission to manage SAML only | That administrator cannot approve ID-JAG or set a policy to approve it. |
 | Approve both capabilities and collect the Pairing Token | Both parties activate one approval. A subsequent ID-JAG has `iss=https://idp.example`, `aud=https://as.payroll.example`, `tenant=A17`, `aud_tenant=P42` and the SAML NameID in `sub_id`. |
 | Present the grant to Payroll | Payroll resolves the same account as SAML sign-in in P42. The grant cannot select an account in the second tenant. |
 | Lose the first successful collection response | A new `collect` for the same request within 24 hours recovers the terms without creating another approval. |
 | Suspend the SAML connection at Payroll, then re-enable it | Payroll stops accepting grants during suspension and can resume under the surviving approval. |
+| Give an administrator approval permission but withhold withdrawal permission | A direct withdrawal attempt leaves the approval active and sends no `delete`. |
 | Withdraw the active approval, once from each side in separate runs | After delivery of `delete`, issuance and acceptance under that approval stop. SAML sign-in still works. Retrying `delete` is harmless. |
 
 ## Contributing
