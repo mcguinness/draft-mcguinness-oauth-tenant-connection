@@ -452,8 +452,10 @@ Each party MUST validate the peer's HTTPS metadata, select exactly
 the named entity and role ({{SAML2-METADATA}}) and verify its keys,
 identifiers and endpoints for that operator and tenant ({{customer}}).
 Require an independently trusted federation record or verified
-mapping for off-origin or non-HTTPS entity identifiers. Copying
-another entity's certificate cannot establish this binding.
+mapping for off-origin or non-HTTPS entity identifiers. The origin is
+the verified setup AS issuer's for the identity provider and the
+client's for the service provider. Copying another entity's
+certificate cannot establish this binding.
 
 The publisher registers the exact HTTPS assertion consumer service
 locations for the service provider. Payroll records the identity
