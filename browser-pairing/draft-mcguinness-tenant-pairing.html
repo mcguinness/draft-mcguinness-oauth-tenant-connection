@@ -1169,6 +1169,14 @@ configuration without becoming a permanent dependency of the service.<a href="#s
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2">
                 <p id="section-toc.1-1.3.2.2.1"><a href="#section-3.2" class="auto internal xref">3.2</a>.  <a href="#name-browser-handoff" class="internal xref">Browser Handoff</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2.2.1">
+                    <p id="section-toc.1-1.3.2.2.2.1.1"><a href="#section-3.2.1" class="auto internal xref">3.2.1</a>.  <a href="#name-checking-the-sender" class="internal xref">Checking the Sender</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2.2.2">
+                    <p id="section-toc.1-1.3.2.2.2.2.1"><a href="#section-3.2.2" class="auto internal xref">3.2.2</a>.  <a href="#name-passing-the-links" class="internal xref">Passing the Links</a></p>
+</li>
+                </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.3">
                 <p id="section-toc.1-1.3.2.3.1"><a href="#section-3.3" class="auto internal xref">3.3</a>.  <a href="#name-manual-handoff" class="internal xref">Manual Handoff</a></p>
@@ -1437,6 +1445,23 @@ connection or an administrative delegation.<a href="#section-2-2.8.1" class="pil
 Each service has its own terms and lifecycle. The parties exchange
 no pairing identifier and maintain no shared status record.<a href="#section-2-2.10.1" class="pilcrow">¶</a></p>
 </dd>
+        <dd class="break"></dd>
+<dt id="section-2-2.11">Console:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.12">
+          <p id="section-2-2.12.1">A party's administrative interface. It can run on a different
+HTTPS origin from the one serving that party's documents.<a href="#section-2-2.12.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-2.13">Catalog:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.14">
+          <p id="section-2-2.14.1">A locally trusted directory of applications and their configured
+destinations and supported features.<a href="#section-2-2.14.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-2.15">Launch:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.16">
+          <p id="section-2-2.16.1">An invitation to open the application's setup page.<a href="#section-2-2.16.1" class="pilcrow">¶</a></p>
+</dd>
       <dd class="break"></dd>
 </dl>
 </section>
@@ -1484,23 +1509,23 @@ login (Section 4 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]
 login initiation endpoint with <code>target_link_uri</code> set to its local
 setup page. The application <span class="bcp14">MUST</span> recognize the exact issuer for
 administrator login and match the target to a preconfigured local
-URL before initiating authentication. After successful login,
-open that page. Reject an unknown issuer or target without
-redirecting or falling back to the launch form.<a href="#section-3.1-2.1.1" class="pilcrow">¶</a></p>
+URL before initiating authentication. Reject an unknown issuer or
+target without redirecting or falling back to the launch form.<a href="#section-3.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.1-2.2">
-            <p id="section-3.1-2.2.1">Otherwise, open setup directly with the launch form in <a href="#browser" class="auto internal xref">Section 3.2</a>.
-The application uses its own session or an existing sign-in method.
-For example, a SAML administrator can sign in through SAML to add
-OpenID Connect. A new customer can use a local administrator account.<a href="#section-3.1-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-3.1-2.2.1">Otherwise use the launch form in <a href="#browser" class="auto internal xref">Section 3.2</a>. The application
+uses its existing session or normal sign-in process. For example,
+a new customer can use a local administrator account.<a href="#section-3.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-3.1-3">In either case the application authenticates the administrator, lets
-them select a tenant they administer and checks their authority for
-the service (<a href="#approval" class="auto internal xref">Section 4.4</a>). A launch <span class="bcp14">MUST NOT</span> select the local tenant,
-establish an anchor, trigger an exchange or grant approval. In
-particular, the provider used for administrator login need not be
-the workload issuer or even the publisher.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+<p id="section-3.1-3">A launch <span class="bcp14">MUST NOT</span> silently replace a signed-in session. Require an
+explicit account switch before changing accounts. If each tenant
+has its own login client, the application can use local discovery
+or ask the administrator for a candidate tenant to route login.
+After authentication the application <span class="bcp14">MUST</span> display the signed-in
+account and local tenant and obtain explicit confirmation of both
+before publishing. Check authority under <a href="#approval" class="auto internal xref">Section 4.4</a>. A launch
+cannot establish an anchor, initiate publication or grant approval.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="browser">
@@ -1508,12 +1533,12 @@ the workload issuer or even the publisher.<a href="#section-3.1-3" class="pilcro
         <h3 id="name-browser-handoff">
 <a href="#section-3.2" class="section-number selfRef">3.2. </a><a href="#name-browser-handoff" class="section-name selfRef">Browser Handoff</a>
         </h3>
-<p id="section-3.2-1">Use browser handoff when both consoles have indicated support, for
-example in a catalog or during onboarding. Send a top-level HTML
-form POST to the receiving HTTPS origin followed by the exact path
+<p id="section-3.2-1">Use browser handoff when each party has recorded the other's
+support for the forms below, for example in a catalog or during
+onboarding. Otherwise use <a href="#manual" class="auto internal xref">Section 3.3</a>. Submit a top-level HTML form
+by POST to the receiving party's document origin at the exact path
 <code>/.well-known/tenant-pairing</code>. Use UTF-8
-<code>application/x-www-form-urlencoded</code> (Appendix B of <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>).
-The following table lists the forms for each role.<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+<code>application/x-www-form-urlencoded</code> (Appendix B of <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>).<a href="#section-3.2-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-2">
           <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
 <thead>
@@ -1527,7 +1552,7 @@ The following table lists the forms for each role.<a href="#section-3.2-1" class
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Application</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>iss</code>, optional <code>tenant</code> and <code>service</code>
+                <code>issuer_hint</code>, optional <code>tenant</code> and <code>service</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">Open setup</td>
             </tr>
@@ -1547,44 +1572,84 @@ The following table lists the forms for each role.<a href="#section-3.2-1" class
             </tr>
           </tbody>
         </table>
-<p id="section-3.2-3">Accept fields only in the body. Reject a query string, a missing
-required field, empty, repeated or unexpected fields, or a mixture
-of forms. Decode once. The launch suggests an HTTPS issuer identifier,
-a tenant at that issuer and a service type from <a href="#services" class="auto internal xref">Section 5</a>.
-Treat these as untrusted hints. Never use them alone to fetch
-metadata, choose a sign-in provider or navigate to another origin.<a href="#section-3.2-3" class="pilcrow">¶</a></p>
-<p id="section-3.2-4">For the two link forms, <code>request_uri</code> and <code>answer_uri</code> are the exact
-document links in <a href="#links" class="auto internal xref">Section 3.7</a>. Submit each form from the origin serving
-that document. Require a single browser <code>Origin</code> equal to the link's
-origin. Reject an absent, null or mismatched origin. This check
-does not authenticate the peer or tenant.<a href="#section-3.2-4" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-3.2-5">
-<li id="section-3.2-5.1">
-            <p id="section-3.2-5.1.1">After the administrator chooses to proceed, the application
-publishes under <a href="#request" class="auto internal xref">Section 3.4</a> and binds the request to the
-authenticated application session and tenant. Send the request
-link only to the verified publisher origin for that request.<a href="#section-3.2-5.1.1" class="pilcrow">¶</a></p>
+<p id="section-3.2-3">The receiver <span class="bcp14">MUST</span> decode the body once and reject any submission
+that does not match exactly one form for its role. It <span class="bcp14">MUST</span> reject
+a query string, wrong media type, missing required field, empty
+value, repeated or unexpected field, or mixed forms. No form accepts
+a return URL. Apply <a href="#browser-security" class="auto internal xref">Section 8.1</a> to every submission.<a href="#section-3.2-3" class="pilcrow">¶</a></p>
+<p id="section-3.2-4">The launch form suggests an HTTPS issuer identifier, a tenant at
+that issuer and a service type from <a href="#services" class="auto internal xref">Section 5</a>. Use these hints
+only to preselect matching entries already held by the application.
+They <span class="bcp14">MUST NOT</span> supply the publisher origin, publisher tenant or issuer,
+select a login route, cause a fetch or direct browser navigation.
+Ignore unmatched hints. For first-time setup obtain the values
+independently under <a href="#direct" class="auto internal xref">Section 4.2</a>. The login provider can differ from
+the publisher and the workload issuer.<a href="#section-3.2-4" class="pilcrow">¶</a></p>
+<div id="sender">
+<section id="section-3.2.1">
+          <h4 id="name-checking-the-sender">
+<a href="#section-3.2.1" class="section-number selfRef">3.2.1. </a><a href="#name-checking-the-sender" class="section-name selfRef">Checking the Sender</a>
+          </h4>
+<p id="section-3.2.1-1">For both link forms the receiver <span class="bcp14">MUST</span> validate the exact document
+link under <a href="#links" class="auto internal xref">Section 3.7</a> and require a single <code>Origin</code> header containing
+one origin. It <span class="bcp14">MUST</span> match the document origin or an exact HTTPS
+console origin previously registered locally for that specific
+document origin. The receiver <span class="bcp14">MUST</span> reject absent, multiple, null
+or mismatched origins. It <span class="bcp14">MUST NOT</span> learn bindings from the form
+or document or match by site or DNS suffix. A sender can relay
+through a page on its document origin that emits only its own
+authorized live links.<a href="#section-3.2.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.2.1-2">Before fetching a <code>request_uri</code> or showing an approval, the publisher
+<span class="bcp14">MUST</span> also match the document origin to a trusted catalog entry for
+the selected tenant, an active anchor for it, or a launch the
+publisher initiated for that tenant and application. For a launch,
+require the same administrator and a live local record of the trusted
+application document origin selected when launching. The publisher
+<span class="bcp14">MUST</span> discard an unsolicited submission even if <code>Origin</code> matches
+the link. The administrator can separately start a manual import
+with direct verification (<a href="#manual" class="auto internal xref">Section 3.3</a>, <a href="#direct" class="auto internal xref">Section 4.2</a>). All service-specific
+evidence requirements still apply.<a href="#section-3.2.1-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="passing">
+<section id="section-3.2.2">
+          <h4 id="name-passing-the-links">
+<a href="#section-3.2.2" class="section-number selfRef">3.2.2. </a><a href="#name-passing-the-links" class="section-name selfRef">Passing the Links</a>
+          </h4>
+<ol start="1" type="1" class="normal type-1" id="section-3.2.2-1">
+<li id="section-3.2.2-1.1">
+              <p id="section-3.2.2-1.1.1">The application publishes under <a href="#request" class="auto internal xref">Section 3.4</a> and <span class="bcp14">MUST</span> record the
+initiating administrator's stable local account identifier and
+tenant with the request. Send <code>request_uri</code> only to the verified
+publisher origin for that request.<a href="#section-3.2.2-1.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li id="section-3.2-5.2">
-            <p id="section-3.2-5.2.1">The publisher authenticates its administrator, selects the tenant
-and processes the link under <a href="#answer" class="auto internal xref">Section 3.5</a>. After approval it sends
-the answer link and the digest it computed under <a href="#binding" class="auto internal xref">Section 3.8</a> to
-the verified origin of the original request. Neither form accepts
-a return URL. A refusal stops at the publisher.<a href="#section-3.2-5.2.1" class="pilcrow">¶</a></p>
+            <li id="section-3.2.2-1.2">
+              <p id="section-3.2.2-1.2.1">The publisher authenticates its administrator, confirms the
+local tenant, checks <a href="#sender" class="auto internal xref">Section 3.2.1</a> and processes the request under
+<a href="#answer" class="auto internal xref">Section 3.5</a>. Before approval it <span class="bcp14">MUST</span> prominently display the
+verified application origin and application tenant alongside its
+own tenant. After approval send <code>answer_uri</code> and the digest from
+<a href="#binding" class="auto internal xref">Section 3.8</a> to the verified origin of the original request.
+A refusal stops at the publisher.<a href="#section-3.2.2-1.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li id="section-3.2-5.3">
-            <p id="section-3.2-5.3.1">The application matches the posted digest to one request in the
-administrator's original session and tenant. Check the answer
-link against the recorded publisher origin before any fetch.
-Apply <a href="#binding" class="auto internal xref">Section 3.8</a> for a retry. For a new import, apply <a href="#accept" class="auto internal xref">Section 3.6</a>,
-matching both digests to the one computed locally. Present the
-verified result for local confirmation. A return cannot confirm
-import to the publisher (<a href="#id-jag" class="auto internal xref">Section 5.5</a>).<a href="#section-3.2-5.3.1" class="pilcrow">¶</a></p>
+            <li id="section-3.2.2-1.3">
+              <p id="section-3.2.2-1.3.1">On return the application <span class="bcp14">MUST</span> check <a href="#sender" class="auto internal xref">Section 3.2.1</a> and match the
+posted digest to one local request for the same authenticated
+administrator and tenant. It <span class="bcp14">MUST</span> match the answer link's origin
+to the publisher recorded for that request. On failure stop
+before fetching or consuming the request. Apply <a href="#binding" class="auto internal xref">Section 3.8</a> for
+retries. For a new import apply <a href="#accept" class="auto internal xref">Section 3.6</a>, matching both digests
+to the one computed locally. Present the verified result for
+confirmation. A return cannot confirm import to the publisher
+(<a href="#id-jag" class="auto internal xref">Section 5.5</a>).<a href="#section-3.2.2-1.3.1" class="pilcrow">¶</a></p>
 </li>
-        </ol>
-<p id="section-3.2-6">Apply <a href="#browser-security" class="auto internal xref">Section 8.1</a> at each step. If a handoff is interrupted,
-the administrator can resume from the originating console with the
-same live link (<a href="#binding" class="auto internal xref">Section 3.8</a>).<a href="#section-3.2-6" class="pilcrow">¶</a></p>
+          </ol>
+<p id="section-3.2.2-2">The application <span class="bcp14">MUST</span> allow the same authorized administrator to
+sign in again while the request and answer remain live. A session
+ID or display name cannot establish the match. To resume an
+interrupted handoff, resend the live link from the originating console.<a href="#section-3.2.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 <div id="manual">
@@ -1595,12 +1660,13 @@ same live link (<a href="#binding" class="auto internal xref">Section 3.8</a>).<
 <p id="section-3.3-1">Either link can instead travel as text between authorized
 administrators or over an authenticated management channel. Use this
 option when browser support is unknown, a different administrator
-must approve, or the original session cannot be resumed. Each
+must approve, or the browser handoff is unavailable. Each
 recipient signs in independently and selects the local tenant. To
 import an answer manually, select the original request in that
 tenant. The same document, authority and approval checks apply.
-Never automatically switch a rejected browser submission to manual
-import.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
+A receiver <span class="bcp14">MUST NOT</span> automatically switch a rejected submission to
+manual import. For an unknown peer start afresh, independently
+verify the peer and tenant and obtain the link from that peer.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="request">
@@ -1744,7 +1810,13 @@ zero pad bits (Sections 3.5 and 5 of <span>[<a href="#RFC4648" class="cite xref"
 form before URL parsing can normalize it. This excludes percent
 escapes, userinfo, queries, fragments and additional path segments.
 A party <span class="bcp14">MUST NOT</span> reuse a link or change the bytes served there.<a href="#section-3.7-3" class="pilcrow">¶</a></p>
-<p id="section-3.7-4">Retrieve the link with HTTPS GET (<span>[<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>, <a href="#fetch" class="auto internal xref">Section 8.2</a>) and
+<p id="section-3.7-4">When browser handoff is supported, the bare path in <a href="#browser" class="auto internal xref">Section 3.2</a>
+accepts POST. Document paths accept GET and HEAD. For other
+recognized methods the server <span class="bcp14">MUST</span> return 405 with <code>Allow: POST</code>
+on the bare path or <code>Allow: GET, HEAD</code> on a document path
+(Section 15.5.6 of <span>[<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). HEAD returns no body and cannot
+replace a document GET.<a href="#section-3.7-4" class="pilcrow">¶</a></p>
+<p id="section-3.7-5">Retrieve the link with HTTPS GET (<span>[<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>, <a href="#fetch" class="auto internal xref">Section 8.2</a>) and
 <code>Accept-Encoding: identity</code>. The server <span class="bcp14">MUST</span> send 200,
 <code>Content-Type: application/json</code>, <code>Cache-Control: no-store</code>
 (<span>[<a href="#RFC9111" class="cite xref">RFC9111</a>]</span>) and UTF-8 JSON (<span>[<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>) without content coding.
@@ -1753,18 +1825,18 @@ any <code>Content-Encoding</code> field, including one added by an intermediary,
 and any status other than 200. Always fetch directly without a cache,
 regardless of response cache directives. Those directives do not
 affect validity. The server returns 404 for an unknown, withdrawn
-or expired link.<a href="#section-3.7-4" class="pilcrow">¶</a></p>
-<p id="section-3.7-5">A document expires within 24 hours of publication. Each party <span class="bcp14">MUST</span>
+or expired link.<a href="#section-3.7-5" class="pilcrow">¶</a></p>
+<p id="section-3.7-6">A document expires within 24 hours of publication. Each party <span class="bcp14">MUST</span>
 check its own UTC clock at import and again at commit. Require
 <code>now &lt; expires_at &lt;= now + 86400</code>. Use synchronized clocks with no
 grace after expiry. The server <span class="bcp14">MUST</span> stop serving the document at
-expiry or earlier local withdrawal.<a href="#section-3.7-5" class="pilcrow">¶</a></p>
-<p id="section-3.7-6">All members are required unless stated otherwise. Identifiers and
+expiry or earlier local withdrawal.<a href="#section-3.7-6" class="pilcrow">¶</a></p>
+<p id="section-3.7-7">All members are required unless stated otherwise. Identifiers and
 URLs are nonempty strings. Compare them by simple string comparison
 (Section 6.2.1 of <span>[<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>). Reject duplicate JSON member names,
 missing required members, unknown members, incorrect types and
 unsupported services in either setup document. Referenced metadata
-and assertions follow their own specifications.<a href="#section-3.7-6" class="pilcrow">¶</a></p>
+and assertions follow their own specifications.<a href="#section-3.7-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="binding">
@@ -2445,17 +2517,17 @@ the body lines without whitespace. Other headers are omitted.<a href="#section-7
 POST /.well-known/tenant-pairing HTTP/1.1
 Host: payroll.example
 Content-Type: application/x-www-form-urlencoded
-Content-Length: 63
+Content-Length: 71
 
-iss=https%3A%2F%2Flogin.example&amp;tenant=A17&amp;service=oidc_sign_in
+issuer_hint=https%3A%2F%2Flogin.example&amp;tenant=A17&amp;service=oidc_sign_in
 </pre><a href="#section-7.2-2" class="pilcrow">¶</a>
 </div>
-<p id="section-7.2-3">Payroll signs the administrator in through the existing SAML
-connection. The administrator selects <code>P42</code> and confirms the upgrade.
-Payroll obtains the publisher origin and <code>A17</code> from the saved
-connection independently of the hints. Acme's operator also
-controls the OpenID Provider. The client and redirects belong to
-the same Payroll tenant.<a href="#section-7.2-3" class="pilcrow">¶</a></p>
+<p id="section-7.2-3">Payroll uses its usual sign-in discovery to select SAML independently
+of the hints. After sign-in the administrator confirms the displayed
+account and tenant <code>P42</code>. Payroll obtains the publisher origin and
+<code>A17</code> from the saved SAML connection. Acme previously recorded
+<code>https://admin.payroll.example</code> as a console for Payroll's document
+origin. Both parties recorded browser support during onboarding.<a href="#section-7.2-3" class="pilcrow">¶</a></p>
 <p id="section-7.2-4">Request at <code>/.well-known/tenant-pairing/ICEiIyQlJicoKSorLC0uLw</code><a href="#section-7.2-4" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-7.2-5">
 <pre>
@@ -2490,13 +2562,13 @@ the same Payroll tenant.<a href="#section-7.2-3" class="pilcrow">¶</a></p>
 }
 </pre><a href="#section-7.2-7" class="pilcrow">¶</a>
 </div>
-<p id="section-7.2-8">The browser carries the request link to Acme. Acme's server
-retrieves the request above after verifying Payroll's origin.<a href="#section-7.2-8" class="pilcrow">¶</a></p>
+<p id="section-7.2-8">Payroll's console submits the request link. Acme stages it without
+fetching the document.<a href="#section-7.2-8" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-7.2-9">
 <pre>
 POST /.well-known/tenant-pairing HTTP/1.1
 Host: login.example
-Origin: https://payroll.example
+Origin: https://admin.payroll.example
 Content-Type: application/x-www-form-urlencoded
 Content-Length: 97
 
@@ -2504,7 +2576,11 @@ request_uri=https%3A%2F%2Fpayroll.example%2F.well-known%2F
 tenant-pairing%2FICEiIyQlJicoKSorLC0uLw
 </pre><a href="#section-7.2-9" class="pilcrow">¶</a>
 </div>
-<p id="section-7.2-10">After approval at Acme the browser returns the answer link.<a href="#section-7.2-10" class="pilcrow">¶</a></p>
+<p id="section-7.2-10">An authenticated administrator at Acme chooses to review the
+request for <code>A17</code>. Acme checks the console binding and matches the
+document origin to the SAML connection before fetching. It verifies
+the request and shows Payroll tenant <code>P42</code> beside Acme tenant <code>A17</code>.
+After approval the browser returns the answer link.<a href="#section-7.2-10" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-7.2-11">
 <pre>
 POST /.well-known/tenant-pairing HTTP/1.1
@@ -2518,9 +2594,11 @@ tenant-pairing%2FMDEyMzQ1Njc4OTo7PD0-Pw&amp;
 request_hash=ivtp44IwJtgN8bjWnJ9lsJFudA6IKN6wHSOuSC1g_3k
 </pre><a href="#section-7.2-11" class="pilcrow">¶</a>
 </div>
-<p id="section-7.2-12">Payroll resumes the original session for <code>P42</code>, checks the request
-and publisher, fetches the answer and verifies the digest. The
-administrator reviews the new issuer and confirms installation.
+<p id="section-7.2-12">Payroll stages the return. The original session has expired.
+The same administrator signs in again and continues for <code>P42</code>.
+Payroll checks the account, tenant, request and publisher before
+fetching the answer and verifying the digest. The administrator
+reviews the issuer and confirms installation.
 Payroll tests account continuity before changing the sign-in route.<a href="#section-7.2-12" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -2685,21 +2763,30 @@ confirms that import before enabling issuance.<a href="#section-7.4-4" class="pi
 <a href="#section-8.1" class="section-number selfRef">8.1. </a><a href="#name-browser-sessions" class="section-name selfRef">Browser Sessions</a>
         </h3>
 <p id="section-8.1-1">A POST under <a href="#browser" class="auto internal xref">Section 3.2</a> only stages fields for review. It <span class="bcp14">MUST NOT</span>
-publish, approve, import or cancel anything. Keep staged values
-separate for concurrent tabs. Resume on a local page and require
-an authenticated, authorized action protected against
-cross-site request forgery before acting on a form. Prevent framing
-of setup and approval pages. An incoming POST may lack session
-cookies. Verify the session on the local page. If the original
-application session or tenant does not match on return, stop without
-fetching the answer or consuming the request. The peer knows the
-digest, so it cannot prove browser continuity.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
-<p id="section-8.1-2">Use <code>Cache-Control: no-store</code> and <code>Referrer-Policy: strict-origin</code>
+fetch a document, publish, approve, import or cancel anything. A
+cross-site POST can arrive without login cookies. The receiver <span class="bcp14">MUST</span>
+isolate each submission, including concurrent tabs, and bind the
+staged fields and received <code>Origin</code> to the submitting browser with
+a short-lived, unpredictable, single-use handle.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
+<p id="section-8.1-2">For example, retain the fields on the server. Return a 303 to a
+local review page with a fresh submission identifier in its path.
+Set a distinct <code>__Host-</code> cookie for that identifier containing the
+random handle, with <code>Secure</code>, <code>HttpOnly</code>, <code>Path=/</code>, <code>SameSite=Lax</code>,
+a short lifetime and no <code>Domain</code>. On the local page verify the
+cookie and atomically redeem the handle into a private review for
+that browser. Clear the cookie. Preserve the review locally through
+login if needed. Missing, expired or reused handles <span class="bcp14">MUST</span> fail
+without affecting the underlying request.<a href="#section-8.1-2" class="pilcrow">¶</a></p>
+<p id="section-8.1-3">Before fetching a link or applying staged values, the receiver <span class="bcp14">MUST</span>
+require an authenticated, authorized local action protected against
+cross-site request forgery. Prevent framing of setup and approval
+pages. The handle binds only the staging step. Check the account,
+tenant and peer independently under <a href="#passing" class="auto internal xref">Section 3.2.2</a>.<a href="#section-8.1-3" class="pilcrow">¶</a></p>
+<p id="section-8.1-4">Use <code>Cache-Control: no-store</code> and <code>Referrer-Policy: strict-origin</code>
 on handoff pages. Exclude third-party resources. Encode untrusted
 values as data. Never forward a form body through a redirect, put
-link secrets in navigation URLs or send them through a login flow.
-For example, retain the fields locally and use a 303 to a local
-review page. Apply <a href="#fetch" class="auto internal xref">Section 8.2</a> to the server's subsequent GETs.<a href="#section-8.1-2" class="pilcrow">¶</a></p>
+link secrets or handles in navigation URLs or send them through a
+login flow. Apply <a href="#fetch" class="auto internal xref">Section 8.2</a> to the server's subsequent GETs.<a href="#section-8.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="fetch">
@@ -2806,7 +2893,7 @@ under <span>[<a href="#RFC8615" class="cite xref">RFC8615</a>]</span>:<a href="#
           <p id="section-10-2.3.1">Status: provisional<a href="#section-10-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-10-2.4">
-          <p id="section-10-2.4.1">Specification document: <a href="#links" class="auto internal xref">Section 3.7</a><a href="#section-10-2.4.1" class="pilcrow">¶</a></p>
+          <p id="section-10-2.4.1">Specification document: <a href="#browser" class="auto internal xref">Section 3.2</a> and <a href="#links" class="auto internal xref">Section 3.7</a><a href="#section-10-2.4.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-10-2.5">
           <p id="section-10-2.5.1">Related information: The bare suffix accepts HTTPS form POSTs
