@@ -70,6 +70,7 @@ Table of Contents
      5.3.  Approve and Return
      5.4.  Redeem the Code
      5.5.  Retrieve and Confirm
+     5.6.  Errors
    6.  Services
      6.1.  First Sign-In with SAML
      6.2.  OpenID Connect Sign-In
@@ -164,13 +165,22 @@ Table of Contents
 
 3.2.  Discover the Publisher
 
-   Retrieve AS metadata for the verified issuer under [RFC8414].
-   Require an exact issuer match, the authorization, token and pushed
-   authorization request endpoints, and the following values:
+   Retrieve AS metadata for the verified issuer using the well-known
+   suffix oauth-authorization-server (Section 3 of [RFC8414]).  For an
+   OpenID Provider, only an HTTP 404 there permits fallback to
+   [OIDC-DISCOVERY].  Require an exact issuer match, the authorization,
+   token and pushed authorization request endpoints, and the following
+   values:
 
    *  authorization_details_types_supported includes tenant_pairing.
 
    *  authorization_response_iss_parameter_supported is true.
+
+   *  code_challenge_methods_supported includes S256.
+
+   *  token_endpoint_auth_methods_supported includes private_key_jwt,
+      and token_endpoint_auth_signing_alg_values_supported includes an
+      algorithm the client supports.
 
    *  tenant_pairing_endpoint is the absolute HTTPS URL of the protected
       resource in Section 5.5, on the issuer's origin, without userinfo,
@@ -186,7 +196,8 @@ Table of Contents
    Use a client registered with the publisher or an HTTPS Client ID
    Metadata Document ([I-D.ietf-oauth-client-id-metadata-document]) when
    supported.  A document lets the publisher obtain client metadata
-   before the first service exists.  It does not prove tenant ownership.
+   before the first service exists.  It supplies metadata, not trust,
+   and does not prove tenant ownership.
 
    For a document, the publisher MUST verify the client origin before
    retrieval, require the exact URL as client_id, and require the
@@ -198,16 +209,17 @@ Table of Contents
    assert arbitrary tenant identifiers.
 
    Authenticate the client at the pushed request and token endpoints
-   using private_key_jwt ([RFC7523], [OIDC-CORE]).  Use the AS issuer as
-   audience and a fresh short-lived assertion with a unique jti for each
-   request.  Reject replays.  Only keys trusted for this client may
+   using private_key_jwt ([RFC7523], [OIDC-CORE]).  The client uses the
+   AS issuer as audience, which the publisher MUST accept at both
+   endpoints, and a fresh short-lived assertion with a unique jti for
+   each request.  Reject replays.  Only keys trusted for this client may
    verify the assertion.  Never fall back to unauthenticated access.
 
 4.  Requesting One Service
 
    Use authorization_details from [RFC9396].  The array MUST contain one
-   object.  This lets the parties approve, replace and remove each
-   service independently.  The following members are required:
+   object.  This lets the parties approve and remove each service
+   independently.  The following members are required:
 
           +==================+==================================+
           | Member           | Value                            |
@@ -231,8 +243,8 @@ Table of Contents
    and referenced metadata follow their own extension rules.
 
    For example, Payroll wants to accept grants from Acme's build
-   platform.  This is the decoded authorization detail for the request
-   in Section 5.
+   platform.  This is the decoded authorization detail it pushes
+   (Section 5).
 
    [
      {
@@ -294,13 +306,15 @@ Table of Contents
    tenant, issuer, client, redirect URI, verifier and exact requested
    terms.  Protect local actions against cross-site request forgery.
 
-   The publisher MUST authenticate the client and check its authority
-   for tenant before accepting PAR.  Validate service terms and
-   evidence, including any migration binding.  Pin the verified metadata
-   and recheck it before committing.  If terms change, stop.  Reject
-   invalid details with invalid_authorization_details ([RFC9396]).  The
-   publisher MUST reject authorization requests for this type outside
-   PAR and any attempt to override pushed terms.
+   The publisher MUST authenticate the client and, before accepting PAR,
+   find the client and tenant in a record from Section 3.1 for
+   publisher_tenant.  Otherwise reject the request without showing an
+   approval.  Validate service terms and evidence, including any
+   migration binding.  Pin the verified metadata and recheck it before
+   committing.  If terms change, stop.  Reject invalid details with
+   invalid_authorization_details ([RFC9396]).  The publisher MUST reject
+   authorization requests for this type outside PAR and any attempt to
+   override pushed terms.  Require an S256 code challenge.
 
    Redirect to the verified authorization endpoint with only client_id
    and the returned request_uri, once and before expiry.
@@ -326,9 +340,10 @@ Table of Contents
 
    Send grant_type=authorization_code, the code, original redirect URI,
    client authentication and PKCE verifier to the token endpoint once.
-   Do not resubmit or change the authorization details.  Before issuing
-   a token the publisher MUST recheck authority, dependencies and
-   conflicts and commit its approved local setup, if any.  A failed
+   Do not resubmit or change the authorization details.  The publisher
+   MUST reject authorization_details in the token request.  Before
+   issuing a token the publisher MUST recheck authority, dependencies
+   and conflicts and commit its approved local setup, if any.  A failed
    local commit MUST NOT leave a partially enabled service.
 
    Issue only a Bearer access token restricted to the pairing endpoint
@@ -338,8 +353,10 @@ Table of Contents
    authorization_details (Section 7 of [RFC9396]).  The client MUST
    reject a missing or changed grant before using the token.  Require
    the same one-element array by JSON value, including every member.
-   The publisher MUST bind the token to the approved terms, client and
-   result.  The resource can obtain them from a local grant record.
+   This type permits neither omitted nor enriched values (Section 7 of
+   [RFC9396]).  The publisher MUST bind the token to the approved terms,
+   client and result.  The resource can obtain them from a local grant
+   record.
 
 5.5.  Retrieve and Confirm
 
@@ -369,36 +386,83 @@ Table of Contents
      "authorization_server": "https://as.payroll.example",
      "client_id": "https://payroll.example/clients/P42",
      "issuer": "https://build.example",
-     "selector": {"claim": "org", "value": "B9"}
+     "issuer_tenancy": "shared",
+     "selector": {"claim": "org", "value": "acme"}
    }
 
    Return a UTF-8 JSON object ([RFC8259]) with the approved detail
    members, the authenticated client_id and the service result in
-   Section 6.  Require 200, application/json and Cache-Control: no-
-   store.  The application MUST match the client and every requested
-   member to its saved transaction, validate the publisher's additions
-   and present the complete configuration to the same administrator.
-   Install only after local confirmation and a final authority and
-   conflict check.  If the token expires while awaiting confirmation,
-   restart.  A GET has no activation effect.
+   Section 6.  Require 200, media type application/json with any
+   parameters ignored, and Cache-Control: no-store.  The application
+   MUST match the client and every requested member to its saved
+   transaction, validate the publisher's additions and present the
+   complete configuration to the same administrator.  Install only after
+   local confirmation and a final authority and conflict check.  Token
+   expiry does not limit confirmation after a validated response.  A GET
+   has no activation effect.
+
+5.6.  Errors
+
+   Use these errors.  Section 7 says when to start again.
+
+    +=============+=====================+=============================+
+    |Step         |Condition            |Error                        |
+    +=============+=====================+=============================+
+    |PAR or token |Client authentication|invalid_client               |
+    |             |fails                |                             |
+    +-------------+---------------------+-----------------------------+
+    |PAR          |No record for the    |invalid_authorization_details|
+    |             |client, tenant and   |                             |
+    |             |publisher_tenant, or |                             |
+    |             |invalid terms or     |                             |
+    |             |evidence             |                             |
+    +-------------+---------------------+-----------------------------+
+    |PAR          |Missing S256         |invalid_request              |
+    |             |challenge, or any    |                             |
+    |             |scope or resource    |                             |
+    +-------------+---------------------+-----------------------------+
+    |Authorization|Request without a    |invalid_request              |
+    |             |pushed request_uri   |                             |
+    +-------------+---------------------+-----------------------------+
+    |Authorization|Denial, tenant       |access_denied                |
+    |             |mismatch or missing  |                             |
+    |             |authority            |                             |
+    +-------------+---------------------+-----------------------------+
+    |Token        |Invalid code,        |invalid_grant                |
+    |             |redirect URI or      |                             |
+    |             |verifier, or a failed|                             |
+    |             |recheck or commit;   |                             |
+    |             |the code is consumed |                             |
+    +-------------+---------------------+-----------------------------+
+    |Token        |authorization_details|invalid_request              |
+    |             |present              |                             |
+    +-------------+---------------------+-----------------------------+
+    |Resource     |Invalid, expired or  |401 invalid_token            |
+    |             |withdrawn token      |                             |
+    +-------------+---------------------+-----------------------------+
+    |Resource     |Caller-supplied      |400 invalid_request          |
+    |             |selector             |                             |
+    +-------------+---------------------+-----------------------------+
+
+                                  Table 3
 
 6.  Services
 
-    +==============+============================+=====================+
-    | Service      | Additional request members | Additional result   |
-    |              |                            | members             |
-    +==============+============================+=====================+
-    | saml_sign_in | sp_entity_id,              | idp_entity_id,      |
-    |              | sp_metadata_uri            | idp_metadata_uri    |
-    +--------------+----------------------------+---------------------+
-    | oidc_sign_in | Optional connection for    | issuer              |
-    |              | migration                  |                     |
-    +--------------+----------------------------+---------------------+
-    | wag          | authorization_server       | issuer, conditional |
-    |              |                            | selector            |
-    +--------------+----------------------------+---------------------+
+     +==============+======================+=========================+
+     | Service      | Additional request   | Additional result       |
+     |              | members              | members                 |
+     +==============+======================+=========================+
+     | saml_sign_in | sp_entity_id,        | idp_entity_id,          |
+     |              | sp_metadata_uri      | idp_metadata_uri        |
+     +--------------+----------------------+-------------------------+
+     | oidc_sign_in | Optional connection  | issuer                  |
+     |              | for migration        |                         |
+     +--------------+----------------------+-------------------------+
+     | wag          | authorization_server | issuer, issuer_tenancy, |
+     |              |                      | conditional selector    |
+     +--------------+----------------------+-------------------------+
 
-                                  Table 3
+                                  Table 4
 
 6.1.  First Sign-In with SAML
 
@@ -433,8 +497,10 @@ Table of Contents
    the named entity and role ([SAML2-METADATA]) and verify its keys,
    identifiers and endpoints for that operator and tenant (Section 3.1).
    Require an independently trusted federation record or verified
-   mapping for off-origin or non-HTTPS entity identifiers.  Copying
-   another entity's certificate cannot establish this binding.
+   mapping for off-origin or non-HTTPS entity identifiers.  The origin
+   is the verified setup AS issuer's for the identity provider and the
+   client's for the service provider.  Copying another entity's
+   certificate cannot establish this binding.
 
    The publisher registers the exact HTTPS assertion consumer service
    locations for the service provider.  Payroll records the identity
@@ -446,9 +512,23 @@ Table of Contents
 
 6.2.  OpenID Connect Sign-In
 
-   For first-time setup omit connection.  For migration include the
-   following reference to the existing SAML connection.  All three
-   identifiers and type equal to saml2 are required.
+   For first-time setup omit connection.  For migration include this
+   object naming the existing SAML connection.  All members are required
+   strings.
+
+       +===============+===========================================+
+       | Member        | Value                                     |
+       +===============+===========================================+
+       | type          | saml2                                     |
+       +---------------+-------------------------------------------+
+       | sp_entity_id  | Service provider entity ID                |
+       +---------------+-------------------------------------------+
+       | idp_entity_id | Identity provider entity ID               |
+       +---------------+-------------------------------------------+
+       | acs_url       | Registered assertion consumer service URL |
+       +---------------+-------------------------------------------+
+
+                                  Table 5
 
    [
      {
@@ -526,7 +606,8 @@ Table of Contents
    9, 10 and 13.10 of that specification to identity continuity, routing
    and rollback.  Require stable SAML NameIDs for this profile.
 
-   The provider MUST include the connection's saml-nameid subject in
+   The provider MUST include the connection's saml-nameid subject
+   (Section 3.2.1 of [I-D.ietf-oauth-identity-assertion-authz-grant]) in
    sub_id in each migration ID Token.  Resolve a previously linked
    issuer and subject first.  To link an existing account, require
    sub_id.issuer to equal idp_entity_id and any sp_name_qualifier to
@@ -547,15 +628,19 @@ Table of Contents
    Only the workload provider can approve this service.  Its returned
    issuer MUST equal the verified setup AS issuer.  The publisher
    derives the workload assignment from its own authenticated record for
-   publisher_tenant.  For a shared issuer include selector with claim
-   naming a top-level claim and value its exact string value.  For a
-   dedicated issuer omit it.  Verify the tenancy model independently.  A
-   missing selector does not establish dedication.
+   publisher_tenant.  Set issuer_tenancy to dedicated when the issuer
+   signs only for that tenant's workloads and to shared otherwise.  For
+   shared include selector with claim naming a top-level claim and value
+   its exact string value.  For dedicated omit it.  The application MUST
+   reject a result that lacks issuer_tenancy, a shared result without
+   selector and a dedicated result with one.
 
    For example, in Section 5.5 the build platform confirms that its
-   workloads with org equal to B9 belong to Payroll tenant P42.  A
+   workloads with org equal to acme belong to Payroll tenant P42.  A
    directory suggestion cannot reserve this mapping.  The workload
    provider's tenant identifier and selector value need not coincide.
+   The build platform already holds a trusted mapping of Payroll's AS
+   https://as.payroll.example.
 
    Payroll's AS records the issuer, verified jwks_uri from its AS
    metadata, and any selector for this tenant.  Apply Section 6 of
@@ -567,29 +652,33 @@ Table of Contents
 
 7.  Failure and Local Lifecycle
 
-            +=======================+=========================+
-            | Event                 | Action                  |
-            +=======================+=========================+
-            | Lost PAR response or  | Start a fresh           |
-            | expired request URI   | transaction             |
-            +-----------------------+-------------------------+
-            | Denial or callback    | Stop without installing |
-            | mismatch              | at the application      |
-            +-----------------------+-------------------------+
-            | Lost token response   | Start again.  Never     |
-            |                       | redeem a code twice     |
-            +-----------------------+-------------------------+
-            | Interrupted           | Retry the same GET with |
-            | configuration GET     | the same valid token    |
-            +-----------------------+-------------------------+
-            | Expired token or      | Obtain fresh approval   |
-            | abandoned transaction | for a new import        |
-            +-----------------------+-------------------------+
-            | Local suspension or   | Stop using the affected |
-            | removal               | service locally         |
-            +-----------------------+-------------------------+
+   +=======================+===========================================+
+   | Event                 | Action                                    |
+   +=======================+===========================================+
+   | Lost PAR response or  | Start a fresh transaction                 |
+   | expired request URI   |                                           |
+   +-----------------------+-------------------------------------------+
+   | Denial or callback    | Stop without installing at the            |
+   | mismatch              | application                               |
+   +-----------------------+-------------------------------------------+
+   | Lost token response   | Start again.  Never redeem a code         |
+   |                       | twice.  After fresh approval an           |
+   |                       | identical request returns the             |
+   |                       | committed configuration                   |
+   +-----------------------+-------------------------------------------+
+   | Interrupted           | Retry the same GET with the same          |
+   | configuration GET     | valid token                               |
+   +-----------------------+-------------------------------------------+
+   | Token expired before  | Obtain fresh approval for a new           |
+   | a validated response, | import                                    |
+   | or abandoned          |                                           |
+   | transaction           |                                           |
+   +-----------------------+-------------------------------------------+
+   | Local suspension or   | Stop using the affected service           |
+   | removal               | locally                                   |
+   +-----------------------+-------------------------------------------+
 
-                                  Table 4
+                                  Table 6
 
    A live grant returns the same approved configuration on every read.
    The publisher MUST invalidate outstanding reads on withdrawal or a
@@ -602,9 +691,11 @@ Table of Contents
    Make local installation atomic with conflict checks and cancellation.
    Recheck authorizations and anchors at commit.  A repeated setup for
    the same active service, parties, tenants, client, evidence and terms
-   can reuse one local record.  Never adopt manual configuration, revive
-   a disabled service or create overlapping matches, including with
-   suspended records.  Check uniqueness again at use.
+   reuses one local record.  The publisher MUST NOT refuse it as an
+   overlap and, after fresh approval, returns that record's
+   configuration.  Never adopt manual configuration, revive a disabled
+   service or create overlapping matches, including with suspended
+   records.  Check uniqueness again at use.
 
    Refresh only keys under the same authority and pinned metadata and
    key URLs.  Reject changes to identifiers, endpoints, redirect URIs,
@@ -633,7 +724,13 @@ Table of Contents
    of logs and third-party content.  Prevent framing and referrer
    leakage on approval and callback pages.  Reject stale or replayed
    transactions.  A setup token MUST NOT be accepted at a sign-in,
-   workload or management endpoint.
+   workload or management endpoint.  Never use a SAML certificate to
+   verify an OAuth token on the strength of this exchange.
+
+   The setup token is a Bearer token although Section 2.2.1 of [RFC9700]
+   recommends sender-constrained tokens.  It lasts at most 300 seconds,
+   travels only over a back channel to one pinned resource and grants no
+   other access.
 
 9.  Privacy Considerations
 
@@ -680,6 +777,14 @@ Table of Contents
               oauth-client-id-metadata-document-03, 2 November 2026,
               <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
               client-id-metadata-document-03>.
+
+   [I-D.ietf-oauth-identity-assertion-authz-grant]
+              Parecki, A., McGuinness, K., and B. Campbell, "Identity
+              Assertion JWT Authorization Grant", Work in Progress,
+              Internet-Draft, draft-ietf-oauth-identity-assertion-authz-
+              grant-06, 30 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
+              identity-assertion-authz-grant-06>.
 
    [OIDC-CORE]
               Sakimura, N., Bradley, J., Jones, M. B., de Medeiros, B.,
@@ -779,9 +884,9 @@ Table of Contents
 
    [SAML-MIGRATION]
               Parecki, A., "SAML Connection Migration to OpenID
-              Connect", <https://drafts.aaronpk.com/draft-openid-ipsie-
-              saml-connection-migration/draft-openid-ipsie-saml-
-              connection-migration.html>.
+              Connect", 11 December 2026, <https://drafts.aaronpk.com/
+              draft-openid-ipsie-saml-connection-migration/draft-openid-
+              ipsie-saml-connection-migration.html>.
 
 11.2.  Informative References
 
