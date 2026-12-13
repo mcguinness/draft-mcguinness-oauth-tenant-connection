@@ -35,6 +35,7 @@ normative:
   RFC9396:
   RFC9700:
   I-D.carleton-workload-authz-grant:
+  I-D.ietf-oauth-identity-assertion-authz-grant:
   I-D.ietf-oauth-client-id-metadata-document:
   OIDC-ENTERPRISE:
     title: "OpenID Connect Enterprise Extensions 1.0 - draft 01"
@@ -79,7 +80,7 @@ normative:
     target: "https://drafts.aaronpk.com/draft-openid-ipsie-saml-connection-migration/draft-openid-ipsie-saml-connection-migration.html"
     author:
       - ins: A. Parecki
-    date: false
+    date: 2026-12-11
 
 informative:
   RFC3688:
@@ -550,8 +551,9 @@ Treat the resulting client as a Migrated Client. Apply Sections 8,
 9, 10 and 13.10 of that specification to identity continuity,
 routing and rollback. Require stable SAML NameIDs for this profile.
 
-The provider MUST include the connection's `saml-nameid` subject in
-`sub_id` in each migration ID Token. Resolve a previously linked
+The provider MUST include the connection's `saml-nameid` subject
+(Section 3.2.1 of {{I-D.ietf-oauth-identity-assertion-authz-grant}})
+in `sub_id` in each migration ID Token. Resolve a previously linked
 issuer and subject first. To link an existing account, require
 `sub_id.issuer` to equal `idp_entity_id` and any `sp_name_qualifier`
 to equal `sp_entity_id`. Match the qualified NameID to exactly one
@@ -647,7 +649,8 @@ Keep client credentials, codes, verifiers, state and setup tokens
 out of logs and third-party content. Prevent framing and referrer
 leakage on approval and callback pages. Reject stale or replayed
 transactions. A setup token MUST NOT be accepted at a sign-in,
-workload or management endpoint.
+workload or management endpoint. Never use a SAML certificate to
+verify an OAuth token on the strength of this exchange.
 
 # Privacy Considerations
 
