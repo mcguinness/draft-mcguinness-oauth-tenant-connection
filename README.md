@@ -4,115 +4,194 @@
 
 This is the working area for the individual Internet-Draft, "Tenant Pairing for Identity Services".
 
-Payroll can set up sign-in for a new customer, use a SAML relationship
-to add OpenID Connect, or register an independent workload issuer.
-The [draft](draft-mcguinness-tenant-pairing.md) defines one exchange
-for all three. An ID-JAG example shows how to reuse the resulting
-sign-in mapping for API access.
-
-## How it works
-
-An administrator can start in Payroll or select **Configure Payroll**
-in an identity provider's catalog. If Payroll already uses that provider
-for administrator login, [OIDC third-party initiated login](https://openid.net/specs/openid-connect-core-1_0.html#ThirdPartyInitiatedLogin)
-can open the setup page. Otherwise a catalog can send `issuer_hint`,
-`tenant` and `service` to suggest existing records. Payroll uses its
-normal sign-in process and verifies new relationships independently.
-
-1. The administrator confirms the signed-in account, Payroll tenant
-   and service. Payroll verifies the publisher and publishes its request.
-2. The browser posts the link to the publisher. The publisher checks
-   the sender and a prior catalog, connection or launch record for
-   the selected tenant. Its administrator requests review, then sees
-   both tenants before approving.
-3. The browser returns the answer link and request digest. Payroll
-   checks the original administrator, tenant, publisher and request
-   before retrieving the answer. The administrator can sign in again.
-
-A POST to `/.well-known/tenant-pairing` stages the form. Only servers
-fetch documents. Link forms come from the document origin or an exact
-console origin registered beforehand for that peer. For an unknown
-peer, begin a separate manual exchange with independent verification.
-Administrators can also copy links as text when working separately.
-
-For a SAML upgrade or ID-JAG on SAML, each party needs the binding
-verified at setup or metadata authenticated through the original
-connection. Adding an origin to an old record by hand cannot authorize
-account linking.
-
-For workload trust, go straight to the workload provider. An authorized
-directory can optionally suggest an issuer and tenant first. Payroll
-then runs the same exchange with the workload provider. The suggestion
-reserves nothing. Only the provider can confirm the mapping.
-
-For ID-JAG, the publisher waits for an administrator to confirm that
-Payroll imported the mapping before enabling issuance.
-
-This is an experimental, incompatible revision of the unsubmitted
-draft. It removes polling, signed Pairing Tokens and remote deletion.
-Revocation is local. Removing a document prevents later fetches and
-does not retract installed configuration. The other party may need
-to remove its configuration separately.
-
-The draft is unsubmitted. The working group and category are provisional.
-See Open Questions in the draft.
+The draft is unsubmitted. Its intended working group and status are provisional.
 
 * [Editor's Copy](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.html)
 * [Datatracker Page](https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing)
 * [Individual Draft](https://datatracker.ietf.org/doc/html/draft-mcguinness-tenant-pairing)
 * [Compare Editor's Copy to Individual Draft](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.diff)
 
+## What the draft does
+
+Payroll needs to know which customer a new trust relationship belongs
+to and who can approve it. This experimental
+[OAuth profile](draft-mcguinness-tenant-pairing.md) uses one
+authorization code flow for three common changes.
+
+| Change | Publisher | Decision |
+| --- | --- | --- |
+| Set up sign-in | Identity provider | Enable SAML or OpenID Connect for these two tenants |
+| Upgrade SAML to OpenID Connect | Existing identity provider | Link this client to the original SAML connection |
+| Add a workload issuer | Workload provider | Confirm the issuer and its tenant selector for Payroll's AS |
+
+The application requests one service using pushed authorization
+requests (PAR) and rich authorization requests (RAR). After approval
+it redeems a code with PKCE. The access token lets it read one approved
+configuration. The administrator confirms installation locally.
+
+This revision replaces the two-link exchange. Both sides need OAuth
+infrastructure, including for initial SAML setup. The publisher must
+operate an authorization server and a protected resource. For OIDC
+and workload trust, its setup issuer must be the service issuer. A
+client can register beforehand or use a Client ID Metadata Document
+where supported. Both sides still verify the customer independently.
+
+A catalog can link to setup or use third-party initiated login with an
+existing OIDC provider. The draft assumes one administrator can complete
+both approvals. Manual link handoff, ID-JAG setup, issuer introductions
+and remote removal are outside this version.
+
+## Worked flow for workload trust
+
+Acme's administrator confirms Payroll account `P42`. The build
+platform has already verified the Payroll client and its authority
+for that tenant. Payroll verifies the platform's issuer and Acme's
+build account `B9` independently.
+
+These JSON examples show selected metadata and decoded parameter
+values. Send PAR and token requests as form data and serialize
+`authorization_details` once as a JSON string in the PAR form.
+The assertions, tokens and codes are placeholders. Generate fresh
+values in a real deployment.
+
+### 1. Discover the build platform
+
+~~~ json
+{
+  "issuer": "https://build.example",
+  "authorization_endpoint": "https://build.example/authorize",
+  "pushed_authorization_request_endpoint": "https://build.example/par",
+  "token_endpoint": "https://build.example/token",
+  "jwks_uri": "https://build.example/jwks",
+  "token_endpoint_auth_methods_supported": ["private_key_jwt"],
+  "authorization_response_iss_parameter_supported": true,
+  "authorization_details_types_supported": ["tenant_pairing"],
+  "tenant_pairing_endpoint": "https://build.example/pairing"
+}
+~~~
+
+### 2. Push one request to the PAR endpoint
+
+~~~ json
+{
+  "response_type": "code",
+  "client_id": "https://payroll.example/clients/P42",
+  "redirect_uri": "https://payroll.example/pairing/callback",
+  "state": "V6NTWidm5pLCo0NG77hyJA",
+  "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+  "code_challenge_method": "S256",
+  "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+  "client_assertion": "EXAMPLE_PAR_ASSERTION",
+  "authorization_details": [
+    {
+      "type": "tenant_pairing",
+      "service": "wag",
+      "tenant": "P42",
+      "publisher_tenant": "B9",
+      "authorization_server": "https://as.payroll.example"
+    }
+  ]
+}
+~~~
+
+The publisher returns a short-lived reference.
+
+~~~ json
+{
+  "request_uri": "urn:ietf:params:oauth:request_uri:example1",
+  "expires_in": 90
+}
+~~~
+
+### 3. Redirect and obtain approval
+
+Send these parameters to the authorization endpoint.
+
+~~~ json
+{
+  "client_id": "https://payroll.example/clients/P42",
+  "request_uri": "urn:ietf:params:oauth:request_uri:example1"
+}
+~~~
+
+The administrator approves the exact assignment at the build platform.
+Payroll checks the callback against its original browser transaction.
+
+~~~ json
+{
+  "code": "EXAMPLE_CODE",
+  "state": "V6NTWidm5pLCo0NG77hyJA",
+  "iss": "https://build.example"
+}
+~~~
+
+### 4. Redeem once at the token endpoint
+
+~~~ json
+{
+  "grant_type": "authorization_code",
+  "client_id": "https://payroll.example/clients/P42",
+  "redirect_uri": "https://payroll.example/pairing/callback",
+  "code": "EXAMPLE_CODE",
+  "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+  "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+  "client_assertion": "EXAMPLE_TOKEN_ASSERTION"
+}
+~~~
+
+Payroll checks the entire grant before using the token.
+
+~~~ json
+{
+  "access_token": "EXAMPLE_ACCESS_TOKEN",
+  "token_type": "Bearer",
+  "expires_in": 300,
+  "authorization_details": [
+    {
+      "type": "tenant_pairing",
+      "service": "wag",
+      "tenant": "P42",
+      "publisher_tenant": "B9",
+      "authorization_server": "https://as.payroll.example"
+    }
+  ]
+}
+~~~
+
+### 5. Retrieve the approved configuration
+
+Send the token to `https://build.example/pairing`. Section 5.5 of
+the draft shows the HTTP request and result. The build platform
+derives `org=B9` from its own records. Payroll verifies the result
+and asks for confirmation before installing the registration at
+`https://as.payroll.example`. Payroll never forwards the setup token
+to that AS. Permissions remain a separate policy decision.
 
 ## Checking the examples
 
 Run `python3 tests/check_examples.py -v` with Python 3.9 or newer.
-It checks the OIDC launch, the three form examples and five request
-and answer pairs without network access. It does not run a browser
-or authenticate the operators.
+The offline checks compare this example with the draft, recompute the
+PKCE challenge and check the service examples. They do not implement
+an OAuth server or verify live credentials.
 
 ## Interoperability cases
 
-Use separate implementations for Payroll and the publisher, the example
-tenant identifiers, fresh secrets and current expiry times. Run the
-upgrade with the registered Payroll console shown in the draft, then
-repeat with separate administrators copying links between consoles.
-Both runs should install the same configuration. Only the servers
-fetch the documents.
-
-On rejection, check that the authorized administrator sees the reason
-(invalid link or document, expiry, fetch failure, wrong origin or tenant,
-digest mismatch, insufficient evidence, unsupported terms, missing
-authority or conflict) without a secret or another tenant's details.
+Use independent implementations and fresh credentials. Start with
+the WAG example, then reuse the flow for the two sign-in cases.
 
 | Scenario | Expected result |
 | --- | --- |
-| Start at the catalog before OIDC setup | Sign in to Payroll locally or via SAML. Hints can preselect a saved record. Ignore an unknown issuer or tenant even if the user clicks through. |
-| Start with OIDC after migration | Authenticate through the known issuer and land on the preconfigured local setup page. Reject a different target or unknown issuer. |
-| Start login for another tenant under an existing session | Require an explicit account switch. Confirm the signed-in account and tenant after login even when a candidate tenant selected the client. |
-| Receive a request from an unknown application with matching `Origin` | No fetch or approval page. Begin manual verification independently. |
-| Receive a link from a separate console | Accept only a previously registered exact origin for that document origin. Reject a sibling host or an origin recorded for another peer. |
-| Stage two forms without session cookies | Keep reviews separate. Fail closed on a reused, expired or missing handle. Neither POST fetches a document. |
-| GET the bare endpoint or POST a document path | Return 405 with `Allow: POST` or `Allow: GET, HEAD`, respectively. |
-| Send a mixed form or repeat a field | Reject before fetching a link. Reject a link form with a missing or mismatched Origin. |
-| Exchange two answer links across concurrent tabs | Check the posted digest against the fetched answer. Neither request can install the other's answer. |
-| Return after session expiry | Allow reauthentication as the same administrator for P42. Reject a different account or tenant before fetching or consuming the request. |
-| Close the browser after publisher approval | Sign in again and resend the original live request link. Return the same answer without creating a second configuration. |
-| First sign-in, no existing anchor | Verify both origins and tenants independently. Only P42 accepts assertions from A17 for this service provider. |
-| Missing `publisher_tenant` or import in another directory tenant | Reject before reserving the link. A wrong-tenant attempt leaves the valid request available to A17. |
-| Upgrade the first connection to OpenID Connect | Verify both saved bindings and require a matching `tenant` and SAML `sub_id`. Test the original account before switching traffic. |
-| Upgrade a legacy connection | Accept the tenant-specific binding from the original trusted metadata URL or metadata signed by an originally trusted signer. |
-| Supply only an issuer hint, a later administrator entry or a replacement metadata URL | Refuse both migration and ID-JAG on that SAML connection. No account is linked. |
-| Introduce the build platform through A17 | Check the exact delegation. No grant matches until the build platform confirms the same issuer and selector for P42 in a fresh exchange. |
-| A P99 introducer proposes Acme's `org=B9` | The proposal cannot receive grants or block P42. P42's direct answer cannot confirm P99. |
-| Register the build platform directly | B9 approves P42 and the exact API server. Only the workload issuer's keys verify grants. No workforce connection is required. |
-| Supply an unverified off-origin API server | Refuse approval until the publisher independently confirms that server for the application origin and tenant. |
-| Add ID-JAG on OIDC | Keep issuance off until import is confirmed. Check both tenant claims and resolve the sign-in subject in P42. Removing SAML preserves this mapping. |
-| Add ID-JAG on SAML | Require a stable NameID scoped to the approved connection. Reject another connection's subject. |
-| Drop a GET response or import an answer twice | Retry returns identical bytes while live. Install at most once. |
-| Modify a request, swap answers or import at expiry | Reject the import and preserve earlier installations. |
-| Rotate keys, then change a redirect URI or assertion consumer service location | Accept the verified key rotation. Refuse the endpoint change on refresh. |
-| Cancel before import, then use a fetched answer | Local cancellation prevents installation. The publisher can remove an unused client. |
-| Withdraw workload trust at Payroll | Reject new grants under that registration. Other registrations and sign-in continue. |
+| New customer | Verify both tenants independently. Test SAML and OIDC separately. Neither links old accounts. |
+| Migrating the SAML example | Resolve the existing connection on both sides. Verify a stable qualified NameID and test account continuity before cutover. |
+| Supply only a new issuer hint or change the saved SAML metadata URL | Refuse migration. The old route keeps working. |
+| Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
+| Unknown client, unauthorized application tenant or wrong publisher tenant | Stop before approval or configuration changes. |
+| Change a pushed parameter in the browser or swap callback issuers | Reject without sending a code to the wrong endpoint. |
+| Deny approval or cancel at Payroll | No local installation at Payroll. Review any configuration already committed at the publisher. |
+| Lose the token response | Restart with fresh state and PKCE. No code replay or duplicate configuration. |
+| Lose the configuration response | Repeat GET during the token lifetime. Reject expired or withdrawn grants. |
+| Rotate a key or change a redirect URI | Accept verified rotation. Require fresh approval for a changed endpoint. |
+| Remove workload trust locally | Reject subsequent grants under that registration. Keep sign-in active. |
 
 ## Contributing
 
