@@ -64,6 +64,8 @@ values in a real deployment.
   "token_endpoint": "https://build.example/token",
   "jwks_uri": "https://build.example/jwks",
   "token_endpoint_auth_methods_supported": ["private_key_jwt"],
+  "token_endpoint_auth_signing_alg_values_supported": ["ES256"],
+  "code_challenge_methods_supported": ["S256"],
   "authorization_response_iss_parameter_supported": true,
   "authorization_details_types_supported": ["tenant_pairing"],
   "tenant_pairing_endpoint": "https://build.example/pairing"

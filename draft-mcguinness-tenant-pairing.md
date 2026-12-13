@@ -156,12 +156,19 @@ establishes which two customers correspond.
 
 ## Discover the Publisher {#discovery}
 
-Retrieve AS metadata for the verified issuer under {{RFC8414}}.
-Require an exact `issuer` match, the authorization, token and pushed
-authorization request endpoints, and the following values:
+Retrieve AS metadata for the verified issuer using the well-known
+suffix `oauth-authorization-server` (Section 3 of {{RFC8414}}). For
+an OpenID Provider, only an HTTP 404 there permits fallback to
+{{OIDC-DISCOVERY}}. Require an exact `issuer` match, the
+authorization, token and pushed authorization request endpoints,
+and the following values:
 
 * `authorization_details_types_supported` includes `tenant_pairing`.
 * `authorization_response_iss_parameter_supported` is true.
+* `code_challenge_methods_supported` includes `S256`.
+* `token_endpoint_auth_methods_supported` includes `private_key_jwt`,
+  and `token_endpoint_auth_signing_alg_values_supported` includes an
+  algorithm the client supports.
 * `tenant_pairing_endpoint` is the absolute HTTPS URL of the
   protected resource in {{read}}, on the issuer's origin, without
   userinfo, query or fragment.
@@ -189,8 +196,9 @@ against the operator's assignments. Reject a client allowed to
 assert arbitrary tenant identifiers.
 
 Authenticate the client at the pushed request and token endpoints
-using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}). Use the AS
-issuer as audience and a fresh short-lived assertion with a unique
+using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}). The client
+uses the AS issuer as audience, which the publisher MUST accept at
+both endpoints, and a fresh short-lived assertion with a unique
 `jti` for each request. Reject replays. Only keys trusted for this client
 may verify the assertion. Never fall back to unauthenticated access.
 
@@ -291,6 +299,7 @@ metadata and recheck it before committing. If terms change, stop.
 Reject invalid details with `invalid_authorization_details`
 ({{RFC9396}}). The publisher MUST reject authorization requests
 for this type outside PAR and any attempt to override pushed terms.
+Require an S256 code challenge.
 
 Redirect to the verified authorization endpoint with only
 `client_id` and the returned `request_uri`, once and before expiry.

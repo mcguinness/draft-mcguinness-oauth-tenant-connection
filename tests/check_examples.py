@@ -61,6 +61,8 @@ class Examples(unittest.TestCase):
         self.assertIn("tenant_pairing", m["authorization_details_types_supported"])
         self.assertIs(m["authorization_response_iss_parameter_supported"], True)
         self.assertIn("private_key_jwt", m["token_endpoint_auth_methods_supported"])
+        self.assertIn("S256", m["code_challenge_methods_supported"])
+        self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
                      "token_endpoint", "tenant_pairing_endpoint", "jwks_uri"):
             self.assertTrue(m[name].startswith(BUILD + "/"), name)
