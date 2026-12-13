@@ -73,11 +73,13 @@ class Examples(unittest.TestCase):
         self.assertEqual(len(posts), 3)
         url, body, req, ans = self.pairs[1]  # SAML to OpenID Connect
         app = "https://payroll.example"
+        console = "https://admin.payroll.example"
+        self.assertIn(f"`{console}`", EXAMPLES.split("POST /.well-known/", 2)[1])
         publisher = req["publisher"]
         expected = [
-            (app, None, {"iss": ans["service"]["issuer"], "tenant": req["publisher_tenant"],
-                         "service": req["service"]["type"]}),
-            (publisher, app, {"request_uri": url}),
+            (app, None, {"issuer_hint": ans["service"]["issuer"],
+                         "tenant": req["publisher_tenant"], "service": req["service"]["type"]}),
+            (publisher, console, {"request_uri": url}),
             (app, publisher, {"answer_uri": publisher + LINKS[3][1],
                               "request_hash": digest(url, body)}),
         ]

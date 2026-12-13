@@ -184,6 +184,17 @@ Pairing:
   Each service has its own terms and lifecycle. The parties exchange
   no pairing identifier and maintain no shared status record.
 
+Console:
+: A party's administrative interface. It can run on a different
+  HTTPS origin from the one serving that party's documents.
+
+Catalog:
+: A locally trusted directory of applications and their configured
+  destinations and supported features.
+
+Launch:
+: An invitation to open the application's setup page.
+
 # Exchange {#exchange}
 
 The application publishes a request. The publisher reads it and
@@ -221,81 +232,114 @@ configuration. The catalog has two ways to open setup:
   login initiation endpoint with `target_link_uri` set to its local
   setup page. The application MUST recognize the exact issuer for
   administrator login and match the target to a preconfigured local
-  URL before initiating authentication. After successful login,
-  open that page. Reject an unknown issuer or target without
-  redirecting or falling back to the launch form.
-* Otherwise, open setup directly with the launch form in {{browser}}.
-  The application uses its own session or an existing sign-in method.
-  For example, a SAML administrator can sign in through SAML to add
-  OpenID Connect. A new customer can use a local administrator account.
+  URL before initiating authentication. Reject an unknown issuer or
+  target without redirecting or falling back to the launch form.
+* Otherwise use the launch form in {{browser}}. The application
+  uses its existing session or normal sign-in process. For example,
+  a new customer can use a local administrator account.
 
-In either case the application authenticates the administrator, lets
-them select a tenant they administer and checks their authority for
-the service ({{approval}}). A launch MUST NOT select the local tenant,
-establish an anchor, trigger an exchange or grant approval. In
-particular, the provider used for administrator login need not be
-the workload issuer or even the publisher.
+A launch MUST NOT silently replace a signed-in session. Require an
+explicit account switch before changing accounts. If each tenant
+has its own login client, the application can use local discovery
+or ask the administrator for a candidate tenant to route login.
+After authentication the application MUST display the signed-in
+account and local tenant and obtain explicit confirmation of both
+before publishing. Check authority under {{approval}}. A launch
+cannot establish an anchor, initiate publication or grant approval.
 
 ## Browser Handoff {#browser}
 
-Use browser handoff when both consoles have indicated support, for
-example in a catalog or during onboarding. Send a top-level HTML
-form POST to the receiving HTTPS origin followed by the exact path
+Use browser handoff when each party has recorded the other's
+support for the forms below, for example in a catalog or during
+onboarding. Otherwise use {{manual}}. Submit a top-level HTML form
+by POST to the receiving party's document origin at the exact path
 `/.well-known/tenant-pairing`. Use UTF-8
 `application/x-www-form-urlencoded` (Appendix B of {{RFC6749}}).
-The following table lists the forms for each role.
 
 | Destination | Form fields | Purpose |
 | --- | --- | --- |
-| Application | `iss`, optional `tenant` and `service` | Open setup |
+| Application | `issuer_hint`, optional `tenant` and `service` | Open setup |
 | Publisher | `request_uri` | Review a request |
 | Application | `answer_uri` and `request_hash` | Review an answer |
 
-Accept fields only in the body. Reject a query string, a missing
-required field, empty, repeated or unexpected fields, or a mixture
-of forms. Decode once. The launch suggests an HTTPS issuer identifier,
-a tenant at that issuer and a service type from {{services}}.
-Treat these as untrusted hints. Never use them alone to fetch
-metadata, choose a sign-in provider or navigate to another origin.
+The receiver MUST decode the body once and reject any submission
+that does not match exactly one form for its role. It MUST reject
+a query string, wrong media type, missing required field, empty
+value, repeated or unexpected field, or mixed forms. No form accepts
+a return URL. Apply {{browser-security}} to every submission.
 
-For the two link forms, `request_uri` and `answer_uri` are the exact
-document links in {{links}}. Submit each form from the origin serving
-that document. Require a single browser `Origin` equal to the link's
-origin. Reject an absent, null or mismatched origin. This check
-does not authenticate the peer or tenant.
+The launch form suggests an HTTPS issuer identifier, a tenant at
+that issuer and a service type from {{services}}. Use these hints
+only to preselect matching entries already held by the application.
+They MUST NOT supply the publisher origin, publisher tenant or issuer,
+select a login route, cause a fetch or direct browser navigation.
+Ignore unmatched hints. For first-time setup obtain the values
+independently under {{direct}}. The login provider can differ from
+the publisher and the workload issuer.
 
-1. After the administrator chooses to proceed, the application
-   publishes under {{request}} and binds the request to the
-   authenticated application session and tenant. Send the request
-   link only to the verified publisher origin for that request.
-2. The publisher authenticates its administrator, selects the tenant
-   and processes the link under {{answer}}. After approval it sends
-   the answer link and the digest it computed under {{binding}} to
-   the verified origin of the original request. Neither form accepts
-   a return URL. A refusal stops at the publisher.
-3. The application matches the posted digest to one request in the
-   administrator's original session and tenant. Check the answer
-   link against the recorded publisher origin before any fetch.
-   Apply {{binding}} for a retry. For a new import, apply {{accept}},
-   matching both digests to the one computed locally. Present the
-   verified result for local confirmation. A return cannot confirm
-   import to the publisher ({{id-jag}}).
+### Checking the Sender {#sender}
 
-Apply {{browser-security}} at each step. If a handoff is interrupted,
-the administrator can resume from the originating console with the
-same live link ({{binding}}).
+For both link forms the receiver MUST validate the exact document
+link under {{links}} and require a single `Origin` header containing
+one origin. It MUST match the document origin or an exact HTTPS
+console origin previously registered locally for that specific
+document origin. The receiver MUST reject absent, multiple, null
+or mismatched origins. It MUST NOT learn bindings from the form
+or document or match by site or DNS suffix. A sender can relay
+through a page on its document origin that emits only its own
+authorized live links.
+
+Before fetching a `request_uri` or showing an approval, the publisher
+MUST also match the document origin to a trusted catalog entry for
+the selected tenant, an active anchor for it, or a launch the
+publisher initiated for that tenant and application. For a launch,
+require the same administrator and a live local record of the trusted
+application document origin selected when launching. The publisher
+MUST discard an unsolicited submission even if `Origin` matches
+the link. The administrator can separately start a manual import
+with direct verification ({{manual}}, {{direct}}). All service-specific
+evidence requirements still apply.
+
+### Passing the Links {#passing}
+
+1. The application publishes under {{request}} and MUST record the
+   initiating administrator's stable local account identifier and
+   tenant with the request. Send `request_uri` only to the verified
+   publisher origin for that request.
+2. The publisher authenticates its administrator, confirms the
+   local tenant, checks {{sender}} and processes the request under
+   {{answer}}. Before approval it MUST prominently display the
+   verified application origin and application tenant alongside its
+   own tenant. After approval send `answer_uri` and the digest from
+   {{binding}} to the verified origin of the original request.
+   A refusal stops at the publisher.
+3. On return the application MUST check {{sender}} and match the
+   posted digest to one local request for the same authenticated
+   administrator and tenant. It MUST match the answer link's origin
+   to the publisher recorded for that request. On failure stop
+   before fetching or consuming the request. Apply {{binding}} for
+   retries. For a new import apply {{accept}}, matching both digests
+   to the one computed locally. Present the verified result for
+   confirmation. A return cannot confirm import to the publisher
+   ({{id-jag}}).
+
+The application MUST allow the same authorized administrator to
+sign in again while the request and answer remain live. A session
+ID or display name cannot establish the match. To resume an
+interrupted handoff, resend the live link from the originating console.
 
 ## Manual Handoff {#manual}
 
 Either link can instead travel as text between authorized
 administrators or over an authenticated management channel. Use this
 option when browser support is unknown, a different administrator
-must approve, or the original session cannot be resumed. Each
+must approve, or the browser handoff is unavailable. Each
 recipient signs in independently and selects the local tenant. To
 import an answer manually, select the original request in that
 tenant. The same document, authority and approval checks apply.
-Never automatically switch a rejected browser submission to manual
-import.
+A receiver MUST NOT automatically switch a rejected submission to
+manual import. For an unknown peer start afresh, independently
+verify the peer and tenant and obtain the link from that peer.
 
 ## Publish a Request {#request}
 
@@ -397,6 +441,13 @@ zero pad bits (Sections 3.5 and 5 of {{RFC4648}}). Reject any other
 form before URL parsing can normalize it. This excludes percent
 escapes, userinfo, queries, fragments and additional path segments.
 A party MUST NOT reuse a link or change the bytes served there.
+
+When browser handoff is supported, the bare path in {{browser}}
+accepts POST. Document paths accept GET and HEAD. For other
+recognized methods the server MUST return 405 with `Allow: POST`
+on the bare path or `Allow: GET, HEAD` on a document path
+(Section 15.5.6 of {{RFC9110}}). HEAD returns no body and cannot
+replace a document GET.
 
 Retrieve the link with HTTPS GET ({{RFC9110}}, {{fetch}}) and
 `Accept-Encoding: identity`. The server MUST send 200,
@@ -958,17 +1009,17 @@ the body lines without whitespace. Other headers are omitted.
 POST /.well-known/tenant-pairing HTTP/1.1
 Host: payroll.example
 Content-Type: application/x-www-form-urlencoded
-Content-Length: 63
+Content-Length: 71
 
-iss=https%3A%2F%2Flogin.example&tenant=A17&service=oidc_sign_in
+issuer_hint=https%3A%2F%2Flogin.example&tenant=A17&service=oidc_sign_in
 ~~~
 
-Payroll signs the administrator in through the existing SAML
-connection. The administrator selects `P42` and confirms the upgrade.
-Payroll obtains the publisher origin and `A17` from the saved
-connection independently of the hints. Acme's operator also
-controls the OpenID Provider. The client and redirects belong to
-the same Payroll tenant.
+Payroll uses its usual sign-in discovery to select SAML independently
+of the hints. After sign-in the administrator confirms the displayed
+account and tenant `P42`. Payroll obtains the publisher origin and
+`A17` from the saved SAML connection. Acme previously recorded
+`https://admin.payroll.example` as a console for Payroll's document
+origin. Both parties recorded browser support during onboarding.
 
 Request at `/.well-known/tenant-pairing/ICEiIyQlJicoKSorLC0uLw`
 
@@ -1004,13 +1055,13 @@ Answer at `/.well-known/tenant-pairing/MDEyMzQ1Njc4OTo7PD0-Pw`
 }
 ~~~
 
-The browser carries the request link to Acme. Acme's server
-retrieves the request above after verifying Payroll's origin.
+Payroll's console submits the request link. Acme stages it without
+fetching the document.
 
 ~~~
 POST /.well-known/tenant-pairing HTTP/1.1
 Host: login.example
-Origin: https://payroll.example
+Origin: https://admin.payroll.example
 Content-Type: application/x-www-form-urlencoded
 Content-Length: 97
 
@@ -1018,7 +1069,11 @@ request_uri=https%3A%2F%2Fpayroll.example%2F.well-known%2F
 tenant-pairing%2FICEiIyQlJicoKSorLC0uLw
 ~~~
 
-After approval at Acme the browser returns the answer link.
+An authenticated administrator at Acme chooses to review the
+request for `A17`. Acme checks the console binding and matches the
+document origin to the SAML connection before fetching. It verifies
+the request and shows Payroll tenant `P42` beside Acme tenant `A17`.
+After approval the browser returns the answer link.
 
 ~~~
 POST /.well-known/tenant-pairing HTTP/1.1
@@ -1032,9 +1087,11 @@ tenant-pairing%2FMDEyMzQ1Njc4OTo7PD0-Pw&
 request_hash=ivtp44IwJtgN8bjWnJ9lsJFudA6IKN6wHSOuSC1g_3k
 ~~~
 
-Payroll resumes the original session for `P42`, checks the request
-and publisher, fetches the answer and verifies the digest. The
-administrator reviews the new issuer and confirms installation.
+Payroll stages the return. The original session has expired.
+The same administrator signs in again and continues for `P42`.
+Payroll checks the account, tenant, request and publisher before
+fetching the answer and verifying the digest. The administrator
+reviews the issuer and confirms installation.
 Payroll tests account continuity before changing the sign-in route.
 
 ## Introducing an Independent Workload Issuer
@@ -1186,22 +1243,33 @@ Answer at `/.well-known/tenant-pairing/cHFyc3R1dnd4eXp7fH1-fw`
 ## Browser Sessions {#browser-security}
 
 A POST under {{browser}} only stages fields for review. It MUST NOT
-publish, approve, import or cancel anything. Keep staged values
-separate for concurrent tabs. Resume on a local page and require
-an authenticated, authorized action protected against
-cross-site request forgery before acting on a form. Prevent framing
-of setup and approval pages. An incoming POST may lack session
-cookies. Verify the session on the local page. If the original
-application session or tenant does not match on return, stop without
-fetching the answer or consuming the request. The peer knows the
-digest, so it cannot prove browser continuity.
+fetch a document, publish, approve, import or cancel anything. A
+cross-site POST can arrive without login cookies. The receiver MUST
+isolate each submission, including concurrent tabs, and bind the
+staged fields and received `Origin` to the submitting browser with
+a short-lived, unpredictable, single-use handle.
+
+For example, retain the fields on the server. Return a 303 to a
+local review page with a fresh submission identifier in its path.
+Set a distinct `__Host-` cookie for that identifier containing the
+random handle, with `Secure`, `HttpOnly`, `Path=/`, `SameSite=Lax`,
+a short lifetime and no `Domain`. On the local page verify the
+cookie and atomically redeem the handle into a private review for
+that browser. Clear the cookie. Preserve the review locally through
+login if needed. Missing, expired or reused handles MUST fail
+without affecting the underlying request.
+
+Before fetching a link or applying staged values, the receiver MUST
+require an authenticated, authorized local action protected against
+cross-site request forgery. Prevent framing of setup and approval
+pages. The handle binds only the staging step. Check the account,
+tenant and peer independently under {{passing}}.
 
 Use `Cache-Control: no-store` and `Referrer-Policy: strict-origin`
 on handoff pages. Exclude third-party resources. Encode untrusted
 values as data. Never forward a form body through a redirect, put
-link secrets in navigation URLs or send them through a login flow.
-For example, retain the fields locally and use a 303 to a local
-review page. Apply {{fetch}} to the server's subsequent GETs.
+link secrets or handles in navigation URLs or send them through a
+login flow. Apply {{fetch}} to the server's subsequent GETs.
 
 ## Fetching Documents {#fetch}
 
@@ -1284,7 +1352,7 @@ under {{RFC8615}}:
 * URI suffix: `tenant-pairing`
 * Change controller: Karl McGuinness (the author)
 * Status: provisional
-* Specification document: {{links}}
+* Specification document: {{browser}} and {{links}}
 * Related information: The bare suffix accepts HTTPS form POSTs
   ({{browser}}). One opaque path segment identifies an HTTPS JSON
   document retrieved with GET ({{links}}).
