@@ -6,6 +6,7 @@ import json
 import re
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qsl
 from xml.etree import ElementTree
 
 DRAFT = Path(__file__).resolve().parents[1] / "draft-mcguinness-tenant-pairing.md"
@@ -66,6 +67,45 @@ class Examples(unittest.TestCase):
             self.assertEqual(ans["tenant"], req["publisher_tenant"])
             self.assertEqual(ans["service"]["type"], req["service"]["type"])
             self.assertLessEqual(ans["expires_at"], req["expires_at"])
+
+    def test_browser_forms(self):
+        posts = re.findall(r"~~~\n(POST .*?)\n~~~", EXAMPLES, re.S)
+        self.assertEqual(len(posts), 3)
+        url, body, req, ans = self.pairs[1]  # SAML to OpenID Connect
+        app = "https://payroll.example"
+        publisher = req["publisher"]
+        expected = [
+            (app, None, {"iss": ans["service"]["issuer"], "tenant": req["publisher_tenant"],
+                         "service": req["service"]["type"]}),
+            (publisher, app, {"request_uri": url}),
+            (app, publisher, {"answer_uri": publisher + LINKS[3][1],
+                              "request_hash": digest(url, body)}),
+        ]
+        for post, (destination, origin, fields) in zip(posts, expected):
+            with self.subTest(fields=list(fields)):
+                head, lines = post.split("\n\n")
+                start, *headers = head.splitlines()
+                self.assertEqual(start, "POST /.well-known/tenant-pairing HTTP/1.1")
+                headers = unique([line.split(": ", 1) for line in headers])
+                self.assertEqual("https://" + headers["Host"], destination)
+                if origin:
+                    self.assertEqual(headers["Origin"], origin)
+                self.assertEqual(headers["Content-Type"], "application/x-www-form-urlencoded")
+                encoded = "".join(lines.splitlines())
+                self.assertEqual(int(headers["Content-Length"]), len(encoded.encode("ascii")))
+                pairs = parse_qsl(encoded, keep_blank_values=True, strict_parsing=True)
+                self.assertEqual(unique(pairs), fields)
+
+    def test_oidc_launch(self):
+        matches = re.findall(r"~~~\nGET (.*?) HTTP/1.1\nHost: (.*?)\n~~~", EXAMPLES, re.S)
+        self.assertEqual(len(matches), 1)
+        request, host = matches[0]
+        path, query = request.replace("\n", "").split("?")
+        self.assertEqual(host, "payroll.example")
+        self.assertEqual(path, "/initiate-login")
+        fields = unique(parse_qsl(query, keep_blank_values=True, strict_parsing=True))
+        self.assertEqual(fields, {"iss": self.pairs[1][3]["service"]["issuer"],
+                                  "target_link_uri": "https://payroll.example/admin/pairing"})
 
     def test_sign_in_continuity(self):
         saml, oidc, _, _, jag = [(req["service"], ans["service"]) for _, _, req, ans in self.pairs]

@@ -12,16 +12,25 @@ sign-in mapping for API access.
 
 ## How it works
 
-1. Payroll verifies the publisher origin and tenant, then shares an
-   HTTPS link to a request for one service.
-2. The publisher reads the request, checks the tenant, approves the
-   configuration and returns a link to its answer.
-3. Payroll reads the answer, verifies the binding to the original
-   request and decides whether to install the service.
+An administrator can start in Payroll or select **Configure Payroll**
+in an identity provider's catalog. If Payroll already uses that provider
+for administrator login, [OIDC third-party initiated login](https://openid.net/specs/openid-connect-core-1_0.html#ThirdPartyInitiatedLogin)
+can open the setup page. Otherwise a catalog form suggests the issuer,
+tenant and service. Payroll can use an existing SAML session or a
+local administrator account.
 
-An administrator or an existing management channel carries each link.
-Both network reads use GET. Retry a lost response at the same link.
-Neither link grants access to the API.
+1. The administrator chooses a Payroll tenant and a service. Payroll
+   verifies the publisher and tenant, then publishes its request.
+2. The browser posts the request link to the publisher. The publisher's
+   server fetches the request and its administrator reviews the terms.
+3. After approval the browser posts the answer link and request digest
+   back to Payroll. Payroll matches the original session and request,
+   retrieves the answer and asks for confirmation.
+
+Both consoles receive forms at `/.well-known/tenant-pairing`. Servers
+use GET for the documents. Administrators can still copy either link
+as text when working separately or when a console lacks browser support.
+The same verification rules apply.
 
 For a SAML upgrade or ID-JAG on SAML, each party needs the binding
 verified at setup or metadata authenticated through the original
@@ -54,17 +63,17 @@ See Open Questions in the draft.
 ## Checking the examples
 
 Run `python3 tests/check_examples.py -v` with Python 3.9 or newer.
-It checks five request and answer pairs across four scenarios, including
-the separate introduction and confirmation, without using the network.
-It checks the examples only. It cannot authenticate the operators.
+It checks the OIDC launch, the three form examples and five request
+and answer pairs without network access. It does not run a browser
+or authenticate the operators.
 
 ## Interoperability cases
 
 Use separate implementations for Payroll and the publisher, the example
-tenant identifiers, fresh secrets and current expiry times. Copy the
-request link as text into the publisher's console and the answer link
-into Payroll's console. Let the servers perform both GETs. Repeat the
-handoff with the build platform if testing an introduction.
+tenant identifiers, fresh secrets and current expiry times. Run the
+upgrade with browser handoff and again with separate administrators
+copying links between consoles. Both runs should install the same
+configuration. Only the servers fetch the documents.
 
 On rejection, check that the authorized administrator sees the reason
 (invalid link or document, expiry, fetch failure, wrong origin or tenant,
@@ -73,6 +82,12 @@ authority or conflict) without a secret or another tenant's details.
 
 | Scenario | Expected result |
 | --- | --- |
+| Start at the catalog before OIDC setup | Sign in to Payroll locally or via SAML. The hints alone trigger no fetch, tenant selection or approval. |
+| Start with OIDC after migration | Authenticate through the known issuer and land on the preconfigured local setup page. Reject a different target or unknown issuer. |
+| Send a mixed form or repeat a field | Reject before fetching a link. Reject a link form with a missing or mismatched Origin. |
+| Exchange two answer links across concurrent tabs | Check the posted digest against the fetched answer. Neither request can install the other's answer. |
+| Return under another session or tenant | Stop before fetching. Resume by explicitly importing the link against the original request in the authorized tenant. |
+| Close the browser after publisher approval | Send the original live request link again. Return the same answer without creating a second configuration. |
 | First sign-in, no existing anchor | Verify both origins and tenants independently. Only P42 accepts assertions from A17 for this service provider. |
 | Missing `publisher_tenant` or import in another directory tenant | Reject before reserving the link. A wrong-tenant attempt leaves the valid request available to A17. |
 | Upgrade the first connection to OpenID Connect | Verify both saved bindings and require a matching `tenant` and SAML `sub_id`. Test the original account before switching traffic. |
