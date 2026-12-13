@@ -364,6 +364,7 @@ Cache-Control: no-store
   "authorization_server": "https://as.payroll.example",
   "client_id": "https://payroll.example/clients/P42",
   "issuer": "https://build.example",
+  "issuer_tenancy": "shared",
   "selector": {"claim": "org", "value": "B9"}
 }
 ~~~
@@ -385,7 +386,7 @@ validated response. A GET has no activation effect.
 | --- | --- | --- |
 | `saml_sign_in` | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri` |
 | `oidc_sign_in` | Optional `connection` for migration | `issuer` |
-| `wag` | `authorization_server` | `issuer`, conditional `selector` |
+| `wag` | `authorization_server` | `issuer`, `issuer_tenancy`, conditional `selector` |
 
 ## First Sign-In with SAML {#saml}
 
@@ -544,10 +545,13 @@ values with a known customer contact.
 Only the workload provider can approve this service. Its returned
 `issuer` MUST equal the verified setup AS issuer. The publisher
 derives the workload assignment from its own authenticated record
-for `publisher_tenant`. For a shared issuer include `selector`
-with `claim` naming a top-level claim and `value` its exact string
-value. For a dedicated issuer omit it. Verify the tenancy model
-independently. A missing selector does not establish dedication.
+for `publisher_tenant`. Set `issuer_tenancy` to `dedicated` when
+the issuer signs only for that tenant's workloads and to `shared`
+otherwise. For `shared` include `selector` with `claim` naming a
+top-level claim and `value` its exact string value. For `dedicated`
+omit it. The application MUST reject a result that lacks
+`issuer_tenancy`, a `shared` result without `selector` and a
+`dedicated` result with one.
 
 For example, in {{read}} the build platform confirms that its
 workloads with `org` equal to `B9` belong to Payroll tenant `P42`.

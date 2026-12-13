@@ -162,7 +162,8 @@ Payroll checks the entire grant before using the token.
 
 Send the token to `https://build.example/pairing`. Section 5.5 of
 the draft shows the HTTP request and result. The build platform
-derives `org=B9` from its own records. Payroll verifies the result
+reports a shared issuer and derives `org=B9` from its own records.
+Payroll verifies the result
 and asks for confirmation before installing the registration at
 `https://as.payroll.example`. Payroll never forwards the setup token
 to that AS. Permissions remain a separate policy decision.

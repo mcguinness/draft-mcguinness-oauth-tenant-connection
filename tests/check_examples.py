@@ -39,7 +39,7 @@ class Examples(unittest.TestCase):
 
     def test_one_service_per_approval(self):
         for details, config, service, tenant, extra in [
-            (self.wag, self.workload, "wag", "B9", {"issuer", "selector"}),
+            (self.wag, self.workload, "wag", "B9", {"issuer", "issuer_tenancy", "selector"}),
             (self.saml, self.sign_in, "saml_sign_in", "A17", {"idp_entity_id", "idp_metadata_uri"}),
             (self.oidc, self.migration, "oidc_sign_in", "A17", {"issuer"}),
         ]:
@@ -108,6 +108,7 @@ class Examples(unittest.TestCase):
 
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)
+        self.assertEqual(self.workload["issuer_tenancy"], "shared")
         self.assertEqual(self.workload["selector"], {"claim": "org", "value": "B9"})
         self.assertEqual(self.workload["authorization_server"], "https://as.payroll.example")
         self.assertNotEqual(self.workload["authorization_server"], self.metadata["issuer"])
