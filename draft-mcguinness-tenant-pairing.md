@@ -339,6 +339,8 @@ access. The token response MUST include the complete granted
 `authorization_details` (Section 7 of {{RFC9396}}). The client MUST
 reject a missing or changed grant before using the token. Require
 the same one-element array by JSON value, including every member.
+This type permits neither omitted nor enriched values (Section 7 of
+{{RFC9396}}).
 The publisher MUST bind the token to the approved terms, client
 and result. The resource can obtain them from a local grant record.
 
@@ -382,8 +384,8 @@ Cache-Control: no-store
 
 Return a UTF-8 JSON object ({{RFC8259}}) with the approved detail
 members, the authenticated `client_id` and the service result in
-{{services}}. Require 200,
-`application/json` and `Cache-Control: no-store`. The application
+{{services}}. Require 200, media type `application/json` with any
+parameters ignored, and `Cache-Control: no-store`. The application
 MUST match the client and every requested member to its saved
 transaction, validate the publisher's additions and present the
 complete configuration to the same administrator.
@@ -467,9 +469,16 @@ location matching the validated recipient.
 
 ## OpenID Connect Sign-In {#oidc}
 
-For first-time setup omit `connection`. For migration include the
-following reference to the existing SAML connection. All three
-identifiers and `type` equal to `saml2` are required.
+For first-time setup omit `connection`. For migration include this
+object naming the existing SAML connection. All members are
+required strings.
+
+| Member | Value |
+| --- | --- |
+| `type` | `saml2` |
+| `sp_entity_id` | Service provider entity ID |
+| `idp_entity_id` | Identity provider entity ID |
+| `acs_url` | Registered assertion consumer service URL |
 
 ~~~ json
 [
@@ -653,6 +662,11 @@ leakage on approval and callback pages. Reject stale or replayed
 transactions. A setup token MUST NOT be accepted at a sign-in,
 workload or management endpoint. Never use a SAML certificate to
 verify an OAuth token on the strength of this exchange.
+
+The setup token is a Bearer token although Section 2.2.1 of
+{{RFC9700}} recommends sender-constrained tokens. It lasts at most
+300 seconds, travels only over a back channel to one pinned
+resource and grants no other access.
 
 # Privacy Considerations
 
