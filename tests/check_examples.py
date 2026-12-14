@@ -15,6 +15,7 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
 BUILD = "https://build.example"
+PREFIX = "https://mcguinness.github.io/tenant-pairing/"
 
 
 def unique(pairs):
@@ -39,32 +40,31 @@ class Examples(unittest.TestCase):
 
     def test_one_service_per_approval(self):
         for details, config, service, tenant, extra in [
-            (self.wag, self.workload, "wag", "B9", {"issuer", "issuer_tenancy", "selector"}),
-            (self.saml, self.sign_in, "saml_sign_in", "A17", {"idp_entity_id", "idp_metadata_uri"}),
-            (self.oidc, self.migration, "oidc_sign_in", "A17", {"issuer"}),
+            (self.wag, self.workload, "workload", "B9", {"issuer", "issuer_tenancy", "selector"}),
+            (self.saml, self.sign_in, "saml", "A17", {"idp_entity_id", "idp_metadata_uri"}),
+            (self.oidc, self.migration, "oidc", "A17", {"issuer"}),
         ]:
             with self.subTest(service=service):
                 self.assertIsInstance(details, list)
                 self.assertEqual(len(details), 1)
                 detail = details[0]
-                self.assertEqual(detail["type"], "tenant_pairing")
-                self.assertEqual(detail["service"], service)
-                self.assertEqual(detail["tenant"], "P42")
-                self.assertEqual(detail["publisher_tenant"], tenant)
-                self.assertEqual(set(config), set(detail) | extra | {"client_id"})
-                self.assertEqual(config["client_id"], CLIENT)
-                self.assertEqual({name: config[name] for name in detail}, detail)
+                self.assertEqual(detail["type"], PREFIX + service)
+                self.assertNotIn("service", detail)
+                self.assertEqual(detail["aud_tenant"], "P42")
+                self.assertEqual(detail["tenant"], tenant)
+                self.assertEqual(set(config), extra)
 
     def test_discovery(self):
         m = self.metadata
         self.assertEqual(m["issuer"], BUILD)
-        self.assertIn("tenant_pairing", m["authorization_details_types_supported"])
+        self.assertIn(self.wag[0]["type"], m["authorization_details_types_supported"])
         self.assertIs(m["authorization_response_iss_parameter_supported"], True)
         self.assertIn("private_key_jwt", m["token_endpoint_auth_methods_supported"])
         self.assertIn("S256", m["code_challenge_methods_supported"])
         self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
+        self.assertTrue(m["dpop_signing_alg_values_supported"])
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
-                     "token_endpoint", "tenant_pairing_endpoint", "jwks_uri"):
+                     "token_endpoint", "tenant_configuration_endpoint", "jwks_uri"):
             self.assertTrue(m[name].startswith(BUILD + "/"), name)
 
     def test_registered_client(self):
@@ -109,31 +109,32 @@ class Examples(unittest.TestCase):
     def test_token_and_configuration_get(self):
         self.assertEqual(self.token["authorization_details"], self.par["authorization_details"])
         self.assertNotIn("refresh_token", self.token)
-        self.assertEqual(self.token["token_type"], "Bearer")
+        self.assertEqual(self.token["token_type"], "DPoP")
         self.assertIs(type(self.token["expires_in"]), int)
         self.assertTrue(0 < self.token["expires_in"] <= 300)
-        endpoint = urlsplit(self.metadata["tenant_pairing_endpoint"])
+        endpoint = urlsplit(self.metadata["tenant_configuration_endpoint"])
         self.assertFalse(endpoint.query or endpoint.fragment)
         request, = re.findall(r"~~~\n(GET .*?)\n~~~", DRAFT, re.S)
         self.assertEqual(request.splitlines(), [
             f"GET {endpoint.path} HTTP/1.1", f"Host: {endpoint.netloc}",
-            "Authorization: Bearer " + self.token["access_token"], "Accept: application/json"])
+            "Authorization: DPoP " + self.token["access_token"],
+            "DPoP: EXAMPLE_DPOP_PROOF", "Accept: application/json"])
         self.assertIn("HTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store", DRAFT)
 
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)
         self.assertEqual(self.workload["issuer_tenancy"], "shared")
-        self.assertEqual(self.workload["selector"], {"claim": "org", "value": "acme"})
-        self.assertEqual(self.workload["authorization_server"], "https://as.payroll.example")
-        self.assertNotEqual(self.workload["authorization_server"], self.metadata["issuer"])
+        self.assertEqual(self.workload["selector"], {"claim": "org_id", "value": "84729361"})
+        self.assertEqual(self.wag[0]["authorization_server"], "https://as.payroll.example")
+        self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
 
     def test_saml_continuity(self):
         conn = self.oidc[0]["connection"]
         self.assertEqual(conn, {"type": "saml2",
-                                "sp_entity_id": self.sign_in["sp_entity_id"],
+                                "sp_entity_id": self.saml[0]["sp_entity_id"],
                                 "idp_entity_id": self.sign_in["idp_entity_id"],
                                 "acs_url": "https://payroll.example/acs/P42"})
-        self.assertTrue(self.sign_in["sp_metadata_uri"].startswith("https://payroll.example/"))
+        self.assertTrue(self.saml[0]["sp_metadata_uri"].startswith("https://payroll.example/"))
         self.assertTrue(self.sign_in["idp_metadata_uri"].startswith(DIRECTORY + "/"))
         self.assertEqual(self.migration["issuer"], DIRECTORY)
         xml, = re.findall(r"~~~ xml\n(.*?)\n~~~", DRAFT, re.S)
