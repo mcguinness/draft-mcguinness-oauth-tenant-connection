@@ -937,8 +937,8 @@ browser parameter, a self-asserted tenant or an OAuth issuer alone
 choose a local account. Confusing the workload recipient with the
 configuration resource can disclose the setup token to another operator.
 
-Because tenant correspondence is settled at authorization, any client
-the publisher permits can bring an administrator to an approval page.
+Because the publisher settles tenant correspondence at authorization,
+any client it permits can bring an administrator to an approval page.
 The publisher's client policy ({{client}}) is that gate; trust lists of
 applications are one approach (Section 8.3 of {{FASTFED}}). The
 application binds the transaction to the initiating browser and

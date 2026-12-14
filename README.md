@@ -34,10 +34,12 @@ infrastructure, including for initial SAML setup. The publisher must
 operate an authorization server and a protected resource. For OIDC and
 workload trust, its setup issuer must be the service issuer. A client
 can register beforehand or use a Client ID Metadata Document where
-supported. Tenant correspondence is settled at authorization, not before
-PAR. For sign-in one administrator signs in afresh at both parties, and
-each side still needs its own evidence that the other tenant belongs to
-the same customer.
+supported. The application verifies tenant correspondence before
+redeeming the authorization code, completing first-contact verification
+before PAR. The publisher verifies correspondence before approving the
+request. For sign-in one administrator signs in afresh at both parties,
+and each side still needs its own evidence that the other tenant belongs
+to the same customer.
 
 A catalog can link to setup or use third-party initiated login with an
 existing OIDC provider. The draft assumes one administrator can complete
