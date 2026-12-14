@@ -578,17 +578,20 @@ client redirect URIs and any client key URL to share the origin of
 {{SAML-SP-MIGRATION}}.
 
 The application MUST bind the setup AS issuer to `idp_entity_id`
-before installing. Accept an exact AS issuer recorded for that
-connection at establishment ({{saml}}). Otherwise require the
-entity's SAML metadata to contain one `md:AdditionalMetadataLocation`
-whose value is the metadata URL used in {{discovery}}. Use that
-metadata only if it came from the exact HTTPS URL trusted at
-establishment, or is signed by a metadata or federation key already
-trusted for that entity, or is signed with an identity provider
-signing certificate stored in that SAML record. Signed metadata MUST
-carry a future `validUntil`. Select exactly the named entity and
-identity provider role. The publisher can supply signed metadata at
-`idp_metadata_uri`. For example:
+before installing. Accept the exact AS issuer, and use the tenant,
+recorded for that connection at establishment ({{saml}}). Otherwise
+require the entity's SAML metadata to contain one
+`md:AdditionalMetadataLocation` whose value is the metadata URL used
+in {{discovery}}. Use that metadata only if it came from the exact
+HTTPS URL trusted at establishment, or is signed by a metadata or
+federation key trusted for that entity at establishment, or is
+signed with an identity provider signing certificate stored in that
+SAML record. Apply the original signature policy and reject metadata
+whose `validUntil` has passed. A signature that admits the metadata
+MUST cover the `md:EntityDescriptor` that carries the pointer, and
+such metadata MUST carry a `validUntil`. Select exactly the named
+entity and identity provider role. The publisher can supply signed
+metadata at `idp_metadata_uri`. For example:
 
 ~~~ xml
 <md:EntityDescriptor
@@ -606,8 +609,8 @@ The publisher attests which of its tenants holds the connection.
 Rely on that only after the issuer binding succeeds. Reject
 conflicting records and later administrative substitutions. The new
 issuer's own metadata or a catalog hint cannot supply the binding.
-On failure stop. A new sign-in registration never inherits the SAML
-connection's trust.
+On failure stop. Never fall back to linking accounts through a new
+sign-in registration.
 
 The approval authorizes the provider to release to this client, as
 `sub_id` (Section 4.1 of {{RFC9493}}), the NameID it would assert
@@ -623,9 +626,9 @@ each sign-in in this order:
 1. The account already linked to the ID Token's `iss` and `sub`.
 2. Otherwise the one account on that connection whose NameID equals
    `sub_id.nameid`, if `sub_id.issuer` equals `idp_entity_id`, any
-   `sp_name_qualifier` equals `sp_entity_id` and `nameid_format`
-   equals the connection's format where it fixes one. Record `iss`
-   and `sub` on that account.
+   `sp_name_qualifier` equals `sp_entity_id` and `nameid_format` is
+   not transient and equals the connection's format where it fixes
+   one. Record `iss` and `sub` on that account.
 3. Otherwise its policy for unknown users.
 
 Never match by `sub` alone or by a `sub_id` with another issuer. Use
@@ -727,7 +730,11 @@ out of logs and third-party content. Prevent framing and referrer
 leakage on approval and callback pages. Reject stale or replayed
 transactions. A setup token MUST NOT be accepted at a sign-in,
 workload or management endpoint. Never use a SAML certificate to
-verify an OAuth token on the strength of this exchange.
+verify an OAuth token on the strength of this exchange. When an
+identity provider signing certificate verifies metadata under
+{{anchor}}, require the signature to cover the root
+`md:EntityDescriptor` and reject any other signed element, so that a
+signed assertion or a wrapped fragment cannot pass as metadata.
 
 The setup token is a Bearer token although Section 2.2.1 of
 {{RFC9700}} recommends sender-constrained tokens. It lasts at most
