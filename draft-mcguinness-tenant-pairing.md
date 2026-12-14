@@ -183,12 +183,13 @@ and the application tenants it may represent ({{client}}).
 
 Tenant correspondence, that `tenant` and `aud_tenant` belong to one
 customer, is established or verified by the publisher when approving
-({{approve}}) and by the application before installing ({{read}}). Of
-this evidence, PAR validates only migration evidence ({{anchor}}).
-Section 2.1 of {{RFC9126}} lets a server perform at the authorization
-endpoint checks it cannot perform on the pushed request, as for a first
-contact. Each party MUST rely on one of the following kinds of evidence
-that the table below accepts for the requested service:
+({{approve}}) and by the application before redeeming the code
+({{redeem}}). Of this evidence, PAR validates only migration evidence
+({{anchor}}). Section 2.1 of {{RFC9126}} lets a server perform at the
+authorization endpoint checks it cannot perform on the pushed request,
+as for a first contact. Each party MUST rely on one of the following
+kinds of evidence that the table below accepts for the requested
+service:
 
 Federation:
 : An existing verified federation relationship between the two
@@ -201,14 +202,14 @@ Onboarding record:
 
 Administrator:
 : First contact. Each party authenticates, in the one browser
-  transaction, an administrator with authority over its own tenant,
-  who confirms both tenants there: at the publisher before approval
-  and at the application before installation. Each party also verifies the customer that owns
-  its own tenant and holds information, obtained independently of the
-  request, that ties the peer's tenant to that customer. Without such
-  information this evidence is unavailable. Identifiers supplied by
-  the client or the browser are not such information
-  ({{open-questions}}).
+  transaction, an administrator with authority over its own tenant, who
+  confirms both tenants there: at the publisher before approval and at
+  the application before redeeming the code. Each party also verifies
+  the customer that owns its own tenant and holds information, obtained
+  independently of the request, that ties the peer's tenant to that
+  customer. Without such information this evidence is unavailable.
+  Identifiers supplied by the client or the browser are not such
+  information ({{open-questions}}).
 
 | Service | Accepted evidence |
 | --- | --- |
@@ -414,19 +415,21 @@ MUST verify the transaction, `state` and exact expected `iss`
 endpoint from the callback. Require the same authenticated administrator
 and tenant. If the transaction binding is lost, start again.
 
-## Redeem the Code
+## Redeem the Code {#redeem}
 
-Send `grant_type=authorization_code`, the code, original redirect URI,
-client authentication, PKCE verifier and a DPoP proof for the same key
-(Section 5 of {{RFC9449}}) to the token endpoint. Redeem the code once:
-the publisher checks the DPoP proof, including any nonce, before the
-code, so a `use_dpop_nonce` error (Section 8 of {{RFC9449}}) leaves the
-code unused and the client retries with the supplied nonce. Do not
-resubmit or change the authorization details. The publisher MUST reject
-`authorization_details` in the token request. Before issuing a token the
-publisher MUST recheck authority, dependencies and conflicts and commit
-its approved local setup, if any. A failed local commit MUST NOT leave a
-partially enabled service.
+Before redeeming the code, the application MUST have established tenant
+correspondence ({{customer}}). It knows both tenants and normally does
+so before PAR. Send `grant_type=authorization_code`, the code, original
+redirect URI, client authentication, PKCE verifier and a DPoP proof for
+the same key (Section 5 of {{RFC9449}}) to the token endpoint. Redeem
+the code once: the publisher checks the DPoP proof, including any nonce,
+before the code, so a `use_dpop_nonce` error (Section 8 of {{RFC9449}})
+leaves the code unused and the client retries with the supplied nonce.
+Do not resubmit or change the authorization details. The publisher MUST
+reject `authorization_details` in the token request. Before issuing a
+token the publisher MUST recheck authority, dependencies and conflicts
+and commit its approved local setup, if any. A failed local commit MUST
+NOT leave a partially enabled service.
 
 Issue only a DPoP-bound access token with `token_type` `DPoP` (Section 5
 of {{RFC9449}}), restricted to the configuration endpoint and that one
@@ -485,12 +488,11 @@ in the token response already state the approved request. Require 200,
 media type `application/json` with any parameters ignored, and
 `Cache-Control: no-store`. The application MUST validate the result
 under its service section and present it with the granted request to the
-same administrator. Install only after local confirmation, evidence of
-tenant correspondence ({{customer}}) and a final authority and conflict
-check. Immediately before installing, repeat the GET and require the
-same result. If the token has expired, obtain fresh approval; the
-publisher then returns the configuration it committed ({{lifecycle}}). A
-GET has no activation effect.
+same administrator. Install only after local confirmation and a final
+authority and conflict check. Immediately before installing, repeat the
+GET and require the same result. If the token has expired, obtain fresh
+approval; the publisher then returns the configuration it committed
+({{lifecycle}}). A GET has no activation effect.
 
 ## Errors {#errors}
 

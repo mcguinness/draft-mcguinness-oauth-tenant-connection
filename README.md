@@ -219,7 +219,7 @@ Report unsupported deployments separately from failed exchanges.
 | Publisher offers only SAML metadata or workload keys | Stop before PAR. Record which OAuth capabilities are unavailable. |
 | Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even when the tenants correspond. |
 | Application administrator lacks publisher approval rights | Expect `access_denied` at authorization. No code or configuration. Do not forward the browser transaction to another administrator. |
-| New customer with no prior relationship | One administrator signs in at both parties and confirms both tenants. A publisher without its own evidence that the tenants belong to one customer returns `access_denied`; an application without it installs nothing. Test SAML and OIDC separately. Neither links old accounts. |
+| New customer with no prior relationship | One administrator signs in at both parties and confirms both tenants. A publisher without its own evidence that the tenants belong to one customer returns `access_denied`; an application without it does not redeem the code. Test SAML and OIDC separately. Neither links old accounts. |
 | Migrating the SAML example | Resolve the existing connection on both sides. Bind the issuer through the identity provider's trusted or signed SAML metadata. Request `sub_id` and test account resolution before enabling sign-in. |
 | Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
 | Several tenants at one party hold the same entity IDs and ACS URL | That party refuses unless other evidence ties the tenants. |
