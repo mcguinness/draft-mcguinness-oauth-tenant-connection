@@ -759,6 +759,8 @@ omit it. The application MUST reject missing or unknown
 a second tenant under an issuer still trusted as `dedicated`.
 Use a distinct issuer unless every relying AS has confirmed removal
 of the dedicated registration.
+A provider MUST NOT assign a selector value it has confirmed for one
+tenant to another tenant under the same issuer and claim.
 
 For example, in {{read}} the build platform confirms that its
 workloads with `org` equal to `acme` belong to Payroll tenant `P42`.
