@@ -207,27 +207,36 @@ Onboarding record:
   obtained independently of any setup attempt for this pair.
 
 First contact:
-: A new relationship, where the party holds neither of the above for the
-  peer's tenant. The party verifies, outside this exchange, that the
+: A new relationship, where the party holds neither of the above for
+  these two tenants. The party verifies, outside this exchange, that the
   peer's tenant belongs to the customer: through a contact for its own
-  tenant whose details it verified before this request, who is shown
-  the peer operator and tenant identifier and checks them with that
-  operator without using the initiating browser, or through an
-  enterprise directory, other than the peer, that it trusts to identify
-  the peer's tenant. The application completes its check before PAR,
-  earlier than {{redeem}} otherwise requires, and the publisher before
-  approval. Identifiers supplied by the client or the browser never
-  suffice. A party can rely on an earlier confirmation in a later
-  transaction only for the same two operators, tenant identifiers and
-  service, and only while local policy still accepts it. Such a
-  confirmation remains first-contact evidence and never becomes an
-  onboarding record.
+  tenant whose details it verified before this request, who is shown the
+  peer operator and tenant identifier and checks them with that operator
+  without using the initiating browser, or through an enterprise
+  directory, other than the peer, that it trusts to identify the peer's
+  tenant. The application completes its check before PAR, earlier than
+  {{redeem}} otherwise requires, and the publisher before approval.
+  Identifiers supplied by the client or the browser never suffice. A
+  party can rely on an earlier confirmation in a later transaction only
+  for the same two operators, tenant identifiers and service, and only
+  while local policy still accepts it. Such a confirmation remains
+  first-contact evidence and never becomes an onboarding record.
 
 | Service | Accepted evidence |
 | --- | --- |
 | SAML or OpenID Connect sign-in | Federation, onboarding record or first contact |
 | OpenID Connect continuity of a SAML connection | The existing SAML connection, with {{anchor}} |
 | Workload issuer trust | Federation or onboarding record |
+
+First contact concerns the requested pair of tenants. A relationship
+that either tenant already has with a third tenant does not preclude
+another, since one customer can hold several tenants at a party, for
+subsidiaries or regions, for example. A party MUST stop the setup if
+evidence it verified independently contradicts the correspondence, such
+as a record that assigns the peer's tenant to another customer: the
+application sends no PAR, redeems no code and installs nothing, and the
+publisher rejects the request ({{errors}}). A configuration that would
+overlap another is refused under {{lifecycle}}.
 
 For SAML and OpenID Connect sign-in, the services that accept first
 contact (the `saml` type, and the `oidc` type without `connection`),
@@ -589,7 +598,7 @@ assertion; the publisher rejects a reused assertion as a replay.
 | PAR | Client cannot request this type or represent `aud_tenant`, or invalid terms or evidence | `invalid_authorization_details` |
 | PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
 | Authorization | Request without a pushed `request_uri` | `invalid_request` |
-| Authorization | Denial, tenant mismatch, missing authority or no accepted evidence of correspondence | `access_denied` |
+| Authorization | Denial, tenant mismatch, missing authority, no accepted evidence of correspondence or contradicting evidence | `access_denied` |
 | Token | Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant | `invalid_grant` |
 | Token | Server failure prevents rechecking or committing the approved setup | HTTP 5xx ({{RFC9110}}) |
 | Token | `authorization_details` present | `invalid_request` |
@@ -907,9 +916,11 @@ same active service, parties, tenants, client and terms reuses one local
 record. The repeat still needs evidence under {{customer}}, which need
 not be the evidence of the first approval. The publisher MUST NOT refuse
 it as an overlap and, after fresh approval, returns that record's
-configuration. Never adopt manual configuration, revive a disabled
-service or create overlapping matches, including with suspended records.
-Check uniqueness again at use.
+configuration. Never adopt manual configuration or revive a disabled
+service. Never create a configuration that overlaps another, including a
+suspended one: two configurations overlap if one incoming sign-in
+assertion, ID Token or workload grant could match both. Check uniqueness
+again at use.
 
 Refresh only keys under the same authority and pinned metadata and
 key URLs. Reject changes to identifiers, endpoints, redirect URIs,

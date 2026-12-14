@@ -236,6 +236,7 @@ Report unsupported deployments separately from failed exchanges.
 | Several tenants at one party hold the same entity IDs and ACS URL | That party refuses unless other evidence ties the tenants. |
 | Only the identity provider records `P42`; its entity ID is shared and the ACS URL is specific to `P42` | Proceed only if no other identity provider tenant holds those identifiers. |
 | Only Payroll records `A17`; its entity ID and ACS URL are shared | Proceed only if no other Payroll tenant holds those identifiers. |
+| `P42` is already paired with `A17`; a new OIDC sign-in request pairs `P42` with `A66` | First contact applies to the new pair. Both connections can coexist, even under one issuer, because each ID Token's `tenant` claim matches only one. Refuse if independently verified evidence assigns `A66` to another customer. |
 | Each side records a different peer tenant | Refuse migration. |
 | Connection uses transient NameIDs or resolves accounts by an attribute | Refuse migration. |
 | `sub_id.sp_name_qualifier` differs from `sp_entity_id` | Refuse the sign-in. Link nothing. |
