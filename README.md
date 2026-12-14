@@ -242,7 +242,7 @@ Report unsupported deployments separately from failed exchanges.
 | Remove SAML after accounts are linked | Accounts keep resolving by `iss` and `sub`. |
 | Expired signed metadata, metadata signed by an unrelated key, or a signature over another element | Refuse migration. |
 | Signed metadata expires between PAR and installation | Do not install. Start again. |
-| A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator assigns it. |
+| A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Two first sign-ins race for one unlinked account | At most one subject is linked. The other sign-in is refused. |
 | Remove SAML before every account is linked | The provider keeps returning `sub_id` from a configured mapping. Remaining accounts still link. |
 | Requested `sub_id` is missing | Refuse the sign-in. Create no account. |

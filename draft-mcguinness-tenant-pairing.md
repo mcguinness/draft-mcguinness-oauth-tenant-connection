@@ -281,8 +281,8 @@ federation relationship or record for the other's tenant.
    administrator confirms installation, and Payroll repeats the read
    and installs the connection.
 6. Existing Payroll accounts are not linked automatically. Each user
-   proves ownership of their account, or an administrator assigns it
-   ({{services}}).
+   proves ownership of their account, or an administrator authorized to
+   manage its identity bindings assigns it ({{services}}).
 
 ## Discover the Publisher {#discovery}
 
@@ -609,8 +609,10 @@ placeholder until this document has a permanent home.
 A new sign-in relationship MUST NOT by itself authorize linking an
 identity to an account that already exists at the application. Link such
 an account only on independently verified account ownership, an
-administrator's assignment, an existing trusted identity mapping or
-{{anchor}}. Section 5.7 of {{OIDC-CORE}} forbids using claims such as
+explicit assignment by an application administrator authorized to
+manage identity bindings for that account, an existing trusted
+identity mapping or {{anchor}}. Section 5.7 of {{OIDC-CORE}} forbids
+using claims such as
 `email` as unique identifiers, since they carry no guarantee of
 stability or uniqueness. Treat email addresses in SAML assertions the
 same way.
