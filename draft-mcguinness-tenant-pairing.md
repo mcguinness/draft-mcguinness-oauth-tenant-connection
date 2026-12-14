@@ -570,8 +570,9 @@ decisions.
 Each party MUST resolve its own tenant, both entity IDs and the
 registered assertion consumer service URL to one active SAML record,
 and match the peer tenant where that record holds one. Verify that
-the original operators still control the application and publisher. The publisher MUST require the application origin, all
-client redirect URIs and any client key URL to share the origin of
+the original operators still control the application and publisher.
+The publisher MUST require the application origin, all client
+redirect URIs and any client key URL to share the origin of
 `acs_url`. On approval it binds the client to both entity IDs, as
 `saml_sp_entity_id` and `saml_idp_entity_id` do in
 {{SAML-SP-MIGRATION}}.
@@ -606,15 +607,24 @@ and identity provider role. For example:
 </md:EntityDescriptor>
 ~~~
 
-For migration, the SAML records supply the bindings that
-{{customer}} requires. At the publisher, that is the named
-connection in `publisher_tenant` whose `acs_url` shares the client's
-origin. At the application, it is the connection together with the
-issuer binding above. The existing connection, not the
-administrator, establishes which customers correspond. Where the
-application's record holds no publisher tenant, the application can
-take `publisher_tenant` from the administrator; the publisher's
-resolution of the named connection in that tenant confirms it.
+The SAML connection establishes which customers correspond only if
+each party's record ties the connection to the peer's tenant. A
+peer tenant recorded at establishment ties it directly. Otherwise a
+record ties it only if the peer's identifiers in that record serve
+that one tenant. Each party whose record holds no peer tenant MUST
+therefore confirm this for its own identifiers: the application for
+`sp_entity_id` or `acs_url`, the publisher for `idp_entity_id`.
+Reject a shared entity or endpoint without other tenant-specific
+evidence ({{customer}}). Once the connection ties the tenants, it
+supplies the bindings that {{customer}} requires. At the publisher,
+that is the named connection in `publisher_tenant`, whose `acs_url`
+shares the client's origin, together with the authenticated
+application's statement that the connection belongs to `tenant`. At
+the application, it is the connection together with the issuer
+binding above. Only then, and only where its record holds no
+publisher tenant, can the application take `publisher_tenant` from
+the administrator; the publisher's resolution of the named
+connection in that tenant confirms it.
 
 Reject conflicting records and later administrative substitutions.
 The new issuer's own metadata or a catalog hint cannot supply the
