@@ -1,8 +1,8 @@
 <!-- regenerate: off (set to off if you edit this file) -->
 
-# Tenant Pairing for Identity Services
+# OAuth 2.0 for Tenant Trust Configuration
 
-This is the working area for the individual Internet-Draft, "Tenant Pairing for Identity Services".
+This is the working area for the individual Internet-Draft, "OAuth 2.0 for Tenant Trust Configuration". It keeps the name draft-mcguinness-tenant-pairing.
 
 The draft is unsubmitted. Its intended working group and status are provisional.
 

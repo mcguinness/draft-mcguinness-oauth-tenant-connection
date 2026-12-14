@@ -1,6 +1,6 @@
 ---
-title: "Tenant Pairing for Identity Services"
-abbrev: "Tenant Pairing"
+title: "OAuth 2.0 for Tenant Trust Configuration"
+abbrev: "Tenant Trust Configuration"
 category: info
 docname: draft-mcguinness-tenant-pairing-latest
 submissiontype: independent
@@ -154,7 +154,8 @@ publisher's tenant and `aud_tenant` the application's, following the
 claims of the same names in Section 3.1 of
 {{I-D.ietf-oauth-identity-assertion-authz-grant}}. Both describe the
 service being configured. The audience of the setup access token is
-always the configuration resource.
+always the configuration resource. The relationship this exchange
+configures between two tenants is a tenant pairing.
 
 # Before Authorization {#before}
 
