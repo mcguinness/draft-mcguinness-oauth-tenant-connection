@@ -530,6 +530,14 @@ placeholder until this document has a permanent home.
 | `oidc` | Optional `connection` for migration | `issuer` |
 | `workload` | `authorization_server` | `issuer`, `issuer_tenancy`, conditional `selector` |
 
+A new sign-in relationship MUST NOT by itself authorize linking an
+identity to an account that already exists at the application. Link
+such an account only on independently verified account ownership, an
+existing trusted identity mapping or {{anchor}}. Section 5.7 of
+{{OIDC-CORE}} forbids using ID Token claims such as `email` as unique
+identifiers, since they carry no guarantee of stability or uniqueness.
+Treat email addresses in SAML assertions the same way.
+
 ## First Sign-In with SAML {#saml}
 
 These examples show decoded authorization details followed by the
@@ -834,9 +842,10 @@ to stop that case. That binding does not show that the two tenants
 belong to one customer. A publisher session signed in to another
 customer's tenant, together with a candidate tenant from a crafted link,
 pairs unrelated tenants even though every authentication and
-confirmation succeeds. Hence the independent check in {{customer}}, and
-the exclusion of first contact from migration and workload trust, which
-attach existing accounts or workloads.
+confirmation succeeds. Hence the independent check in {{customer}}, the
+exclusion of first contact from migration and workload trust, which
+attach existing accounts or workloads, and the rule in {{services}} that
+a new sign-in relationship links no existing account by itself.
 
 Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
