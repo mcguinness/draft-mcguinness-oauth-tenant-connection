@@ -649,11 +649,13 @@ MUST support that parameter and include `sub_id` when so requested.
 The application resolves each sign-in in this order:
 
 1. The account already linked to the ID Token's `iss` and `sub`.
-2. Otherwise the one account on that connection whose NameID equals
-   `sub_id.nameid`, if `sub_id.issuer` equals `idp_entity_id`, any
-   `sp_name_qualifier` equals `sp_entity_id` and `nameid_format`
-   equals the connection's format where it fixes one. Record `iss`
-   and `sub` on that account.
+2. Otherwise, if `sub_id.format` is `saml-nameid`, `sub_id.issuer`
+   equals `idp_entity_id` and any `sub_id.sp_name_qualifier` equals
+   `sp_entity_id`, the one account on that connection that the
+   connection's own subject-resolution rules select for that NameID,
+   comparing every member those rules use (Section 3.2.2 of
+   {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
+   Record `iss` and `sub` on that account.
 3. Otherwise its policy for unknown users.
 
 Never match by `sub` alone or by a `sub_id` with another issuer. Use
