@@ -62,6 +62,7 @@ Table of Contents
    2.  Roles and Conventions
    3.  Before Authorization
      3.1.  Identify the Customer
+       3.1.1.  First Contact Example
      3.2.  Discover the Publisher
      3.3.  Identify the Application
    4.  Requesting One Service
@@ -179,36 +180,42 @@ Table of Contents
 
    Tenant correspondence, that tenant and aud_tenant belong to one
    customer, is established or verified by the publisher when approving
-   (Section 5.3) and by the application before installing (Section 5.5).
-   Of this evidence, PAR validates only migration evidence
-   (Section 6.2.1).  Section 2.1 of [RFC9126] lets a server perform at
-   the authorization endpoint checks it cannot perform on the pushed
-   request, as for a first contact.  Each party MUST rely on one of the
-   following kinds of evidence that the table below accepts for the
-   requested service:
+   (Section 5.3) and by the application before redeeming the code
+   (Section 5.4).  Of this evidence, PAR validates only migration
+   evidence (Section 6.2.1).  Section 2.1 of [RFC9126] lets a server
+   perform at the authorization endpoint checks it cannot perform on the
+   pushed request, as for a first contact.  Each party MUST rely on one
+   of the following kinds of evidence that the table below accepts for
+   the requested service:
 
    Federation:  An existing verified federation relationship between the
       two tenants, within its original scope.
 
-   Onboarding record:  A customer onboarding record verified
-      independently of this request, or a known administrator reached
-      through previously verified contact details.
+   Onboarding record:  A customer onboarding record, or confirmation
+      from a known administrator reached through previously verified
+      contact details, obtained independently of any setup attempt for
+      this pair.
 
-   Administrator:  First contact.  Each party authenticates, in the one
-      browser transaction, an administrator with authority over its own
-      tenant, who confirms both tenants there: at the publisher before
-      approval and at the application before installation.  Each party
-      also verifies the customer that owns its own tenant and holds
-      information, obtained independently of the request, that ties the
-      peer's tenant to that customer.  Without such information this
-      evidence is unavailable.  Identifiers supplied by the client or
-      the browser are not such information (Appendix A).
+   First contact:  A new relationship, where the party holds neither of
+      the above for the peer's tenant.  Each party authenticates, in the
+      one browser transaction and not from an earlier session, an
+      administrator with authority over its own tenant, who confirms
+      both tenants there.  Each party also verifies, outside this
+      exchange, that the peer's tenant belongs to the customer: through
+      a contact for its own tenant whose details it verified before this
+      request, who is shown the peer operator and tenant identifier and
+      checks them with that operator without using the initiating
+      browser, or through an enterprise directory, other than the peer,
+      that it trusts to identify the peer's tenant.  The application
+      completes its check before PAR, earlier than Section 5.4 otherwise
+      requires, and the publisher before approval.  Identifiers supplied
+      by the client or the browser never suffice.
 
     +================================+===============================+
     | Service                        | Accepted evidence             |
     +================================+===============================+
     | SAML or OpenID Connect sign-in | Federation, onboarding record |
-    |                                | or administrator              |
+    |                                | or first contact              |
     +--------------------------------+-------------------------------+
     | OpenID Connect continuity of a | The existing SAML connection, |
     | SAML connection                | with Section 6.2.1            |
@@ -218,6 +225,11 @@ Table of Contents
     +--------------------------------+-------------------------------+
 
                                  Table 2
+
+   Onboarding evidence exists apart from any setup and suffices on its
+   own.  First-contact evidence is gathered during setup and counts only
+   together with the administrator's authentication at both parties,
+   which is why it is limited to sign-in.
 
    FastFed [FASTFED] likewise has each provider authenticate the
    administrator, verify their authority and obtain explicit
@@ -230,6 +242,44 @@ Table of Contents
    Independently verify off-origin assignments, including other
    subdomains.  An OAuth login or an administrator's consent alone never
    establishes which two customers correspond.
+
+3.1.1.  First Contact Example
+
+   Acme has used Payroll as P42 with password sign-in and now deploys an
+   identity provider that knows it as A17.  Neither party holds a
+   federation relationship or record for the other's tenant.
+
+   1.  Acme's administrator signs in to Payroll as an administrator of
+       P42, chooses OpenID Connect sign-in with https://login.example,
+       enters A17 and confirms both tenants.
+
+   2.  Payroll asks the security contact it verified for P42 when Acme
+       subscribed whether A17 at https://login.example is Acme's.  The
+       contact looks up Acme's tenant with the identity provider, not
+       through the setup browser, and confirms.  Payroll sends PAR.
+
+   3.  The identity provider authenticates Payroll's client, checks that
+       it may represent P42 and accepts the request.  It authenticates
+       the administrator afresh as an administrator of A17 and asks the
+       contact it verified for A17 to confirm Payroll tenant P42, which
+       the contact checks with Payroll, again not through the setup
+       browser.  The administrator, shown the signed-in account, both
+       tenants and the service, then approves.  Had the confirmation not
+       arrived in time, the identity provider would deny with
+       access_denied; a fresh transaction could use a confirmation the
+       contact gives later, still as first-contact evidence.
+
+   4.  Payroll validates the callback and redeems the code.  The
+       identity provider commits the OpenID Connect client for P42 and
+       issues the token.
+
+   5.  Payroll reads {"issuer": "https://login.example"}. The
+       administrator confirms installation, and Payroll repeats the read
+       and installs the connection.
+
+   6.  Existing Payroll accounts are not linked automatically.  Each
+       user proves ownership of their account, or an administrator
+       assigns it (Section 6).
 
 3.2.  Discover the Publisher
 
@@ -283,9 +333,11 @@ Table of Contents
    redirect URIs and jwks_uri on that origin.  For a registered client
    obtain the application origin from its trusted registration.  Scope
    local client identifiers to the issuing AS.  In both cases verify the
-   exact redirect URI, key source and permitted application tenant
-   against the operator's assignments.  Reject a client allowed to
-   assert arbitrary tenant identifiers.
+   exact redirect URI and key source against the operator's assignments.
+   The application's operator assigns its own tenant identifiers, so a
+   client verified for that operator has authority for any of them in
+   aud_tenant, within any limit its registration records.  Reject a
+   client that can act for more than one application operator.
 
    Where client registration uses authorization_details_types
    (Section 10 of [RFC9396]), include each type the client requests in
@@ -357,6 +409,9 @@ Table of Contents
       |--- GET configuration with access token ------------->|
       |<----------------------------- approved configuration |
       |<-- Confirm installation -------|                     |
+      |--- GET configuration again ------------------------->|
+      |<--------------------------------- same configuration |
+      |    Install locally             |                     |
 
 5.1.  Start in the Application
 
@@ -408,15 +463,16 @@ Table of Contents
 
 5.3.  Approve and Return
 
-   The publisher authenticates the administrator in its own console.  It
-   MUST match the selected tenant to tenant, verify authority for the
-   service and any named connection, and establish or verify tenant
-   correspondence under Section 3.1.  The administrator approves the
-   whole request or denies it, having been shown the signed-in account,
-   the verified application, both tenants, the service, the relevant
-   endpoints and any existing connection.  Do not substitute another
-   tenant.  Use OAuth errors, including access_denied for refusal, and
-   never redirect to an invalid URI.
+   The publisher authenticates the administrator in its own console,
+   afresh for first contact (Section 3.1).  It MUST match the selected
+   tenant to tenant, verify authority for the service and any named
+   connection, and establish or verify tenant correspondence under
+   Section 3.1.  The administrator approves the whole request or denies
+   it, having been shown the signed-in account, the verified
+   application, both tenants, the service, the relevant endpoints and
+   any existing connection.  Do not substitute another tenant.  Use
+   OAuth errors, including access_denied for refusal, and never redirect
+   to an invalid URI.
 
    Bind the code to that decision and the approved configuration.
    Commit nothing before the code is redeemed.  On success or error the
@@ -428,14 +484,16 @@ Table of Contents
 
 5.4.  Redeem the Code
 
-   Send grant_type=authorization_code, the code, original redirect URI,
-   client authentication, PKCE verifier and a DPoP proof for the same
-   key (Section 5 of [RFC9449]) to the token endpoint.  Redeem the code
-   once: the publisher checks the DPoP proof, including any nonce,
-   before the code, so a use_dpop_nonce error (Section 8 of [RFC9449])
-   leaves the code unused and the client retries with the supplied
-   nonce.  Do not resubmit or change the authorization details.  The
-   publisher MUST reject authorization_details in the token request.
+   Before redeeming the code, the application MUST have established
+   tenant correspondence (Section 3.1).  It knows both tenants and
+   normally does so before PAR.  Send grant_type=authorization_code, the
+   code, original redirect URI, client authentication, PKCE verifier and
+   a DPoP proof for the same key (Section 5 of [RFC9449]) to the token
+   endpoint.  Redeem the code once.  The publisher MUST check the DPoP
+   proof, including any nonce, before the code, so that a use_dpop_nonce
+   error (Section 8 of [RFC9449]) leaves the code unused for the retry
+   in Section 5.6.  Do not resubmit or change the authorization details.
+   The publisher MUST reject authorization_details in the token request.
    Before issuing a token the publisher MUST recheck authority,
    dependencies and conflicts and commit its approved local setup, if
    any.  A failed local commit MUST NOT leave a partially enabled
@@ -470,11 +528,15 @@ Table of Contents
    Accept: application/json
 
    The resource MUST validate the token, its audience, expiry, grant and
-   DPoP proof (Section 7 of [RFC9449]), and reject the token when
-   presented with the Bearer scheme (Section 7.2 of [RFC9449]).  Select
-   the approved configuration from the grant alone.  Reject caller-
-   supplied selectors.  Invalid, expired or withdrawn tokens and invalid
-   proofs get 401 with a DPoP challenge (Section 7.1 of [RFC9449]).
+   DPoP proof (Section 7 of [RFC9449]).  It supports only the DPoP
+   scheme and MUST reject the token when presented with the Bearer
+   scheme, answering as to a request without authentication: a DPoP
+   challenge with no error code (Section 3.1 of [RFC6750], Section 7.1
+   of [RFC9449]).  Select the approved configuration from the grant
+   alone.  Reject caller-supplied selectors.  Invalid, expired or
+   withdrawn tokens, proofs whose key differs from the token's binding
+   and otherwise invalid proofs get 401 with a DPoP challenge carrying
+   the error in Section 5.6.
 
    HTTP/1.1 200 OK
    Content-Type: application/json
@@ -483,7 +545,7 @@ Table of Contents
    {
      "issuer": "https://build.example",
      "issuer_tenancy": "shared",
-     "selector": {"claim": "org", "value": "acme"}
+     "selector": {"claim": "org_id", "value": "84729361"}
    }
 
    Return a UTF-8 JSON object ([RFC8259]) holding only the result
@@ -493,19 +555,23 @@ Table of Contents
    parameters ignored, and Cache-Control: no-store.  The application
    MUST validate the result under its service section and present it
    with the granted request to the same administrator.  Install only
-   after local confirmation, evidence of tenant correspondence
-   (Section 3.1) and a final authority and conflict check.  Immediately
-   before installing, repeat the GET and require the same result.  If
-   the token has expired, obtain fresh approval; the publisher then
-   returns the configuration it committed (Section 7).  A GET has no
-   activation effect.
+   after local confirmation and a final authority and conflict check.
+   Immediately before installing, repeat the GET with a new DPoP proof
+   (Section 4 of [RFC9449]) and require the same result.  If the token
+   has expired, obtain fresh approval; the publisher then returns the
+   configuration it committed (Section 7).  A GET has no activation
+   effect.
 
 5.6.  Errors
 
    Use these errors.  A code that reaches the final recheck is consumed
    even if the grant has become invalid or the publisher cannot commit.
    Issue no token on failure.  Except after use_dpop_nonce, the client
-   MUST start a fresh transaction to try again (Section 7).
+   MUST start a fresh transaction to try again (Section 7).  After
+   use_dpop_nonce at PAR or the token endpoint, retry the same request
+   with a new DPoP proof for the same key carrying the supplied nonce
+   and a fresh client assertion; the publisher rejects a reused
+   assertion as a replay.
 
    +=============+======================+=============================+
    |Step         |Condition             |Error                        |
@@ -552,7 +618,12 @@ Table of Contents
    +-------------+----------------------+-----------------------------+
    |Resource     |Invalid, expired or   |401 invalid_token            |
    |             |withdrawn token, or   |                             |
-   |             |Bearer presentation   |                             |
+   |             |proof key differing   |                             |
+   |             |from the token's      |                             |
+   |             |binding               |                             |
+   +-------------+----------------------+-----------------------------+
+   |Resource     |Bearer presentation   |401 DPoP challenge without an|
+   |             |                      |error code                   |
    +-------------+----------------------+-----------------------------+
    |Resource     |Invalid DPoP proof    |401 invalid_dpop_proof       |
    +-------------+----------------------+-----------------------------+
@@ -587,6 +658,15 @@ Table of Contents
    +----------+----------------------------+---------------------------+
 
                                   Table 5
+
+   A new sign-in relationship MUST NOT by itself authorize linking an
+   identity to an account that already exists at the application.  Link
+   such an account only on independently verified account ownership, an
+   administrator's assignment, an existing trusted identity mapping or
+   Section 6.2.1.  Section 5.7 of [OIDC-CORE] forbids using claims such
+   as email as unique identifiers, since they carry no guarantee of
+   stability or uniqueness.  Treat email addresses in SAML assertions
+   the same way.
 
 6.1.  First Sign-In with SAML
 
@@ -814,18 +894,24 @@ Table of Contents
    tenant.  Set issuer_tenancy to dedicated when the issuer signs only
    for that tenant's workloads and to shared otherwise.  For shared
    include selector with claim naming a top-level claim and value its
-   exact string value.  For dedicated omit it.  The application MUST
-   reject missing or unknown issuer_tenancy values, a shared result
-   without selector or a dedicated result with one.  A provider MUST NOT
-   start signing for a second tenant under an issuer still trusted as
-   dedicated.  Use a distinct issuer unless every relying AS has
-   confirmed removal of the dedicated registration.  A provider MUST NOT
-   assign a selector value it has confirmed for one tenant to another
-   tenant under the same issuer and claim.
+   exact string value.  Use a claim whose values the provider assigns
+   and never reassigns, such as an immutable organization identifier.  A
+   mutable organization name is unsuitable unless the provider
+   guarantees it is never reassigned.  Section 6.3 of
+   [I-D.carleton-workload-authz-grant] recommends a dedicated issuer
+   and, where one is not possible, the tenant claim (Section 3.1 of
+   [I-D.ietf-oauth-identity-assertion-authz-grant]).  For dedicated omit
+   it.  The application MUST reject missing or unknown issuer_tenancy
+   values, a shared result without selector or a dedicated result with
+   one.  A provider MUST NOT start signing for a second tenant under an
+   issuer still trusted as dedicated.  Use a distinct issuer unless
+   every relying AS has confirmed removal of the dedicated registration.
+   A provider MUST NOT assign a selector value it has confirmed for one
+   tenant to another tenant under the same issuer and claim.
 
    For example, in Section 5.5 the build platform confirms that its
-   workloads with org equal to acme belong to Payroll tenant P42.  A
-   directory suggestion cannot reserve this mapping.  The workload
+   workloads with org_id equal to 84729361 belong to Payroll tenant P42.
+   A directory suggestion cannot reserve this mapping.  The workload
    provider's tenant identifier and selector value need not coincide.
    The build platform already holds a trusted mapping of Payroll's AS
    https://as.payroll.example.
@@ -876,12 +962,13 @@ Table of Contents
 
    Make local installation atomic with conflict checks and cancellation.
    Recheck authorizations and anchors at commit.  A repeated setup for
-   the same active service, parties, tenants, client, evidence and terms
-   reuses one local record.  The publisher MUST NOT refuse it as an
-   overlap and, after fresh approval, returns that record's
-   configuration.  Never adopt manual configuration, revive a disabled
-   service or create overlapping matches, including with suspended
-   records.  Check uniqueness again at use.
+   the same active service, parties, tenants, client and terms reuses
+   one local record.  The repeat still needs evidence under Section 3.1,
+   which need not be the evidence of the first approval.  The publisher
+   MUST NOT refuse it as an overlap and, after fresh approval, returns
+   that record's configuration.  Never adopt manual configuration,
+   revive a disabled service or create overlapping matches, including
+   with suspended records.  Check uniqueness again at use.
 
    Refresh only keys under the same authority and pinned metadata and
    key URLs.  Reject changes to identifiers, endpoints, redirect URIs,
@@ -891,11 +978,12 @@ Table of Contents
 
 8.  Security Considerations
 
-   A shared client may represent many customers.  Verify the client to
-   tenant assignment on every request.  Never let a browser parameter, a
-   self-asserted tenant or an OAuth issuer alone choose a local account.
-   Confusing the workload recipient with the configuration resource can
-   disclose the setup token to another operator.
+   A shared client may represent many customers.  Verify the client's
+   authority for aud_tenant (Section 3.3) on every request.  Never let a
+   browser parameter, a self-asserted tenant or an OAuth issuer alone
+   choose a local account.  Confusing the workload recipient with the
+   configuration resource can disclose the setup token to another
+   operator.
 
    Because tenant correspondence is settled at authorization, any client
    the publisher permits can bring an administrator to an approval page.
@@ -908,12 +996,23 @@ Table of Contents
    approver passes that response back to the initiator; the
    correspondence check has to stop that case.  That binding does not
    show that the two tenants belong to one customer.  A publisher
-   session signed in to another customer's tenant, together with a
-   candidate tenant from a crafted link, pairs unrelated tenants even
-   though every authentication and confirmation succeeds.  Hence the
-   independent check in Section 3.1, and the exclusion of first contact
-   from migration and workload trust, which attach existing accounts or
-   workloads.
+   session already signed in to another customer's tenant, together with
+   a candidate tenant from a crafted link, would pair unrelated tenants
+   if the publisher relied on that session.  First contact therefore
+   requires fresh authentication, after which the tenant match at
+   approval fails; the other evidence names the peer's tenant in
+   advance.  Hence the independent check in Section 3.1, the exclusion
+   of first contact from migration and workload trust, which attach
+   existing accounts or workloads, and the rule in Section 6 that a new
+   sign-in relationship links no existing account by itself.  A first-
+   contact check that reaches the same person who confirmed in the
+   browser adds a channel, which defeats a hijacked or pre-signed-in
+   session only if the check avoids the initiating browser, but not
+   knowledge: it helps only if that person checks the peer's tenant with
+   its operator.  Linking no existing account does not stop a wrongly
+   paired identity provider's users from signing in as new users under
+   the application's provisioning policy; only the correspondence check
+   prevents that.
 
    Use HTTPS with certificate and host verification throughout.  Before
    server requests, verify the destination and actual connection address
@@ -1119,6 +1218,11 @@ Table of Contents
    [FASTFED]  McAdams, D., "FastFed Core 1.0 - draft 03", 7 October
               2020, <https://openid.net/specs/fastfed-core-1_0.html>.
 
+   [RFC6750]  Jones, M. and D. Hardt, "The OAuth 2.0 Authorization
+              Framework: Bearer Token Usage", RFC 6750,
+              DOI 10.17487/RFC6750, October 2012,
+              <https://www.rfc-editor.org/rfc/rfc6750>.
+
    [SAML-SP-MIGRATION]
               McGuinness, K., "OpenID Connect Migration Profile for SAML
               2.0 Service Providers", <https://mcguinness.github.io/
@@ -1126,13 +1230,6 @@ Table of Contents
               profile.html>.
 
 Appendix A.  Open Questions
-
-   *  First contact requires each party to hold information, obtained
-      independently of the request, that ties the peer's tenant to its
-      customer (Section 3.1).  This document carries none.  Should the
-      client send, and the publisher return, DNS domains each has
-      verified for its tenant, or should this rest on each party's
-      records?
 
    *  Choose a permanent collision-resistant prefix for the three types
       (Section 2.1 of [RFC9396]).

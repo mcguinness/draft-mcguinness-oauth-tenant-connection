@@ -1159,6 +1159,11 @@ the approved configuration. Each party decides what to enable locally.<a href="#
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.1">
                 <p id="section-toc.1-1.3.2.1.1"><a href="#section-3.1" class="auto internal xref">3.1</a>.  <a href="#name-identify-the-customer" class="internal xref">Identify the Customer</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.1.2.1">
+                    <p id="section-toc.1-1.3.2.1.2.1.1"><a href="#section-3.1.1" class="auto internal xref">3.1.1</a>.  <a href="#name-first-contact-example" class="internal xref">First Contact Example</a></p>
+</li>
+                </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2">
                 <p id="section-toc.1-1.3.2.2.1"><a href="#section-3.2" class="auto internal xref">3.2</a>.  <a href="#name-discover-the-publisher" class="internal xref">Discover the Publisher</a></p>
@@ -1359,12 +1364,13 @@ never from a browser parameter alone. The publisher verifies the client
 and the application tenants it may represent (<a href="#client" class="auto internal xref">Section 3.3</a>).<a href="#section-3.1-1" class="pilcrow">¶</a></p>
 <p id="section-3.1-2">Tenant correspondence, that <code>tenant</code> and <code>aud_tenant</code> belong to one
 customer, is established or verified by the publisher when approving
-(<a href="#approve" class="auto internal xref">Section 5.3</a>) and by the application before installing (<a href="#read" class="auto internal xref">Section 5.5</a>). Of
-this evidence, PAR validates only migration evidence (<a href="#anchor" class="auto internal xref">Section 6.2.1</a>).
-Section 2.1 of <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span> lets a server perform at the authorization
-endpoint checks it cannot perform on the pushed request, as for a first
-contact. Each party <span class="bcp14">MUST</span> rely on one of the following kinds of evidence
-that the table below accepts for the requested service:<a href="#section-3.1-2" class="pilcrow">¶</a></p>
+(<a href="#approve" class="auto internal xref">Section 5.3</a>) and by the application before redeeming the code
+(<a href="#redeem" class="auto internal xref">Section 5.4</a>). Of this evidence, PAR validates only migration evidence
+(<a href="#anchor" class="auto internal xref">Section 6.2.1</a>). Section 2.1 of <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span> lets a server perform at the
+authorization endpoint checks it cannot perform on the pushed request,
+as for a first contact. Each party <span class="bcp14">MUST</span> rely on one of the following
+kinds of evidence that the table below accepts for the requested
+service:<a href="#section-3.1-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3.1-3">
           <dt id="section-3.1-3.1">Federation:</dt>
           <dd style="margin-left: 1.5em" id="section-3.1-3.2">
@@ -1374,22 +1380,26 @@ tenants, within its original scope.<a href="#section-3.1-3.2.1" class="pilcrow">
           <dd class="break"></dd>
 <dt id="section-3.1-3.3">Onboarding record:</dt>
           <dd style="margin-left: 1.5em" id="section-3.1-3.4">
-            <p id="section-3.1-3.4.1">A customer onboarding record verified independently of this
-request, or a known administrator reached through previously
-verified contact details.<a href="#section-3.1-3.4.1" class="pilcrow">¶</a></p>
+            <p id="section-3.1-3.4.1">A customer onboarding record, or confirmation from a known
+administrator reached through previously verified contact details,
+obtained independently of any setup attempt for this pair.<a href="#section-3.1-3.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.1-3.5">Administrator:</dt>
+<dt id="section-3.1-3.5">First contact:</dt>
           <dd style="margin-left: 1.5em" id="section-3.1-3.6">
-            <p id="section-3.1-3.6.1">First contact. Each party authenticates, in the one browser
-transaction, an administrator with authority over its own tenant,
-who confirms both tenants there: at the publisher before approval
-and at the application before installation. Each party also verifies the customer that owns
-its own tenant and holds information, obtained independently of the
-request, that ties the peer's tenant to that customer. Without such
-information this evidence is unavailable. Identifiers supplied by
-the client or the browser are not such information
-(<a href="#open-questions" class="auto internal xref">Appendix A</a>).<a href="#section-3.1-3.6.1" class="pilcrow">¶</a></p>
+            <p id="section-3.1-3.6.1">A new relationship, where the party holds neither of the above for the
+peer's tenant. Each party authenticates, in the one browser
+transaction and not from an earlier session, an administrator with
+authority over its own tenant, who confirms both tenants there. Each
+party also verifies, outside this exchange, that the peer's tenant
+belongs to the customer: through a contact for its own tenant whose
+details it verified before this request, who is shown the peer
+operator and tenant identifier and checks them with that operator
+without using the initiating browser, or through an enterprise
+directory, other than the peer, that it trusts to identify the peer's
+tenant. The application completes its check before PAR, earlier than
+<a href="#redeem" class="auto internal xref">Section 5.4</a> otherwise requires, and the publisher before approval.
+Identifiers supplied by the client or the browser never suffice.<a href="#section-3.1-3.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1404,7 +1414,7 @@ the client or the browser are not such information
           <tbody>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">SAML or OpenID Connect sign-in</td>
-              <td class="text-left" rowspan="1" colspan="1">Federation, onboarding record or administrator</td>
+              <td class="text-left" rowspan="1" colspan="1">Federation, onboarding record or first contact</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">OpenID Connect continuity of a SAML connection</td>
@@ -1417,15 +1427,69 @@ the client or the browser are not such information
             </tr>
           </tbody>
         </table>
-<p id="section-3.1-5">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> likewise has each provider authenticate the
+<p id="section-3.1-5">Onboarding evidence exists apart from any setup and suffices on its own.
+First-contact evidence is gathered during setup and counts only
+together with the administrator's authentication at both parties,
+which is why it is limited to sign-in.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+<p id="section-3.1-6">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> likewise has each provider authenticate the
 administrator, verify their authority and obtain explicit confirmation
-before federating (Sections 7.2.1.1, 7.2.1.5, 7.2.2.1 and 7.2.2.5).<a href="#section-3.1-5" class="pilcrow">¶</a></p>
-<p id="section-3.1-6">An operator can attest to a tenant's identifiers and endpoints on
+before federating (Sections 7.2.1.1, 7.2.1.5, 7.2.2.1 and 7.2.2.5).<a href="#section-3.1-6" class="pilcrow">¶</a></p>
+<p id="section-3.1-7">An operator can attest to a tenant's identifiers and endpoints on
 its own origin only when it controls their assignment. A shared host,
 tenant-editable metadata or a supplied public key is insufficient.
 Independently verify off-origin assignments, including other
 subdomains. An OAuth login or an administrator's consent alone never
-establishes which two customers correspond.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
+establishes which two customers correspond.<a href="#section-3.1-7" class="pilcrow">¶</a></p>
+<div id="first-contact">
+<section id="section-3.1.1">
+          <h4 id="name-first-contact-example">
+<a href="#section-3.1.1" class="section-number selfRef">3.1.1. </a><a href="#name-first-contact-example" class="section-name selfRef">First Contact Example</a>
+          </h4>
+<p id="section-3.1.1-1">Acme has used Payroll as <code>P42</code> with password sign-in and now deploys an
+identity provider that knows it as <code>A17</code>. Neither party holds a
+federation relationship or record for the other's tenant.<a href="#section-3.1.1-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-3.1.1-2">
+<li id="section-3.1.1-2.1">
+              <p id="section-3.1.1-2.1.1">Acme's administrator signs in to Payroll as an administrator of
+<code>P42</code>, chooses OpenID Connect sign-in with <code>https://login.example</code>,
+enters <code>A17</code> and confirms both tenants.<a href="#section-3.1.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.1.1-2.2">
+              <p id="section-3.1.1-2.2.1">Payroll asks the security contact it verified for <code>P42</code> when Acme
+subscribed whether <code>A17</code> at <code>https://login.example</code> is Acme's. The
+contact looks up Acme's tenant with the identity provider, not
+through the setup browser, and confirms. Payroll sends PAR.<a href="#section-3.1.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.1.1-2.3">
+              <p id="section-3.1.1-2.3.1">The identity provider authenticates Payroll's client, checks that it
+may represent <code>P42</code> and accepts the request. It authenticates the
+administrator afresh as an administrator of <code>A17</code> and asks the
+contact it verified for <code>A17</code> to confirm Payroll tenant <code>P42</code>, which
+the contact checks with Payroll, again not through the setup
+browser. The administrator, shown the signed-in account, both
+tenants and the service, then approves. Had the confirmation not
+arrived in time, the identity provider would deny with
+<code>access_denied</code>; a fresh transaction could use a confirmation the
+contact gives later, still as first-contact evidence.<a href="#section-3.1.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.1.1-2.4">
+              <p id="section-3.1.1-2.4.1">Payroll validates the callback and redeems the code. The identity
+provider commits the OpenID Connect client for <code>P42</code> and issues the
+token.<a href="#section-3.1.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.1.1-2.5">
+              <p id="section-3.1.1-2.5.1">Payroll reads <code>{"issuer": "https://login.example"}</code>. The
+administrator confirms installation, and Payroll repeats the read
+and installs the connection.<a href="#section-3.1.1-2.5.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.1.1-2.6">
+              <p id="section-3.1.1-2.6.1">Existing Payroll accounts are not linked automatically. Each user
+proves ownership of their account, or an administrator assigns it
+(<a href="#services" class="auto internal xref">Section 6</a>).<a href="#section-3.1.1-2.6.1" class="pilcrow">¶</a></p>
+</li>
+          </ol>
+</section>
+</div>
 </section>
 </div>
 <div id="discovery">
@@ -1493,11 +1557,13 @@ correspondence under <a href="#customer" class="auto internal xref">Section 3.1<
 <p id="section-3.3-2">For a document, the publisher <span class="bcp14">MUST</span> verify the client origin before
 retrieval, require the exact URL as <code>client_id</code>, and require the
 redirect URIs and <code>jwks_uri</code> on that origin. For a registered client
-obtain the application origin from its trusted registration. Scope
-local client identifiers to the issuing AS. In both cases verify
-the exact redirect URI, key source and permitted application tenant
-against the operator's assignments. Reject a client allowed to
-assert arbitrary tenant identifiers.<a href="#section-3.3-2" class="pilcrow">¶</a></p>
+obtain the application origin from its trusted registration. Scope local
+client identifiers to the issuing AS. In both cases verify the exact
+redirect URI and key source against the operator's assignments. The
+application's operator assigns its own tenant identifiers, so a client
+verified for that operator has authority for any of them in
+<code>aud_tenant</code>, within any limit its registration records. Reject a client
+that can act for more than one application operator.<a href="#section-3.3-2" class="pilcrow">¶</a></p>
 <p id="section-3.3-3">Where client registration uses <code>authorization_details_types</code> (Section 10
 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>), include each type the client requests in that array.
 The server's advertised support alone does not grant client access.
@@ -1597,6 +1663,9 @@ Payroll                 Administrator                 Publisher
    |--- GET configuration with access token -------------&gt;|
    |&lt;----------------------------- approved configuration |
    |&lt;-- Confirm installation -------|                     |
+   |--- GET configuration again -------------------------&gt;|
+   |&lt;--------------------------------- same configuration |
+   |    Install locally             |                     |
 </pre><a href="#section-5-2" class="pilcrow">¶</a>
 </div>
 <div id="start-in-the-application">
@@ -1654,15 +1723,15 @@ override pushed terms. Require an S256 code challenge.<a href="#section-5.2-3" c
         <h3 id="name-approve-and-return">
 <a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-approve-and-return" class="section-name selfRef">Approve and Return</a>
         </h3>
-<p id="section-5.3-1">The publisher authenticates the administrator in its own console. It
-<span class="bcp14">MUST</span> match the selected tenant to <code>tenant</code>, verify authority for the
-service and any named connection, and establish or verify tenant
-correspondence under <a href="#customer" class="auto internal xref">Section 3.1</a>. The administrator approves the whole
-request or denies it, having been shown the signed-in account, the
-verified application, both tenants, the service, the relevant endpoints
-and any existing connection. Do not substitute another tenant. Use OAuth
-errors, including <code>access_denied</code> for refusal, and never redirect to an
-invalid URI.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+<p id="section-5.3-1">The publisher authenticates the administrator in its own console, afresh
+for first contact (<a href="#customer" class="auto internal xref">Section 3.1</a>). It <span class="bcp14">MUST</span> match the selected tenant to
+<code>tenant</code>, verify authority for the service and any named connection, and
+establish or verify tenant correspondence under <a href="#customer" class="auto internal xref">Section 3.1</a>. The
+administrator approves the whole request or denies it, having been shown
+the signed-in account, the verified application, both tenants, the
+service, the relevant endpoints and any existing connection. Do not
+substitute another tenant. Use OAuth errors, including <code>access_denied</code>
+for refusal, and never redirect to an invalid URI.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 <p id="section-5.3-2">Bind the code to that decision and the approved configuration. Commit
 nothing before the code is redeemed. On success or error the application
 <span class="bcp14">MUST</span> verify the transaction, <code>state</code> and exact expected <code>iss</code>
@@ -1671,17 +1740,19 @@ endpoint from the callback. Require the same authenticated administrator
 and tenant. If the transaction binding is lost, start again.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="redeem-the-code">
+<div id="redeem">
 <section id="section-5.4">
         <h3 id="name-redeem-the-code">
 <a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-redeem-the-code" class="section-name selfRef">Redeem the Code</a>
         </h3>
-<p id="section-5.4-1">Send <code>grant_type=authorization_code</code>, the code, original redirect URI,
-client authentication, PKCE verifier and a DPoP proof for the same key
-(Section 5 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) to the token endpoint. Redeem the code once:
-the publisher checks the DPoP proof, including any nonce, before the
-code, so a <code>use_dpop_nonce</code> error (Section 8 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) leaves the
-code unused and the client retries with the supplied nonce. Do not
+<p id="section-5.4-1">Before redeeming the code, the application <span class="bcp14">MUST</span> have established tenant
+correspondence (<a href="#customer" class="auto internal xref">Section 3.1</a>). It knows both tenants and normally does
+so before PAR. Send <code>grant_type=authorization_code</code>, the code, original
+redirect URI, client authentication, PKCE verifier and a DPoP proof for
+the same key (Section 5 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) to the token endpoint. Redeem
+the code once. The publisher <span class="bcp14">MUST</span> check the DPoP proof, including any
+nonce, before the code, so that a <code>use_dpop_nonce</code> error (Section 8 of
+<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) leaves the code unused for the retry in <a href="#errors" class="auto internal xref">Section 5.6</a>. Do not
 resubmit or change the authorization details. The publisher <span class="bcp14">MUST</span> reject
 <code>authorization_details</code> in the token request. Before issuing a token the
 publisher <span class="bcp14">MUST</span> recheck authority, dependencies and conflicts and commit
@@ -1722,11 +1793,14 @@ Accept: application/json
 </pre><a href="#section-5.5-2" class="pilcrow">¶</a>
 </div>
 <p id="section-5.5-3">The resource <span class="bcp14">MUST</span> validate the token, its audience, expiry, grant and
-DPoP proof (Section 7 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), and reject the token when
-presented with the Bearer scheme (Section 7.2 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). Select
-the approved configuration from the grant alone. Reject caller-supplied
-selectors. Invalid, expired or withdrawn tokens and invalid proofs get
-401 with a <code>DPoP</code> challenge (Section 7.1 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-5.5-3" class="pilcrow">¶</a></p>
+DPoP proof (Section 7 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). It supports only the DPoP scheme
+and <span class="bcp14">MUST</span> reject the token when presented with the Bearer scheme,
+answering as to a request without authentication: a <code>DPoP</code> challenge
+with no error code (Section 3.1 of <span>[<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>, Section 7.1 of
+<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). Select the approved configuration from the grant alone.
+Reject caller-supplied selectors. Invalid, expired or withdrawn tokens,
+proofs whose key differs from the token's binding and otherwise invalid
+proofs get 401 with a <code>DPoP</code> challenge carrying the error in <a href="#errors" class="auto internal xref">Section 5.6</a>.<a href="#section-5.5-3" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.5-4">
 <pre>
 HTTP/1.1 200 OK
@@ -1739,7 +1813,7 @@ Cache-Control: no-store
 {
   "issuer": "https://build.example",
   "issuer_tenancy": "shared",
-  "selector": {"claim": "org", "value": "acme"}
+  "selector": {"claim": "org_id", "value": "84729361"}
 }
 </pre><a href="#section-5.5-5" class="pilcrow">¶</a>
 </div>
@@ -1749,9 +1823,9 @@ in the token response already state the approved request. Require 200,
 media type <code>application/json</code> with any parameters ignored, and
 <code>Cache-Control: no-store</code>. The application <span class="bcp14">MUST</span> validate the result
 under its service section and present it with the granted request to the
-same administrator. Install only after local confirmation, evidence of
-tenant correspondence (<a href="#customer" class="auto internal xref">Section 3.1</a>) and a final authority and conflict
-check. Immediately before installing, repeat the GET and require the
+same administrator. Install only after local confirmation and a final
+authority and conflict check. Immediately before installing, repeat the
+GET with a new DPoP proof (Section 4 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) and require the
 same result. If the token has expired, obtain fresh approval; the
 publisher then returns the configuration it committed (<a href="#lifecycle" class="auto internal xref">Section 7</a>). A
 GET has no activation effect.<a href="#section-5.5-6" class="pilcrow">¶</a></p>
@@ -1765,7 +1839,10 @@ GET has no activation effect.<a href="#section-5.5-6" class="pilcrow">¶</a></p>
 <p id="section-5.6-1">Use these errors. A code that reaches the final recheck is consumed even
 if the grant has become invalid or the publisher cannot commit. Issue no
 token on failure. Except after <code>use_dpop_nonce</code>, the client <span class="bcp14">MUST</span> start a
-fresh transaction to try again (<a href="#lifecycle" class="auto internal xref">Section 7</a>).<a href="#section-5.6-1" class="pilcrow">¶</a></p>
+fresh transaction to try again (<a href="#lifecycle" class="auto internal xref">Section 7</a>). After <code>use_dpop_nonce</code>
+at PAR or the token endpoint, retry the same request with a new DPoP
+proof for the same key carrying the supplied nonce and a fresh client
+assertion; the publisher rejects a reused assertion as a replay.<a href="#section-5.6-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-4">
           <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
@@ -1848,9 +1925,14 @@ fresh transaction to try again (<a href="#lifecycle" class="auto internal xref">
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Resource</td>
-              <td class="text-left" rowspan="1" colspan="1">Invalid, expired or withdrawn token, or Bearer presentation</td>
+              <td class="text-left" rowspan="1" colspan="1">Invalid, expired or withdrawn token, or proof key differing from the token's binding</td>
               <td class="text-left" rowspan="1" colspan="1">401 <code>invalid_token</code>
 </td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Resource</td>
+              <td class="text-left" rowspan="1" colspan="1">Bearer presentation</td>
+              <td class="text-left" rowspan="1" colspan="1">401 <code>DPoP</code> challenge without an error code</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Resource</td>
@@ -1927,6 +2009,14 @@ placeholder until this document has a permanent home.<a href="#section-6-1" clas
           </tr>
         </tbody>
       </table>
+<p id="section-6-3">A new sign-in relationship <span class="bcp14">MUST NOT</span> by itself authorize linking an
+identity to an account that already exists at the application. Link such
+an account only on independently verified account ownership, an
+administrator's assignment, an existing trusted identity mapping or
+<a href="#anchor" class="auto internal xref">Section 6.2.1</a>. Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span> forbids using claims such as
+<code>email</code> as unique identifiers, since they carry no guarantee of
+stability or uniqueness. Treat email addresses in SAML assertions the
+same way.<a href="#section-6-3" class="pilcrow">¶</a></p>
 <div id="saml">
 <section id="section-6.1">
         <h3 id="name-first-sign-in-with-saml">
@@ -2193,25 +2283,30 @@ the application and tenant. For a different origin, require an
 existing trusted mapping or independent confirmation of the three
 values with a known customer contact.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
 <p id="section-6.3-2">Only the workload provider can approve this service. Its returned
-<code>issuer</code> <span class="bcp14">MUST</span> equal the verified setup AS issuer. The publisher
-derives the workload assignment from its own authenticated record
-for <code>tenant</code>. Set <code>issuer_tenancy</code> to <code>dedicated</code> when
-the issuer signs only for that tenant's workloads and to <code>shared</code>
-otherwise. For <code>shared</code> include <code>selector</code> with <code>claim</code> naming a
-top-level claim and <code>value</code> its exact string value. For <code>dedicated</code>
-omit it. The application <span class="bcp14">MUST</span> reject missing or unknown
-<code>issuer_tenancy</code> values, a <code>shared</code> result without <code>selector</code> or a
-<code>dedicated</code> result with one. A provider <span class="bcp14">MUST NOT</span> start signing for
-a second tenant under an issuer still trusted as <code>dedicated</code>.
-Use a distinct issuer unless every relying AS has confirmed removal
-of the dedicated registration.
-A provider <span class="bcp14">MUST NOT</span> assign a selector value it has confirmed for one
+<code>issuer</code> <span class="bcp14">MUST</span> equal the verified setup AS issuer. The publisher derives
+the workload assignment from its own authenticated record for <code>tenant</code>.
+Set <code>issuer_tenancy</code> to <code>dedicated</code> when the issuer signs only for that
+tenant's workloads and to <code>shared</code> otherwise. For <code>shared</code> include
+<code>selector</code> with <code>claim</code> naming a top-level claim and <code>value</code> its exact
+string value. Use a claim whose values the provider assigns and never
+reassigns, such as an immutable organization identifier. A mutable
+organization name is unsuitable unless the provider guarantees it is
+never reassigned. Section 6.3 of <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>
+recommends a dedicated issuer and, where one is not possible, the
+<code>tenant</code> claim (Section 3.1 of
+<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>). For <code>dedicated</code> omit
+it. The application <span class="bcp14">MUST</span> reject missing or unknown <code>issuer_tenancy</code>
+values, a <code>shared</code> result without <code>selector</code> or a <code>dedicated</code> result
+with one. A provider <span class="bcp14">MUST NOT</span> start signing for a second tenant under an
+issuer still trusted as <code>dedicated</code>. Use a distinct issuer unless every
+relying AS has confirmed removal of the dedicated registration. A
+provider <span class="bcp14">MUST NOT</span> assign a selector value it has confirmed for one
 tenant to another tenant under the same issuer and claim.<a href="#section-6.3-2" class="pilcrow">¶</a></p>
-<p id="section-6.3-3">For example, in <a href="#read" class="auto internal xref">Section 5.5</a> the build platform confirms that its
-workloads with <code>org</code> equal to <code>acme</code> belong to Payroll tenant <code>P42</code>.
-A directory suggestion cannot reserve this mapping. The workload
-provider's tenant identifier and selector value need not coincide.
-The build platform already holds a trusted mapping of Payroll's AS
+<p id="section-6.3-3">For example, in <a href="#read" class="auto internal xref">Section 5.5</a> the build platform confirms that its workloads
+with <code>org_id</code> equal to <code>84729361</code> belong to Payroll tenant <code>P42</code>. A
+directory suggestion cannot reserve this mapping. The workload
+provider's tenant identifier and selector value need not coincide. The
+build platform already holds a trusted mapping of Payroll's AS
 <code>https://as.payroll.example</code>.<a href="#section-6.3-3" class="pilcrow">¶</a></p>
 <p id="section-6.3-4">Payroll's AS records the issuer, verified <code>jwks_uri</code> from its AS
 metadata, and any selector for this tenant. Apply Section 6 of
@@ -2272,13 +2367,14 @@ application never receives the token. Each party <span class="bcp14">MUST</span>
 configuration for local review and removal. Coordinate withdrawal
 independently. There is no synchronized activation or remote delete.<a href="#section-7-2" class="pilcrow">¶</a></p>
 <p id="section-7-3">Make local installation atomic with conflict checks and cancellation.
-Recheck authorizations and anchors at commit. A repeated setup for
-the same active service, parties, tenants, client, evidence and terms
-reuses one local record. The publisher <span class="bcp14">MUST NOT</span> refuse it as an
-overlap and, after fresh approval, returns that record's
-configuration. Never adopt manual configuration, revive
-a disabled service or create overlapping matches, including with
-suspended records. Check uniqueness again at use.<a href="#section-7-3" class="pilcrow">¶</a></p>
+Recheck authorizations and anchors at commit. A repeated setup for the
+same active service, parties, tenants, client and terms reuses one local
+record. The repeat still needs evidence under <a href="#customer" class="auto internal xref">Section 3.1</a>, which need
+not be the evidence of the first approval. The publisher <span class="bcp14">MUST NOT</span> refuse
+it as an overlap and, after fresh approval, returns that record's
+configuration. Never adopt manual configuration, revive a disabled
+service or create overlapping matches, including with suspended records.
+Check uniqueness again at use.<a href="#section-7-3" class="pilcrow">¶</a></p>
 <p id="section-7-4">Refresh only keys under the same authority and pinned metadata and
 key URLs. Reject changes to identifiers, endpoints, redirect URIs,
 tenant assignments or selectors without new approval. Distinguishable
@@ -2291,11 +2387,11 @@ withdrawal first and can entail downtime.<a href="#section-7-4" class="pilcrow">
       <h2 id="name-security-considerations">
 <a href="#section-8" class="section-number selfRef">8. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
       </h2>
-<p id="section-8-1">A shared client may represent many customers. Verify the client to
-tenant assignment on every request. Never let a browser parameter,
-a self-asserted tenant or an OAuth issuer alone choose a local
-account. Confusing the workload recipient with the configuration
-resource can disclose the setup token to another operator.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-1">A shared client may represent many customers. Verify the client's
+authority for <code>aud_tenant</code> (<a href="#client" class="auto internal xref">Section 3.3</a>) on every request. Never let a
+browser parameter, a self-asserted tenant or an OAuth issuer alone
+choose a local account. Confusing the workload recipient with the
+configuration resource can disclose the setup token to another operator.<a href="#section-8-1" class="pilcrow">¶</a></p>
 <p id="section-8-2">Because tenant correspondence is settled at authorization, any client
 the publisher permits can bring an administrator to an approval page.
 The publisher's client policy (<a href="#client" class="auto internal xref">Section 3.3</a>) is that gate; trust lists of
@@ -2306,12 +2402,23 @@ the code. An approval given in another browser returns a code the
 application rejects there, so nothing is committed unless the approver
 passes that response back to the initiator; the correspondence check has
 to stop that case. That binding does not show that the two tenants
-belong to one customer. A publisher session signed in to another
+belong to one customer. A publisher session already signed in to another
 customer's tenant, together with a candidate tenant from a crafted link,
-pairs unrelated tenants even though every authentication and
-confirmation succeeds. Hence the independent check in <a href="#customer" class="auto internal xref">Section 3.1</a>, and
-the exclusion of first contact from migration and workload trust, which
-attach existing accounts or workloads.<a href="#section-8-2" class="pilcrow">¶</a></p>
+would pair unrelated tenants if the publisher relied on that session.
+First contact therefore requires fresh authentication, after which the
+tenant match at approval fails; the other evidence names the peer's
+tenant in advance. Hence the independent check in <a href="#customer" class="auto internal xref">Section 3.1</a>, the
+exclusion of first contact from migration and workload trust, which
+attach existing accounts or workloads, and the rule in <a href="#services" class="auto internal xref">Section 6</a> that
+a new sign-in relationship links no existing account by itself. A
+first-contact check that reaches the same person who confirmed in the
+browser adds a channel, which defeats a hijacked or pre-signed-in
+session only if the check avoids the initiating browser, but not
+knowledge: it helps only if that person checks the peer's tenant with
+its operator. Linking no existing account does not stop a wrongly paired
+identity provider's users from signing in as new users under the
+application's provisioning policy; only the correspondence check
+prevents that.<a href="#section-8-2" class="pilcrow">¶</a></p>
 <p id="section-8-3">Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
 address against local policy, including after DNS changes. Exclude
@@ -2506,6 +2613,10 @@ Server Metadata registry (<span>[<a href="#RFC8414" class="cite xref">RFC8414</a
         <dd>
 <span class="refAuthor">McAdams, D.</span>, <span class="refTitle">"FastFed Core 1.0 - draft 03"</span>, <time datetime="2020-10-07" class="refDate">7 October 2020</time>, <span>&lt;<a href="https://openid.net/specs/fastfed-core-1_0.html">https://openid.net/specs/fastfed-core-1_0.html</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="RFC6750">[RFC6750]</dt>
+        <dd>
+<span class="refAuthor">Jones, M.</span> and <span class="refAuthor">D. Hardt</span>, <span class="refTitle">"The OAuth 2.0 Authorization Framework: Bearer Token Usage"</span>, <span class="seriesInfo">RFC 6750</span>, <span class="seriesInfo">DOI 10.17487/RFC6750</span>, <time datetime="2012-10" class="refDate">October 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6750">https://www.rfc-editor.org/rfc/rfc6750</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="SAML-SP-MIGRATION">[SAML-SP-MIGRATION]</dt>
       <dd>
 <span class="refAuthor">McGuinness, K.</span>, <span class="refTitle">"OpenID Connect Migration Profile for SAML 2.0 Service Providers"</span>, <span>&lt;<a href="https://mcguinness.github.io/connect-saml-profiles/draft-connect-saml-migration-profile.html">https://mcguinness.github.io/connect-saml-profiles/draft-connect-saml-migration-profile.html</a>&gt;</span>. </dd>
@@ -2522,36 +2633,29 @@ Server Metadata registry (<span>[<a href="#RFC8414" class="cite xref">RFC8414</a
       </h2>
 <ul class="normal">
 <li class="normal" id="appendix-A-1.1">
-          <p id="appendix-A-1.1.1">First contact requires each party to hold information, obtained
-independently of the request, that ties the peer's tenant to its
-customer (<a href="#customer" class="auto internal xref">Section 3.1</a>). This document carries none. Should the
-client send, and the publisher return, DNS domains each has verified
-for its tenant, or should this rest on each party's records?<a href="#appendix-A-1.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-1.1.1">Choose a permanent collision-resistant prefix for the three types
+(Section 2.1 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>).<a href="#appendix-A-1.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-1.2">
-          <p id="appendix-A-1.2.1">Choose a permanent collision-resistant prefix for the three types
-(Section 2.1 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>).<a href="#appendix-A-1.2.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-1.2.1">Which deployments require a separate setup issuer or different
+administrators? Collect implementation experience before defining
+extensions for these cases.<a href="#appendix-A-1.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-1.3">
-          <p id="appendix-A-1.3.1">Which deployments require a separate setup issuer or different
-administrators? Collect implementation experience before defining
-extensions for these cases.<a href="#appendix-A-1.3.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-1.4">
-          <p id="appendix-A-1.4.1">Agree with the authors of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span> that
+          <p id="appendix-A-1.3.1">Agree with the authors of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span> that
 <code>mig:OpenIDProvider</code> in authenticated metadata is binding evidence.
 <span>[<a href="#SAML-SP-MIGRATION" class="cite xref">SAML-SP-MIGRATION</a>]</span> points <code>AdditionalMetadataLocation</code> at JSON
 OAuth metadata, which Section 2.3.2.3 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>
-defines for XML-based metadata; align it with this element.<a href="#appendix-A-1.4.1" class="pilcrow">¶</a></p>
+defines for XML-based metadata; align it with this element.<a href="#appendix-A-1.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-1.4">
+          <p id="appendix-A-1.4.1">How does an application find signed metadata before PAR for an
+identity provider that uses a different entity ID for each service
+provider?<a href="#appendix-A-1.4.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-1.5">
-          <p id="appendix-A-1.5.1">How does an application find signed metadata before PAR for an
-identity provider that uses a different entity ID for each service
-provider?<a href="#appendix-A-1.5.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-1.6">
-          <p id="appendix-A-1.6.1">Review the dependency on the workload grant draft before
-publication.<a href="#appendix-A-1.6.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-1.5.1">Review the dependency on the workload grant draft before
+publication.<a href="#appendix-A-1.5.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 </section>
