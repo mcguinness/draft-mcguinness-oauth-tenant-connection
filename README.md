@@ -221,6 +221,8 @@ Report unsupported deployments separately from failed exchanges.
 | `sub_id` with the right NameID but a different qualifier | Link nothing. Apply the policy for unknown users. |
 | NameID already linked to a different OpenID Connect subject | Refuse the sign-in and link nothing. |
 | Remove SAML after accounts are linked | Accounts keep resolving by `iss` and `sub`. |
+| Expired signed metadata, metadata signed by an unrelated key, or a signature over another element | Refuse migration. |
+| Signed metadata expires between PAR and installation | Do not install. Start again. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
 | Unknown client or no record for the tenant pair | Reject failed client authentication with `invalid_client`. For an authenticated client with no matching record return `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |

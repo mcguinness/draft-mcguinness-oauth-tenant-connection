@@ -597,8 +597,9 @@ location, such as `saml_metadata_uri` in {{SAML-SP-MIGRATION}}.
 Apply the original signature policy and reject metadata whose
 `validUntil` has passed. A signature that admits the metadata MUST
 cover the `md:EntityDescriptor` that carries the pointer, and such
-metadata MUST carry a `validUntil`. Select exactly the named entity
-and identity provider role. For example:
+metadata MUST carry a `validUntil`, which the application checks
+again before installing. Select exactly the named entity and
+identity provider role. For example:
 
 ~~~ xml
 <md:EntityDescriptor
@@ -767,6 +768,17 @@ identity provider signing certificate verifies metadata under
 {{anchor}}, require the signature to cover the root
 `md:EntityDescriptor` and reject any other signed element, so that a
 signed assertion or a wrapped fragment cannot pass as metadata.
+
+Signed metadata is weaker evidence than a statement signed for one
+migration. It binds the identity provider entity to the issuer but
+names no service provider, client or approval, and anyone holding it
+can replay it until it expires. {{anchor}} takes those properties
+from elsewhere: the client binding from client authentication and the
+`acs_url` origin rule, tenant correspondence from the SAML records,
+and authorization from the publisher's approval. Each of those checks
+is therefore required. An issuer that the identity provider later
+abandons stays bound until the metadata expires, so keep the validity
+period of metadata carrying the pointer short.
 
 The setup token is a Bearer token although Section 2.2.1 of
 {{RFC9700}} recommends sender-constrained tokens. It lasts at most
