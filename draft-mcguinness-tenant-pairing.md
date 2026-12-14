@@ -251,12 +251,13 @@ federation relationship or record for the other's tenant.
    subscribed whether `A17` at `https://login.example` is Acme's. The
    contact looks up Acme's tenant with the identity provider, not
    through the setup browser, and confirms. Payroll sends PAR.
-3. The identity provider authenticates Payroll's client, checks that it
-   may represent `P42` and accepts the request. It authenticates the
-   administrator afresh as an administrator of `A17` and asks the
-   contact it verified for `A17` to confirm Payroll tenant `P42`, which
-   the contact checks with Payroll, again not through the setup
-   browser. The administrator, shown the signed-in account, both
+3. The identity provider authenticates Payroll's client. The identity
+   provider's client policy records that Payroll designated the client
+   for every Payroll tenant, so it accepts the request for `P42`. It
+   authenticates the administrator afresh as an administrator of `A17`
+   and asks the contact it verified for `A17` to confirm Payroll tenant
+   `P42`, which the contact checks with Payroll, again not through the
+   setup browser. The administrator, shown the signed-in account, both
    tenants and the service, then approves. Had the confirmation not
    arrived in time, the identity provider would deny with
    `access_denied`; a fresh transaction could use a confirmation the
@@ -320,11 +321,18 @@ retrieval, require the exact URL as `client_id`, and require the
 redirect URIs and `jwks_uri` on that origin. For a registered client
 obtain the application origin from its trusted registration. Scope local
 client identifiers to the issuing AS. In both cases verify the exact
-redirect URI and key source against the operator's assignments. The
-application's operator assigns its own tenant identifiers, so a client
-verified for that operator has authority for any of them in
-`aud_tenant`, within any limit its registration records. Reject a client
-that can act for more than one application operator.
+redirect URI and key source against the operator's assignments.
+
+A client has authority for an `aud_tenant` value only if the publisher's
+record of the client names that tenant or records that the application
+operator designated the client for every tenant the operator assigns.
+That record is the client's registration or, for a document, the
+publisher's client policy. Neither the document nor verification as one
+of the operator's clients confers such authority by itself. The
+publisher obtains a designation from the application operator through a
+channel it authenticates independently of the client, such as partner
+onboarding. Reject a client that can act for more than one application
+operator.
 
 Where client registration uses `authorization_details_types` (Section 10
 of {{RFC9396}}), include each type the client requests in that array.

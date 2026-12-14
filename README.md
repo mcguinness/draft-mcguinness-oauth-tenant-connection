@@ -94,8 +94,10 @@ verified the client's signing key separately.
 }
 ~~~
 
-The registration permits this request type. The build platform checks
-its record for B9 against `P42` when its administrator approves.
+The registration permits this request type, and the publisher's record
+of the client names Payroll tenant `P42`, so the client has authority
+for that `aud_tenant`. The build platform checks its record for B9
+against `P42` when its administrator approves.
 
 ### 3. Push one request to the PAR endpoint
 
@@ -246,6 +248,7 @@ Report unsupported deployments separately from failed exchanges.
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
 | Workload request with no federation or onboarding record for B9 and P42 | PAR succeeds. Expect `access_denied` at authorization. First contact does not apply to workload trust. |
 | Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |
+| Payroll client registered for `P42` only, with no operator-wide designation, requests setup for `P43` | Expect `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
 | Test a dedicated workload issuer | Require `issuer_tenancy=dedicated` with no selector. Reject unknown values and shared issuers without a selector. |
 | Withdraw authority before code redemption | Return `invalid_grant` and invalidate the code. A server outage during the check or commit returns 5xx. Restart either way. |
