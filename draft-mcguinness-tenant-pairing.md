@@ -659,14 +659,15 @@ The application resolves each sign-in in this order:
    Record `iss` and `sub` on that account.
 3. Otherwise its policy for unknown users.
 
-If step 2 selects more than one account, or an account already
-linked to another subject from this issuer, refuse the sign-in and
-link nothing; such a conflict requires account recovery. Never match
-by `sub` alone or by a `sub_id` with another issuer. Use step 2 only
-on a connection installed under this section. A link inherits the
-properties of the NameID, such as reassignment of an email address.
-Removing the SAML connection leaves recorded links in place. Test
-resolution before enabling sign-in.
+If step 2 selects more than one account, or an account already linked to
+another subject from this issuer, refuse the sign-in and link nothing;
+such a conflict requires account recovery. Check and link atomically, so
+that concurrent sign-ins never link one account to two subjects from
+this issuer. Never match by `sub` alone or by a `sub_id` with another
+issuer. Use step 2 only on a connection installed under this section. A
+link inherits the properties of the NameID, such as reassignment of an
+email address. Removing the SAML connection leaves recorded links in
+place. Test resolution before enabling sign-in.
 
 ## Workload Issuer Trust {#wag}
 
