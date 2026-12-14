@@ -617,6 +617,11 @@ using claims such as
 stability or uniqueness. Treat email addresses in SAML assertions the
 same way.
 
+Establishing a sign-in relationship does not by itself authorize
+creating application accounts or assigning application privileges.
+Both require independent application policy, as workload permissions
+do ({{wag}}).
+
 ## First Sign-In with SAML {#saml}
 
 These examples show decoded authorization details followed by the
@@ -945,10 +950,9 @@ first-contact check that reaches the same person who confirmed in the
 browser adds a channel, which defeats a hijacked or pre-signed-in
 session only if the check avoids the initiating browser, but not
 knowledge: it helps only if that person checks the peer's tenant with
-its operator. Linking no existing account does not stop a wrongly paired
-identity provider's users from signing in as new users under the
-application's provisioning policy; only the correspondence check
-prevents that.
+its operator. Where application policy allows new accounts
+({{services}}), a wrongly paired identity provider's users can still
+sign in as new users; only the correspondence check prevents that.
 
 Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
