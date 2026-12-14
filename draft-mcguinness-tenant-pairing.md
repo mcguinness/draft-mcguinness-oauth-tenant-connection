@@ -317,11 +317,13 @@ correspondence under {{customer}}.
 For a document, the publisher MUST verify the client origin before
 retrieval, require the exact URL as `client_id`, and require the
 redirect URIs and `jwks_uri` on that origin. For a registered client
-obtain the application origin from its trusted registration. Scope
-local client identifiers to the issuing AS. In both cases verify
-the exact redirect URI, key source and permitted application tenant
-against the operator's assignments. Reject a client allowed to
-assert arbitrary tenant identifiers.
+obtain the application origin from its trusted registration. Scope local
+client identifiers to the issuing AS. In both cases verify the exact
+redirect URI and key source against the operator's assignments. The
+application's operator assigns its own tenant identifiers, so a client
+verified for that operator has authority for any of them in
+`aud_tenant`, within any limit its registration records. Reject a client
+that can act for more than one application operator.
 
 Where client registration uses `authorization_details_types` (Section 10
 of {{RFC9396}}), include each type the client requests in that array.
@@ -883,11 +885,11 @@ withdrawal first and can entail downtime.
 
 # Security Considerations
 
-A shared client may represent many customers. Verify the client to
-tenant assignment on every request. Never let a browser parameter,
-a self-asserted tenant or an OAuth issuer alone choose a local
-account. Confusing the workload recipient with the configuration
-resource can disclose the setup token to another operator.
+A shared client may represent many customers. Verify the client's
+authority for `aud_tenant` ({{client}}) on every request. Never let a
+browser parameter, a self-asserted tenant or an OAuth issuer alone
+choose a local account. Confusing the workload recipient with the
+configuration resource can disclose the setup token to another operator.
 
 Because tenant correspondence is settled at authorization, any client
 the publisher permits can bring an administrator to an approval page.
