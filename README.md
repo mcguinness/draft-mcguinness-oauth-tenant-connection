@@ -215,7 +215,9 @@ Report unsupported deployments separately from failed exchanges.
 | New customer | Verify both tenants independently. Test SAML and OIDC separately. Neither links old accounts. |
 | Migrating the SAML example | Resolve the existing connection on both sides. Bind the issuer through the identity provider's trusted or signed SAML metadata. Request `sub_id` and test account resolution before enabling sign-in. |
 | Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
-| Shared entity IDs and ACS URL with no recorded tenant | Refuse migration at whichever party shares its identifiers across customers. |
+| Several tenants at one party hold the same entity IDs and ACS URL | That party refuses unless other evidence ties the tenants. |
+| Only the identity provider records `P42`; its entity ID is shared and the ACS URL is specific to `P42` | Proceed only if no other identity provider tenant holds those identifiers. |
+| Only Payroll records `A17`; its entity ID and ACS URL are shared | Proceed only if no other Payroll tenant holds those identifiers. |
 | Each side records a different peer tenant | Refuse migration. |
 | Connection uses transient NameIDs or resolves accounts by an attribute | Refuse migration. |
 | `sub_id` with the right NameID but a different qualifier | Link nothing. Apply the policy for unknown users. |
