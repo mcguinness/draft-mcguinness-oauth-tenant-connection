@@ -183,12 +183,12 @@ and the application tenants it may represent ({{client}}).
 
 Tenant correspondence, that `tenant` and `aud_tenant` belong to one
 customer, is established or verified by the publisher when approving
-({{approve}}), not during PAR validation, and by the application before
-installing ({{read}}). Section 2.1 of {{RFC9126}} lets a server perform
-at the authorization endpoint checks it cannot perform on the pushed
-request, as for a first contact. Each party MUST rely on one of the
-following kinds of evidence that the table below accepts for the
-requested service:
+({{approve}}) and by the application before installing ({{read}}). Of
+this evidence, PAR validates only migration evidence ({{anchor}}).
+Section 2.1 of {{RFC9126}} lets a server perform at the authorization
+endpoint checks it cannot perform on the pushed request, as for a first
+contact. Each party MUST rely on one of the following kinds of evidence
+that the table below accepts for the requested service:
 
 Federation:
 : An existing verified federation relationship between the two
