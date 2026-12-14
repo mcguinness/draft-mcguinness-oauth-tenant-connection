@@ -196,23 +196,24 @@ Federation:
   tenants, within its original scope.
 
 Onboarding record:
-: A customer onboarding record verified independently of this
-  request, or a known administrator reached through previously
-  verified contact details.
+: A customer onboarding record, or confirmation from a known
+  administrator reached through previously verified contact details,
+  obtained independently of any setup attempt for this pair.
 
 First contact:
-: A new relationship, where the party holds neither of the above for
-  the peer's tenant. Each party authenticates, in the one browser
-  transaction, an administrator with authority over its own tenant,
-  who confirms both tenants there. Each party also verifies, outside
-  this exchange, that the peer's tenant belongs to the customer: through
-  a contact for its own tenant whose details it verified before this
-  request, who is shown the peer operator and tenant identifier and
-  checks them with that operator, or through an enterprise directory,
-  other than the peer, that it trusts to identify the peer's tenant.
-  The application completes its check before PAR and the publisher
-  before approval. Identifiers supplied by the client or the browser
-  never suffice.
+: A new relationship, where the party holds neither of the above for the
+  peer's tenant. Each party authenticates, in the one browser
+  transaction and not from an earlier session, an administrator with
+  authority over its own tenant, who confirms both tenants there. Each
+  party also verifies, outside this exchange, that the peer's tenant
+  belongs to the customer: through a contact for its own tenant whose
+  details it verified before this request, who is shown the peer
+  operator and tenant identifier and checks them with that operator
+  without using the initiating browser, or through an enterprise
+  directory, other than the peer, that it trusts to identify the peer's
+  tenant. The application completes its check before PAR, earlier than
+  {{redeem}} otherwise requires, and the publisher before approval.
+  Identifiers supplied by the client or the browser never suffice.
 
 | Service | Accepted evidence |
 | --- | --- |
@@ -247,17 +248,18 @@ federation relationship or record for the other's tenant.
    enters `A17` and confirms both tenants.
 2. Payroll asks the security contact it verified for `P42` when Acme
    subscribed whether `A17` at `https://login.example` is Acme's. The
-   contact checks in the identity provider's console and confirms.
-   Payroll sends PAR.
+   contact looks up Acme's tenant with the identity provider, not
+   through the setup browser, and confirms. Payroll sends PAR.
 3. The identity provider authenticates Payroll's client, checks that it
    may represent `P42` and accepts the request. It authenticates the
-   administrator as an administrator of `A17` and asks the contact it
-   verified for `A17` to confirm Payroll tenant `P42`, which the contact
-   checks in Payroll. The administrator, shown the signed-in account,
-   both tenants and the service, then approves. Had the confirmation
-   not arrived in time, the identity provider would deny with
-   `access_denied`; a later attempt could rest on that confirmation as
-   an onboarding record.
+   administrator afresh as an administrator of `A17` and asks the
+   contact it verified for `A17` to confirm Payroll tenant `P42`, which
+   the contact checks with Payroll, again not through the setup
+   browser. The administrator, shown the signed-in account, both
+   tenants and the service, then approves. Had the confirmation not
+   arrived in time, the identity provider would deny with
+   `access_denied`; a fresh transaction could use a confirmation the
+   contact gives later, still as first-contact evidence.
 4. Payroll validates the callback and redeems the code. The identity
    provider commits the OpenID Connect client for `P42` and issues the
    token.
@@ -895,17 +897,23 @@ the code. An approval given in another browser returns a code the
 application rejects there, so nothing is committed unless the approver
 passes that response back to the initiator; the correspondence check has
 to stop that case. That binding does not show that the two tenants
-belong to one customer. A publisher session signed in to another
+belong to one customer. A publisher session already signed in to another
 customer's tenant, together with a candidate tenant from a crafted link,
-pairs unrelated tenants even though every authentication and
-confirmation succeeds. Hence the independent check in {{customer}}, the
+would pair unrelated tenants if the publisher relied on that session.
+First contact therefore requires fresh authentication, after which the
+tenant match at approval fails; the other evidence names the peer's
+tenant in advance. Hence the independent check in {{customer}}, the
 exclusion of first contact from migration and workload trust, which
 attach existing accounts or workloads, and the rule in {{services}} that
 a new sign-in relationship links no existing account by itself. A
 first-contact check that reaches the same person who confirmed in the
 browser adds a channel, which defeats a hijacked or pre-signed-in
-session, but not knowledge: it helps only if that person checks the
-peer's tenant with its operator.
+session only if the check avoids the initiating browser, but not
+knowledge: it helps only if that person checks the peer's tenant with
+its operator. Linking no existing account does not stop a wrongly paired
+identity provider's users from signing in as new users under the
+application's provisioning policy; only the correspondence check
+prevents that.
 
 Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
