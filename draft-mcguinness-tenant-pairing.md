@@ -203,17 +203,15 @@ Onboarding record:
 
 First contact:
 : A new relationship, where the party holds neither of the above for the
-  peer's tenant. Each party authenticates, in the one browser
-  transaction and not from an earlier session, an administrator with
-  authority over its own tenant, who confirms both tenants there. Each
-  party also verifies, outside this exchange, that the peer's tenant
-  belongs to the customer: through a contact for its own tenant whose
-  details it verified before this request, who is shown the peer
-  operator and tenant identifier and checks them with that operator
-  without using the initiating browser, or through an enterprise
-  directory, other than the peer, that it trusts to identify the peer's
-  tenant. The application completes its check before PAR, earlier than
-  {{redeem}} otherwise requires, and the publisher before approval.
+  peer's tenant. The party verifies, outside this exchange, that the
+  peer's tenant belongs to the customer: through a contact for its own
+  tenant whose details it verified before this request, who is shown
+  the peer operator and tenant identifier and checks them with that
+  operator without using the initiating browser, or through an
+  enterprise directory, other than the peer, that it trusts to identify
+  the peer's tenant. The application completes its check before PAR,
+  earlier than {{redeem}} otherwise requires, and the publisher before
+  approval.
   Identifiers supplied by the client or the browser never suffice.
 
 | Service | Accepted evidence |
@@ -222,10 +220,19 @@ First contact:
 | OpenID Connect continuity of a SAML connection | The existing SAML connection, with {{anchor}} |
 | Workload issuer trust | Federation or onboarding record |
 
-Onboarding evidence exists apart from any setup and suffices on its own.
-First-contact evidence is gathered during setup and counts only
-together with the administrator's authentication at both parties,
-which is why it is limited to sign-in.
+For SAML and OpenID Connect sign-in, the services that accept first
+contact (the `saml` type, and the `oidc` type without `connection`),
+each party MUST authenticate the administrator afresh whatever evidence
+it relies on, so neither needs to know which evidence the other used.
+Afresh means after the party's part of this setup began, when the
+administrator chose the service at the application or when the publisher
+accepted the pushed request, and not from an earlier session. Single
+sign-on counts only if the identity provider serving that login
+reauthenticates the administrator after that point and the party
+verifies it, for example with `max_age` and the returned `auth_time`
+(Section 3.1.2.1 of {{OIDC-CORE}}). First-contact evidence is gathered
+during setup, which is why migration and workload trust, which attach
+existing accounts or workloads, do not accept it.
 
 FastFed {{FASTFED}} likewise has each provider authenticate the
 administrator, verify their authority and obtain explicit confirmation
@@ -244,9 +251,10 @@ Acme has used Payroll as `P42` with password sign-in and now deploys an
 identity provider that knows it as `A17`. Neither party holds a
 federation relationship or record for the other's tenant.
 
-1. Acme's administrator signs in to Payroll as an administrator of
-   `P42`, chooses OpenID Connect sign-in with `https://login.example`,
-   enters `A17` and confirms both tenants.
+1. Acme's administrator, at Payroll, chooses OpenID Connect sign-in with
+   `https://login.example` for tenant `P42` and enters `A17`. Payroll
+   then authenticates the administrator afresh as an administrator of
+   `P42`, who confirms both tenants.
 2. Payroll asks the security contact it verified for `P42` when Acme
    subscribed whether `A17` at `https://login.example` is Acme's. The
    contact looks up Acme's tenant with the identity provider, not
@@ -417,13 +425,13 @@ a known login issuer and an exact preconfigured local
 as the existing SAML connection. A launch MUST NOT silently replace
 a session or supply the trust decision.
 
-The application MUST authenticate the administrator and obtain their
-positive confirmation of the signed-in account, tenant and service. A
-candidate tenant used to route login requires the same confirmation.
-Check local authority to configure that service. Take the publisher from
-the application's own policy ({{customer}}). The publisher tenant can
-come from a record or from the administrator; the publisher verifies it
-at approval.
+The application MUST authenticate the administrator, afresh where
+{{customer}} requires it, and obtain their positive confirmation of the
+signed-in account, both tenants and the service. A candidate tenant used
+to route login requires the same confirmation. Check local authority to
+configure that service. Take the publisher from the application's own
+policy ({{customer}}). The publisher tenant can come from a record or
+from the administrator; the publisher verifies it at approval.
 
 ## Push and Redirect
 
@@ -455,7 +463,7 @@ Redirect to the verified authorization endpoint with only
 ## Approve and Return {#approve}
 
 The publisher authenticates the administrator in its own console, afresh
-for first contact ({{customer}}). It MUST match the selected tenant to
+where {{customer}} requires it. It MUST match the selected tenant to
 `tenant`, verify authority for the service and any named connection, and
 establish or verify tenant correspondence under {{customer}}. The
 administrator approves the whole request or denies it, having been shown
@@ -913,7 +921,7 @@ to stop that case. That binding does not show that the two tenants
 belong to one customer. A publisher session already signed in to another
 customer's tenant, together with a candidate tenant from a crafted link,
 would pair unrelated tenants if the publisher relied on that session.
-First contact therefore requires fresh authentication, after which the
+Sign-in therefore requires fresh authentication, after which the
 tenant match at approval fails; the other evidence names the peer's
 tenant in advance. Hence the independent check in {{customer}}, the
 exclusion of first contact from migration and workload trust, which
