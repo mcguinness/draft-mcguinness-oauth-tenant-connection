@@ -648,20 +648,25 @@ example `{"id_token":{"sub_id":{"essential":true}}}`. The provider
 MUST support that parameter and include `sub_id` when so requested.
 The application resolves each sign-in in this order:
 
-1. The account already linked to the ID Token's `iss` and `sub`.
+1. The account in this tenant already linked to the ID Token's
+   `iss` and `sub`.
 2. Otherwise, if `sub_id.format` is `saml-nameid`, `sub_id.issuer`
    equals `idp_entity_id` and any `sub_id.sp_name_qualifier` equals
-   `sp_entity_id`, the one account on that connection that the
+   `sp_entity_id`, the account on this connection that the
    connection's own subject-resolution rules select for that NameID,
    comparing every member those rules use (Section 3.2.2 of
    {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
    Record `iss` and `sub` on that account.
 3. Otherwise its policy for unknown users.
 
-Never match by `sub` alone or by a `sub_id` with another issuer. Use
-step 2 only on a connection installed under this section. A link
-inherits the properties of the NameID, so link once and rely on
-`iss` and `sub` afterwards. Test resolution before enabling sign-in.
+If step 2 selects more than one account, or an account already
+linked to another subject from this issuer, refuse the sign-in and
+link nothing; such a conflict requires account recovery. Never match
+by `sub` alone or by a `sub_id` with another issuer. Use step 2 only
+on a connection installed under this section. A link inherits the
+properties of the NameID, such as reassignment of an email address.
+Removing the SAML connection leaves recorded links in place. Test
+resolution before enabling sign-in.
 
 ## Workload Issuer Trust {#wag}
 
