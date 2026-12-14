@@ -220,7 +220,8 @@ Report unsupported deployments separately from failed exchanges.
 | Only Payroll records `A17`; its entity ID and ACS URL are shared | Proceed only if no other Payroll tenant holds those identifiers. |
 | Each side records a different peer tenant | Refuse migration. |
 | Connection uses transient NameIDs or resolves accounts by an attribute | Refuse migration. |
-| `sub_id` with the right NameID but a different qualifier | Link nothing. Apply the policy for unknown users. |
+| `sub_id.sp_name_qualifier` differs from `sp_entity_id` | Refuse the sign-in. Link nothing. |
+| `name_qualifier` differs where the connection resolves by it | No account matches. Apply the policy for unknown users. |
 | NameID already linked to a different OpenID Connect subject | Refuse the sign-in and link nothing. |
 | Remove SAML after accounts are linked | Accounts keep resolving by `iss` and `sub`. |
 | Expired signed metadata, metadata signed by an unrelated key, or a signature over another element | Refuse migration. |
