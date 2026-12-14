@@ -1806,7 +1806,7 @@ to try again (<a href="#lifecycle" class="auto internal xref">Section 7</a>).<a 
 </td>
             <td class="text-left" rowspan="1" colspan="1">Optional <code>connection</code> for migration</td>
             <td class="text-left" rowspan="1" colspan="1">
-              <code>issuer</code>; for migration, optional <code>idp_metadata_uri</code>
+              <code>issuer</code>
 </td>
           </tr>
           <tr>
@@ -1953,8 +1953,7 @@ required strings.<a href="#section-6.2-1" class="pilcrow">¶</a></p>
     "acs_url": "https://payroll.example/acs/P42"
   },
   "client_id": "https://payroll.example/clients/P42",
-  "issuer": "https://login.example",
-  "idp_metadata_uri": "https://login.example/md/A17"
+  "issuer": "https://login.example"
 }
 </pre><a href="#section-6.2-4" class="pilcrow">¶</a>
 </div>
@@ -1981,26 +1980,31 @@ request supplies it. The new connection is no stronger than the
 SAML connection at the moment of migration. Neither party changes
 the SAML connection in this exchange. Cutover and rollback are local
 decisions.<a href="#section-6.2.1-1" class="pilcrow">¶</a></p>
-<p id="section-6.2.1-2">Each party <span class="bcp14">MUST</span> resolve the tenant pair, entity IDs and registered
-assertion consumer service URL to one active SAML record. Verify
-that the original operators still control the application and
-publisher. The publisher <span class="bcp14">MUST</span> require the application origin, all
+<p id="section-6.2.1-2">Each party <span class="bcp14">MUST</span> resolve its own tenant, both entity IDs and the
+registered assertion consumer service URL to one active SAML record,
+and match the peer tenant where that record holds one. Verify that
+the original operators still control the application and publisher. The publisher <span class="bcp14">MUST</span> require the application origin, all
 client redirect URIs and any client key URL to share the origin of
 <code>acs_url</code>. On approval it binds the client to both entity IDs, as
 <code>saml_sp_entity_id</code> and <code>saml_idp_entity_id</code> do in
 <span>[<a href="#SAML-SP-MIGRATION" class="cite xref">SAML-SP-MIGRATION</a>]</span>.<a href="#section-6.2.1-2" class="pilcrow">¶</a></p>
 <p id="section-6.2.1-3">The application <span class="bcp14">MUST</span> bind the setup AS issuer to <code>idp_entity_id</code>
-before installing. Accept an exact AS issuer recorded for that
-connection at establishment (<a href="#saml" class="auto internal xref">Section 6.1</a>). Otherwise require the
-entity's SAML metadata to contain one <code>md:AdditionalMetadataLocation</code>
-whose value is the metadata URL used in <a href="#discovery" class="auto internal xref">Section 3.2</a>. Use that
-metadata only if it came from the exact HTTPS URL trusted at
-establishment, or is signed by a metadata or federation key already
-trusted for that entity, or is signed with an identity provider
-signing certificate stored in that SAML record. Signed metadata <span class="bcp14">MUST</span>
-carry a future <code>validUntil</code>. Select exactly the named entity and
-identity provider role. The publisher can supply signed metadata at
-<code>idp_metadata_uri</code>. For example:<a href="#section-6.2.1-3" class="pilcrow">¶</a></p>
+before PAR. Accept the exact AS issuer, and use the tenant, recorded
+for that connection at establishment (<a href="#saml" class="auto internal xref">Section 6.1</a>). Otherwise require
+the entity's SAML metadata to contain one
+<code>md:AdditionalMetadataLocation</code> whose value is the metadata URL used
+in <a href="#discovery" class="auto internal xref">Section 3.2</a>. Use that metadata only if it came from the exact
+HTTPS URL trusted at establishment, or is signed by a metadata or
+federation key trusted for that entity at establishment, or is
+signed with an identity provider signing certificate stored in that
+SAML record. The last option requires the identity provider to sign
+its metadata with that key. Signed metadata can come from any
+location, such as <code>saml_metadata_uri</code> in <span>[<a href="#SAML-SP-MIGRATION" class="cite xref">SAML-SP-MIGRATION</a>]</span>.
+Apply the original signature policy and reject metadata whose
+<code>validUntil</code> has passed. A signature that admits the metadata <span class="bcp14">MUST</span>
+cover the <code>md:EntityDescriptor</code> that carries the pointer, and such
+metadata <span class="bcp14">MUST</span> carry a <code>validUntil</code>. Select exactly the named entity
+and identity provider role. For example:<a href="#section-6.2.1-3" class="pilcrow">¶</a></p>
 <div class="lang-xml sourcecode" id="section-6.2.1-4">
 <pre>
 &lt;md:EntityDescriptor
@@ -2014,41 +2018,49 @@ identity provider role. The publisher can supply signed metadata at
 &lt;/md:EntityDescriptor&gt;
 </pre><a href="#section-6.2.1-4" class="pilcrow">¶</a>
 </div>
-<p id="section-6.2.1-5">The publisher attests which of its tenants holds the connection.
-Rely on that only after the issuer binding succeeds. Reject
-conflicting records and later administrative substitutions. The new
-issuer's own metadata or a catalog hint cannot supply the binding.
-On failure stop. A new sign-in registration never inherits the SAML
-connection's trust.<a href="#section-6.2.1-5" class="pilcrow">¶</a></p>
-<p id="section-6.2.1-6">The approval authorizes the provider to release to this client, as
+<p id="section-6.2.1-5">For migration, the SAML records supply the bindings that
+<a href="#customer" class="auto internal xref">Section 3.1</a> requires. At the publisher, that is the named
+connection in <code>publisher_tenant</code> whose <code>acs_url</code> shares the client's
+origin. At the application, it is the connection together with the
+issuer binding above. The existing connection, not the
+administrator, establishes which customers correspond. Where the
+application's record holds no publisher tenant, the application can
+take <code>publisher_tenant</code> from the administrator; the publisher's
+resolution of the named connection in that tenant confirms it.<a href="#section-6.2.1-5" class="pilcrow">¶</a></p>
+<p id="section-6.2.1-6">Reject conflicting records and later administrative substitutions.
+The new issuer's own metadata or a catalog hint cannot supply the
+binding. On failure stop. Never fall back to linking accounts
+through a new sign-in registration.<a href="#section-6.2.1-6" class="pilcrow">¶</a></p>
+<p id="section-6.2.1-7">The approval authorizes the provider to release to this client, as
 <code>sub_id</code> (Section 4.1 of <span>[<a href="#RFC9493" class="cite xref">RFC9493</a>]</span>), the NameID it would assert
 for the user over that connection, in the SAML NameID format
 (Section 3.2.1 of <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>).
 Derive its members as Section 3.2.2 of that document requires, with
-the named service provider as the target. The provider <span class="bcp14">MUST</span> release it in ID
-Tokens when the application requests it, through the <code>claims</code>
-parameter (Section 5.5 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>) or a scope such as
-<code>saml_subject</code> in <span>[<a href="#SAML-SP-MIGRATION" class="cite xref">SAML-SP-MIGRATION</a>]</span>. The application resolves
-each sign-in in this order:<a href="#section-6.2.1-6" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-6.2.1-7">
-<li id="section-6.2.1-7.1">
-              <p id="section-6.2.1-7.1.1">The account already linked to the ID Token's <code>iss</code> and <code>sub</code>.<a href="#section-6.2.1-7.1.1" class="pilcrow">¶</a></p>
+the named service provider as the target. While it still has
+accounts to link, the application requests <code>sub_id</code> in the ID Token
+with the <code>claims</code> parameter (Section 5.5 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>), for
+example <code>{"id_token":{"sub_id":{"essential":true}}}</code>. The provider
+<span class="bcp14">MUST</span> support that parameter and include <code>sub_id</code> when so requested.
+The application resolves each sign-in in this order:<a href="#section-6.2.1-7" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-6.2.1-8">
+<li id="section-6.2.1-8.1">
+              <p id="section-6.2.1-8.1.1">The account already linked to the ID Token's <code>iss</code> and <code>sub</code>.<a href="#section-6.2.1-8.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li id="section-6.2.1-7.2">
-              <p id="section-6.2.1-7.2.1">Otherwise the one account on that connection whose NameID equals
+            <li id="section-6.2.1-8.2">
+              <p id="section-6.2.1-8.2.1">Otherwise the one account on that connection whose NameID equals
 <code>sub_id.nameid</code>, if <code>sub_id.issuer</code> equals <code>idp_entity_id</code>, any
-<code>sp_name_qualifier</code> equals <code>sp_entity_id</code> and <code>nameid_format</code>
-equals the connection's format where it fixes one. Record <code>iss</code>
-and <code>sub</code> on that account.<a href="#section-6.2.1-7.2.1" class="pilcrow">¶</a></p>
+<code>sp_name_qualifier</code> equals <code>sp_entity_id</code> and <code>nameid_format</code> is
+not transient and equals the connection's format where it fixes
+one. Record <code>iss</code> and <code>sub</code> on that account.<a href="#section-6.2.1-8.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li id="section-6.2.1-7.3">
-              <p id="section-6.2.1-7.3.1">Otherwise its policy for unknown users.<a href="#section-6.2.1-7.3.1" class="pilcrow">¶</a></p>
+            <li id="section-6.2.1-8.3">
+              <p id="section-6.2.1-8.3.1">Otherwise its policy for unknown users.<a href="#section-6.2.1-8.3.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
-<p id="section-6.2.1-8">Never match by <code>sub</code> alone or by a <code>sub_id</code> with another issuer. Use
+<p id="section-6.2.1-9">Never match by <code>sub</code> alone or by a <code>sub_id</code> with another issuer. Use
 step 2 only on a connection installed under this section. A link
 inherits the properties of the NameID, so link once and rely on
-<code>iss</code> and <code>sub</code> afterwards. Test resolution before enabling sign-in.<a href="#section-6.2.1-8" class="pilcrow">¶</a></p>
+<code>iss</code> and <code>sub</code> afterwards. Test resolution before enabling sign-in.<a href="#section-6.2.1-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2179,7 +2191,11 @@ out of logs and third-party content. Prevent framing and referrer
 leakage on approval and callback pages. Reject stale or replayed
 transactions. A setup token <span class="bcp14">MUST NOT</span> be accepted at a sign-in,
 workload or management endpoint. Never use a SAML certificate to
-verify an OAuth token on the strength of this exchange.<a href="#section-8-3" class="pilcrow">¶</a></p>
+verify an OAuth token on the strength of this exchange. When an
+identity provider signing certificate verifies metadata under
+<a href="#anchor" class="auto internal xref">Section 6.2.1</a>, require the signature to cover the root
+<code>md:EntityDescriptor</code> and reject any other signed element, so that a
+signed assertion or a wrapped fragment cannot pass as metadata.<a href="#section-8-3" class="pilcrow">¶</a></p>
 <p id="section-8-4">The setup token is a Bearer token although Section 2.2.1 of
 <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span> recommends sender-constrained tokens. It lasts at most
 300 seconds, travels only over a back channel to one pinned
@@ -2365,8 +2381,13 @@ extensions for these cases.<a href="#appendix-A-1.2.1" class="pilcrow">¶</a></p
 define one extension element for both documents.<a href="#appendix-A-1.3.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-1.4">
-          <p id="appendix-A-1.4.1">Review the dependency on the workload grant draft before
-publication.<a href="#appendix-A-1.4.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-1.4.1">How does an application find signed metadata before PAR for an
+identity provider that uses a different entity ID for each service
+provider?<a href="#appendix-A-1.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-1.5">
+          <p id="appendix-A-1.5.1">Review the dependency on the workload grant draft before
+publication.<a href="#appendix-A-1.5.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 </section>
