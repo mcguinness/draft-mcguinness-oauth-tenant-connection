@@ -15,6 +15,7 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
 BUILD = "https://build.example"
+PREFIX = "https://mcguinness.github.io/tenant-pairing/"
 
 
 def unique(pairs):
@@ -39,16 +40,16 @@ class Examples(unittest.TestCase):
 
     def test_one_service_per_approval(self):
         for details, config, service, tenant, extra in [
-            (self.wag, self.workload, "wag", "B9", {"issuer", "issuer_tenancy", "selector"}),
-            (self.saml, self.sign_in, "saml_sign_in", "A17", {"idp_entity_id", "idp_metadata_uri"}),
-            (self.oidc, self.migration, "oidc_sign_in", "A17", {"issuer"}),
+            (self.wag, self.workload, "workload", "B9", {"issuer", "issuer_tenancy", "selector"}),
+            (self.saml, self.sign_in, "saml", "A17", {"idp_entity_id", "idp_metadata_uri"}),
+            (self.oidc, self.migration, "oidc", "A17", {"issuer"}),
         ]:
             with self.subTest(service=service):
                 self.assertIsInstance(details, list)
                 self.assertEqual(len(details), 1)
                 detail = details[0]
-                self.assertEqual(detail["type"], "tenant_pairing")
-                self.assertEqual(detail["service"], service)
+                self.assertEqual(detail["type"], PREFIX + service)
+                self.assertNotIn("service", detail)
                 self.assertEqual(detail["aud_tenant"], "P42")
                 self.assertEqual(detail["tenant"], tenant)
                 self.assertEqual(set(config), set(detail) | extra | {"client_id"})
@@ -58,7 +59,7 @@ class Examples(unittest.TestCase):
     def test_discovery(self):
         m = self.metadata
         self.assertEqual(m["issuer"], BUILD)
-        self.assertIn("tenant_pairing", m["authorization_details_types_supported"])
+        self.assertIn(self.wag[0]["type"], m["authorization_details_types_supported"])
         self.assertIs(m["authorization_response_iss_parameter_supported"], True)
         self.assertIn("private_key_jwt", m["token_endpoint_auth_methods_supported"])
         self.assertIn("S256", m["code_challenge_methods_supported"])

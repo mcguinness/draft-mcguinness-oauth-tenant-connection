@@ -67,7 +67,7 @@ values in a real deployment.
   "token_endpoint_auth_signing_alg_values_supported": ["ES256"],
   "code_challenge_methods_supported": ["S256"],
   "authorization_response_iss_parameter_supported": true,
-  "authorization_details_types_supported": ["tenant_pairing"],
+  "authorization_details_types_supported": ["https://mcguinness.github.io/tenant-pairing/workload"],
   "tenant_pairing_endpoint": "https://build.example/pairing"
 }
 ~~~
@@ -86,7 +86,7 @@ verified the client's signing key separately.
   "redirect_uris": ["https://payroll.example/pairing/callback"],
   "token_endpoint_auth_method": "private_key_jwt",
   "token_endpoint_auth_signing_alg": "ES256",
-  "authorization_details_types": ["tenant_pairing"]
+  "authorization_details_types": ["https://mcguinness.github.io/tenant-pairing/workload"]
 }
 ~~~
 
@@ -107,8 +107,7 @@ determines which tenant pair this client can request.
   "client_assertion": "EXAMPLE_PAR_ASSERTION",
   "authorization_details": [
     {
-      "type": "tenant_pairing",
-      "service": "wag",
+      "type": "https://mcguinness.github.io/tenant-pairing/workload",
       "tenant": "B9",
       "aud_tenant": "P42",
       "authorization_server": "https://as.payroll.example"
@@ -171,8 +170,7 @@ Payroll checks the entire grant before using the token.
   "expires_in": 300,
   "authorization_details": [
     {
-      "type": "tenant_pairing",
-      "service": "wag",
+      "type": "https://mcguinness.github.io/tenant-pairing/workload",
       "tenant": "B9",
       "aud_tenant": "P42",
       "authorization_server": "https://as.payroll.example"

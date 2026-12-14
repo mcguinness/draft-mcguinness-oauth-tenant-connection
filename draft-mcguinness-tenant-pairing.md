@@ -194,7 +194,8 @@ back after a validation failure. For example, the paths for
 In either document require an exact `issuer` match, the authorization,
 token and pushed authorization request endpoints and these values:
 
-* `authorization_details_types_supported` includes `tenant_pairing`.
+* `authorization_details_types_supported` includes the type of the
+  requested service ({{services}}).
 * `authorization_response_iss_parameter_supported` is true.
 * `code_challenge_methods_supported` includes `S256`.
 * `token_endpoint_auth_methods_supported` includes `private_key_jwt`,
@@ -227,7 +228,8 @@ against the operator's assignments. Reject a client allowed to
 assert arbitrary tenant identifiers.
 
 Where client registration uses `authorization_details_types`
-(Section 10 of {{RFC9396}}), include `tenant_pairing` in that array.
+(Section 10 of {{RFC9396}}), include each type the client requests in
+that array.
 The server's advertised support alone does not grant client access.
 Check the publisher's policy for the authenticated client separately
 from the tenant binding in {{customer}}.
@@ -247,8 +249,7 @@ service independently. The following members are required:
 
 | Member | Value |
 | --- | --- |
-| `type` | `tenant_pairing` |
-| `service` | One service from {{services}} |
+| `type` | The type of one service from {{services}} |
 | `tenant` | Expected tenant at the publisher |
 | `aud_tenant` | Application tenant |
 
@@ -266,8 +267,7 @@ platform. This is the decoded authorization detail it pushes
 ~~~ json
 [
   {
-    "type": "tenant_pairing",
-    "service": "wag",
+    "type": "https://mcguinness.github.io/tenant-pairing/workload",
     "tenant": "B9",
     "aud_tenant": "P42",
     "authorization_server": "https://as.payroll.example"
@@ -336,7 +336,7 @@ service terms and any migration evidence. Pin the verified metadata
 and recheck it before committing. Stop if terms change.
 Reject invalid details with `invalid_authorization_details`
 ({{RFC9396}}). The publisher MUST reject authorization requests
-for this type outside PAR and any attempt to override pushed terms.
+for these types outside PAR and any attempt to override pushed terms.
 Require an S256 code challenge.
 
 Redirect to the verified authorization endpoint with only
@@ -377,7 +377,7 @@ access. The token response MUST include the complete granted
 reject a missing or changed grant before using the token. Require
 the same one-element array by JSON value, including every member.
 The publisher MUST return service result fields only at the
-protected resource. This type permits no omission or enrichment
+protected resource. These types permit no omission or enrichment
 (Section 7.1 of {{RFC9396}}). The publisher MUST bind the token to
 the approved terms, client and result. The resource can obtain them
 from a local grant record.
@@ -408,8 +408,7 @@ Cache-Control: no-store
 
 ~~~ json
 {
-  "type": "tenant_pairing",
-  "service": "wag",
+  "type": "https://mcguinness.github.io/tenant-pairing/workload",
   "tenant": "B9",
   "aud_tenant": "P42",
   "authorization_server": "https://as.payroll.example",
@@ -453,11 +452,15 @@ to try again ({{lifecycle}}).
 
 # Services {#services}
 
-| Service | Additional request members | Additional result members |
+Each service has its own authorization details type, formed by
+appending its name below to `https://mcguinness.github.io/tenant-pairing/`. That prefix is a
+placeholder until this document has a permanent home.
+
+| Name | Additional request members | Additional result members |
 | --- | --- | --- |
-| `saml_sign_in` | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri` |
-| `oidc_sign_in` | Optional `connection` for migration | `issuer` |
-| `wag` | `authorization_server` | `issuer`, `issuer_tenancy`, conditional `selector` |
+| `saml` | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri` |
+| `oidc` | Optional `connection` for migration | `issuer` |
+| `workload` | `authorization_server` | `issuer`, `issuer_tenancy`, conditional `selector` |
 
 ## First Sign-In with SAML {#saml}
 
@@ -468,8 +471,7 @@ from the SAML service provider entity.
 ~~~ json
 [
   {
-    "type": "tenant_pairing",
-    "service": "saml_sign_in",
+    "type": "https://mcguinness.github.io/tenant-pairing/saml",
     "tenant": "A17",
     "aud_tenant": "P42",
     "sp_entity_id": "https://payroll.example/sp/P42",
@@ -480,8 +482,7 @@ from the SAML service provider entity.
 
 ~~~ json
 {
-  "type": "tenant_pairing",
-  "service": "saml_sign_in",
+  "type": "https://mcguinness.github.io/tenant-pairing/saml",
   "tenant": "A17",
   "aud_tenant": "P42",
   "sp_entity_id": "https://payroll.example/sp/P42",
@@ -525,8 +526,7 @@ required strings.
 ~~~ json
 [
   {
-    "type": "tenant_pairing",
-    "service": "oidc_sign_in",
+    "type": "https://mcguinness.github.io/tenant-pairing/oidc",
     "tenant": "A17",
     "aud_tenant": "P42",
     "connection": {
@@ -541,8 +541,7 @@ required strings.
 
 ~~~ json
 {
-  "type": "tenant_pairing",
-  "service": "oidc_sign_in",
+  "type": "https://mcguinness.github.io/tenant-pairing/oidc",
   "tenant": "A17",
   "aud_tenant": "P42",
   "connection": {
@@ -826,9 +825,8 @@ Server Metadata registry ({{RFC8414}}).
 
 # Open Questions
 
-* Would a collision-resistant URI for the experimental
-  `tenant_pairing` type improve interoperability (Section 2.1 of
-  {{RFC9396}})?
+* Choose a permanent collision-resistant prefix for the three types
+  (Section 2.1 of {{RFC9396}}).
 * Which deployments require a separate setup issuer or different
   administrators? Collect implementation experience before defining
   extensions for these cases.
