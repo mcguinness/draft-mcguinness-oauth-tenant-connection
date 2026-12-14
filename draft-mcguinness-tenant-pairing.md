@@ -123,8 +123,13 @@ configuration for a particular Payroll tenant.
 | Upgrade sign-in | Administrator of the existing SAML connection | Continuity of the operators and user accounts |
 | Add a workload issuer | Acme's build platform administrator | The issuer and its assignment of workloads to Acme |
 
-Which provider tenant corresponds to which Payroll tenant is settled
-during approval ({{customer}}).
+Three decisions stay separate:
+
+| Decision | Made by |
+| --- | --- |
+| Can Payroll's client represent the Payroll tenant? | The provider ({{client}}) |
+| Do the two tenants belong to one customer? | Both parties, during setup ({{customer}}) |
+| What access does the configured trust confer? | Payroll's local policy ({{services}}) |
 
 The OAuth authorization code grant lets the application retrieve
 the approved configuration for one service. The token response
