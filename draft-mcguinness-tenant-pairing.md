@@ -921,9 +921,16 @@ to stop that case. That binding does not show that the two tenants
 belong to one customer. A publisher session already signed in to another
 customer's tenant, together with a candidate tenant from a crafted link,
 would pair unrelated tenants if the publisher relied on that session.
-Sign-in therefore requires fresh authentication, after which the
-tenant match at approval fails; the other evidence names the peer's
-tenant in advance. Hence the independent check in {{customer}}, the
+Sign-in therefore requires fresh authentication ({{customer}}): the
+administrator signs in to a tenant they administer, so a leftover
+session no longer passes the tenant match at approval. At the
+application it likewise keeps a leftover session in another customer's
+tenant from starting setup. An administrator of several tenants, such
+as a managed service provider, still passes the match for a wrong
+`tenant`, whether from a crafted link or a mistake at the application.
+Federation and onboarding evidence name the peer's tenant apart from
+any setup; first-contact evidence does not. Hence the independent check
+in {{customer}}, the
 exclusion of first contact from migration and workload trust, which
 attach existing accounts or workloads, and the rule in {{services}} that
 a new sign-in relationship links no existing account by itself. A
