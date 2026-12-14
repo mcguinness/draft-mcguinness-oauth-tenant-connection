@@ -1338,6 +1338,12 @@ permissions independently. The account identifiers can differ.
 Separate administrator handoff, remote removal and configuring
 ID-JAG issuance are outside this profile. Migration uses the SAML
 NameID format defined by ID-JAG.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+<p id="section-1.1-3">A first setup for a new customer assumes that the publisher has already
+authorized the application's client, either for that application tenant
+or, by the application operator's designation, for every tenant the
+operator assigns (<a href="#client" class="auto internal xref">Section 3.3</a>). A publisher can then admit an application
+once and serve many of its customers without configuring each tenant
+pair in advance.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1409,18 +1415,18 @@ obtained independently of any setup attempt for this pair.<a href="#section-3.1-
           <dd class="break"></dd>
 <dt id="section-3.1-3.5">First contact:</dt>
           <dd style="margin-left: 1.5em" id="section-3.1-3.6">
-            <p id="section-3.1-3.6.1">A new relationship, where the party holds neither of the above for the
-peer's tenant. The party verifies, outside this exchange, that the
+            <p id="section-3.1-3.6.1">A new relationship, where the party holds neither of the above for
+these two tenants. The party verifies, outside this exchange, that the
 peer's tenant belongs to the customer: through a contact for its own
-tenant whose details it verified before this request, who is shown
-the peer operator and tenant identifier and checks them with that
-operator without using the initiating browser, or through an
-enterprise directory, other than the peer, that it trusts to identify
-the peer's tenant. The application completes its check before PAR,
-earlier than <a href="#redeem" class="auto internal xref">Section 5.4</a> otherwise requires, and the publisher before
-approval. Identifiers supplied by the client or the browser never
-suffice. A party can rely on an earlier confirmation in a later
-transaction only for the same two operators, tenant identifiers and
+tenant whose details it verified before this request, who is shown the
+peer operator and tenant identifier and checks them with that operator
+without using the initiating browser, or through an enterprise
+directory, other than the peer, that it trusts to identify the peer's
+tenant. The application completes its check before PAR, earlier than
+<a href="#redeem" class="auto internal xref">Section 5.4</a> otherwise requires, and the publisher before approval.
+Identifiers supplied by the client or the browser never suffice. A
+party can rely on an earlier confirmation in a later transaction only
+for the same two operators, publisher issuer, tenant identifiers and
 service, and only while local policy still accepts it. Such a
 confirmation remains first-contact evidence and never becomes an
 onboarding record.<a href="#section-3.1-3.6.1" class="pilcrow">¶</a></p>
@@ -1451,7 +1457,16 @@ onboarding record.<a href="#section-3.1-3.6.1" class="pilcrow">¶</a></p>
             </tr>
           </tbody>
         </table>
-<p id="section-3.1-5">For SAML and OpenID Connect sign-in, the services that accept first
+<p id="section-3.1-5">First contact concerns the requested pair of tenants. A relationship
+that either tenant already has with a third tenant does not preclude
+another, since one customer can hold several tenants at a party, for
+subsidiaries or regions, for example. A party <span class="bcp14">MUST</span> stop the setup if
+evidence it verified independently contradicts the correspondence, such
+as a record that assigns the peer's tenant to another customer: the
+application sends no PAR, redeems no code and installs nothing, and the
+publisher rejects the request (<a href="#errors" class="auto internal xref">Section 5.6</a>). A configuration that would
+overlap another is refused under <a href="#lifecycle" class="auto internal xref">Section 7</a>.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+<p id="section-3.1-6">For SAML and OpenID Connect sign-in, the services that accept first
 contact (the <code>saml</code> type, and the <code>oidc</code> type without <code>connection</code>),
 each party <span class="bcp14">MUST</span> authenticate the administrator afresh whatever evidence
 it relies on, so neither needs to know which evidence the other used.
@@ -1463,16 +1478,16 @@ reauthenticates the administrator after that point and the party
 verifies it, for example with <code>max_age</code> and the returned <code>auth_time</code>
 (Section 3.1.2.1 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). First-contact evidence is gathered
 during setup, which is why migration and workload trust, which attach
-existing accounts or workloads, do not accept it.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
-<p id="section-3.1-6">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> likewise has each provider authenticate the
+existing accounts or workloads, do not accept it.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
+<p id="section-3.1-7">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> likewise has each provider authenticate the
 administrator, verify their authority and obtain explicit confirmation
-before federating (Sections 7.2.1.1, 7.2.1.5, 7.2.2.1 and 7.2.2.5).<a href="#section-3.1-6" class="pilcrow">¶</a></p>
-<p id="section-3.1-7">An operator can attest to a tenant's identifiers and endpoints on
+before federating (Sections 7.2.1.1, 7.2.1.5, 7.2.2.1 and 7.2.2.5).<a href="#section-3.1-7" class="pilcrow">¶</a></p>
+<p id="section-3.1-8">An operator can attest to a tenant's identifiers and endpoints on
 its own origin only when it controls their assignment. A shared host,
 tenant-editable metadata or a supplied public key is insufficient.
 Independently verify off-origin assignments, including other
 subdomains. An OAuth login or an administrator's consent alone never
-establishes which two customers correspond.<a href="#section-3.1-7" class="pilcrow">¶</a></p>
+establishes which two customers correspond.<a href="#section-3.1-8" class="pilcrow">¶</a></p>
 <div id="first-contact">
 <section id="section-3.1.1">
           <h4 id="name-first-contact-example">
@@ -1504,8 +1519,8 @@ and asks the contact it verified for <code>A17</code> to confirm Payroll tenant
 setup browser. The administrator, shown the signed-in account, both
 tenants and the service, then approves. Had the confirmation not
 arrived in time, the identity provider would deny with
-<code>access_denied</code>; a fresh transaction for the same tenants and service
-could rely on a confirmation the contact gives later.<a href="#section-3.1.1-2.3.1" class="pilcrow">¶</a></p>
+<code>access_denied</code>; a fresh transaction for the same issuer, tenants and
+service could rely on a confirmation the contact gives later.<a href="#section-3.1.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-3.1.1-2.4">
               <p id="section-3.1.1-2.4.1">Payroll validates the callback and redeems the code. The identity
@@ -1939,7 +1954,7 @@ assertion; the publisher rejects a reused assertion as a replay.<a href="#sectio
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Authorization</td>
-              <td class="text-left" rowspan="1" colspan="1">Denial, tenant mismatch, missing authority or no accepted evidence of correspondence</td>
+              <td class="text-left" rowspan="1" colspan="1">Denial, tenant mismatch, missing authority, no accepted evidence of correspondence or contradicting evidence</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>access_denied</code>
 </td>
@@ -2420,9 +2435,11 @@ same active service, parties, tenants, client and terms reuses one local
 record. The repeat still needs evidence under <a href="#customer" class="auto internal xref">Section 3.1</a>, which need
 not be the evidence of the first approval. The publisher <span class="bcp14">MUST NOT</span> refuse
 it as an overlap and, after fresh approval, returns that record's
-configuration. Never adopt manual configuration, revive a disabled
-service or create overlapping matches, including with suspended records.
-Check uniqueness again at use.<a href="#section-7-3" class="pilcrow">¶</a></p>
+configuration. Never adopt manual configuration or revive a disabled
+service. Never create a configuration that overlaps another, including a
+suspended one: two configurations overlap if one incoming sign-in
+assertion, ID Token or workload grant could match both. Check uniqueness
+again at use.<a href="#section-7-3" class="pilcrow">¶</a></p>
 <p id="section-7-4">Refresh only keys under the same authority and pinned metadata and
 key URLs. Reject changes to identifiers, endpoints, redirect URIs,
 tenant assignments or selectors without new approval. Distinguishable
@@ -2440,8 +2457,8 @@ authority for <code>aud_tenant</code> (<a href="#client" class="auto internal xr
 browser parameter, a self-asserted tenant or an OAuth issuer alone
 choose a local account. Confusing the workload recipient with the
 configuration resource can disclose the setup token to another operator.<a href="#section-8-1" class="pilcrow">¶</a></p>
-<p id="section-8-2">Because tenant correspondence is settled at authorization, any client
-the publisher permits can bring an administrator to an approval page.
+<p id="section-8-2">Because the publisher settles tenant correspondence at authorization,
+any client it permits can bring an administrator to an approval page.
 The publisher's client policy (<a href="#client" class="auto internal xref">Section 3.3</a>) is that gate; trust lists of
 applications are one approach (Section 8.3 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>). The
 application binds the transaction to the initiating browser and

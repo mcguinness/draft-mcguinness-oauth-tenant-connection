@@ -155,6 +155,13 @@ Table of Contents
    issuance are outside this profile.  Migration uses the SAML NameID
    format defined by ID-JAG.
 
+   A first setup for a new customer assumes that the publisher has
+   already authorized the application's client, either for that
+   application tenant or, by the application operator's designation, for
+   every tenant the operator assigns (Section 3.3).  A publisher can
+   then admit an application once and serve many of its customers
+   without configuring each tenant pair in advance.
+
 2.  Roles and Conventions
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
@@ -211,7 +218,7 @@ Table of Contents
       this pair.
 
    First contact:  A new relationship, where the party holds neither of
-      the above for the peer's tenant.  The party verifies, outside this
+      the above for these two tenants.  The party verifies, outside this
       exchange, that the peer's tenant belongs to the customer: through
       a contact for its own tenant whose details it verified before this
       request, who is shown the peer operator and tenant identifier and
@@ -222,9 +229,10 @@ Table of Contents
       requires, and the publisher before approval.  Identifiers supplied
       by the client or the browser never suffice.  A party can rely on
       an earlier confirmation in a later transaction only for the same
-      two operators, tenant identifiers and service, and only while
-      local policy still accepts it.  Such a confirmation remains first-
-      contact evidence and never becomes an onboarding record.
+      two operators, publisher issuer, tenant identifiers and service,
+      and only while local policy still accepts it.  Such a confirmation
+      remains first-contact evidence and never becomes an onboarding
+      record.
 
     +================================+===============================+
     | Service                        | Accepted evidence             |
@@ -240,6 +248,16 @@ Table of Contents
     +--------------------------------+-------------------------------+
 
                                  Table 3
+
+   First contact concerns the requested pair of tenants.  A relationship
+   that either tenant already has with a third tenant does not preclude
+   another, since one customer can hold several tenants at a party, for
+   subsidiaries or regions, for example.  A party MUST stop the setup if
+   evidence it verified independently contradicts the correspondence,
+   such as a record that assigns the peer's tenant to another customer:
+   the application sends no PAR, redeems no code and installs nothing,
+   and the publisher rejects the request (Section 5.6).  A configuration
+   that would overlap another is refused under Section 7.
 
    For SAML and OpenID Connect sign-in, the services that accept first
    contact (the saml type, and the oidc type without connection), each
@@ -293,8 +311,8 @@ Table of Contents
        shown the signed-in account, both tenants and the service, then
        approves.  Had the confirmation not arrived in time, the identity
        provider would deny with access_denied; a fresh transaction for
-       the same tenants and service could rely on a confirmation the
-       contact gives later.
+       the same issuer, tenants and service could rely on a confirmation
+       the contact gives later.
 
    4.  Payroll validates the callback and redeems the code.  The
        identity provider commits the OpenID Connect client for P42 and
@@ -634,9 +652,10 @@ Table of Contents
    +-------------+----------------------+-----------------------------+
    |Authorization|Denial, tenant        |access_denied                |
    |             |mismatch, missing     |                             |
-   |             |authority or no       |                             |
-   |             |accepted evidence of  |                             |
-   |             |correspondence        |                             |
+   |             |authority, no accepted|                             |
+   |             |evidence of           |                             |
+   |             |correspondence or     |                             |
+   |             |contradicting evidence|                             |
    +-------------+----------------------+-----------------------------+
    |Token        |Invalid code,         |invalid_grant                |
    |             |mismatched redirect   |                             |
@@ -1009,9 +1028,11 @@ Table of Contents
    one local record.  The repeat still needs evidence under Section 3.1,
    which need not be the evidence of the first approval.  The publisher
    MUST NOT refuse it as an overlap and, after fresh approval, returns
-   that record's configuration.  Never adopt manual configuration,
-   revive a disabled service or create overlapping matches, including
-   with suspended records.  Check uniqueness again at use.
+   that record's configuration.  Never adopt manual configuration or
+   revive a disabled service.  Never create a configuration that
+   overlaps another, including a suspended one: two configurations
+   overlap if one incoming sign-in assertion, ID Token or workload grant
+   could match both.  Check uniqueness again at use.
 
    Refresh only keys under the same authority and pinned metadata and
    key URLs.  Reject changes to identifiers, endpoints, redirect URIs,
@@ -1028,8 +1049,8 @@ Table of Contents
    configuration resource can disclose the setup token to another
    operator.
 
-   Because tenant correspondence is settled at authorization, any client
-   the publisher permits can bring an administrator to an approval page.
+   Because the publisher settles tenant correspondence at authorization,
+   any client it permits can bring an administrator to an approval page.
    The publisher's client policy (Section 3.3) is that gate; trust lists
    of applications are one approach (Section 8.3 of [FASTFED]).  The
    application binds the transaction to the initiating browser and
