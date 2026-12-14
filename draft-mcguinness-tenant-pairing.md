@@ -637,16 +637,19 @@ binding. On failure stop. Never fall back to linking accounts
 through a new sign-in registration.
 
 The approval authorizes the provider to release to this client, as
-`sub_id` (Section 4.1 of {{RFC9493}}), the NameID it would assert
-for the user over that connection, in the SAML NameID format
-(Section 3.2.1 of {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
-Derive its members as Section 3.2.2 of that document requires, with
-the named service provider as the target. While it still has
-accounts to link, the application requests `sub_id` in the ID Token
-with the `claims` parameter (Section 5.5 of {{OIDC-CORE}}), for
-example `{"id_token":{"sub_id":{"essential":true}}}`. The provider
-MUST support that parameter and include `sub_id` when so requested.
-The application resolves each sign-in in this order:
+`sub_id` (Section 4.1 of {{RFC9493}}), the NameID it would assert for
+the user over that connection, in the SAML NameID format (Section 3.2.1
+of {{I-D.ietf-oauth-identity-assertion-authz-grant}}). Derive its
+members as Section 3.2.2 of that document requires, with the named
+service provider as the target. While it still has accounts to link, the
+application requests `sub_id` in the ID Token with the `claims`
+parameter (Section 5.5 of {{OIDC-CORE}}), for example
+`{"id_token":{"sub_id":{"essential":true}}}`. The provider MUST support
+that parameter and include `sub_id` when so requested, for as long as
+the client stays bound to the connection's entity IDs. Once the SAML
+connection is gone, derive it from a configured mapping (Section 3.2.2
+of {{I-D.ietf-oauth-identity-assertion-authz-grant}}). The application
+resolves each sign-in in this order:
 
 1. The account in this tenant already linked to the ID Token's
    `iss` and `sub`.
@@ -659,15 +662,19 @@ The application resolves each sign-in in this order:
    Record `iss` and `sub` on that account.
 3. Otherwise its policy for unknown users.
 
-If step 2 selects more than one account, or an account already linked to
-another subject from this issuer, refuse the sign-in and link nothing;
-such a conflict requires account recovery. Check and link atomically, so
-that concurrent sign-ins never link one account to two subjects from
-this issuer. Never match by `sub` alone or by a `sub_id` with another
-issuer. Use step 2 only on a connection installed under this section. A
-link inherits the properties of the NameID, such as reassignment of an
-email address. Removing the SAML connection leaves recorded links in
-place. Test resolution before enabling sign-in.
+If a requested `sub_id` is absent or fails the format, issuer or
+`sp_name_qualifier` test of step 2, refuse the sign-in rather than apply
+step 3, so that an existing user never gets a second account. A `sub_id`
+that passes those tests but selects no account goes to step 3. If step 2
+selects more than one account, or an account already linked to another
+subject from this issuer, refuse the sign-in and link nothing; such a
+conflict requires account recovery. Check and link atomically, so that
+concurrent sign-ins never link one account to two subjects from this
+issuer. Never match by `sub` alone or by a `sub_id` with another issuer.
+Use step 2 only on a connection installed under this section. A link
+inherits the properties of the NameID, such as reassignment of an email
+address. Removing the SAML connection leaves recorded links in place.
+Test resolution before enabling sign-in.
 
 ## Workload Issuer Trust {#wag}
 
