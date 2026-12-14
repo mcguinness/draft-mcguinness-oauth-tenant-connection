@@ -576,15 +576,15 @@ tenant recorded in a SAML record does not lift this check; only evidence
 outside the SAML records, such as a customer onboarding record under
 {{customer}}, can stand in for it. Verify that the original operators
 still control the application and publisher. Migration requires a
-connection whose accounts resolve by a stable NameID. Each party MUST
-refuse a connection that, on its side, uses transient NameIDs or
-resolves accounts by an attribute, which the SAML NameID format does not
-carry (Section 3.2.2 of
-{{I-D.ietf-oauth-identity-assertion-authz-grant}}). The publisher MUST
-require the application origin, all client redirect URIs and any client
-key URL to share the origin of `acs_url`. On approval it binds the
-client to both entity IDs, as `saml_sp_entity_id` and
-`saml_idp_entity_id` do in {{SAML-SP-MIGRATION}}.
+connection whose accounts resolve by a stable NameID; moving trust
+without account continuity is out of scope. Each party MUST refuse a
+connection that, on its side, uses transient NameIDs or resolves
+accounts by an attribute, which the SAML NameID format does not carry
+(Section 3.2.2 of {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
+The publisher MUST require the application origin, all client redirect
+URIs and any client key URL to share the origin of `acs_url`. On
+approval it binds the client to both entity IDs, as `saml_sp_entity_id`
+and `saml_idp_entity_id` do in {{SAML-SP-MIGRATION}}.
 
 The application MUST bind the setup AS issuer to `idp_entity_id`
 before PAR. Accept the exact AS issuer, and use the tenant, recorded
