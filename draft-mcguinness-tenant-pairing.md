@@ -584,12 +584,13 @@ placeholder until this document has a permanent home.
 | `workload` | `authorization_server` | `issuer`, `issuer_tenancy`, conditional `selector` |
 
 A new sign-in relationship MUST NOT by itself authorize linking an
-identity to an account that already exists at the application. Link
-such an account only on independently verified account ownership, an
-existing trusted identity mapping or {{anchor}}. Section 5.7 of
-{{OIDC-CORE}} forbids using ID Token claims such as `email` as unique
-identifiers, since they carry no guarantee of stability or uniqueness.
-Treat email addresses in SAML assertions the same way.
+identity to an account that already exists at the application. Link such
+an account only on independently verified account ownership, an
+administrator's assignment, an existing trusted identity mapping or
+{{anchor}}. Section 5.7 of {{OIDC-CORE}} forbids using claims such as
+`email` as unique identifiers, since they carry no guarantee of
+stability or uniqueness. Treat email addresses in SAML assertions the
+same way.
 
 ## First Sign-In with SAML {#saml}
 
