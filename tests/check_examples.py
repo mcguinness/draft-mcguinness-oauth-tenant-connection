@@ -137,8 +137,13 @@ class Examples(unittest.TestCase):
         self.assertTrue(self.sign_in["idp_metadata_uri"].startswith(DIRECTORY + "/"))
         self.assertEqual(self.migration["issuer"], DIRECTORY)
         xml, = re.findall(r"~~~ xml\n(.*?)\n~~~", DRAFT, re.S)
-        binding = ElementTree.fromstring(xml).find("{urn:ietf:params:xml:ns:tenant-pairing}Publisher")
-        self.assertEqual(binding.attrib, {"origin": DIRECTORY, "tenant": self.sign_in["publisher_tenant"]})
+        entity = ElementTree.fromstring(xml)
+        md = "{urn:oasis:names:tc:SAML:2.0:metadata}"
+        self.assertEqual(entity.tag, md + "EntityDescriptor")
+        self.assertEqual(entity.attrib["entityID"], self.sign_in["idp_entity_id"])
+        mig = "{urn:ietf:params:xml:ns:saml-connection-migration}"
+        provider, = entity.findall(md + "Extensions/" + mig + "OpenIDProvider")
+        self.assertEqual(provider.attrib, {"issuer": DIRECTORY})
 
 
 if __name__ == "__main__":

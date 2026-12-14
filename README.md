@@ -213,8 +213,22 @@ Report unsupported deployments separately from failed exchanges.
 | Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even with a valid tenant binding. |
 | Application administrator lacks publisher approval rights | Expect `access_denied` at authorization. No code or configuration. Do not forward the browser transaction to another administrator. |
 | New customer | Verify both tenants independently. Test SAML and OIDC separately. Neither links old accounts. |
-| Migrating the SAML example | Resolve the existing connection on both sides. Verify a stable qualified NameID and test account continuity before cutover. |
-| Supply only a new issuer hint or change the saved SAML metadata URL | Refuse migration. The old route keeps working. |
+| Migrating the SAML example | Resolve the existing connection on both sides. Bind the issuer through the identity provider's trusted or signed SAML metadata. Request `sub_id` and test account resolution before enabling sign-in. |
+| Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
+| Several tenants at one party hold the same entity IDs and ACS URL | That party refuses unless other evidence ties the tenants. |
+| Only the identity provider records `P42`; its entity ID is shared and the ACS URL is specific to `P42` | Proceed only if no other identity provider tenant holds those identifiers. |
+| Only Payroll records `A17`; its entity ID and ACS URL are shared | Proceed only if no other Payroll tenant holds those identifiers. |
+| Each side records a different peer tenant | Refuse migration. |
+| Connection uses transient NameIDs or resolves accounts by an attribute | Refuse migration. |
+| `sub_id.sp_name_qualifier` differs from `sp_entity_id` | Refuse the sign-in. Link nothing. |
+| `name_qualifier` differs where the connection resolves by it | No account matches. Apply the policy for unknown users. |
+| NameID already linked to a different OpenID Connect subject | Refuse the sign-in and link nothing. |
+| Remove SAML after accounts are linked | Accounts keep resolving by `iss` and `sub`. |
+| Expired signed metadata, metadata signed by an unrelated key, or a signature over another element | Refuse migration. |
+| Signed metadata expires between PAR and installation | Do not install. Start again. |
+| Two first sign-ins race for one unlinked account | At most one subject is linked. The other sign-in is refused. |
+| Remove SAML before every account is linked | The provider keeps returning `sub_id` from a configured mapping. Remaining accounts still link. |
+| Requested `sub_id` is missing | Refuse the sign-in. Create no account. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
 | Unknown client or no record for the tenant pair | Reject failed client authentication with `invalid_client`. For an authenticated client with no matching record return `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
