@@ -418,29 +418,30 @@ and tenant. If the transaction binding is lost, start again.
 
 Send `grant_type=authorization_code`, the code, original redirect URI,
 client authentication, PKCE verifier and a DPoP proof for the same key
-(Section 5 of {{RFC9449}}) to the token endpoint once. The publisher
-checks the DPoP proof, including any nonce, before the code, so a
-`use_dpop_nonce` error (Section 8 of {{RFC9449}}) leaves the code
-unused; retry with the supplied nonce. Do not resubmit or change the
-authorization details. The publisher MUST reject `authorization_details`
-in the token request. Before issuing a token the publisher MUST recheck
-authority, dependencies and conflicts and commit its approved local
-setup, if any. A failed local commit MUST NOT leave a partially enabled
-service.
+(Section 5 of {{RFC9449}}) to the token endpoint. Redeem the code once:
+the publisher checks the DPoP proof, including any nonce, before the
+code, so a `use_dpop_nonce` error (Section 8 of {{RFC9449}}) leaves the
+code unused and the client retries with the supplied nonce. Do not
+resubmit or change the authorization details. The publisher MUST reject
+`authorization_details` in the token request. Before issuing a token the
+publisher MUST recheck authority, dependencies and conflicts and commit
+its approved local setup, if any. A failed local commit MUST NOT leave a
+partially enabled service.
 
 Issue only a DPoP-bound access token with `token_type` `DPoP` (Section 5
 of {{RFC9449}}), restricted to the configuration endpoint and that one
-approved configuration. The client MUST reject any other `token_type`.
-Require integer `expires_in` from 1 to 300 seconds. Do not issue a
-refresh token or grant other access. The token response MUST include the
-complete granted `authorization_details` (Section 7 of {{RFC9396}}). The
-client MUST reject a missing or changed grant before using the token.
-Require the same one-element array by JSON value, including every
-member. The publisher MUST return service result fields only at the
-protected resource. These types permit no omission or enrichment
-(Section 7.1 of {{RFC9396}}). The publisher MUST bind the token to the
-approved terms, client and result. The resource can obtain them from a
-local grant record.
+approved configuration. The client MUST reject any other `token_type`,
+compared case-insensitively (Section 5.1 of {{RFC6749}}). Require
+integer `expires_in` from 1 to 300 seconds. Do not issue a refresh token
+or grant other access. The token response MUST include the complete
+granted `authorization_details` (Section 7 of {{RFC9396}}). The client
+MUST reject a missing or changed grant before using the token. Require
+the same one-element array by JSON value, including every member. The
+publisher MUST return service result fields only at the protected
+resource. These types permit no omission or enrichment (Section 7.1 of
+{{RFC9396}}). The publisher MUST bind the token to the approved terms,
+client and result. The resource can obtain them from a local grant
+record.
 
 ## Retrieve and Confirm {#read}
 
@@ -493,10 +494,10 @@ GET has no activation effect.
 
 ## Errors {#errors}
 
-Use these errors. A code that reaches the final recheck is consumed
-even if the grant has become invalid or the publisher cannot commit.
-Issue no token on failure. The client MUST start a fresh transaction
-to try again ({{lifecycle}}).
+Use these errors. A code that reaches the final recheck is consumed even
+if the grant has become invalid or the publisher cannot commit. Issue no
+token on failure. Except after `use_dpop_nonce`, the client MUST start a
+fresh transaction to try again ({{lifecycle}}).
 
 | Step | Condition | Error |
 | --- | --- | --- |
@@ -512,6 +513,7 @@ to try again ({{lifecycle}}).
 | Token | `authorization_details` present | `invalid_request` |
 | Resource | Invalid, expired or withdrawn token, or Bearer presentation | 401 `invalid_token` |
 | Resource | Invalid DPoP proof | 401 `invalid_dpop_proof` |
+| Resource | DPoP nonce required or stale; retry | 401 `use_dpop_nonce` |
 | Resource | Caller-supplied selector | 400 `invalid_request` |
 
 # Services {#services}
@@ -780,7 +782,7 @@ workload client or credential.
 | Lost PAR response or expired request URI | Start a fresh transaction |
 | Denial or callback mismatch | Stop without installing at the application |
 | Token endpoint 5xx or lost token response | Start again. Never redeem a code twice. If setup committed, reuse it after fresh approval of identical terms |
-| Interrupted configuration GET | Retry the same GET with the same valid token |
+| Interrupted configuration GET | Retry the same GET with the same valid token and a fresh DPoP proof |
 | Token expired before installation, or abandoned transaction | Obtain fresh approval. The publisher returns the committed configuration |
 | Local suspension or removal | Stop using the affected service locally |
 
