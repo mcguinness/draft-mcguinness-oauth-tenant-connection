@@ -35,6 +35,7 @@ normative:
   RFC9449:
   RFC9493:
   RFC9700:
+  RFC10070:
   I-D.carleton-workload-authz-grant:
   I-D.ietf-oauth-identity-assertion-authz-grant:
   I-D.ietf-oauth-client-id-metadata-document:
@@ -125,8 +126,11 @@ Payroll's API or manage the relationship.
 
 The publisher operates an OAuth authorization server and a protected
 resource, even for SAML setup. For OpenID Connect and workload trust
-the setup issuer is the service issuer. A SAML-only provider or a
-workload issuer that only publishes keys cannot use this profile.
+this profile requires the setup issuer to be the service issuer. That is
+a restriction of this profile, not of the architecture: separating the
+two would need a delegation mechanism this document does not define. A
+SAML-only provider or a workload issuer that only publishes keys cannot
+use this profile.
 
 One administrator needs authority at both parties and completes
 the flow in one browser. Each party checks its own account and
@@ -237,12 +241,13 @@ The server's advertised support alone does not grant client access.
 Check the publisher's policy for the authenticated client separately
 from the tenant binding in {{customer}}.
 
-Authenticate the client at the pushed request and token endpoints
-using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}). The client
-uses the AS issuer as audience, which the publisher MUST accept at
-both endpoints, and a fresh short-lived assertion with a unique
-`jti` for each request. Reject replays. Only keys trusted for this client
-may verify the assertion. Never fall back to unauthenticated access.
+Authenticate the client at the pushed request and token endpoints using
+`private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}). At both endpoints the
+assertion's audience is the publisher's issuer identifier as its sole
+value (Sections 4 and 5 of {{RFC10070}}). Use a fresh short-lived
+assertion with a unique `jti` for each request. Reject replays. Only
+keys trusted for this client may verify the assertion. Never fall back
+to unauthenticated access.
 
 # Requesting One Service {#details}
 
@@ -310,12 +315,11 @@ a known login issuer and an exact preconfigured local
 as the existing SAML connection. A launch MUST NOT silently replace
 a session or supply the trust decision.
 
-The application MUST authenticate the administrator, display the
-signed-in account and tenant, and obtain confirmation of both and
-the service. A candidate tenant used to route login requires the
-same confirmation. Check local authority to configure that service.
-Obtain both tenant identifiers and the publisher from verified
-records ({{customer}}).
+The application MUST authenticate the administrator and obtain their
+positive confirmation of the signed-in account, tenant and service. A
+candidate tenant used to route login requires the same confirmation.
+Check local authority to configure that service. Obtain both tenant
+identifiers and the publisher from verified records ({{customer}}).
 
 ## Push and Redirect
 
@@ -348,13 +352,14 @@ Redirect to the verified authorization endpoint with only
 
 ## Approve and Return
 
-The publisher authenticates the administrator in its own console.
-It MUST match the selected tenant to `tenant` and verify
-authority for the service and any named connection. Display the
-verified application, both tenants, service, relevant endpoints
-and any existing connection. Approve the whole request or deny it.
-Do not substitute another tenant. Use OAuth errors, including
-`access_denied` for refusal, and never redirect to an invalid URI.
+The publisher authenticates the administrator in its own console. It
+MUST match the selected tenant to `tenant` and verify authority for the
+service and any named connection. The administrator approves the whole
+request or denies it, having been shown the verified application, both
+tenants, the service, the relevant endpoints and any existing
+connection. Do not substitute another tenant. Use OAuth errors,
+including `access_denied` for refusal, and never redirect to an invalid
+URI.
 
 Bind the code to that decision and the approved configuration.
 On success or error the application MUST verify the transaction,
