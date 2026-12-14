@@ -190,13 +190,13 @@ Payroll checks the entire grant before using the token.
 
 ### 6. Retrieve the approved configuration
 
-Send the token to `https://build.example/tenant-configuration`. Section 5.5 of
-the draft shows the HTTP request and result. The build platform
-reports a shared issuer and derives `org=acme` from its own records.
-Payroll verifies the result and asks for confirmation before
-installing the registration at
-`https://as.payroll.example`. Payroll never forwards the setup token
-to that AS. Permissions remain a separate policy decision.
+Send the token to `https://build.example/tenant-configuration`. Section
+5.5 of the draft shows the HTTP request and result. The build platform
+reports a shared issuer and derives `org_id=84729361` from its own
+records. Payroll verifies the result and asks for confirmation before
+installing the registration at `https://as.payroll.example`. Payroll
+never forwards the setup token to that AS. Permissions remain a separate
+policy decision.
 
 ## Checking the examples
 

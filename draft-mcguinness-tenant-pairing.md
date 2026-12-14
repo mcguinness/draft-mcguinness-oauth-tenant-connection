@@ -518,7 +518,7 @@ Cache-Control: no-store
 {
   "issuer": "https://build.example",
   "issuer_tenancy": "shared",
-  "selector": {"claim": "org", "value": "acme"}
+  "selector": {"claim": "org_id", "value": "84729361"}
 }
 ~~~
 
@@ -797,26 +797,31 @@ existing trusted mapping or independent confirmation of the three
 values with a known customer contact.
 
 Only the workload provider can approve this service. Its returned
-`issuer` MUST equal the verified setup AS issuer. The publisher
-derives the workload assignment from its own authenticated record
-for `tenant`. Set `issuer_tenancy` to `dedicated` when
-the issuer signs only for that tenant's workloads and to `shared`
-otherwise. For `shared` include `selector` with `claim` naming a
-top-level claim and `value` its exact string value. For `dedicated`
-omit it. The application MUST reject missing or unknown
-`issuer_tenancy` values, a `shared` result without `selector` or a
-`dedicated` result with one. A provider MUST NOT start signing for
-a second tenant under an issuer still trusted as `dedicated`.
-Use a distinct issuer unless every relying AS has confirmed removal
-of the dedicated registration.
-A provider MUST NOT assign a selector value it has confirmed for one
+`issuer` MUST equal the verified setup AS issuer. The publisher derives
+the workload assignment from its own authenticated record for `tenant`.
+Set `issuer_tenancy` to `dedicated` when the issuer signs only for that
+tenant's workloads and to `shared` otherwise. For `shared` include
+`selector` with `claim` naming a top-level claim and `value` its exact
+string value. Use a claim whose values the provider assigns and never
+reassigns, such as an immutable organization identifier. A mutable
+organization name is unsuitable unless the provider guarantees it is
+never reassigned. Section 6.3 of {{I-D.carleton-workload-authz-grant}}
+recommends a dedicated issuer and, where one is not possible, the
+`tenant` claim (Section 3.1 of
+{{I-D.ietf-oauth-identity-assertion-authz-grant}}). For `dedicated` omit
+it. The application MUST reject missing or unknown `issuer_tenancy`
+values, a `shared` result without `selector` or a `dedicated` result
+with one. A provider MUST NOT start signing for a second tenant under an
+issuer still trusted as `dedicated`. Use a distinct issuer unless every
+relying AS has confirmed removal of the dedicated registration. A
+provider MUST NOT assign a selector value it has confirmed for one
 tenant to another tenant under the same issuer and claim.
 
-For example, in {{read}} the build platform confirms that its
-workloads with `org` equal to `acme` belong to Payroll tenant `P42`.
-A directory suggestion cannot reserve this mapping. The workload
-provider's tenant identifier and selector value need not coincide.
-The build platform already holds a trusted mapping of Payroll's AS
+For example, in {{read}} the build platform confirms that its workloads
+with `org_id` equal to `84729361` belong to Payroll tenant `P42`. A
+directory suggestion cannot reserve this mapping. The workload
+provider's tenant identifier and selector value need not coincide. The
+build platform already holds a trusted mapping of Payroll's AS
 `https://as.payroll.example`.
 
 Payroll's AS records the issuer, verified `jwks_uri` from its AS
