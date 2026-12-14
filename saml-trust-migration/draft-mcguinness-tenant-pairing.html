@@ -1983,8 +1983,14 @@ decisions.<a href="#section-6.2.1-1" class="pilcrow">¶</a></p>
 <p id="section-6.2.1-2">Each party <span class="bcp14">MUST</span> resolve its own tenant, both entity IDs and the
 registered assertion consumer service URL to one active SAML record,
 and match the peer tenant where that record holds one. Verify that
-the original operators still control the application and publisher. The publisher <span class="bcp14">MUST</span> require the application origin, all
-client redirect URIs and any client key URL to share the origin of
+the original operators still control the application and publisher.
+Migration requires a connection whose accounts resolve by a stable
+NameID. Each party <span class="bcp14">MUST</span> refuse a connection that, on its side, uses
+transient NameIDs or resolves accounts by an attribute, which the
+SAML NameID format does not carry (Section 3.2.2 of
+<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>).
+The publisher <span class="bcp14">MUST</span> require the application origin, all client
+redirect URIs and any client key URL to share the origin of
 <code>acs_url</code>. On approval it binds the client to both entity IDs, as
 <code>saml_sp_entity_id</code> and <code>saml_idp_entity_id</code> do in
 <span>[<a href="#SAML-SP-MIGRATION" class="cite xref">SAML-SP-MIGRATION</a>]</span>.<a href="#section-6.2.1-2" class="pilcrow">¶</a></p>
@@ -2003,8 +2009,9 @@ location, such as <code>saml_metadata_uri</code> in <span>[<a href="#SAML-SP-MIG
 Apply the original signature policy and reject metadata whose
 <code>validUntil</code> has passed. A signature that admits the metadata <span class="bcp14">MUST</span>
 cover the <code>md:EntityDescriptor</code> that carries the pointer, and such
-metadata <span class="bcp14">MUST</span> carry a <code>validUntil</code>. Select exactly the named entity
-and identity provider role. For example:<a href="#section-6.2.1-3" class="pilcrow">¶</a></p>
+metadata <span class="bcp14">MUST</span> carry a <code>validUntil</code>, which the application checks
+again before installing. Select exactly the named entity and
+identity provider role. For example:<a href="#section-6.2.1-3" class="pilcrow">¶</a></p>
 <div class="lang-xml sourcecode" id="section-6.2.1-4">
 <pre>
 &lt;md:EntityDescriptor
@@ -2018,15 +2025,24 @@ and identity provider role. For example:<a href="#section-6.2.1-3" class="pilcro
 &lt;/md:EntityDescriptor&gt;
 </pre><a href="#section-6.2.1-4" class="pilcrow">¶</a>
 </div>
-<p id="section-6.2.1-5">For migration, the SAML records supply the bindings that
-<a href="#customer" class="auto internal xref">Section 3.1</a> requires. At the publisher, that is the named
-connection in <code>publisher_tenant</code> whose <code>acs_url</code> shares the client's
-origin. At the application, it is the connection together with the
-issuer binding above. The existing connection, not the
-administrator, establishes which customers correspond. Where the
-application's record holds no publisher tenant, the application can
-take <code>publisher_tenant</code> from the administrator; the publisher's
-resolution of the named connection in that tenant confirms it.<a href="#section-6.2.1-5" class="pilcrow">¶</a></p>
+<p id="section-6.2.1-5">The SAML connection establishes which customers correspond only if
+each party's record ties the connection to the peer's tenant. A
+peer tenant recorded at establishment ties it directly. Otherwise a
+record ties it only if the peer's identifiers in that record serve
+that one tenant. Each party whose record holds no peer tenant <span class="bcp14">MUST</span>
+therefore confirm this for its own identifiers: the application for
+<code>sp_entity_id</code> or <code>acs_url</code>, the publisher for <code>idp_entity_id</code>.
+Reject a shared entity or endpoint without other tenant-specific
+evidence (<a href="#customer" class="auto internal xref">Section 3.1</a>). Once the connection ties the tenants, it
+supplies the bindings that <a href="#customer" class="auto internal xref">Section 3.1</a> requires. At the publisher,
+that is the named connection in <code>publisher_tenant</code>, whose <code>acs_url</code>
+shares the client's origin, together with the authenticated
+application's statement that the connection belongs to <code>tenant</code>. At
+the application, it is the connection together with the issuer
+binding above. Only then, and only where its record holds no
+publisher tenant, can the application take <code>publisher_tenant</code> from
+the administrator; the publisher's resolution of the named
+connection in that tenant confirms it.<a href="#section-6.2.1-5" class="pilcrow">¶</a></p>
 <p id="section-6.2.1-6">Reject conflicting records and later administrative substitutions.
 The new issuer's own metadata or a catalog hint cannot supply the
 binding. On failure stop. Never fall back to linking accounts
@@ -2044,23 +2060,30 @@ example <code>{"id_token":{"sub_id":{"essential":true}}}</code>. The provider
 The application resolves each sign-in in this order:<a href="#section-6.2.1-7" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-6.2.1-8">
 <li id="section-6.2.1-8.1">
-              <p id="section-6.2.1-8.1.1">The account already linked to the ID Token's <code>iss</code> and <code>sub</code>.<a href="#section-6.2.1-8.1.1" class="pilcrow">¶</a></p>
+              <p id="section-6.2.1-8.1.1">The account in this tenant already linked to the ID Token's
+<code>iss</code> and <code>sub</code>.<a href="#section-6.2.1-8.1.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-6.2.1-8.2">
-              <p id="section-6.2.1-8.2.1">Otherwise the one account on that connection whose NameID equals
-<code>sub_id.nameid</code>, if <code>sub_id.issuer</code> equals <code>idp_entity_id</code>, any
-<code>sp_name_qualifier</code> equals <code>sp_entity_id</code> and <code>nameid_format</code> is
-not transient and equals the connection's format where it fixes
-one. Record <code>iss</code> and <code>sub</code> on that account.<a href="#section-6.2.1-8.2.1" class="pilcrow">¶</a></p>
+              <p id="section-6.2.1-8.2.1">Otherwise, if <code>sub_id.format</code> is <code>saml-nameid</code>, <code>sub_id.issuer</code>
+equals <code>idp_entity_id</code> and any <code>sub_id.sp_name_qualifier</code> equals
+<code>sp_entity_id</code>, the account on this connection that the
+connection's own subject-resolution rules select for that NameID,
+comparing every member those rules use (Section 3.2.2 of
+<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>).
+Record <code>iss</code> and <code>sub</code> on that account.<a href="#section-6.2.1-8.2.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-6.2.1-8.3">
               <p id="section-6.2.1-8.3.1">Otherwise its policy for unknown users.<a href="#section-6.2.1-8.3.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
-<p id="section-6.2.1-9">Never match by <code>sub</code> alone or by a <code>sub_id</code> with another issuer. Use
-step 2 only on a connection installed under this section. A link
-inherits the properties of the NameID, so link once and rely on
-<code>iss</code> and <code>sub</code> afterwards. Test resolution before enabling sign-in.<a href="#section-6.2.1-9" class="pilcrow">¶</a></p>
+<p id="section-6.2.1-9">If step 2 selects more than one account, or an account already
+linked to another subject from this issuer, refuse the sign-in and
+link nothing; such a conflict requires account recovery. Never match
+by <code>sub</code> alone or by a <code>sub_id</code> with another issuer. Use step 2 only
+on a connection installed under this section. A link inherits the
+properties of the NameID, such as reassignment of an email address.
+Removing the SAML connection leaves recorded links in place. Test
+resolution before enabling sign-in.<a href="#section-6.2.1-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2196,10 +2219,20 @@ identity provider signing certificate verifies metadata under
 <a href="#anchor" class="auto internal xref">Section 6.2.1</a>, require the signature to cover the root
 <code>md:EntityDescriptor</code> and reject any other signed element, so that a
 signed assertion or a wrapped fragment cannot pass as metadata.<a href="#section-8-3" class="pilcrow">¶</a></p>
-<p id="section-8-4">The setup token is a Bearer token although Section 2.2.1 of
+<p id="section-8-4">Signed metadata is weaker evidence than a statement signed for one
+migration. It binds the identity provider entity to the issuer but
+names no service provider, client or approval, and anyone holding it
+can replay it until it expires. <a href="#anchor" class="auto internal xref">Section 6.2.1</a> takes those properties
+from elsewhere: the client binding from client authentication and the
+<code>acs_url</code> origin rule, tenant correspondence from the SAML records,
+and authorization from the publisher's approval. Each of those checks
+is therefore required. An issuer that the identity provider later
+abandons stays bound until the metadata expires, so keep the validity
+period of metadata carrying the pointer short.<a href="#section-8-4" class="pilcrow">¶</a></p>
+<p id="section-8-5">The setup token is a Bearer token although Section 2.2.1 of
 <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span> recommends sender-constrained tokens. It lasts at most
 300 seconds, travels only over a back channel to one pinned
-resource and grants no other access.<a href="#section-8-4" class="pilcrow">¶</a></p>
+resource and grants no other access.<a href="#section-8-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="privacy-considerations">

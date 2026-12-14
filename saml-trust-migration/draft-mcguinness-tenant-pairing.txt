@@ -621,10 +621,15 @@ Table of Contents
    registered assertion consumer service URL to one active SAML record,
    and match the peer tenant where that record holds one.  Verify that
    the original operators still control the application and publisher.
-   The publisher MUST require the application origin, all client
-   redirect URIs and any client key URL to share the origin of acs_url.
-   On approval it binds the client to both entity IDs, as
-   saml_sp_entity_id and saml_idp_entity_id do in [SAML-SP-MIGRATION].
+   Migration requires a connection whose accounts resolve by a stable
+   NameID.  Each party MUST refuse a connection that, on its side, uses
+   transient NameIDs or resolves accounts by an attribute, which the
+   SAML NameID format does not carry (Section 3.2.2 of
+   [I-D.ietf-oauth-identity-assertion-authz-grant]).  The publisher MUST
+   require the application origin, all client redirect URIs and any
+   client key URL to share the origin of acs_url.  On approval it binds
+   the client to both entity IDs, as saml_sp_entity_id and
+   saml_idp_entity_id do in [SAML-SP-MIGRATION].
 
    The application MUST bind the setup AS issuer to idp_entity_id before
    PAR.  Accept the exact AS issuer, and use the tenant, recorded for
@@ -640,9 +645,9 @@ Table of Contents
    such as saml_metadata_uri in [SAML-SP-MIGRATION].  Apply the original
    signature policy and reject metadata whose validUntil has passed.  A
    signature that admits the metadata MUST cover the md:EntityDescriptor
-   that carries the pointer, and such metadata MUST carry a validUntil.
-   Select exactly the named entity and identity provider role.  For
-   example:
+   that carries the pointer, and such metadata MUST carry a validUntil,
+   which the application checks again before installing.  Select exactly
+   the named entity and identity provider role.  For example:
 
    <md:EntityDescriptor
        xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
@@ -654,15 +659,24 @@ Table of Contents
      </md:AdditionalMetadataLocation>
    </md:EntityDescriptor>
 
-   For migration, the SAML records supply the bindings that Section 3.1
-   requires.  At the publisher, that is the named connection in
-   publisher_tenant whose acs_url shares the client's origin.  At the
-   application, it is the connection together with the issuer binding
-   above.  The existing connection, not the administrator, establishes
-   which customers correspond.  Where the application's record holds no
-   publisher tenant, the application can take publisher_tenant from the
-   administrator; the publisher's resolution of the named connection in
-   that tenant confirms it.
+   The SAML connection establishes which customers correspond only if
+   each party's record ties the connection to the peer's tenant.  A peer
+   tenant recorded at establishment ties it directly.  Otherwise a
+   record ties it only if the peer's identifiers in that record serve
+   that one tenant.  Each party whose record holds no peer tenant MUST
+   therefore confirm this for its own identifiers: the application for
+   sp_entity_id or acs_url, the publisher for idp_entity_id.  Reject a
+   shared entity or endpoint without other tenant-specific evidence
+   (Section 3.1).  Once the connection ties the tenants, it supplies the
+   bindings that Section 3.1 requires.  At the publisher, that is the
+   named connection in publisher_tenant, whose acs_url shares the
+   client's origin, together with the authenticated application's
+   statement that the connection belongs to tenant.  At the application,
+   it is the connection together with the issuer binding above.  Only
+   then, and only where its record holds no publisher tenant, can the
+   application take publisher_tenant from the administrator; the
+   publisher's resolution of the named connection in that tenant
+   confirms it.
 
    Reject conflicting records and later administrative substitutions.
    The new issuer's own metadata or a catalog hint cannot supply the
@@ -681,20 +695,27 @@ Table of Contents
    that parameter and include sub_id when so requested.  The application
    resolves each sign-in in this order:
 
-   1.  The account already linked to the ID Token's iss and sub.
+   1.  The account in this tenant already linked to the ID Token's iss
+       and sub.
 
-   2.  Otherwise the one account on that connection whose NameID equals
-       sub_id.nameid, if sub_id.issuer equals idp_entity_id, any
-       sp_name_qualifier equals sp_entity_id and nameid_format is not
-       transient and equals the connection's format where it fixes one.
-       Record iss and sub on that account.
+   2.  Otherwise, if sub_id.format is saml-nameid, sub_id.issuer equals
+       idp_entity_id and any sub_id.sp_name_qualifier equals
+       sp_entity_id, the account on this connection that the
+       connection's own subject-resolution rules select for that NameID,
+       comparing every member those rules use (Section 3.2.2 of
+       [I-D.ietf-oauth-identity-assertion-authz-grant]).  Record iss and
+       sub on that account.
 
    3.  Otherwise its policy for unknown users.
 
-   Never match by sub alone or by a sub_id with another issuer.  Use
-   step 2 only on a connection installed under this section.  A link
-   inherits the properties of the NameID, so link once and rely on iss
-   and sub afterwards.  Test resolution before enabling sign-in.
+   If step 2 selects more than one account, or an account already linked
+   to another subject from this issuer, refuse the sign-in and link
+   nothing; such a conflict requires account recovery.  Never match by
+   sub alone or by a sub_id with another issuer.  Use step 2 only on a
+   connection installed under this section.  A link inherits the
+   properties of the NameID, such as reassignment of an email address.
+   Removing the SAML connection leaves recorded links in place.  Test
+   resolution before enabling sign-in.
 
 6.3.  Workload Issuer Trust
 
@@ -811,6 +832,17 @@ Table of Contents
    Section 6.2.1, require the signature to cover the root
    md:EntityDescriptor and reject any other signed element, so that a
    signed assertion or a wrapped fragment cannot pass as metadata.
+
+   Signed metadata is weaker evidence than a statement signed for one
+   migration.  It binds the identity provider entity to the issuer but
+   names no service provider, client or approval, and anyone holding it
+   can replay it until it expires.  Section 6.2.1 takes those properties
+   from elsewhere: the client binding from client authentication and the
+   acs_url origin rule, tenant correspondence from the SAML records, and
+   authorization from the publisher's approval.  Each of those checks is
+   therefore required.  An issuer that the identity provider later
+   abandons stays bound until the metadata expires, so keep the validity
+   period of metadata carrying the pointer short.
 
    The setup token is a Bearer token although Section 2.2.1 of [RFC9700]
    recommends sender-constrained tokens.  It lasts at most 300 seconds,
