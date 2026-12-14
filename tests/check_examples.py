@@ -141,9 +141,9 @@ class Examples(unittest.TestCase):
         md = "{urn:oasis:names:tc:SAML:2.0:metadata}"
         self.assertEqual(entity.tag, md + "EntityDescriptor")
         self.assertEqual(entity.attrib["entityID"], self.sign_in["idp_entity_id"])
-        pointer, = entity.findall(md + "AdditionalMetadataLocation")
-        self.assertEqual(pointer.attrib, {"namespace": "https://datatracker.ietf.org/doc/html/rfc8414"})
-        self.assertEqual(pointer.text.strip(), DIRECTORY + "/.well-known/oauth-authorization-server")
+        mig = "{urn:ietf:params:xml:ns:saml-connection-migration}"
+        provider, = entity.findall(md + "Extensions/" + mig + "OpenIDProvider")
+        self.assertEqual(provider.attrib, {"issuer": DIRECTORY})
 
 
 if __name__ == "__main__":

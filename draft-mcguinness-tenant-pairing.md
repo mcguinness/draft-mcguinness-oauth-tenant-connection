@@ -76,6 +76,12 @@ normative:
     author:
       - org: OASIS
     date: 2005
+  SAML-MIGRATION:
+    title: "SAML Connection Migration to OpenID Connect"
+    target: "https://drafts.aaronpk.com/draft-openid-ipsie-saml-connection-migration/draft-openid-ipsie-saml-connection-migration.html"
+    author:
+      - ins: A. Parecki
+    date: 2026-12-11
 
 informative:
   SAML-SP-MIGRATION:
@@ -586,34 +592,35 @@ URIs and any client key URL to share the origin of `acs_url`. On
 approval it binds the client to both entity IDs, as `saml_sp_entity_id`
 and `saml_idp_entity_id` do in {{SAML-SP-MIGRATION}}.
 
-The application MUST bind the setup AS issuer to `idp_entity_id`
-before PAR. Accept the exact AS issuer, and use the tenant, recorded
-for that connection at establishment ({{saml}}). Otherwise require
-the entity's SAML metadata to contain one
-`md:AdditionalMetadataLocation` whose value is the metadata URL used
-in {{discovery}}. Use that metadata only if it came from the exact
+The application MUST bind the setup AS issuer to `idp_entity_id` before
+PAR. Accept the exact AS issuer, and use the tenant, recorded for that
+connection at establishment ({{saml}}). Otherwise require the entity's
+SAML metadata to carry one `mig:OpenIDProvider` element (Section 3.2 of
+{{SAML-MIGRATION}}) whose `issuer` is exactly the setup AS issuer. That
+document treats the element as a hint; here it binds only in metadata
+admitted as follows. Use that metadata only if it came from the exact
 HTTPS URL trusted at establishment, or is signed by a metadata or
-federation key trusted for that entity at establishment, or is
-signed with an identity provider signing certificate stored in that
-SAML record. The last option requires the identity provider to sign
-its metadata with that key. Signed metadata can come from any
-location, such as `saml_metadata_uri` in {{SAML-SP-MIGRATION}}.
-Apply the original signature policy and reject metadata whose
-`validUntil` has passed. A signature that admits the metadata MUST
-cover the `md:EntityDescriptor` that carries the pointer, and such
-metadata MUST carry a `validUntil`, which the application checks
-again before installing. Select exactly the named entity and
-identity provider role. For example:
+federation key trusted for that entity at establishment, or is signed
+with an identity provider signing certificate stored in that SAML
+record. The last option requires the identity provider to sign its
+metadata with that key. Signed metadata can come from any location, such
+as `saml_metadata_uri` in {{SAML-SP-MIGRATION}}. Apply the original
+signature policy and reject metadata whose `validUntil` has passed. A
+signature that admits the metadata MUST cover the `md:EntityDescriptor`
+that carries the element, and such metadata MUST carry a `validUntil`,
+which the application checks again before installing. Select exactly the
+named entity and identity provider role. For example:
 
 ~~~ xml
 <md:EntityDescriptor
     xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
     entityID="https://login.example/saml/A17">
+  <md:Extensions>
+    <mig:OpenIDProvider
+        xmlns:mig="urn:ietf:params:xml:ns:saml-connection-migration"
+        issuer="https://login.example"/>
+  </md:Extensions>
   <!-- md:IDPSSODescriptor with keys and endpoints -->
-  <md:AdditionalMetadataLocation
-      namespace="https://datatracker.ietf.org/doc/html/rfc8414">
-    https://login.example/.well-known/oauth-authorization-server
-  </md:AdditionalMetadataLocation>
 </md:EntityDescriptor>
 ~~~
 
@@ -785,7 +792,7 @@ from elsewhere: the client binding from client authentication and the
 and authorization from the publisher's approval. Each of those checks
 is therefore required. An issuer that the identity provider later
 abandons stays bound until the metadata expires, so keep the validity
-period of metadata carrying the pointer short.
+period of metadata carrying the element short.
 
 The setup token is a Bearer token although Section 2.2.1 of
 {{RFC9700}} recommends sender-constrained tokens. It lasts at most
@@ -820,10 +827,11 @@ Server Metadata registry ({{RFC8414}}).
 * Which deployments require a separate setup issuer or different
   administrators? Collect implementation experience before defining
   extensions for these cases.
-* Section 2.3.2.3 of {{SAML2-METADATA}} describes
-  `AdditionalMetadataLocation` for XML-based metadata. Align with
-  {{SAML-SP-MIGRATION}} on pointing it at JSON OAuth metadata, or
-  define one extension element for both documents.
+* Agree with the authors of {{SAML-MIGRATION}} that
+  `mig:OpenIDProvider` in authenticated metadata is binding evidence.
+  {{SAML-SP-MIGRATION}} points `AdditionalMetadataLocation` at JSON
+  OAuth metadata, which Section 2.3.2.3 of {{SAML2-METADATA}}
+  defines for XML-based metadata; align it with this element.
 * How does an application find signed metadata before PAR for an
   identity provider that uses a different entity ID for each service
   provider?
