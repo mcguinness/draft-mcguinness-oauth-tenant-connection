@@ -49,8 +49,8 @@ class Examples(unittest.TestCase):
                 detail = details[0]
                 self.assertEqual(detail["type"], "tenant_pairing")
                 self.assertEqual(detail["service"], service)
-                self.assertEqual(detail["tenant"], "P42")
-                self.assertEqual(detail["publisher_tenant"], tenant)
+                self.assertEqual(detail["aud_tenant"], "P42")
+                self.assertEqual(detail["tenant"], tenant)
                 self.assertEqual(set(config), set(detail) | extra | {"client_id"})
                 self.assertEqual(config["client_id"], CLIENT)
                 self.assertEqual({name: config[name] for name in detail}, detail)

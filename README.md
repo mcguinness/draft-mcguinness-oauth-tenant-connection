@@ -109,8 +109,8 @@ determines which tenant pair this client can request.
     {
       "type": "tenant_pairing",
       "service": "wag",
-      "tenant": "P42",
-      "publisher_tenant": "B9",
+      "tenant": "B9",
+      "aud_tenant": "P42",
       "authorization_server": "https://as.payroll.example"
     }
   ]
@@ -173,8 +173,8 @@ Payroll checks the entire grant before using the token.
     {
       "type": "tenant_pairing",
       "service": "wag",
-      "tenant": "P42",
-      "publisher_tenant": "B9",
+      "tenant": "B9",
+      "aud_tenant": "P42",
       "authorization_server": "https://as.payroll.example"
     }
   ]

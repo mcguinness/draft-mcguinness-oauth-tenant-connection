@@ -146,10 +146,15 @@ provider. For workload trust it is the workload provider. The
 application's own AS that accepts workload grants has a separate
 role. It never receives the setup token.
 
-Each party assigns its own stable tenant identifiers. In the
-examples, Payroll calls Acme `P42`, its identity provider calls it
-`A17` and the build platform calls it `B9`. An identifier has meaning
-only within its assigning authority.
+Each party assigns its own stable tenant identifiers. In the examples,
+Payroll calls Acme `P42`, its identity provider calls it `A17` and the
+build platform calls it `B9`. An identifier has meaning only within its
+assigning authority. In authorization details, `tenant` names the
+publisher's tenant and `aud_tenant` the application's, following the
+claims of the same names in Section 3.1 of
+{{I-D.ietf-oauth-identity-assertion-authz-grant}}. Both describe the
+service being configured. The audience of the setup access token is
+always the configuration resource.
 
 # Before Authorization {#before}
 
@@ -244,8 +249,8 @@ service independently. The following members are required:
 | --- | --- |
 | `type` | `tenant_pairing` |
 | `service` | One service from {{services}} |
-| `tenant` | Application tenant |
-| `publisher_tenant` | Expected tenant at the publisher |
+| `tenant` | Expected tenant at the publisher |
+| `aud_tenant` | Application tenant |
 
 Each service defines its additional members. All identifiers and
 URLs are nonempty strings compared exactly (Section 6.2.1 of
@@ -263,8 +268,8 @@ platform. This is the decoded authorization detail it pushes
   {
     "type": "tenant_pairing",
     "service": "wag",
-    "tenant": "P42",
-    "publisher_tenant": "B9",
+    "tenant": "B9",
+    "aud_tenant": "P42",
     "authorization_server": "https://as.payroll.example"
   }
 ]
@@ -324,8 +329,8 @@ terms. Protect local actions against cross-site request forgery.
 
 The publisher MUST authenticate the client and, before accepting
 PAR, check the client's permission under {{client}} and verify that
-one record under {{customer}} binds that client and `tenant` to
-`publisher_tenant`. If either check fails, reject the request
+one record under {{customer}} binds that client and `aud_tenant` to
+`tenant`. If either check fails, reject the request
 before approval without disclosing other tenants' data. Validate
 service terms and any migration evidence. Pin the verified metadata
 and recheck it before committing. Stop if terms change.
@@ -340,7 +345,7 @@ Redirect to the verified authorization endpoint with only
 ## Approve and Return
 
 The publisher authenticates the administrator in its own console.
-It MUST match the selected tenant to `publisher_tenant` and verify
+It MUST match the selected tenant to `tenant` and verify
 authority for the service and any named connection. Display the
 verified application, both tenants, service, relevant endpoints
 and any existing connection. Approve the whole request or deny it.
@@ -405,8 +410,8 @@ Cache-Control: no-store
 {
   "type": "tenant_pairing",
   "service": "wag",
-  "tenant": "P42",
-  "publisher_tenant": "B9",
+  "tenant": "B9",
+  "aud_tenant": "P42",
   "authorization_server": "https://as.payroll.example",
   "client_id": "https://payroll.example/clients/P42",
   "issuer": "https://build.example",
@@ -465,8 +470,8 @@ from the SAML service provider entity.
   {
     "type": "tenant_pairing",
     "service": "saml_sign_in",
-    "tenant": "P42",
-    "publisher_tenant": "A17",
+    "tenant": "A17",
+    "aud_tenant": "P42",
     "sp_entity_id": "https://payroll.example/sp/P42",
     "sp_metadata_uri": "https://payroll.example/md/P42"
   }
@@ -477,8 +482,8 @@ from the SAML service provider entity.
 {
   "type": "tenant_pairing",
   "service": "saml_sign_in",
-  "tenant": "P42",
-  "publisher_tenant": "A17",
+  "tenant": "A17",
+  "aud_tenant": "P42",
   "sp_entity_id": "https://payroll.example/sp/P42",
   "sp_metadata_uri": "https://payroll.example/md/P42",
   "client_id": "https://payroll.example/clients/P42",
@@ -522,8 +527,8 @@ required strings.
   {
     "type": "tenant_pairing",
     "service": "oidc_sign_in",
-    "tenant": "P42",
-    "publisher_tenant": "A17",
+    "tenant": "A17",
+    "aud_tenant": "P42",
     "connection": {
       "type": "saml2",
       "sp_entity_id": "https://payroll.example/sp/P42",
@@ -538,8 +543,8 @@ required strings.
 {
   "type": "tenant_pairing",
   "service": "oidc_sign_in",
-  "tenant": "P42",
-  "publisher_tenant": "A17",
+  "tenant": "A17",
+  "aud_tenant": "P42",
   "connection": {
     "type": "saml2",
     "sp_entity_id": "https://payroll.example/sp/P42",
@@ -551,14 +556,14 @@ required strings.
 }
 ~~~
 
-The publisher enables sign-in for the authenticated client and
-approved tenant. The client MUST have distinct registered callbacks
-for setup and sign-in. Use the authorization code flow with PKCE
-and client authentication for sign-in. The returned `issuer` MUST
-equal the verified setup AS issuer. Validate discovery and ID Tokens
-under {{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST
+The publisher enables sign-in for the authenticated client and approved
+tenant. The client MUST have distinct registered callbacks for setup and
+sign-in. Use the authorization code flow with PKCE and client
+authentication for sign-in. The returned `issuer` MUST equal the
+verified setup AS issuer. Validate discovery and ID Tokens under
+{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST
 contain the stable `tenant` claim of Section 2.2 of {{OIDC-ENTERPRISE}}
-equal to `publisher_tenant`. Reject missing, generic or mismatched
+equal to the `tenant` member. Reject missing, generic or mismatched
 values. Issuer, client ID and tenant MUST identify one connection.
 
 ### Continuity of a SAML Connection {#anchor}
@@ -630,12 +635,12 @@ tenant, and each party relies on the other's check through the request
 and the approval. A shared entity ID or endpoint passes only where the
 remaining identifiers keep the record unique. The connection then
 supplies the bindings that {{customer}} requires. At the publisher, that
-is the named connection in `publisher_tenant`, whose `acs_url` shares
+is the named connection in `tenant`, whose `acs_url` shares
 the client's origin, together with the authenticated application's
-statement that the connection belongs to `tenant`. At the application,
+statement that the connection belongs to `aud_tenant`. At the application,
 it is the connection together with the issuer binding above. Where its
 record holds no publisher tenant, the application can take
-`publisher_tenant` from the administrator; the publisher's resolution of
+`tenant` from the administrator; the publisher's resolution of
 the named connection in that tenant confirms it.
 
 Reject conflicting records and later administrative substitutions.
@@ -695,7 +700,7 @@ values with a known customer contact.
 Only the workload provider can approve this service. Its returned
 `issuer` MUST equal the verified setup AS issuer. The publisher
 derives the workload assignment from its own authenticated record
-for `publisher_tenant`. Set `issuer_tenancy` to `dedicated` when
+for `tenant`. Set `issuer_tenancy` to `dedicated` when
 the issuer signs only for that tenant's workloads and to `shared`
 otherwise. For `shared` include `selector` with `claim` naming a
 top-level claim and `value` its exact string value. For `dedicated`
@@ -715,11 +720,11 @@ The build platform already holds a trusted mapping of Payroll's AS
 
 Payroll's AS records the issuer, verified `jwks_uri` from its AS
 metadata, and any selector for this tenant. Apply Section 6 of
-{{I-D.carleton-workload-authz-grant}}. Verify grants with that
-issuer's keys and require exactly one matching registration. If
-present, `aud_tenant` MUST equal the application tenant. Separate
-local policy grants permissions. Registering the issuer creates
-no workload client or credential.
+{{I-D.carleton-workload-authz-grant}}. Verify grants with that issuer's
+keys and require exactly one matching registration. If present, the
+grant's `aud_tenant` claim MUST equal the application tenant. Separate
+local policy grants permissions. Registering the issuer creates no
+workload client or credential.
 
 # Failure and Local Lifecycle {#lifecycle}
 
