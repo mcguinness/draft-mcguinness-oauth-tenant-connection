@@ -41,7 +41,7 @@ class Examples(unittest.TestCase):
         for details, config, service, tenant, extra in [
             (self.wag, self.workload, "wag", "B9", {"issuer", "issuer_tenancy", "selector"}),
             (self.saml, self.sign_in, "saml_sign_in", "A17", {"idp_entity_id", "idp_metadata_uri"}),
-            (self.oidc, self.migration, "oidc_sign_in", "A17", {"issuer"}),
+            (self.oidc, self.migration, "oidc_sign_in", "A17", {"issuer", "idp_metadata_uri"}),
         ]:
             with self.subTest(service=service):
                 self.assertIsInstance(details, list)
@@ -136,9 +136,15 @@ class Examples(unittest.TestCase):
         self.assertTrue(self.sign_in["sp_metadata_uri"].startswith("https://payroll.example/"))
         self.assertTrue(self.sign_in["idp_metadata_uri"].startswith(DIRECTORY + "/"))
         self.assertEqual(self.migration["issuer"], DIRECTORY)
+        self.assertEqual(self.migration["idp_metadata_uri"], self.sign_in["idp_metadata_uri"])
         xml, = re.findall(r"~~~ xml\n(.*?)\n~~~", DRAFT, re.S)
-        binding = ElementTree.fromstring(xml).find("{urn:ietf:params:xml:ns:tenant-pairing}Publisher")
-        self.assertEqual(binding.attrib, {"origin": DIRECTORY, "tenant": self.sign_in["publisher_tenant"]})
+        entity = ElementTree.fromstring(xml)
+        md = "{urn:oasis:names:tc:SAML:2.0:metadata}"
+        self.assertEqual(entity.tag, md + "EntityDescriptor")
+        self.assertEqual(entity.attrib["entityID"], self.sign_in["idp_entity_id"])
+        pointer, = entity.findall(md + "AdditionalMetadataLocation")
+        self.assertEqual(pointer.attrib, {"namespace": "https://datatracker.ietf.org/doc/html/rfc8414"})
+        self.assertEqual(pointer.text.strip(), DIRECTORY + "/.well-known/oauth-authorization-server")
 
 
 if __name__ == "__main__":

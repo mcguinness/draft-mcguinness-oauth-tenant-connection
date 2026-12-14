@@ -213,8 +213,8 @@ Report unsupported deployments separately from failed exchanges.
 | Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even with a valid tenant binding. |
 | Application administrator lacks publisher approval rights | Expect `access_denied` at authorization. No code or configuration. Do not forward the browser transaction to another administrator. |
 | New customer | Verify both tenants independently. Test SAML and OIDC separately. Neither links old accounts. |
-| Migrating the SAML example | Resolve the existing connection on both sides. Verify a stable qualified NameID and test account continuity before cutover. |
-| Supply only a new issuer hint or change the saved SAML metadata URL | Refuse migration. The old route keeps working. |
+| Migrating the SAML example | Resolve the existing connection on both sides. Bind the issuer through the identity provider's trusted or signed SAML metadata. Request `sub_id` and test account resolution before enabling sign-in. |
+| Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
 | Unknown client or no record for the tenant pair | Reject failed client authentication with `invalid_client`. For an authenticated client with no matching record return `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
