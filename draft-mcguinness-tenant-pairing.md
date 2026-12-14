@@ -866,13 +866,14 @@ configuration for local review and removal. Coordinate withdrawal
 independently. There is no synchronized activation or remote delete.
 
 Make local installation atomic with conflict checks and cancellation.
-Recheck authorizations and anchors at commit. A repeated setup for
-the same active service, parties, tenants, client, evidence and terms
-reuses one local record. The publisher MUST NOT refuse it as an
-overlap and, after fresh approval, returns that record's
-configuration. Never adopt manual configuration, revive
-a disabled service or create overlapping matches, including with
-suspended records. Check uniqueness again at use.
+Recheck authorizations and anchors at commit. A repeated setup for the
+same active service, parties, tenants, client and terms reuses one local
+record. The repeat still needs evidence under {{customer}}, which need
+not be the evidence of the first approval. The publisher MUST NOT refuse
+it as an overlap and, after fresh approval, returns that record's
+configuration. Never adopt manual configuration, revive a disabled
+service or create overlapping matches, including with suspended records.
+Check uniqueness again at use.
 
 Refresh only keys under the same authority and pinned metadata and
 key URLs. Reject changes to identifiers, endpoints, redirect URIs,
