@@ -253,6 +253,8 @@ Report unsupported deployments separately from failed exchanges.
 | Deny approval or cancel at Payroll | No local installation at Payroll. Review any configuration already committed at the publisher. |
 | Lose the token response | Restart with fresh state and PKCE. After fresh approval the publisher returns the committed configuration. No code replay or duplicate configuration. |
 | Lose the configuration response | Repeat GET during the token lifetime. Reject expired or withdrawn grants. |
+| DPoP nonce challenge at PAR or the token endpoint | Retry with a new proof for the same key carrying the nonce and a fresh client assertion. The code stays usable. A reused client assertion is rejected as a replay. |
+| Present the setup token with the Bearer scheme | 401 with a DPoP challenge and no error code. |
 | Confirmation outlasts the token | The re-read fails. Obtain fresh approval. The publisher returns the committed configuration. |
 | Publisher withdraws the configuration after the first read | The re-read before installing fails. Install nothing. |
 | Rotate a key or change a redirect URI | Accept verified rotation. Require fresh approval for a changed endpoint. |

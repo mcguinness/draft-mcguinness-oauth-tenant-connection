@@ -465,14 +465,14 @@ correspondence ({{customer}}). It knows both tenants and normally does
 so before PAR. Send `grant_type=authorization_code`, the code, original
 redirect URI, client authentication, PKCE verifier and a DPoP proof for
 the same key (Section 5 of {{RFC9449}}) to the token endpoint. Redeem
-the code once: the publisher checks the DPoP proof, including any nonce,
-before the code, so a `use_dpop_nonce` error (Section 8 of {{RFC9449}})
-leaves the code unused and the client retries with the supplied nonce.
-Do not resubmit or change the authorization details. The publisher MUST
-reject `authorization_details` in the token request. Before issuing a
-token the publisher MUST recheck authority, dependencies and conflicts
-and commit its approved local setup, if any. A failed local commit MUST
-NOT leave a partially enabled service.
+the code once. The publisher MUST check the DPoP proof, including any
+nonce, before the code, so that a `use_dpop_nonce` error (Section 8 of
+{{RFC9449}}) leaves the code unused for the retry in {{errors}}. Do not
+resubmit or change the authorization details. The publisher MUST reject
+`authorization_details` in the token request. Before issuing a token the
+publisher MUST recheck authority, dependencies and conflicts and commit
+its approved local setup, if any. A failed local commit MUST NOT leave a
+partially enabled service.
 
 Issue only a DPoP-bound access token with `token_type` `DPoP` (Section 5
 of {{RFC9449}}), restricted to the configuration endpoint and that one
@@ -505,11 +505,14 @@ Accept: application/json
 ~~~
 
 The resource MUST validate the token, its audience, expiry, grant and
-DPoP proof (Section 7 of {{RFC9449}}), and reject the token when
-presented with the Bearer scheme (Section 7.2 of {{RFC9449}}). Select
-the approved configuration from the grant alone. Reject caller-supplied
-selectors. Invalid, expired or withdrawn tokens and invalid proofs get
-401 with a `DPoP` challenge (Section 7.1 of {{RFC9449}}).
+DPoP proof (Section 7 of {{RFC9449}}). It supports only the DPoP scheme
+and MUST reject the token when presented with the Bearer scheme,
+answering as to a request without authentication: a `DPoP` challenge
+with no error code (Section 7.1 of {{RFC9449}}). Select the approved
+configuration from the grant alone. Reject caller-supplied selectors.
+Invalid, expired or withdrawn tokens, proofs whose key differs from the
+token's binding and otherwise invalid proofs get 401 with a `DPoP`
+challenge carrying the error in {{errors}}.
 
 ~~~
 HTTP/1.1 200 OK
@@ -543,7 +546,10 @@ GET has no activation effect.
 Use these errors. A code that reaches the final recheck is consumed even
 if the grant has become invalid or the publisher cannot commit. Issue no
 token on failure. Except after `use_dpop_nonce`, the client MUST start a
-fresh transaction to try again ({{lifecycle}}).
+fresh transaction to try again ({{lifecycle}}). After `use_dpop_nonce`
+at PAR or the token endpoint, retry the same request with a new DPoP
+proof for the same key carrying the supplied nonce and a fresh client
+assertion; the publisher rejects a reused assertion as a replay.
 
 | Step | Condition | Error |
 | --- | --- | --- |
@@ -557,7 +563,8 @@ fresh transaction to try again ({{lifecycle}}).
 | Token | Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant | `invalid_grant` |
 | Token | Server failure prevents rechecking or committing the approved setup | HTTP 5xx ({{RFC9110}}) |
 | Token | `authorization_details` present | `invalid_request` |
-| Resource | Invalid, expired or withdrawn token, or Bearer presentation | 401 `invalid_token` |
+| Resource | Invalid, expired or withdrawn token, or proof key differing from the token's binding | 401 `invalid_token` |
+| Resource | Bearer presentation | 401 `DPoP` challenge without an error code |
 | Resource | Invalid DPoP proof | 401 `invalid_dpop_proof` |
 | Resource | DPoP nonce required or stale; retry | 401 `use_dpop_nonce` |
 | Resource | Caller-supplied selector | 400 `invalid_request` |
