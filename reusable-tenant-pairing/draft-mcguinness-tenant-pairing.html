@@ -1,0 +1,2269 @@
+<!DOCTYPE html>
+<html lang="en" class="Internet-Draft">
+<head>
+<meta charset="utf-8">
+<meta content="Common,Latin" name="scripts">
+<meta content="initial-scale=1.0" name="viewport">
+<title>OAuth 2.0 Tenant Pairing</title>
+<meta content="Karl McGuinness" name="author">
+<meta content="
+       Tenant Pairing uses OAuth to record that two specific tenants at
+different providers belong to the same customer. Either party can
+initiate setup. Both parties approve the exact pair. A later operation
+can reuse the verified relationship, but requires its own authorization.
+Either party can disable further use locally. 
+    " name="description">
+<meta content="xml2rfc 3.35.0" name="generator">
+<meta content="federation" name="keyword">
+<meta content="SAML" name="keyword">
+<meta content="OpenID Connect" name="keyword">
+<meta content="bootstrap" name="keyword">
+<meta content="OAuth" name="keyword">
+<meta content="draft-mcguinness-tenant-pairing-latest" name="ietf.draft">
+<!-- Generator version information:
+  xml2rfc 3.35.0
+    Python 3.14.10
+    ConfigArgParse 1.10.2
+    google-i18n-address 3.1.1
+    intervaltree 3.2.1
+    Jinja2 3.1.6
+    lxml 6.2.1
+    natsort 8.4.0
+    platformdirs 4.14.9
+    pycountry 24.6.1
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
+-->
+<link href="draft-mcguinness-tenant-pairing.xml" rel="alternate" type="application/rfc+xml">
+<link href="#copyright" rel="license">
+<style type="text/css">@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local('Lora SemiBold'), local('Lora-SemiBold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-semibold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light dark;
+  --background-color: #fff;
+  --text-color: #222;
+  --title-color: #191919;
+  --link-color: #2a6496;
+  --highlight-color: #f9f9f9;
+  --line-color: #eee;
+  --pilcrow-weak: #ddd;
+  --pilcrow-strong: #bbb;
+  --small-font-size: 14.5px;
+  --font-mono: 'Oxygen Mono', monospace;
+  --font-title: "Sofia Sans Semi Condensed", sans-serif;
+  scrollbar-color: #bbb #eee;
+}
+body {
+  max-width: 600px;
+  margin: 75px auto;
+  padding: 0 5px;
+  color: var(--text-color);
+  background-color: var(--background-color);
+  font: 16px/22px "Lora", serif;
+  scroll-behavior: smooth;
+}
+
+.ears {
+  display: none;
+}
+
+/* headings */
+section {
+  clear: both;
+}
+.section-number {
+  padding-right: 0.5em;
+}
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-title);
+  font-weight: 680;
+  margin: 0.8em 0 0.3em;
+  font-size-adjust: 0.5;
+  color: var(--title-color);
+}
+h1 {
+  &#title {
+    font-size: 32px;
+    line-height: 40px;
+    clear: both;
+    margin: 1.5em 0 0.2em;
+  }
+  &#rfcnum {
+    margin: 1.5em 0 0.2em;
+    & + h1#title {
+      margin: 0.2em 0;
+    }
+  }
+}
+
+h1, h2, h3 {
+  font-size: 22px;
+  line-height: 27px;
+}
+h4, h5, h6 {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+/* general structure */
+.author {
+  padding-bottom: 0.3em;
+  vertical-align: top;
+}
+#abstract+p {
+  font-size: 18px;
+  line-height: 24px;
+  & code, & samp, & tt {
+    font-size: 16px;
+    line-height: 0;
+  }
+}
+
+p {
+  padding: 0;
+  margin: 0.5em 0;
+  text-align: left;
+}
+div {
+  margin: 0;
+}
+.alignRight {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    margin: 0;
+    float: right;
+    clear: both;
+  }
+  & > *:nth-child(2) {
+    clear: both;
+    display: block;
+    border: none;
+  }
+}
+svg {
+  display: block;
+  /* font-family isn't space-separated, but =~ will have to do */
+  &[font-family~="monospace" i], & [font-family~="monospace" i] {
+    font-family: var(--font-mono);
+  }
+}
+.alignCenter {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    /* this isn't optimal, but it's an existence proof.  PrinceXML doesn't
+       support flexbox yet.
+    */
+    display: table;
+    margin: 0 auto;
+  }
+}
+
+/* lists */
+ol, ul {
+  padding: 0;
+  margin: 0 0 0.5em 2em;
+  & :is(ol, ul) {
+    margin-left: 1em;
+  }
+}
+li {
+  margin: 0 0 0.25em 0;
+}
+ul.empty, .ulEmpty {
+  list-style-type: none;
+  & li {
+    margin-top: 0.5em;
+  }
+}
+:is(ul, ol).compact, .ulCompact, .olCompact {
+  margin: 0 0 0 2em;
+  & li {
+    margin: 0;
+    & :first-child { margin-top: 0; }
+    & :last-child { margin-bottom: 0; }
+  }
+}
+
+/* definition lists */
+dl {
+  clear: left;
+  --indent: 3ch;
+  /* --indent: attr(indent ch); not supported in any browser, but we can dream */
+  &.olPercent {
+    --indent: 5ch;
+    & > dt {
+      min-width: calc(var(--indent) - 2ch);
+      float: none;
+    }
+  }
+
+  dl > dd > & {
+    margin-top: 0.5em;
+    margin-bottom: 0;
+  }
+
+  &:not(.dlNewline) > dt {
+    float: left;
+    margin-right: 2ch;
+    min-width: 8ch;
+  }
+  & > dd {
+    margin-bottom: .8em;
+    margin-left: var(--indent) !important; /* stupid element overrides */
+    min-height: 2ex;
+  }
+}
+:is(dl.compact, .dlCompact) > dd {
+  margin-bottom: 0;
+  & > :is(:first-child, .break:first-child + *) {
+    margin-top: 0;
+  }
+  & > :is(:last-child) {
+    margin-bottom: 0;
+  }
+}
+:is(dd, span).break {
+  display: none;
+}
+
+/* links */
+a {
+  text-decoration: none;
+  &[href] {
+    color: var(--link-color);
+    &:hover { text-decoration: underline; }
+    &.selfRef {
+      color: var(--text-color);
+      &:hover {
+        text-decoration: none;
+        background-color: var(--highlight-color);
+      }
+    }
+  }
+}
+.iref + a[href].internal {
+  color: var(--text-color);
+}
+a.xref:is(.cite, .auto), :is(#status-of-memo, #copyright) a {
+  white-space: nowrap;
+}
+
+/* Figures */
+tt, code, pre {
+  background-color: var(--highlight-color);
+  font: 14px/22px var(--font-mono);
+}
+tt, code {
+  /* changing the font for inline elements leads to different ascender
+     and descender heights; as we want to retain baseline alignment,
+     remove leading to avoid altering the final height of lines
+     note: this fails if these blocks take an entire line,
+     a different solution would be great */
+  line-height: 0;
+}
+:is(h1, h2, h3, h4, h5, h6) :is(tt, code) {
+  font-size: 84%;
+}
+pre {
+  border: 1px solid var(--line-color);
+  font-size: 13.5px;
+  line-height: 16px;
+  letter-spacing: -0.2px;
+  margin: 5px;
+  padding: 5px;
+}
+img {
+  max-width: 100%;
+}
+figure {
+  margin: 0.5em 0;
+  padding: 0;
+  & blockquote {
+    margin: 0.8em 0.4em 0.4em;
+  }
+}
+figcaption, caption {
+  font-style: italic;
+  margin: 0.5em 1.5em;
+  text-align: left;
+  caption-side: bottom;
+}
+@media screen {
+  /* Auto-collapse boilerplate. */
+  :is(#status-of-memo, #copyright) {
+    & p {
+      margin: -2px 0;
+      max-height: 0;
+      transition: max-height 2s ease, margin 0.5s ease 0.5s;
+      overflow: hidden;
+    }
+    &:hover p,
+    & h2:target ~ p {
+      margin: 0.5em 0;
+      max-height: 500px;
+      overflow: auto;
+    }
+  }
+  pre, svg {
+    display: inline-block;
+    /* In the horizontal direction, sometimes people make over-sized figures.
+       Scrollbars for those is therefore necessary: auto adds them as necessary..
+       In the vertical direction, the line-height can combine with the font
+       asender/descender height to produce scrollbars: hidden avoids that. */
+    overflow: auto hidden;
+  }
+  pre {
+    max-width: 100%;
+    width: calc(100% - 22px - 1em);
+  }
+  svg {
+    max-width: calc(100% - 22px - 1em);
+  }
+  figure pre {
+    display: block;
+    width: calc(100% - 25px);
+  }
+  :is(pre, svg) + .pilcrow {
+    display: inline-block;
+    vertical-align: text-bottom;
+    padding-bottom: 8px;
+  }
+}
+
+/* aside, blockquote */
+aside, blockquote {
+  margin-left: 0;
+  padding: 0 2em;
+  font-style: italic;
+}
+blockquote {
+  margin: 1em 0;
+  border-left: 2px var(--pilcrow-strong) solid;
+}
+cite {
+  display: block;
+  text-align: right;
+  font-style: italic;
+}
+
+/* tables */
+table {
+  width: auto;
+  max-width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  &.right { margin-left: auto; }
+  &.center { margin-left: auto; margin-right: auto; }
+  &.left { margin-right: auto; }
+  & .text-left { text-align: left; }
+  & .text-center { text-align: center; }
+  & .text-right { text-align: right; }
+  & caption {
+    margin: 0;
+    padding: 3px 0 3px 1em;
+  }
+  & p { margin: 0; }
+}
+
+thead, tbody {
+  border: 1px solid var(--line-color);
+}
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 10px;
+}
+th {
+  background-color: var(--line-color);
+}
+:is(tr:nth-child(2n), thead+tbody > tr:nth-child(2n+1)) > td {
+  background-color: var(--background-color);
+}
+:is(tr:nth-child(2n+1), thead+tbody > tr:nth-child(2n)) > td {
+  background-color: var(--highlight-color);
+}
+
+/* pilcrow */
+a.pilcrow {
+  margin-left: 3px;
+  opacity: 0.2;
+  user-select: none;
+  &[href] {
+    color: var(--pilcrow-weak);
+    &:hover { text-decoration: none; }
+  }
+  @media not print {
+    :hover > &, &:focus {
+      opacity: 1;
+    }
+    &[href]:hover {
+      color: var(--pilcrow-strong);
+      background-color: transparent;
+    }
+  }
+  @media print {
+    display: none;
+  }
+}
+
+/* misc */
+hr {
+  border: 0;
+  border-top: 1px solid var(--line-color);
+}
+.bcp14 {
+  font-variant: small-caps;
+  font-weight: 600;
+  font-size: var(--small-font-size);
+}
+.role {
+  font-variant: all-small-caps;
+}
+sub, sup {
+  line-height: 1;
+  font-size: 80%;
+}
+
+/* info block */
+#identifiers {
+  margin: 0;
+  font-size: var(--small-font-size);
+  line-height: 18px;
+  --identifier-width: 15ch;
+  & dt {
+    width: var(--identifier-width);
+    min-width: var(--identifier-width);
+    clear: left;
+    float: left;
+    text-align: right;
+    margin-right: 1ch;
+  }
+  & dd {
+    margin: 0;
+    margin-left: calc(1em + var(--identifier-width)) !important;
+    min-width: 5em;
+  }
+  & .authors {
+    & .author {
+      display: inline-block;
+      margin-right: 1.5em;
+    }
+    & .org {
+      font-style: italic;
+    }
+  }
+}
+
+/* The prepared/rendered info at the very bottom of the page */
+.docInfo {
+  color: #999;
+  font-size: 0.9em;
+  font-style: italic;
+  margin-top: 2em;
+  & .prepared {
+    float: right;
+  }
+}
+
+/* table of contents */
+#toc {
+  padding: 0.75em 0 2em 0;
+  margin-bottom: 1em;
+
+  & nav {
+    & ul {
+      margin: 0 0.5em 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & li {
+      line-height: 1.3em;
+      margin: 2px 0;
+      padding-left: 1.2em;
+      text-indent: -1.2em;
+    }
+  }
+  & a.xref {
+    white-space: normal;
+  }
+}
+
+.references {
+  & > dt {
+    text-align: right;
+    font-weight: bold;
+    min-width: 10ch;
+    margin-right: 1.5ch;
+    &:target::before {
+      content: "⇒";
+      margin: 0 10px 0 -25px;
+    }
+  }
+  & > dd {
+    margin-left: 12ch !important;
+    overflow: visible;
+    & .refInstance {
+      margin-bottom: 0.8em;
+    }
+    & .ascii {
+      margin-bottom: 0.25em;
+    }
+  }
+}
+
+#rfc\.index\.index + ul {
+  margin-left: 0;
+}
+
+/* authors */
+address.vcard {
+  font-style: normal;
+  max-width: 20em;
+  margin: 1em auto 1em 0;
+
+  & .nameRole {
+    font-weight: 700;
+    margin-left: 0;
+  }
+  & .label {
+    margin: 0.5em 0;
+  }
+  & .type {
+    display: none;
+  }
+  & .alternative-contact {
+    margin: 0.5em 0 0.25em 0;
+  }
+  & .non-ascii {
+    margin: 0 0 0 2em;
+  }
+  & div.left {
+    text-align: left;
+  }
+  & div.right {
+    text-align: right;
+  }
+}
+
+hr.addr {
+  border-top: 1px dashed;
+  margin: 0;
+  color: #ddd;
+  max-width: calc(100% - 16px);
+}
+@media (min-width: 500px) {
+  #authors-addresses {
+    & > section {
+      column-count: 2;
+      column-gap: 20px;
+    }
+    & > section > h2 {
+      column-span: all;
+    }
+    /* hack for break-inside: avoid-column */
+    & address {
+      display: inline-block;
+      break-inside: avoid-column;
+    }
+  }
+}
+
+/* Comments */
+.rfcEditorRemove {
+  & p:first-of-type {
+    font-style: italic;
+  }
+}
+.cref {
+  background-color: rgba(249, 232, 105, 0.3);
+  padding: 2px 4px;
+}
+.crefSource {
+  font-style: italic;
+}
+
+@media screen {
+  #toc {
+    & nav {
+      font-family: var(--font-title);
+      font-weight: 360;
+      & > ul { margin-bottom: 2em; }
+      & ul {
+        margin: 0 0 0 4px;
+        & :is(p, li) {
+          margin: 2px 0;
+        }
+      }
+    }
+    & a.toplink {
+      float: right;
+    }
+  }
+}
+@media not screen {
+  #toc a.toplink {
+    display: none;
+  }
+}
+
+
+/* TOC layout for smaller screens */
+@media screen and (max-width: 929px) {
+  #toc {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    padding: 1px 0 0 0;
+    margin: 0;
+    border-bottom: 1px solid #ccc;
+    opacity: 0.6;
+    & h2 {
+      margin: 0;
+      padding: 2px 0 2px 6px;
+      padding-right: 1em;
+      font-size: 18px;
+      line-height: 24px;
+      min-width: 190px;
+      text-align: right;
+      background-color: #444;
+      color: white;
+      cursor: pointer;
+      &::before { /* css hamburger */
+        float: right;
+        position: relative;
+        width: 1em;
+        height: 1px;
+        left: -164px;
+        margin: 8px 0 0 0;
+        background: white none repeat scroll 0 0;
+        box-shadow: 0 4px 0 0 white, 0 8px 0 0 white;
+        content: "";
+      }
+    }
+    & nav {
+      display: none;
+      background-color: var(--background-color);
+      padding: 0.5em 1em 1em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      height: calc(100vh - 48px);
+      border-left: 1px solid #ddd;
+    }
+    &.active {
+      opacity: 1;
+      & nav { display: block; }
+    }
+    /* Make the collapsed ToC header render white on gray also when it's a link */
+    & h2 a,
+    & h2 a:is(:link, :focus, :hover),
+    & a.toplink,
+    & a.toplink:hover {
+      color: white;
+      background-color: #444;
+      text-decoration: none;
+    }
+    & a.toplink {
+      margin: 2px 0.5em 0;
+    }
+  }
+}
+
+/* TOC layout for wide screens */
+@media screen and (min-width: 930px) {
+  body {
+    padding-right: 360px;
+    padding-right: calc(min(180px + 20%, 500px));
+  }
+  #toc {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    right: calc(50vw - 480px);
+    width: 312px;
+    margin: 0;
+    padding: 0;
+    z-index: 1;
+    & h2 {
+      margin: 0;
+      padding: 0.25em 1em 1em 0;
+    }
+    & nav {
+      display: block;
+      height: calc(90vh - 84px);
+      bottom: 0;
+      padding: 0.5em 0 2em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    & a.toplink {
+      margin: 8px 0.5em 0;
+    }
+  }
+  img { /* future proofing */
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+/* pagination */
+@media print {
+  body {
+    width: 100%;
+  }
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+  #n-copyright-notice {
+    border-bottom: none;
+  }
+  #toc {
+    page-break-before: always;
+    border-top: none;
+    padding-top: 0;
+  }
+  #n-introduction {
+    page-break-before: always;
+  }
+  figure, pre, .vcard {
+    page-break-inside: avoid;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid;
+  }
+  :is(h2, h3, h4, h5, h6)+*, dd {
+    page-break-before: avoid;
+  }
+  pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-size: 10pt;
+  }
+  table {
+    border: 1px solid #ddd;
+  }
+  td {
+    border-top: 1px solid #ddd;
+  }
+}
+
+@page :first {
+  padding-top: 0;
+  @top-left {
+    content: normal;
+    border: none;
+  }
+  @top-center {
+    content: normal;
+    border: none;
+  }
+  @top-right {
+    content: normal;
+    border: none;
+  }
+}
+
+@page {
+  size: A4;
+  margin-bottom: 45mm;
+  padding-top: 20px;
+}
+
+/* Dark mode. */
+@media (prefers-color-scheme: dark) {
+:root {
+  --background-color: #121212;
+  --text-color: #f0f0f0;
+  --title-color: #fff;
+  --link-color: #4da4f0;
+  --highlight-color: #282828;
+  --line-color: #444;
+  --pilcrow-weak: #444;
+  --pilcrow-strong: #666;
+  scrollbar-color: #777 #333;
+}
+}
+
+/* SVG Trick: a prefix match works because only black and white are allowed */
+svg {
+  & :is([stroke="black"], [stroke^="#000"]) {
+    stroke: var(--text-color);
+  }
+  & :is([stroke="white"], [stroke^="#fff"]) {
+    stroke: var(--background-color);
+  }
+  & :is([fill="black"], [fill^="#000"], :not([fill], [fill] *)) {
+    fill: var(--text-color);
+  }
+  & :is([fill="white"], [fill^="#fff"]) {
+    fill: var(--background-color);
+  }
+}
+</style>
+
+</head>
+<body class="xml2rfc">
+<table class="ears">
+<thead><tr>
+<td class="left">Internet-Draft</td>
+<td class="center">Tenant Pairing</td>
+<td class="right">December 2026</td>
+</tr></thead>
+<tfoot><tr>
+<td class="left">McGuinness</td>
+<td class="center">Expires 17 June 2027</td>
+<td class="right">[Page]</td>
+</tr></tfoot>
+</table>
+<div id="external-metadata" class="document-information"></div>
+<div id="internal-metadata" class="document-information">
+<dl id="identifiers">
+<dt class="label-workgroup">Workgroup:</dt>
+<dd class="workgroup">TBD Working Group</dd>
+<dt class="label-internet-draft">Internet-Draft:</dt>
+<dd class="internet-draft">draft-mcguinness-tenant-pairing-latest</dd>
+<dt class="label-published">Published:</dt>
+<dd class="published">
+<time datetime="2026-12-14" class="published">14 December 2026</time>
+    </dd>
+<dt class="label-intended-status">Intended Status:</dt>
+<dd class="intended-status">Informational</dd>
+<dt class="label-expires">Expires:</dt>
+<dd class="expires"><time datetime="2027-06-17">17 June 2027</time></dd>
+<dt class="label-authors">Author:</dt>
+<dd class="authors">
+<div class="author">
+      <div class="author-name">K. McGuinness</div>
+<div class="org">Independent</div>
+</div>
+</dd>
+</dl>
+</div>
+<h1 id="title">OAuth 2.0 Tenant Pairing</h1>
+<section id="section-abstract">
+      <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
+<p id="section-abstract-1">Tenant Pairing uses OAuth to record that two specific tenants at
+different providers belong to the same customer. Either party can
+initiate setup. Both parties approve the exact pair. A later operation
+can reuse the verified relationship, but requires its own authorization.
+Either party can disable further use locally.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+</section>
+<section class="note rfcEditorRemove" id="section-note.1">
+      <h2 id="name-discussion-venues">
+<a href="#name-discussion-venues" class="section-name selfRef">Discussion Venues</a>
+      </h2>
+<p id="section-note.1-1">This note is to be removed before publishing as an RFC.<a href="#section-note.1-1" class="pilcrow">¶</a></p>
+<p id="section-note.1-2">Source for this draft and an issue tracker can be found at
+    <span><a href="https://github.com/mcguinness/draft-mcguinness-tenant-pairing">https://github.com/mcguinness/draft-mcguinness-tenant-pairing</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
+</section>
+<div id="status-of-memo">
+<section id="section-boilerplate.1">
+        <h2 id="name-status-of-this-memo">
+<a href="#name-status-of-this-memo" class="section-name selfRef">Status of This Memo</a>
+        </h2>
+<p id="section-boilerplate.1-1">
+        This Internet-Draft is submitted in full conformance with the
+        provisions of BCP 78 and BCP 79.<a href="#section-boilerplate.1-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-2">
+        Internet-Drafts are working documents of the Internet Engineering Task
+        Force (IETF). Note that other groups may also distribute working
+        documents as Internet-Drafts. The list of current Internet-Drafts is
+        at <span><a href="https://datatracker.ietf.org/drafts/current/">https://datatracker.ietf.org/drafts/current/</a></span>.<a href="#section-boilerplate.1-2" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-3">
+        Internet-Drafts are draft documents valid for a maximum of six months
+        and may be updated, replaced, or obsoleted by other documents at any
+        time. It is inappropriate to use Internet-Drafts as reference
+        material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-4">
+        This Internet-Draft will expire on 17 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="copyright">
+<section id="section-boilerplate.2">
+        <h2 id="name-copyright-notice">
+<a href="#name-copyright-notice" class="section-name selfRef">Copyright Notice</a>
+        </h2>
+<p id="section-boilerplate.2-1">
+            Copyright (c) 2026 IETF Trust and the persons identified as the
+            document authors. All rights reserved.<a href="#section-boilerplate.2-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.2-2">
+            This document is subject to BCP 78 and the IETF Trust's Legal
+            Provisions Relating to IETF Documents
+            (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
+            publication of this document. Please review these documents
+            carefully, as they describe your rights and restrictions with
+            respect to this document.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="toc">
+<section id="section-toc.1">
+        <a href="#" onclick="scroll(0,0)" class="toplink">▲</a><h2 id="name-table-of-contents">
+<a href="#name-table-of-contents" class="section-name selfRef">Table of Contents</a>
+        </h2>
+<nav class="toc"><ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
+            <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.1">
+                <p id="section-toc.1-1.1.2.1.1" class="keepWithNext"><a href="#section-1.1" class="auto internal xref">1.1</a>.  <a href="#name-applicability" class="internal xref">Applicability</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
+            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-roles-and-conventions" class="internal xref">Roles and Conventions</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
+            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-before-authorization" class="internal xref">Before Authorization</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.1">
+                <p id="section-toc.1-1.3.2.1.1"><a href="#section-3.1" class="auto internal xref">3.1</a>.  <a href="#name-identify-the-customer" class="internal xref">Identify the Customer</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2">
+                <p id="section-toc.1-1.3.2.2.1"><a href="#section-3.2" class="auto internal xref">3.2</a>.  <a href="#name-evidence-for-pairing" class="internal xref">Evidence for Pairing</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.3">
+                <p id="section-toc.1-1.3.2.3.1"><a href="#section-3.3" class="auto internal xref">3.3</a>.  <a href="#name-administrator-authenticatio" class="internal xref">Administrator authentication</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.3.2.1">
+                    <p id="section-toc.1-1.3.2.3.2.1.1"><a href="#section-3.3.1" class="auto internal xref">3.3.1</a>.  <a href="#name-first-contact-example" class="internal xref">First Contact Example</a></p>
+</li>
+                </ul>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.4">
+                <p id="section-toc.1-1.3.2.4.1"><a href="#section-3.4" class="auto internal xref">3.4</a>.  <a href="#name-obtain-metadata-for-the-tru" class="internal xref">Obtain Metadata for the Trusted Issuer</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.5">
+                <p id="section-toc.1-1.3.2.5.1"><a href="#section-3.5" class="auto internal xref">3.5</a>.  <a href="#name-identify-the-application" class="internal xref">Identify the Application</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-pairing-proposal" class="internal xref">Pairing Proposal</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-authorization-code-flow" class="internal xref">Authorization Code Flow</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.1">
+                <p id="section-toc.1-1.5.2.1.1"><a href="#section-5.1" class="auto internal xref">5.1</a>.  <a href="#name-start-in-the-application" class="internal xref">Start in the Application</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.2">
+                <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-push-and-redirect" class="internal xref">Push and Redirect</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3">
+                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-approve-and-return" class="internal xref">Approve and Return</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.4">
+                <p id="section-toc.1-1.5.2.4.1"><a href="#section-5.4" class="auto internal xref">5.4</a>.  <a href="#name-redeem-the-code" class="internal xref">Redeem the Code</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.5">
+                <p id="section-toc.1-1.5.2.5.1"><a href="#section-5.5" class="auto internal xref">5.5</a>.  <a href="#name-retrieve-and-confirm" class="internal xref">Retrieve and Confirm</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.6">
+                <p id="section-toc.1-1.5.2.6.1"><a href="#section-5.6" class="auto internal xref">5.6</a>.  <a href="#name-errors" class="internal xref">Errors</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-using-a-pairing" class="internal xref">Using a Pairing</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-failure-and-local-lifecycle" class="internal xref">Failure and Local Lifecycle</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-privacy-considerations" class="internal xref">Privacy Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
+            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
+            <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-references" class="internal xref">References</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.1">
+                <p id="section-toc.1-1.11.2.1.1"><a href="#section-11.1" class="auto internal xref">11.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.2">
+                <p id="section-toc.1-1.11.2.2.1"><a href="#section-11.2" class="auto internal xref">11.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
+            <p id="section-toc.1-1.12.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-implementation-questions" class="internal xref">Implementation Questions</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
+            <p id="section-toc.1-1.13.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
+</li>
+        </ul>
+</nav>
+</section>
+</div>
+<div id="introduction">
+<section id="section-1">
+      <h2 id="name-introduction">
+<a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
+      </h2>
+<p id="section-1-1">Acme uses Payroll tenant P42 and identity provider tenant A17.
+After establishing that relationship once, Acme can request SAML
+sign-in, later authorize provisioning and eventually stage a replacement
+OpenID Connect client. Each approval concerns just one operation.
+The administrators who can approve those operations may differ.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> combines establishing a federation with
+configuring services. This protocol separates three decisions.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<table class="center" id="table-1">
+        <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
+<thead>
+          <tr>
+            <th class="text-left" rowspan="1" colspan="1">Decision</th>
+            <th class="text-left" rowspan="1" colspan="1">Authority</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Can this client represent P42?</td>
+            <td class="text-left" rowspan="1" colspan="1">Publisher's client policy</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Do P42 and A17 belong to Acme?</td>
+            <td class="text-left" rowspan="1" colspan="1">Both parties, at pairing</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">May this client perform this operation for this pair?</td>
+            <td class="text-left" rowspan="1" colspan="1">Both parties, under the applicable profile and current policy</td>
+          </tr>
+        </tbody>
+      </table>
+<p id="section-1-4">The core defines a pairing operation and the checks to reuse its result.
+It defines no capability negotiation, service configuration format,
+user identity mapping or synchronized teardown. A pairing grants no
+sign-in, provisioning, workload token issuance or service API access. FastFed is a design
+precedent. Existing FastFed handshakes are unchanged.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<div id="applicability">
+<section id="section-1.1">
+        <h3 id="name-applicability">
+<a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-applicability" class="section-name selfRef">Applicability</a>
+        </h3>
+<p id="section-1.1-1">The application uses a confidential OAuth web client. The publisher
+operates an authorization server (AS) and a protected resource. Start
+with trusted operator information and an exact AS issuer. This protocol
+does not discover a peer from an email address or domain.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+<p id="section-1.1-2">One administrator with authority on both sides completes each exchange
+in one browser. The local accounts can differ. No administrator handoff
+is defined. Either side can invite the other to start (<a href="#start" class="auto internal xref">Section 5.1</a>).
+The OAuth roles stay fixed.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+<p id="section-1.1-3">A first setup for a new customer assumes that the publisher has already
+authorized the application's client, either for that application tenant
+or, by the application operator's designation, for every tenant the
+operator assigns (<a href="#client" class="auto internal xref">Section 3.5</a>). A publisher can then admit an application
+once and serve many of its customers without configuring each tenant
+pair in advance.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="roles-and-conventions">
+<section id="section-2">
+      <h2 id="name-roles-and-conventions">
+<a href="#section-2" class="section-number selfRef">2. </a><a href="#name-roles-and-conventions" class="section-name selfRef">Roles and Conventions</a>
+      </h2>
+<p id="section-2-1">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
+"<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
+described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
+appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-2">A <strong>pairing</strong> is a durable association of two qualified identities.
+For example, the following two rows identify one pair.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<table class="center" id="table-2">
+        <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
+<thead>
+          <tr>
+            <th class="text-left" rowspan="1" colspan="1">Role</th>
+            <th class="text-left" rowspan="1" colspan="1">Assigning authority</th>
+            <th class="text-left" rowspan="1" colspan="1">Tenant</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Application</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <code>https://payroll.example</code>
+</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <code>P42</code> (<code>aud_tenant</code>)</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Publisher</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <code>https://login.example</code>
+</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <code>A17</code> (<code>tenant</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+<p id="section-2-4">The application authority is its verified HTTPS origin from <a href="#client" class="auto internal xref">Section 3.5</a>.
+The publisher authority is the exact verified AS issuer, including any
+path. Each <span class="bcp14">MUST</span> control its tenant namespace and use stable identifiers
+that it does not reassign. A deployment sharing an origin across
+independent application operators without a unique authority cannot use
+this profile. An issuer, client identifier or hostname alone is
+insufficient. The setup token's audience is the protected resource.<a href="#section-2-4" class="pilcrow">¶</a></p>
+<p id="section-2-5">Use the application HTTPS origin with lowercase host, no path or
+trailing slash and no default port. Preserve the exact issuer string.
+Both parties <span class="bcp14">MUST</span> bind transactions, approvals and stored relationships
+to all four values. Each <span class="bcp14">MUST</span> retain an opaque local reference, status,
+evidence, authenticated client binding and audit record. Local
+references never travel on the wire.
+Neither a reference nor knowledge of the tuple authenticates a caller.<a href="#section-2-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="before">
+<section id="section-3">
+      <h2 id="name-before-authorization">
+<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-before-authorization" class="section-name selfRef">Before Authorization</a>
+      </h2>
+<div id="customer">
+<section id="section-3.1">
+        <h3 id="name-identify-the-customer">
+<a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-identify-the-customer" class="section-name selfRef">Identify the Customer</a>
+        </h3>
+<p id="section-3.1-1">Each party <span class="bcp14">MUST</span> independently verify the peer operator, its exact
+HTTPS origin and its authority for the proposed relationship. The
+application takes the publisher's exact AS issuer from its own policy,
+never from a browser parameter alone. The publisher verifies the client
+and the application tenants it may represent (<a href="#client" class="auto internal xref">Section 3.5</a>).<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="evidence">
+<section id="section-3.2">
+        <h3 id="name-evidence-for-pairing">
+<a href="#section-3.2" class="section-number selfRef">3.2. </a><a href="#name-evidence-for-pairing" class="section-name selfRef">Evidence for Pairing</a>
+        </h3>
+<p id="section-3.2-1">Before accepting a pairing, each party <span class="bcp14">MUST</span> independently verify that
+the two tenants belong to one customer. The application completes this
+check before PAR and the publisher before approval. Section 2.1 of
+<span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span> allows a publisher to complete checks requiring administrator
+interaction at authorization. Each party uses one of the following.<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-3.2-2">
+          <dt id="section-3.2-2.1">Federation:</dt>
+          <dd style="margin-left: 1.5em" id="section-3.2-2.2">
+            <p id="section-3.2-2.2.1">An existing verified federation relationship between the two
+tenants, within its original scope.<a href="#section-3.2-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-3.2-2.3">Onboarding record:</dt>
+          <dd style="margin-left: 1.5em" id="section-3.2-2.4">
+            <p id="section-3.2-2.4.1">A customer onboarding record, or confirmation from a known
+administrator reached through previously verified contact details,
+obtained independently of any setup attempt for this pair.<a href="#section-3.2-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-3.2-2.5">First contact:</dt>
+          <dd style="margin-left: 1.5em" id="section-3.2-2.6">
+            <p id="section-3.2-2.6.1">A new relationship, where the party holds neither of the above for
+these two tenants. The party verifies, outside this exchange, that the
+peer's tenant belongs to the customer: through a contact for its own
+tenant whose details it verified before this request, who is shown the
+peer operator and tenant identifier and checks them with that operator
+without using the initiating browser, or through an enterprise
+directory, other than the peer, that it trusts to identify the peer's
+tenant. Identifiers supplied by the client or the browser never suffice. A
+party can rely on an earlier confirmation in a later transaction only
+for the same two operators, publisher issuer, tenant identifiers and
+pairing purpose, and only while local policy still accepts it. Such a
+confirmation remains first-contact evidence and never becomes an
+onboarding record.<a href="#section-3.2-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-3.2-3">First contact concerns the requested pair of tenants. A relationship
+that either tenant already has with a third tenant does not preclude
+another, since one customer can hold several tenants at a party, for
+subsidiaries or regions, for example. A party <span class="bcp14">MUST</span> stop the setup if
+evidence it verified independently contradicts the correspondence, such
+as a record that assigns the peer's tenant to another customer. The
+application sends no PAR, redeems no code and installs nothing. The
+publisher rejects the request (<a href="#errors" class="auto internal xref">Section 5.6</a>).<a href="#section-3.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="authentication">
+<section id="section-3.3">
+        <h3 id="name-administrator-authenticatio">
+<a href="#section-3.3" class="section-number selfRef">3.3. </a><a href="#name-administrator-authenticatio" class="section-name selfRef">Administrator authentication</a>
+        </h3>
+<p id="section-3.3-1">For pairing and where a profile requires it, both parties <span class="bcp14">MUST</span>
+authenticate the administrator afresh, regardless of evidence.
+Afresh means after the party's part of this setup began, when the
+administrator selected the operation at the application or when the publisher
+accepted the pushed request, and not from an earlier session. Single
+sign-on counts only if the identity provider serving that login
+reauthenticates the administrator after that point and the party
+verifies it, for example with <code>max_age</code> and the returned <code>auth_time</code>
+(Section 3.1.2.1 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-3.3-1" class="pilcrow">¶</a></p>
+<p id="section-3.3-2">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> likewise has each provider authenticate the
+administrator, verify their authority and obtain explicit confirmation
+before federating (Sections 7.2.1.1, 7.2.1.5, 7.2.2.1 and 7.2.2.5).<a href="#section-3.3-2" class="pilcrow">¶</a></p>
+<p id="section-3.3-3">An operator can attest to a tenant's identifiers and endpoints on
+its own origin only when it controls their assignment. A shared host,
+tenant-editable metadata or a supplied public key is insufficient.
+Independently verify off-origin assignments, including other
+subdomains. An OAuth login or an administrator's consent alone never
+establishes which two customers correspond.<a href="#section-3.3-3" class="pilcrow">¶</a></p>
+<div id="first-contact">
+<section id="section-3.3.1">
+          <h4 id="name-first-contact-example">
+<a href="#section-3.3.1" class="section-number selfRef">3.3.1. </a><a href="#name-first-contact-example" class="section-name selfRef">First Contact Example</a>
+          </h4>
+<p id="section-3.3.1-1">Acme has used Payroll as <code>P42</code> with password sign-in and now deploys an
+identity provider that knows it as <code>A17</code>. Neither party holds a
+federation relationship or record for the other's tenant.<a href="#section-3.3.1-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-3.3.1-2">
+<li id="section-3.3.1-2.1">
+              <p id="section-3.3.1-2.1.1">Acme's administrator, at Payroll, chooses pairing with
+<code>https://login.example</code> for tenant <code>P42</code> and enters <code>A17</code>. Payroll
+then authenticates the administrator afresh as an administrator of
+<code>P42</code>, who confirms both tenants.<a href="#section-3.3.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.3.1-2.2">
+              <p id="section-3.3.1-2.2.1">Payroll asks the security contact it verified for <code>P42</code> when Acme
+subscribed whether <code>A17</code> at <code>https://login.example</code> is Acme's. The
+contact looks up Acme's tenant with the identity provider, not
+through the setup browser, and confirms. Payroll sends PAR.<a href="#section-3.3.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.3.1-2.3">
+              <p id="section-3.3.1-2.3.1">The identity provider authenticates Payroll's client. The identity
+provider's client policy records that Payroll designated the client
+for every Payroll tenant, so it accepts the request for <code>P42</code>. It
+authenticates the administrator afresh as an administrator of <code>A17</code>
+and asks the contact it verified for <code>A17</code> to confirm Payroll tenant
+<code>P42</code>, which the contact checks with Payroll, again not through the
+setup browser. The administrator, shown the signed-in account, both
+tenants and the pairing proposal, then approves. Had the confirmation not
+arrived in time, the identity provider would deny with
+<code>access_denied</code>. A fresh transaction for the same issuer, tenants and
+operation could rely on a confirmation the contact gives later.<a href="#section-3.3.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+            <li id="section-3.3.1-2.4">
+              <p id="section-3.3.1-2.4.1">Payroll verifies the callback and redeems the code. The publisher
+records the pair. Payroll checks the result, confirms it with the
+administrator and records its own pairing. No login route changes.<a href="#section-3.3.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          </ol>
+</section>
+</div>
+</section>
+</div>
+<div id="discovery">
+<section id="section-3.4">
+        <h3 id="name-obtain-metadata-for-the-tru">
+<a href="#section-3.4" class="section-number selfRef">3.4. </a><a href="#name-obtain-metadata-for-the-tru" class="section-name selfRef">Obtain Metadata for the Trusted Issuer</a>
+        </h3>
+<p id="section-3.4-1">Retrieve AS metadata for the verified issuer using the well-known
+suffix <code>oauth-authorization-server</code> (Section 3 of <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>).
+For an OpenID Provider, if and only if that request returns HTTP
+404, try the same issuer's <code>openid-configuration</code> document under
+Section 4 of <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span>. Never combine documents or fall
+back after a validation failure. For example, the paths for
+<code>https://login.example/acme</code>, in order, are:<a href="#section-3.4-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-3.4-2">
+<pre>
+/.well-known/oauth-authorization-server/acme
+/acme/.well-known/openid-configuration
+</pre><a href="#section-3.4-2" class="pilcrow">¶</a>
+</div>
+<p id="section-3.4-3">In either document require an exact <code>issuer</code> match, the authorization,
+token and pushed authorization request endpoints and these values:<a href="#section-3.4-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3.4-4.1">
+            <p id="section-3.4-4.1.1"><code>authorization_details_types_supported</code> includes the type of the
+requested operation (<a href="#details" class="auto internal xref">Section 4</a>).<a href="#section-3.4-4.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.4-4.2">
+            <p id="section-3.4-4.2.1"><code>authorization_response_iss_parameter_supported</code> is true.<a href="#section-3.4-4.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.4-4.3">
+            <p id="section-3.4-4.3.1"><code>code_challenge_methods_supported</code> includes <code>S256</code>.<a href="#section-3.4-4.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.4-4.4">
+            <p id="section-3.4-4.4.1"><code>dpop_signing_alg_values_supported</code> includes an algorithm the client
+supports (Section 5.1 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-3.4-4.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.4-4.5">
+            <p id="section-3.4-4.5.1"><code>token_endpoint_auth_methods_supported</code> includes <code>private_key_jwt</code>,
+and <code>token_endpoint_auth_signing_alg_values_supported</code> includes an
+algorithm the client supports.<a href="#section-3.4-4.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.4-4.6">
+            <p id="section-3.4-4.6.1"><code>tenant_configuration_endpoint</code> is the absolute HTTPS URL of the
+protected resource in <a href="#read" class="auto internal xref">Section 5.5</a>, on the issuer's origin, without
+userinfo, query or fragment.<a href="#section-3.4-4.6.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-3.4-5">Use only endpoints from this verified metadata. Pin them for the
+exchange. The path <code>/tenant-configuration</code> below is illustrative. If the
+requested type is unavailable, stop. A generic OAuth grant cannot substitute
+for a pairing approval.<a href="#section-3.4-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="client">
+<section id="section-3.5">
+        <h3 id="name-identify-the-application">
+<a href="#section-3.5" class="section-number selfRef">3.5. </a><a href="#name-identify-the-application" class="section-name selfRef">Identify the Application</a>
+        </h3>
+<p id="section-3.5-1">Use a client registered with the publisher or an HTTPS Client ID
+Metadata Document (<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>) when
+supported. A document lets the publisher obtain client metadata before
+the first pairing exists. Client authority and tenant correspondence
+are separate checks.<a href="#section-3.5-1" class="pilcrow">¶</a></p>
+<p id="section-3.5-2">For a document, the publisher <span class="bcp14">MUST</span> verify the client origin before
+retrieval, require the exact URL as <code>client_id</code>, and require the
+redirect URIs and <code>jwks_uri</code> on that origin. For a registered client
+obtain the application origin from its trusted registration. Scope local
+client identifiers to the issuing AS. In both cases verify the exact
+redirect URI and key source against the operator's assignments.<a href="#section-3.5-2" class="pilcrow">¶</a></p>
+<p id="section-3.5-3">A client has authority for an <code>aud_tenant</code> value only if the publisher's
+record of the client names that tenant or records that the application
+operator designated the client for every tenant the operator assigns.
+That record is the client's registration or, for a document, the
+publisher's client policy. Neither the document nor verification as one
+of the operator's clients confers such authority by itself. The
+publisher obtains a designation from the application operator through a
+channel it authenticates independently of the client, such as partner
+onboarding. Reject a client that can act for more than one application
+operator. Bind each verified client identifier to exactly one
+application authority at a given issuer. An origin or issuer change
+requires new pairing.<a href="#section-3.5-3" class="pilcrow">¶</a></p>
+<p id="section-3.5-4">Where client registration uses <code>authorization_details_types</code> (Section 10
+of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>), include each type the client requests in that array.
+The server's advertised support alone does not grant client access.
+Check the publisher's policy for the authenticated client separately
+from tenant correspondence (<a href="#evidence" class="auto internal xref">Section 3.2</a>).<a href="#section-3.5-4" class="pilcrow">¶</a></p>
+<p id="section-3.5-5">Authenticate the client at the pushed request and token endpoints using
+<code>private_key_jwt</code> (<span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span>, <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). At both endpoints the
+assertion's audience is the publisher's issuer identifier as its sole
+value (Sections 4 and 5 of <span>[<a href="#RFC10070" class="cite xref">RFC10070</a>]</span>). Use a fresh short-lived
+assertion with a unique <code>jti</code> for each request. Reject replays. Only
+keys trusted for this client may verify the assertion. Never fall back
+to unauthenticated access.<a href="#section-3.5-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="details">
+<section id="section-4">
+      <h2 id="name-pairing-proposal">
+<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-pairing-proposal" class="section-name selfRef">Pairing Proposal</a>
+      </h2>
+<p id="section-4-1">Use a single object in the <code>authorization_details</code> array (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>).
+For pairing these are the only members.<a href="#section-4-1" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-4-2">
+<pre>
+[
+  {
+    "type": "https://mcguinness.github.io/tenant-pairing/pair",
+    "tenant": "A17",
+    "aud_tenant": "P42"
+  }
+]
+</pre><a href="#section-4-2" class="pilcrow">¶</a>
+</div>
+<p id="section-4-3">The type above identifies the pairing operation. <code>tenant</code> names the
+publisher tenant and <code>aud_tenant</code> the application tenant. The authenticated
+client registration and selected issuer fix the two authorities. Both
+sides <span class="bcp14">MUST</span> verify those authorities on every operation. Reject
+replacements from the browser. A profile defines a different type for
+each independently authorized operation (<a href="#profiles" class="auto internal xref">Section 6</a>).<a href="#section-4-3" class="pilcrow">¶</a></p>
+<p id="section-4-4">Require nonempty strings for identifiers and URLs. Compare them exactly
+(Section 6.2.1 of <span>[<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>). Reject duplicate names, unexpected types,
+missing or unknown members and unsupported combinations in details and
+results. Compare JSON by value, ignoring object member order. OAuth
+envelopes and referenced metadata retain their own extension rules.<a href="#section-4-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="flow">
+<section id="section-5">
+      <h2 id="name-authorization-code-flow">
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-authorization-code-flow" class="section-name selfRef">Authorization Code Flow</a>
+      </h2>
+<p id="section-5-1">Apply <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span> and <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span> with the following restrictions.
+The browser carries the authorization request reference and code.
+Only the servers exchange the result. The example shows establishment.
+A separate profile approval uses the same steps with the operation
+and result defined by the profile.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5-2">
+<pre>
+Payroll                 Administrator                 Publisher
+   |&lt;-- Confirm account and tenants -|                    |
+   |--- PAR with authorization_details ------------------&gt;|
+   |&lt;------------------------------------- request_uri --|
+   |--- Redirect ------------------&gt;|--- Authorize ------&gt;|
+   |                                |  Review both tenants|
+   |&lt;-- Callback -------------------|&lt;-- code, state, iss |
+   |--- Redeem code with PKCE verifier ------------------&gt;|
+   |&lt;---------------- access_token, authorization_details |
+   |--- GET accepted pair with access token -------------&gt;|
+   |&lt;-------------------------------------- accepted pair |
+   |&lt;-- Confirm installation -------|                     |
+   |--- GET accepted pair again -------------------------&gt;|
+   |&lt;--------------------------------- same accepted pair |
+   |    Install locally             |                     |
+</pre><a href="#section-5-2" class="pilcrow">¶</a>
+</div>
+<div id="start">
+<section id="section-5.1">
+        <h3 id="name-start-in-the-application">
+<a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-start-in-the-application" class="section-name selfRef">Start in the Application</a>
+        </h3>
+<p id="section-5.1-1">Either administrator console can initiate pairing. A publisher can
+invite the administrator to open the application's known setup page.
+The application always constructs the proposal and the publisher always
+answers it. An invitation carries no authority and cannot select a tenant
+or a return URL.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.1-2">An administrator can open Payroll directly or follow a catalog
+link to its local setup page. Where Payroll already uses the
+initiating issuer for administrator login, a catalog can use
+third-party initiated login (Section 4 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). Require
+a known login issuer and an exact preconfigured local
+<code>target_link_uri</code>. Otherwise use ordinary application login, such
+as the existing SAML connection. A launch <span class="bcp14">MUST NOT</span> silently replace
+a session or supply the trust decision.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.1-3">The application <span class="bcp14">MUST</span> authenticate the administrator, afresh where
+<a href="#authentication" class="auto internal xref">Section 3.3</a> requires it, and obtain their positive confirmation of the
+signed-in account, both qualified tenants and the operation. A candidate tenant used
+to route login requires the same confirmation. Check local authority to
+configure that operation. Take the publisher from the application's own
+policy (<a href="#customer" class="auto internal xref">Section 3.1</a>). The publisher tenant can come from a record or
+from the administrator. The publisher verifies it at approval.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="push-and-redirect">
+<section id="section-5.2">
+        <h3 id="name-push-and-redirect">
+<a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-push-and-redirect" class="section-name selfRef">Push and Redirect</a>
+        </h3>
+<p id="section-5.2-1">Send a pushed authorization request (PAR, <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>) with
+<code>response_type=code</code>, <code>client_id</code>, the registered <code>redirect_uri</code>, fresh
+unpredictable <code>state</code>, a fresh PKCE challenge with
+<code>code_challenge_method=S256</code> (<span>[<a href="#RFC7636" class="cite xref">RFC7636</a>]</span>), client authentication, a
+<code>DPoP</code> header for a key generated for this transaction (Section 10.1 of
+<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) and the JSON array from <a href="#details" class="auto internal xref">Section 4</a> encoded as one form
+parameter. Do not request additional permissions, scopes or resources.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.2-2">Bind the transaction to the initiating browser, administrator, both
+qualified tenants, client, redirect URI, verifier and exact terms.
+Protect local actions against cross-site request forgery.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
+<p id="section-5.2-3">The publisher <span class="bcp14">MUST</span> authenticate the client and, before accepting PAR,
+check under <a href="#client" class="auto internal xref">Section 3.5</a> the client's permission for the type and its
+authority for <code>aud_tenant</code>. If either check fails, reject the request
+before approval without disclosing other tenants' data. Validate the
+proposal and profile evidence required at PAR. Pin the verified metadata
+and recheck it before committing. Stop if terms change. Reject invalid details with
+<code>invalid_authorization_details</code> (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The publisher <span class="bcp14">MUST</span> reject
+authorization requests for these types outside PAR and any attempt to
+override pushed terms. Require an S256 code challenge.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
+<p id="section-5.2-4">Redirect to the verified authorization endpoint with only
+<code>client_id</code> and the returned <code>request_uri</code>, once and before expiry.<a href="#section-5.2-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="approve">
+<section id="section-5.3">
+        <h3 id="name-approve-and-return">
+<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-approve-and-return" class="section-name selfRef">Approve and Return</a>
+        </h3>
+<p id="section-5.3-1">The publisher authenticates the administrator in its own console, afresh
+where <a href="#authentication" class="auto internal xref">Section 3.3</a> requires it. It <span class="bcp14">MUST</span> match the selected tenant to
+<code>tenant</code>, verify authority for the operation and any named connection, and
+establish or verify tenant correspondence under <a href="#evidence" class="auto internal xref">Section 3.2</a> or <a href="#profiles" class="auto internal xref">Section 6</a>. The
+administrator approves the whole request or denies it, having been shown
+the signed-in account, the verified application, both qualified tenants, the
+operation, the relevant endpoints and any existing connection. Do not
+substitute another tenant. Use OAuth errors, including <code>access_denied</code>
+for refusal, and never redirect to an invalid URI.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+<p id="section-5.3-2">Bind the code to the exact proposal, authorities and decision. Commit
+nothing before the code is redeemed. On success or error the application
+<span class="bcp14">MUST</span> verify the transaction, <code>state</code> and exact expected <code>iss</code>
+(<span>[<a href="#RFC9207" class="cite xref">RFC9207</a>]</span>) before acting on the response. Never select a token
+endpoint from the callback. Require the same authenticated administrator
+and tenant. If the transaction binding is lost, start again.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="redeem">
+<section id="section-5.4">
+        <h3 id="name-redeem-the-code">
+<a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-redeem-the-code" class="section-name selfRef">Redeem the Code</a>
+        </h3>
+<p id="section-5.4-1">Before redemption the application <span class="bcp14">MUST</span> recheck its administrator's
+authority and the evidence in <a href="#evidence" class="auto internal xref">Section 3.2</a> or, for a later operation,
+the active pairing and profile requirements (<a href="#profiles" class="auto internal xref">Section 6</a>).
+Send <code>grant_type=authorization_code</code>, the code, original
+redirect URI, client authentication, PKCE verifier and a DPoP proof for
+the same key (Section 5 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) to the token endpoint. Redeem
+the code once. The publisher <span class="bcp14">MUST</span> check the DPoP proof, including any
+nonce, before the code, so that a <code>use_dpop_nonce</code> error (Section 8 of
+<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) leaves the code unused for the retry in <a href="#errors" class="auto internal xref">Section 5.6</a>. Do not
+resubmit or change the authorization details. The publisher <span class="bcp14">MUST</span> reject
+<code>authorization_details</code> in the token request. Before issuing a token the
+publisher <span class="bcp14">MUST</span> recheck authority, dependencies and conflicts and commit
+its local pairing record or the profile's approved change atomically.
+Failure <span class="bcp14">MUST</span> leave no partial change. Pairing alone creates no service.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
+<p id="section-5.4-2">Issue only a DPoP-bound access token with <code>token_type</code> <code>DPoP</code> (Section 5
+of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), restricted to the configuration endpoint and that one
+approved result. The client <span class="bcp14">MUST</span> reject any other <code>token_type</code>,
+compared case-insensitively (Section 5.1 of <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>). Require
+integer <code>expires_in</code> from 1 to 300 seconds. Do not issue a refresh token
+or grant other access. The token response <span class="bcp14">MUST</span> include the complete
+granted <code>authorization_details</code> (Section 7 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The client
+<span class="bcp14">MUST</span> reject a missing or changed grant before using the token. Require
+the same one-element array by JSON value, including every member. The
+publisher <span class="bcp14">MUST</span> return the result object only at the protected
+resource. These types permit no omission or enrichment (Section 7.1 of
+<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The publisher <span class="bcp14">MUST</span> bind the token to the approved terms,
+client, qualified pair and result. The resource can obtain them from a local grant
+record.<a href="#section-5.4-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="read">
+<section id="section-5.5">
+        <h3 id="name-retrieve-and-confirm">
+<a href="#section-5.5" class="section-number selfRef">5.5. </a><a href="#name-retrieve-and-confirm" class="section-name selfRef">Retrieve and Confirm</a>
+        </h3>
+<p id="section-5.5-1">Use HTTPS GET (<span>[<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and send the token only to the pinned
+configuration endpoint, with the <code>DPoP</code> authentication scheme and a
+DPoP proof that includes <code>ath</code> (Section 7 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).
+For the example in <a href="#details" class="auto internal xref">Section 4</a>:<a href="#section-5.5-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5.5-2">
+<pre>
+GET /tenant-configuration HTTP/1.1
+Host: login.example
+Authorization: DPoP EXAMPLE_ACCESS_TOKEN
+DPoP: EXAMPLE_DPOP_PROOF
+Accept: application/json
+</pre><a href="#section-5.5-2" class="pilcrow">¶</a>
+</div>
+<p id="section-5.5-3">The resource <span class="bcp14">MUST</span> validate the token, its audience, expiry, grant and
+DPoP proof (Section 7 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). It supports only the DPoP scheme
+and <span class="bcp14">MUST</span> reject the token when presented with the Bearer scheme,
+answering as to a request without authentication: a <code>DPoP</code> challenge
+with no error code (Section 3.1 of <span>[<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>, Section 7.1 of
+<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). Select the approved result from the grant alone.
+Reject caller-supplied selectors. Invalid, expired or withdrawn tokens,
+proofs whose key differs from the token's binding and otherwise invalid
+proofs get 401 with a <code>DPoP</code> challenge carrying the error in <a href="#errors" class="auto internal xref">Section 5.6</a>.<a href="#section-5.5-3" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5.5-4">
+<pre>
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+</pre><a href="#section-5.5-4" class="pilcrow">¶</a>
+</div>
+<div class="lang-json sourcecode" id="section-5.5-5">
+<pre>
+{
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
+  "issuer": "https://login.example",
+  "tenant": "A17"
+}
+</pre><a href="#section-5.5-5" class="pilcrow">¶</a>
+</div>
+<p id="section-5.5-6">For pairing, return exactly these four members derived from the
+authenticated application origin, exact issuer and accepted proposal.
+The application <span class="bcp14">MUST</span> match all four to the initiating transaction. Each profile
+defines its result. Require a UTF-8 JSON
+object (<span>[<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>), HTTP 200, media type <code>application/json</code> (ignore
+parameters) and <code>Cache-Control: no-store</code>. Fail closed on any mismatch.<a href="#section-5.5-6" class="pilcrow">¶</a></p>
+<p id="section-5.5-7">Present the validated result and proposal to the same administrator.
+After local confirmation and immediately before installing, repeat
+the GET with a new DPoP proof. Require the same result. Check current
+authority, cancellation, evidence and conflicts atomically with local
+installation. A failed read or check prevents installation. Reads
+have no activation effect. On expiry see <a href="#lifecycle" class="auto internal xref">Section 7</a>.<a href="#section-5.5-7" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="errors">
+<section id="section-5.6">
+        <h3 id="name-errors">
+<a href="#section-5.6" class="section-number selfRef">5.6. </a><a href="#name-errors" class="section-name selfRef">Errors</a>
+        </h3>
+<p id="section-5.6-1">Use these errors. A code that reaches the final recheck is consumed even
+if the grant has become invalid or the publisher cannot commit. Issue no
+token on failure. Except after <code>use_dpop_nonce</code>, the client <span class="bcp14">MUST</span> start a
+fresh transaction to try again (<a href="#lifecycle" class="auto internal xref">Section 7</a>). After <code>use_dpop_nonce</code>
+at PAR or the token endpoint, retry the same request with a new DPoP
+proof for the same key carrying the supplied nonce and a fresh client
+assertion. The publisher rejects a reused assertion as a replay.<a href="#section-5.6-1" class="pilcrow">¶</a></p>
+<table class="center" id="table-3">
+          <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Step</th>
+              <th class="text-left" rowspan="1" colspan="1">Condition</th>
+              <th class="text-left" rowspan="1" colspan="1">Error</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">PAR or token</td>
+              <td class="text-left" rowspan="1" colspan="1">Client authentication fails</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_client</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">PAR or token</td>
+              <td class="text-left" rowspan="1" colspan="1">Invalid DPoP proof</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_dpop_proof</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">PAR or token</td>
+              <td class="text-left" rowspan="1" colspan="1">DPoP nonce required or stale (retry)</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>use_dpop_nonce</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">PAR</td>
+              <td class="text-left" rowspan="1" colspan="1">Client cannot request this type or represent <code>aud_tenant</code>, invalid terms or evidence, or missing pairing for a profile</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_authorization_details</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">PAR</td>
+              <td class="text-left" rowspan="1" colspan="1">Missing S256 challenge, or any scope or resource</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_request</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Authorization</td>
+              <td class="text-left" rowspan="1" colspan="1">Missing pushed <code>request_uri</code> or attempt to override pushed terms</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_request</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Authorization</td>
+              <td class="text-left" rowspan="1" colspan="1">Denial, tenant mismatch, missing authority, no accepted evidence of correspondence or contradicting evidence</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>access_denied</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Token</td>
+              <td class="text-left" rowspan="1" colspan="1">Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_grant</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Token</td>
+              <td class="text-left" rowspan="1" colspan="1">Server failure prevents rechecking or committing the approved setup</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 5xx (<span>[<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>)</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Token</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>authorization_details</code> present</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_request</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Resource</td>
+              <td class="text-left" rowspan="1" colspan="1">Invalid, expired or withdrawn token, or proof key differing from the token's binding</td>
+              <td class="text-left" rowspan="1" colspan="1">401 <code>invalid_token</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Resource</td>
+              <td class="text-left" rowspan="1" colspan="1">Bearer presentation</td>
+              <td class="text-left" rowspan="1" colspan="1">401 <code>DPoP</code> challenge without an error code</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Resource</td>
+              <td class="text-left" rowspan="1" colspan="1">Invalid DPoP proof</td>
+              <td class="text-left" rowspan="1" colspan="1">401 <code>invalid_dpop_proof</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Resource</td>
+              <td class="text-left" rowspan="1" colspan="1">DPoP nonce required or stale (retry)</td>
+              <td class="text-left" rowspan="1" colspan="1">401 <code>use_dpop_nonce</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Resource</td>
+              <td class="text-left" rowspan="1" colspan="1">Caller-supplied selector</td>
+              <td class="text-left" rowspan="1" colspan="1">400 <code>invalid_request</code>
+</td>
+            </tr>
+          </tbody>
+        </table>
+</section>
+</div>
+</section>
+</div>
+<div id="profiles">
+<section id="section-6">
+      <h2 id="name-using-a-pairing">
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-using-a-pairing" class="section-name selfRef">Using a Pairing</a>
+      </h2>
+<p id="section-6-1">An operation relying on a pairing <span class="bcp14">MUST</span> resolve the exact qualified
+tuple to one active local record at each party. The application checks
+before sending a request. The publisher checks after authenticating the
+client and before accepting a request. Both recheck at commit. A party
+<span class="bcp14">MUST</span> reject an absent, ambiguous, disabled or contradicted pairing.
+Never select another tenant by client, host or issuer alone.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">A profile specifies the permitted operation, evidence, administrator
+rights, authenticated request and result, and effects on existing
+configuration, sessions and credentials when pairing is disabled.
+An existing authenticated management API can carry an operation if
+it binds the two authorities, tenant identifiers and exact terms to
+an independently authorized caller and enforces these checks.<a href="#section-6-2" class="pilcrow">¶</a></p>
+<p id="section-6-3">Profiles using <a href="#flow" class="auto internal xref">Section 5</a> require a fresh grant with their own
+authorization detail type, the same <code>tenant</code> and <code>aud_tenant</code> members
+and any profile terms. The original authenticated client <span class="bcp14">MUST</span> match
+the pairing's client binding. Require a new pairing decision to change
+that binding. Check client and administrator rights for the operation
+separately. At PAR reject an absent pairing or missing evidence required at that
+step with
+<code>invalid_authorization_details</code>. Check the pairing in place of repeating
+first contact. A profile can require stronger evidence. Record and
+validate the profile result under its own rules. When a profile
+requires an operation-specific configuration or credential, issue
+it only under that profile's approval. Never accept a pairing
+token for a profile operation or a profile grant as approval to pair.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<p id="section-6-4">For example, after approving sign-in, Acme might authorize a provisioning
+client through a separate API. Both decisions can use the same pairing.
+Removing provisioning leaves sign-in and the pairing in place. A
+workload issuer operated by another provider needs its own pairing.
+Accepting an issuer for one purpose never authorizes another purpose.<a href="#section-6-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="lifecycle">
+<section id="section-7">
+      <h2 id="name-failure-and-local-lifecycle">
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-failure-and-local-lifecycle" class="section-name selfRef">Failure and Local Lifecycle</a>
+      </h2>
+<p id="section-7-1">Each side keeps at most one active pairing per qualified tuple. The
+publisher records acceptance at code redemption. The application records
+acceptance only after <a href="#read" class="auto internal xref">Section 5.5</a>. The parties can therefore temporarily
+or permanently differ. Both must be able to review and disable local
+records, including ones the peer never installed.<a href="#section-7-1" class="pilcrow">¶</a></p>
+<table class="center" id="table-4">
+        <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
+<thead>
+          <tr>
+            <th class="text-left" rowspan="1" colspan="1">Event</th>
+            <th class="text-left" rowspan="1" colspan="1">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Lost PAR response or expired request URI</td>
+            <td class="text-left" rowspan="1" colspan="1">Start a new transaction</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Denial or callback mismatch</td>
+            <td class="text-left" rowspan="1" colspan="1">Stop without local installation</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Lost token response or server error</td>
+            <td class="text-left" rowspan="1" colspan="1">Start over with fresh approval. Never replay a redeemed code</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Interrupted read</td>
+            <td class="text-left" rowspan="1" colspan="1">Retry with the same live token and a new DPoP proof</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Expired token</td>
+            <td class="text-left" rowspan="1" colspan="1">Obtain fresh approval before installing</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">Identical active proposal</td>
+            <td class="text-left" rowspan="1" colspan="1">Recheck authority and evidence, then reuse the existing record after approval</td>
+          </tr>
+        </tbody>
+      </table>
+<p id="section-7-3">Evidence can change without creating a second record. A retry <span class="bcp14">MUST NOT</span>
+adopt unrelated configuration, revive disabled records or change terms.
+Return the same result on each read of a live grant. Invalidate
+outstanding reads on withdrawal or changes to approved terms.<a href="#section-7-3" class="pilcrow">¶</a></p>
+<p id="section-7-4">Either party <span class="bcp14">MAY</span> disable its local pairing at any time. It <span class="bcp14">MUST</span> then
+reject new and unfinished operations using it, invalidate local grants
+and pending approvals for it, and prevent stale replies from committing.
+Bind pending work to the local record instance. On disablement
+cancel outstanding work for the tuple, including pairing attempts.
+Reject attempts to reuse disabled pairings at PAR. Re-establishment
+requires an explicit local decision to allow a new pairing attempt,
+fresh approval at both parties and a new reference on the disabled
+side. It never revives pending work. No notification or remote
+teardown is assumed. A peer may continue local use until it learns of
+the change. Profiles specify the fate of installed services.<a href="#section-7-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="security-considerations">
+<section id="section-8">
+      <h2 id="name-security-considerations">
+<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+      </h2>
+<p id="section-8-1">A client permitted to represent many tenants still needs authority for
+this tenant and operation every time. A catalog entry, administrator
+login, operator-wide client designation or control of a domain alone
+cannot establish customer correspondence. A managed service provider
+can authenticate successfully for several unrelated customers.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-2">Bind the callback to its initiating browser and administrator. An
+administrator who forwards the response can defeat that safeguard.
+Check correspondence independently even with fresh authentication.
+A contact reached outside the initiating browser adds useful evidence
+only if the contact checks with the peer operator. Do not rely on
+redisplaying information from the request.<a href="#section-8-2" class="pilcrow">¶</a></p>
+<p id="section-8-3">Use HTTPS with certificate and host verification throughout. Before
+server requests, verify the destination and actual connection
+address against local policy, including after DNS changes. Exclude
+private, loopback, link-local, special-use and infrastructure
+destinations unless independently provisioned. Never follow
+redirects on back-channel requests. Send no ambient credentials.
+Bound response sizes, time, decompression and parsing work. Disable
+XML external entities and references. Apply these checks on refresh.<a href="#section-8-3" class="pilcrow">¶</a></p>
+<p id="section-8-4">Keep client credentials, codes, verifiers, state and setup tokens
+out of logs and third-party content. Prevent framing and referrer
+leakage on approval and callback pages. Reject stale or replayed
+transactions. A setup token <span class="bcp14">MUST NOT</span> be accepted at a sign-in,
+workload or management endpoint.<a href="#section-8-4" class="pilcrow">¶</a></p>
+<p id="section-8-5">The setup token is sender-constrained with DPoP (<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), as
+Section 2.2.1 of <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span> recommends. It lasts at most 300 seconds,
+travels only over a back channel to one pinned resource and grants no
+other access. Attaching the transaction's DPoP key to PAR also binds
+the code to that key (Section 10.1 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-8-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="privacy-considerations">
+<section id="section-9">
+      <h2 id="name-privacy-considerations">
+<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
+      </h2>
+<p id="section-9-1">PAR keeps tenant identifiers and service terms out of authorization
+URLs. Use opaque tenant identifiers. Limit records to approved
+terms, evidence and the authorizing accounts needed for audit.
+Discard transaction secrets and tokens when no longer needed.
+Do not include user or workload lists in configuration.<a href="#section-9-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="iana-considerations">
+<section id="section-10">
+      <h2 id="name-iana-considerations">
+<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+      </h2>
+<p id="section-10-1">This document requests one entry in the OAuth Authorization
+Server Metadata registry (<span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>).<a href="#section-10-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-10-2.1">
+          <p id="section-10-2.1.1">Metadata Name: <code>tenant_configuration_endpoint</code><a href="#section-10-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-10-2.2">
+          <p id="section-10-2.2.1">Metadata Description: URL of the protected tenant pairing and profile results resource<a href="#section-10-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-10-2.3">
+          <p id="section-10-2.3.1">Change Controller: Karl McGuinness<a href="#section-10-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-10-2.4">
+          <p id="section-10-2.4.1">Specification Document: <a href="#discovery" class="auto internal xref">Section 3.4</a> and <a href="#read" class="auto internal xref">Section 5.5</a><a href="#section-10-2.4.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+</section>
+</div>
+<div id="sec-combined-references">
+<section id="section-11">
+      <h2 id="name-references">
+<a href="#section-11" class="section-number selfRef">11. </a><a href="#name-references" class="section-name selfRef">References</a>
+      </h2>
+<div id="sec-normative-references">
+<section id="section-11.1">
+        <h3 id="name-normative-references">
+<a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+        </h3>
+<dl class="references">
+<dt id="I-D.ietf-oauth-client-id-metadata-document">[I-D.ietf-oauth-client-id-metadata-document]</dt>
+        <dd>
+<span class="refAuthor">Parecki, A.</span> and <span class="refAuthor">E. Smith</span>, <span class="refTitle">"OAuth Client ID Metadata Document"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-oauth-client-id-metadata-document-03</span>, <time datetime="2026-11-02" class="refDate">2 November 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03">https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="OIDC-CORE">[OIDC-CORE]</dt>
+        <dd>
+<span class="refAuthor">Sakimura, N.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Jones, M. B.</span>, <span class="refAuthor">de Medeiros, B.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"OpenID Connect Core 1.0 incorporating errata set 2"</span>, <span>&lt;<a href="https://openid.net/specs/openid-connect-core-1_0.html">https://openid.net/specs/openid-connect-core-1_0.html</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="OIDC-DISCOVERY">[OIDC-DISCOVERY]</dt>
+        <dd>
+<span class="refAuthor">Sakimura, N.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Jones, M. B.</span>, and <span class="refAuthor">E. Jay</span>, <span class="refTitle">"OpenID Connect Discovery 1.0 incorporating errata set 2"</span>, <span>&lt;<a href="https://openid.net/specs/openid-connect-discovery-1_0.html">https://openid.net/specs/openid-connect-discovery-1_0.html</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC2119">[RFC2119]</dt>
+        <dd>
+<span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC3986">[RFC3986]</dt>
+        <dd>
+<span class="refAuthor">Berners-Lee, T.</span>, <span class="refAuthor">Fielding, R.</span>, and <span class="refAuthor">L. Masinter</span>, <span class="refTitle">"Uniform Resource Identifier (URI): Generic Syntax"</span>, <span class="seriesInfo">STD 66</span>, <span class="seriesInfo">RFC 3986</span>, <span class="seriesInfo">DOI 10.17487/RFC3986</span>, <time datetime="2005-01" class="refDate">January 2005</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc3986">https://www.rfc-editor.org/rfc/rfc3986</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6749">[RFC6749]</dt>
+        <dd>
+<span class="refAuthor">Hardt, D., Ed.</span>, <span class="refTitle">"The OAuth 2.0 Authorization Framework"</span>, <span class="seriesInfo">RFC 6749</span>, <span class="seriesInfo">DOI 10.17487/RFC6749</span>, <time datetime="2012-10" class="refDate">October 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6749">https://www.rfc-editor.org/rfc/rfc6749</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7523">[RFC7523]</dt>
+        <dd>
+<span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Campbell, B.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants"</span>, <span class="seriesInfo">RFC 7523</span>, <span class="seriesInfo">DOI 10.17487/RFC7523</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7523">https://www.rfc-editor.org/rfc/rfc7523</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7636">[RFC7636]</dt>
+        <dd>
+<span class="refAuthor">Sakimura, N., Ed.</span>, <span class="refAuthor">Bradley, J.</span>, and <span class="refAuthor">N. Agarwal</span>, <span class="refTitle">"Proof Key for Code Exchange by OAuth Public Clients"</span>, <span class="seriesInfo">RFC 7636</span>, <span class="seriesInfo">DOI 10.17487/RFC7636</span>, <time datetime="2015-09" class="refDate">September 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7636">https://www.rfc-editor.org/rfc/rfc7636</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8174">[RFC8174]</dt>
+        <dd>
+<span class="refAuthor">Leiba, B.</span>, <span class="refTitle">"Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 8174</span>, <span class="seriesInfo">DOI 10.17487/RFC8174</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8174">https://www.rfc-editor.org/rfc/rfc8174</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8259">[RFC8259]</dt>
+        <dd>
+<span class="refAuthor">Bray, T., Ed.</span>, <span class="refTitle">"The JavaScript Object Notation (JSON) Data Interchange Format"</span>, <span class="seriesInfo">STD 90</span>, <span class="seriesInfo">RFC 8259</span>, <span class="seriesInfo">DOI 10.17487/RFC8259</span>, <time datetime="2017-12" class="refDate">December 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8259">https://www.rfc-editor.org/rfc/rfc8259</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8414">[RFC8414]</dt>
+        <dd>
+<span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Sakimura, N.</span>, and <span class="refAuthor">J. Bradley</span>, <span class="refTitle">"OAuth 2.0 Authorization Server Metadata"</span>, <span class="seriesInfo">RFC 8414</span>, <span class="seriesInfo">DOI 10.17487/RFC8414</span>, <time datetime="2018-06" class="refDate">June 2018</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8414">https://www.rfc-editor.org/rfc/rfc8414</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9110">[RFC9110]</dt>
+        <dd>
+<span class="refAuthor">Fielding, R., Ed.</span>, <span class="refAuthor">Nottingham, M., Ed.</span>, and <span class="refAuthor">J. Reschke, Ed.</span>, <span class="refTitle">"HTTP Semantics"</span>, <span class="seriesInfo">STD 97</span>, <span class="seriesInfo">RFC 9110</span>, <span class="seriesInfo">DOI 10.17487/RFC9110</span>, <time datetime="2022-06" class="refDate">June 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9110">https://www.rfc-editor.org/rfc/rfc9110</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9126">[RFC9126]</dt>
+        <dd>
+<span class="refAuthor">Lodderstedt, T.</span>, <span class="refAuthor">Campbell, B.</span>, <span class="refAuthor">Sakimura, N.</span>, <span class="refAuthor">Tonge, D.</span>, and <span class="refAuthor">F. Skokan</span>, <span class="refTitle">"OAuth 2.0 Pushed Authorization Requests"</span>, <span class="seriesInfo">RFC 9126</span>, <span class="seriesInfo">DOI 10.17487/RFC9126</span>, <time datetime="2021-09" class="refDate">September 2021</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9126">https://www.rfc-editor.org/rfc/rfc9126</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9207">[RFC9207]</dt>
+        <dd>
+<span class="refAuthor">Meyer zu Selhausen, K.</span> and <span class="refAuthor">D. Fett</span>, <span class="refTitle">"OAuth 2.0 Authorization Server Issuer Identification"</span>, <span class="seriesInfo">RFC 9207</span>, <span class="seriesInfo">DOI 10.17487/RFC9207</span>, <time datetime="2022-03" class="refDate">March 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9207">https://www.rfc-editor.org/rfc/rfc9207</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9396">[RFC9396]</dt>
+        <dd>
+<span class="refAuthor">Lodderstedt, T.</span>, <span class="refAuthor">Richer, J.</span>, and <span class="refAuthor">B. Campbell</span>, <span class="refTitle">"OAuth 2.0 Rich Authorization Requests"</span>, <span class="seriesInfo">RFC 9396</span>, <span class="seriesInfo">DOI 10.17487/RFC9396</span>, <time datetime="2023-05" class="refDate">May 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9396">https://www.rfc-editor.org/rfc/rfc9396</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9449">[RFC9449]</dt>
+        <dd>
+<span class="refAuthor">Fett, D.</span>, <span class="refAuthor">Campbell, B.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Lodderstedt, T.</span>, <span class="refAuthor">Jones, M.</span>, and <span class="refAuthor">D. Waite</span>, <span class="refTitle">"OAuth 2.0 Demonstrating Proof of Possession (DPoP)"</span>, <span class="seriesInfo">RFC 9449</span>, <span class="seriesInfo">DOI 10.17487/RFC9449</span>, <time datetime="2023-09" class="refDate">September 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9449">https://www.rfc-editor.org/rfc/rfc9449</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9700">[RFC9700]</dt>
+        <dd>
+<span class="refAuthor">Lodderstedt, T.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Labunets, A.</span>, and <span class="refAuthor">D. Fett</span>, <span class="refTitle">"Best Current Practice for OAuth 2.0 Security"</span>, <span class="seriesInfo">BCP 240</span>, <span class="seriesInfo">RFC 9700</span>, <span class="seriesInfo">DOI 10.17487/RFC9700</span>, <time datetime="2025-01" class="refDate">January 2025</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9700">https://www.rfc-editor.org/rfc/rfc9700</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC10070">[RFC10070]</dt>
+      <dd>
+<span class="refAuthor">Jones, M.B.</span>, <span class="refAuthor">Campbell, B.</span>, <span class="refAuthor">Mortimore, C.</span>, and <span class="refAuthor">F. Skokan</span>, <span class="refTitle">"Updates to OAuth 2.0 JSON Web Token (JWT) Client Authentication and Assertion-Based Authorization Grants"</span>, <span class="seriesInfo">RFC 10070</span>, <span class="seriesInfo">DOI 10.17487/RFC10070</span>, <time datetime="2026-11" class="refDate">November 2026</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc10070">https://www.rfc-editor.org/rfc/rfc10070</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+<div id="sec-informative-references">
+<section id="section-11.2">
+        <h3 id="name-informative-references">
+<a href="#section-11.2" class="section-number selfRef">11.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+        </h3>
+<dl class="references">
+<dt id="FASTFED">[FASTFED]</dt>
+        <dd>
+<span class="refAuthor">McAdams, D.</span>, <span class="refTitle">"FastFed Core 1.0 - draft 03"</span>, <time datetime="2020-10-07" class="refDate">7 October 2020</time>, <span>&lt;<a href="https://openid.net/specs/fastfed-core-1_0.html">https://openid.net/specs/fastfed-core-1_0.html</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6750">[RFC6750]</dt>
+      <dd>
+<span class="refAuthor">Jones, M.</span> and <span class="refAuthor">D. Hardt</span>, <span class="refTitle">"The OAuth 2.0 Authorization Framework: Bearer Token Usage"</span>, <span class="seriesInfo">RFC 6750</span>, <span class="seriesInfo">DOI 10.17487/RFC6750</span>, <time datetime="2012-10" class="refDate">October 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6750">https://www.rfc-editor.org/rfc/rfc6750</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+</section>
+</div>
+<div id="implementation-questions">
+<section id="appendix-A">
+      <h2 id="name-implementation-questions">
+<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-implementation-questions" class="section-name selfRef">Implementation Questions</a>
+      </h2>
+<ul class="normal">
+<li class="normal" id="appendix-A-1.1">
+          <p id="appendix-A-1.1.1">Can two independent implementations reuse one pair for sign-in and
+provisioning without a common wire identifier?<a href="#appendix-A-1.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-1.2">
+          <p id="appendix-A-1.2.1">Which deployments need a separate authorization server for setup?<a href="#appendix-A-1.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-1.3">
+          <p id="appendix-A-1.3.1">Choose a permanent namespace for the experimental authorization
+detail types before publication (Section 2.1 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>).<a href="#appendix-A-1.3.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+</section>
+</div>
+<div id="authors-addresses">
+<section id="appendix-B">
+      <h2 id="name-authors-address">
+<a href="#name-authors-address" class="section-name selfRef">Author's Address</a>
+      </h2>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Karl McGuinness</span></div>
+<div dir="auto" class="left"><span class="org">Independent</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:public@karlmcguinness.com" class="email">public@karlmcguinness.com</a>
+</div>
+</address>
+</section>
+</div>
+<script>const toc = document.getElementById("toc");
+toc.querySelector("h2").addEventListener("click", e => {
+  toc.classList.toggle("active");
+});
+toc.querySelector("nav").addEventListener("click", e => {
+  toc.classList.remove("active");
+});
+</script>
+</body>
+</html>
