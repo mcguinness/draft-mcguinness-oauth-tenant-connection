@@ -217,6 +217,7 @@ Report unsupported deployments separately from failed exchanges.
 | Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
 | Shared entity IDs and ACS URL with no recorded tenant | Refuse migration at whichever party shares its identifiers across customers. |
 | Each side records a different peer tenant | Refuse migration. |
+| Connection uses transient NameIDs or resolves accounts by an attribute | Refuse migration. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
 | Unknown client or no record for the tenant pair | Reject failed client authentication with `invalid_client`. For an authenticated client with no matching record return `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |

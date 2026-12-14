@@ -571,6 +571,11 @@ Each party MUST resolve its own tenant, both entity IDs and the
 registered assertion consumer service URL to one active SAML record,
 and match the peer tenant where that record holds one. Verify that
 the original operators still control the application and publisher.
+Migration requires a connection whose accounts resolve by a stable
+NameID. Each party MUST refuse a connection that, on its side, uses
+transient NameIDs or resolves accounts by an attribute, which the
+SAML NameID format does not carry (Section 3.2.2 of
+{{I-D.ietf-oauth-identity-assertion-authz-grant}}).
 The publisher MUST require the application origin, all client
 redirect URIs and any client key URL to share the origin of
 `acs_url`. On approval it binds the client to both entity IDs, as
@@ -646,9 +651,9 @@ The application resolves each sign-in in this order:
 1. The account already linked to the ID Token's `iss` and `sub`.
 2. Otherwise the one account on that connection whose NameID equals
    `sub_id.nameid`, if `sub_id.issuer` equals `idp_entity_id`, any
-   `sp_name_qualifier` equals `sp_entity_id` and `nameid_format` is
-   not transient and equals the connection's format where it fixes
-   one. Record `iss` and `sub` on that account.
+   `sp_name_qualifier` equals `sp_entity_id` and `nameid_format`
+   equals the connection's format where it fixes one. Record `iss`
+   and `sub` on that account.
 3. Otherwise its policy for unknown users.
 
 Never match by `sub` alone or by a `sub_id` with another issuer. Use
