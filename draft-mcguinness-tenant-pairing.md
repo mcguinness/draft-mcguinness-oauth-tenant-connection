@@ -445,7 +445,7 @@ to try again ({{lifecycle}}).
 | Service | Additional request members | Additional result members |
 | --- | --- | --- |
 | `saml_sign_in` | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri` |
-| `oidc_sign_in` | Optional `connection` for migration | `issuer`; for migration, optional `idp_metadata_uri` |
+| `oidc_sign_in` | Optional `connection` for migration | `issuer` |
 | `wag` | `authorization_server` | `issuer`, `issuer_tenancy`, conditional `selector` |
 
 ## First Sign-In with SAML {#saml}
@@ -541,8 +541,7 @@ required strings.
     "acs_url": "https://payroll.example/acs/P42"
   },
   "client_id": "https://payroll.example/clients/P42",
-  "issuer": "https://login.example",
-  "idp_metadata_uri": "https://login.example/md/A17"
+  "issuer": "https://login.example"
 }
 ~~~
 
@@ -568,30 +567,32 @@ SAML connection at the moment of migration. Neither party changes
 the SAML connection in this exchange. Cutover and rollback are local
 decisions.
 
-Each party MUST resolve the tenant pair, entity IDs and registered
-assertion consumer service URL to one active SAML record. Verify
-that the original operators still control the application and
-publisher. The publisher MUST require the application origin, all
+Each party MUST resolve its own tenant, both entity IDs and the
+registered assertion consumer service URL to one active SAML record,
+and match the peer tenant where that record holds one. Verify that
+the original operators still control the application and publisher. The publisher MUST require the application origin, all
 client redirect URIs and any client key URL to share the origin of
 `acs_url`. On approval it binds the client to both entity IDs, as
 `saml_sp_entity_id` and `saml_idp_entity_id` do in
 {{SAML-SP-MIGRATION}}.
 
 The application MUST bind the setup AS issuer to `idp_entity_id`
-before installing. Accept the exact AS issuer, and use the tenant,
-recorded for that connection at establishment ({{saml}}). Otherwise
-require the entity's SAML metadata to contain one
+before PAR. Accept the exact AS issuer, and use the tenant, recorded
+for that connection at establishment ({{saml}}). Otherwise require
+the entity's SAML metadata to contain one
 `md:AdditionalMetadataLocation` whose value is the metadata URL used
 in {{discovery}}. Use that metadata only if it came from the exact
 HTTPS URL trusted at establishment, or is signed by a metadata or
 federation key trusted for that entity at establishment, or is
 signed with an identity provider signing certificate stored in that
-SAML record. Apply the original signature policy and reject metadata
-whose `validUntil` has passed. A signature that admits the metadata
-MUST cover the `md:EntityDescriptor` that carries the pointer, and
-such metadata MUST carry a `validUntil`. Select exactly the named
-entity and identity provider role. The publisher can supply signed
-metadata at `idp_metadata_uri`. For example:
+SAML record. The last option requires the identity provider to sign
+its metadata with that key. Signed metadata can come from any
+location, such as `saml_metadata_uri` in {{SAML-SP-MIGRATION}}.
+Apply the original signature policy and reject metadata whose
+`validUntil` has passed. A signature that admits the metadata MUST
+cover the `md:EntityDescriptor` that carries the pointer, and such
+metadata MUST carry a `validUntil`. Select exactly the named entity
+and identity provider role. For example:
 
 ~~~ xml
 <md:EntityDescriptor
@@ -605,12 +606,20 @@ metadata at `idp_metadata_uri`. For example:
 </md:EntityDescriptor>
 ~~~
 
-The publisher attests which of its tenants holds the connection.
-Rely on that only after the issuer binding succeeds. Reject
-conflicting records and later administrative substitutions. The new
-issuer's own metadata or a catalog hint cannot supply the binding.
-On failure stop. Never fall back to linking accounts through a new
-sign-in registration.
+For migration, the SAML records supply the bindings that
+{{customer}} requires. At the publisher, that is the named
+connection in `publisher_tenant` whose `acs_url` shares the client's
+origin. At the application, it is the connection together with the
+issuer binding above. The existing connection, not the
+administrator, establishes which customers correspond. Where the
+application's record holds no publisher tenant, the application can
+take `publisher_tenant` from the administrator; the publisher's
+resolution of the named connection in that tenant confirms it.
+
+Reject conflicting records and later administrative substitutions.
+The new issuer's own metadata or a catalog hint cannot supply the
+binding. On failure stop. Never fall back to linking accounts
+through a new sign-in registration.
 
 The approval authorizes the provider to release to this client, as
 `sub_id` (Section 4.1 of {{RFC9493}}), the NameID it would assert
@@ -773,6 +782,9 @@ Server Metadata registry ({{RFC8414}}).
   `AdditionalMetadataLocation` for XML-based metadata. Align with
   {{SAML-SP-MIGRATION}} on pointing it at JSON OAuth metadata, or
   define one extension element for both documents.
+* How does an application find signed metadata before PAR for an
+  identity provider that uses a different entity ID for each service
+  provider?
 * Review the dependency on the workload grant draft before
   publication.
 

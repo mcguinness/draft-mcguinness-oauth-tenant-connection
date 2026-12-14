@@ -41,7 +41,7 @@ class Examples(unittest.TestCase):
         for details, config, service, tenant, extra in [
             (self.wag, self.workload, "wag", "B9", {"issuer", "issuer_tenancy", "selector"}),
             (self.saml, self.sign_in, "saml_sign_in", "A17", {"idp_entity_id", "idp_metadata_uri"}),
-            (self.oidc, self.migration, "oidc_sign_in", "A17", {"issuer", "idp_metadata_uri"}),
+            (self.oidc, self.migration, "oidc_sign_in", "A17", {"issuer"}),
         ]:
             with self.subTest(service=service):
                 self.assertIsInstance(details, list)
@@ -136,7 +136,6 @@ class Examples(unittest.TestCase):
         self.assertTrue(self.sign_in["sp_metadata_uri"].startswith("https://payroll.example/"))
         self.assertTrue(self.sign_in["idp_metadata_uri"].startswith(DIRECTORY + "/"))
         self.assertEqual(self.migration["issuer"], DIRECTORY)
-        self.assertEqual(self.migration["idp_metadata_uri"], self.sign_in["idp_metadata_uri"])
         xml, = re.findall(r"~~~ xml\n(.*?)\n~~~", DRAFT, re.S)
         entity = ElementTree.fromstring(xml)
         md = "{urn:oasis:names:tc:SAML:2.0:metadata}"
