@@ -200,22 +200,30 @@ Onboarding record:
   request, or a known administrator reached through previously
   verified contact details.
 
-Administrator:
-: First contact. Each party authenticates, in the one browser
-  transaction, an administrator with authority over its own tenant, who
-  confirms both tenants there: at the publisher before approval and at
-  the application before redeeming the code. Each party also verifies
-  the customer that owns its own tenant and holds information, obtained
-  independently of the request, that ties the peer's tenant to that
-  customer. Without such information this evidence is unavailable.
-  Identifiers supplied by the client or the browser are not such
-  information ({{open-questions}}).
+First contact:
+: A new relationship, where the party holds neither of the above for
+  the peer's tenant. Each party authenticates, in the one browser
+  transaction, an administrator with authority over its own tenant,
+  who confirms both tenants there. Each party also verifies, outside
+  this exchange, that the peer's tenant belongs to the customer: through
+  a contact for its own tenant whose details it verified before this
+  request, who is shown the peer operator and tenant identifier and
+  checks them with that operator, or through an enterprise directory,
+  other than the peer, that it trusts to identify the peer's tenant.
+  The application completes its check before PAR and the publisher
+  before approval. Identifiers supplied by the client or the browser
+  never suffice.
 
 | Service | Accepted evidence |
 | --- | --- |
-| SAML or OpenID Connect sign-in | Federation, onboarding record or administrator |
+| SAML or OpenID Connect sign-in | Federation, onboarding record or first contact |
 | OpenID Connect continuity of a SAML connection | The existing SAML connection, with {{anchor}} |
 | Workload issuer trust | Federation or onboarding record |
+
+Onboarding evidence exists apart from any setup and suffices on its own.
+First-contact evidence is gathered during setup and counts only
+together with the administrator's authentication at both parties,
+which is why it is limited to sign-in.
 
 FastFed {{FASTFED}} likewise has each provider authenticate the
 administrator, verify their authority and obtain explicit confirmation
@@ -227,6 +235,38 @@ tenant-editable metadata or a supplied public key is insufficient.
 Independently verify off-origin assignments, including other
 subdomains. An OAuth login or an administrator's consent alone never
 establishes which two customers correspond.
+
+### First Contact Example {#first-contact}
+
+Acme has used Payroll as `P42` with password sign-in and now deploys an
+identity provider that knows it as `A17`. Neither party holds a
+federation relationship or record for the other's tenant.
+
+1. Acme's administrator signs in to Payroll as an administrator of
+   `P42`, chooses OpenID Connect sign-in with `https://login.example`,
+   enters `A17` and confirms both tenants.
+2. Payroll asks the security contact it verified for `P42` when Acme
+   subscribed whether `A17` at `https://login.example` is Acme's. The
+   contact checks in the identity provider's console and confirms.
+   Payroll sends PAR.
+3. The identity provider authenticates Payroll's client, checks that it
+   may represent `P42` and accepts the request. It authenticates the
+   administrator as an administrator of `A17` and asks the contact it
+   verified for `A17` to confirm Payroll tenant `P42`, which the contact
+   checks in Payroll. The administrator, shown the signed-in account,
+   both tenants and the service, then approves. Had the confirmation
+   not arrived in time, the identity provider would deny with
+   `access_denied`; a later attempt could rest on that confirmation as
+   an onboarding record.
+4. Payroll validates the callback and redeems the code. The identity
+   provider commits the OpenID Connect client for `P42` and issues the
+   token.
+5. Payroll reads `{"issuer": "https://login.example"}`. The
+   administrator confirms installation, and Payroll repeats the read
+   and installs the connection.
+6. Existing Payroll accounts are not linked automatically. Each user
+   proves ownership of their account, or an administrator assigns it
+   ({{services}}).
 
 ## Discover the Publisher {#discovery}
 
@@ -845,7 +885,11 @@ pairs unrelated tenants even though every authentication and
 confirmation succeeds. Hence the independent check in {{customer}}, the
 exclusion of first contact from migration and workload trust, which
 attach existing accounts or workloads, and the rule in {{services}} that
-a new sign-in relationship links no existing account by itself.
+a new sign-in relationship links no existing account by itself. A
+first-contact check that reaches the same person who confirmed in the
+browser adds a channel, which defeats a hijacked or pre-signed-in
+session, but not knowledge: it helps only if that person checks the
+peer's tenant with its operator.
 
 Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
@@ -906,11 +950,6 @@ Server Metadata registry ({{RFC8414}}).
 
 # Open Questions {#open-questions}
 
-* First contact requires each party to hold information, obtained
-  independently of the request, that ties the peer's tenant to its
-  customer ({{customer}}). This document carries none. Should the
-  client send, and the publisher return, DNS domains each has verified
-  for its tenant, or should this rest on each party's records?
 * Choose a permanent collision-resistant prefix for the three types
   (Section 2.1 of {{RFC9396}}).
 * Which deployments require a separate setup issuer or different
