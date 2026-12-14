@@ -626,11 +626,12 @@ The approval authorizes the provider to release to this client, as
 for the user over that connection, in the SAML NameID format
 (Section 3.2.1 of {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
 Derive its members as Section 3.2.2 of that document requires, with
-the named service provider as the target. The provider MUST release it in ID
-Tokens when the application requests it, through the `claims`
-parameter (Section 5.5 of {{OIDC-CORE}}) or a scope such as
-`saml_subject` in {{SAML-SP-MIGRATION}}. The application resolves
-each sign-in in this order:
+the named service provider as the target. While it still has
+accounts to link, the application requests `sub_id` in the ID Token
+with the `claims` parameter (Section 5.5 of {{OIDC-CORE}}), for
+example `{"id_token":{"sub_id":{"essential":true}}}`. The provider
+MUST support that parameter and include `sub_id` when so requested.
+The application resolves each sign-in in this order:
 
 1. The account already linked to the ID Token's `iss` and `sub`.
 2. Otherwise the one account on that connection whose NameID equals
