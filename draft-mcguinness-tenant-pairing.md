@@ -85,6 +85,13 @@ normative:
     date: 2026-12-11
 
 informative:
+  FASTFED:
+    title: "FastFed Core 1.0 - draft 03"
+    target: "https://openid.net/specs/fastfed-core-1_0.html"
+    author:
+      - ins: D. McAdams
+        org: Amazon
+    date: 2020-10-07
   SAML-SP-MIGRATION:
     title: "OpenID Connect Migration Profile for SAML 2.0 Service Providers"
     target: "https://mcguinness.github.io/connect-saml-profiles/draft-connect-saml-migration-profile.html"
@@ -114,6 +121,9 @@ configuration for a particular Payroll tenant.
 | First sign-in | Acme's identity administrator | The provider and customer tenant |
 | Upgrade sign-in | Administrator of the existing SAML connection | Continuity of the operators and user accounts |
 | Add a workload issuer | Acme's build platform administrator | The issuer and its assignment of workloads to Acme |
+
+Which provider tenant corresponds to which Payroll tenant is settled
+during approval ({{customer}}).
 
 The OAuth authorization code grant lets the application retrieve
 the approved configuration for one service. The token response
@@ -166,19 +176,55 @@ configures between two tenants is a tenant pairing.
 ## Identify the Customer {#customer}
 
 Each party MUST independently verify the peer operator, its exact
-HTTPS origin and tenant, and its authority for the requested service.
-Use a customer onboarding record or a known administrator reached
-through previously verified contact details. Verify the publisher's
-exact AS issuer at the application and the application's client and
-authorized tenant at the publisher. An existing active relationship
-can supply these bindings within its original scope. Migration also
-requires {{anchor}}.
+HTTPS origin and its authority for the requested service. The
+application takes the publisher's exact AS issuer from its own policy,
+never from a browser parameter alone. The publisher verifies the client
+and the application tenants it may represent ({{client}}).
+
+Tenant correspondence, that `tenant` and `aud_tenant` belong to one
+customer, is established or verified by the publisher when approving
+({{approve}}), not during PAR validation, and by the application before
+installing ({{read}}). Section 2.1 of {{RFC9126}} lets a server perform
+at the authorization endpoint checks it cannot perform on the pushed
+request, as for a first contact. Each party MUST rely on one of the
+following kinds of evidence that the table below accepts for the
+requested service:
+
+Federation:
+: An existing verified federation relationship between the two
+  tenants, within its original scope.
+
+Onboarding record:
+: A customer onboarding record verified independently of this
+  request, or a known administrator reached through previously
+  verified contact details.
+
+Administrator:
+: First contact. One administrator, whom each party authenticates
+  with authority over its own tenant, confirms both tenants at each
+  party: at the publisher before approval and at the application
+  before installation. Each party also verifies the customer that owns
+  its own tenant and holds information, obtained independently of the
+  request, that ties the peer's tenant to that customer. Without such
+  information this evidence is unavailable. Identifiers supplied by
+  the client or the browser are not such information
+  ({{open-questions}}).
+
+| Service | Accepted evidence |
+| --- | --- |
+| SAML or OpenID Connect sign-in | Federation, onboarding record or administrator |
+| OpenID Connect continuity of a SAML connection | The existing SAML connection, with {{anchor}} |
+| Workload issuer trust | Federation or onboarding record |
+
+FastFed {{FASTFED}} likewise has each provider authenticate the
+administrator, verify their authority and obtain explicit confirmation
+before federating (Sections 7.2.1.1, 7.2.1.5, 7.2.2.1 and 7.2.2.5).
 
 An operator can attest to a tenant's identifiers and endpoints on
 its own origin only when it controls their assignment. A shared host,
 tenant-editable metadata or a supplied public key is insufficient.
 Independently verify off-origin assignments, including other
-subdomains. Neither an OAuth login nor an administrator's consent
+subdomains. An OAuth login or an administrator's consent alone never
 establishes which two customers correspond.
 
 ## Discover the Publisher {#discovery}
@@ -220,10 +266,10 @@ for a pairing approval.
 ## Identify the Application {#client}
 
 Use a client registered with the publisher or an HTTPS Client ID
-Metadata Document ({{I-D.ietf-oauth-client-id-metadata-document}})
-when supported. A document lets the publisher obtain client metadata
-before the first service exists. The publisher still verifies the
-tenant binding independently under {{customer}}.
+Metadata Document ({{I-D.ietf-oauth-client-id-metadata-document}}) when
+supported. A document lets the publisher obtain client metadata before
+the first service exists. The publisher still establishes tenant
+correspondence under {{customer}}.
 
 For a document, the publisher MUST verify the client origin before
 retrieval, require the exact URL as `client_id`, and require the
@@ -234,12 +280,11 @@ the exact redirect URI, key source and permitted application tenant
 against the operator's assignments. Reject a client allowed to
 assert arbitrary tenant identifiers.
 
-Where client registration uses `authorization_details_types`
-(Section 10 of {{RFC9396}}), include each type the client requests in
-that array.
+Where client registration uses `authorization_details_types` (Section 10
+of {{RFC9396}}), include each type the client requests in that array.
 The server's advertised support alone does not grant client access.
 Check the publisher's policy for the authenticated client separately
-from the tenant binding in {{customer}}.
+from tenant correspondence ({{customer}}).
 
 Authenticate the client at the pushed request and token endpoints using
 `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}). At both endpoints the
@@ -318,8 +363,10 @@ a session or supply the trust decision.
 The application MUST authenticate the administrator and obtain their
 positive confirmation of the signed-in account, tenant and service. A
 candidate tenant used to route login requires the same confirmation.
-Check local authority to configure that service. Obtain both tenant
-identifiers and the publisher from verified records ({{customer}}).
+Check local authority to configure that service. Take the publisher from
+the application's own policy ({{customer}}). The publisher tenant can
+come from a record or from the administrator; the publisher verifies it
+at approval.
 
 ## Push and Redirect
 
@@ -335,38 +382,37 @@ Bind the transaction to the initiating browser, administrator,
 tenant, issuer, client, redirect URI, verifier and exact requested
 terms. Protect local actions against cross-site request forgery.
 
-The publisher MUST authenticate the client and, before accepting
-PAR, check the client's permission under {{client}} and verify that
-one record under {{customer}} binds that client and `aud_tenant` to
-`tenant`. If either check fails, reject the request
-before approval without disclosing other tenants' data. Validate
-service terms and any migration evidence. Pin the verified metadata
-and recheck it before committing. Stop if terms change.
-Reject invalid details with `invalid_authorization_details`
-({{RFC9396}}). The publisher MUST reject authorization requests
-for these types outside PAR and any attempt to override pushed terms.
-Require an S256 code challenge.
+The publisher MUST authenticate the client and, before accepting PAR,
+check under {{client}} the client's permission for the type and its
+authority for `aud_tenant`. If either check fails, reject the request
+before approval without disclosing other tenants' data. Validate service
+terms and any migration evidence. Pin the verified metadata and recheck
+it before committing. Stop if terms change. Reject invalid details with
+`invalid_authorization_details` ({{RFC9396}}). The publisher MUST reject
+authorization requests for these types outside PAR and any attempt to
+override pushed terms. Require an S256 code challenge.
 
 Redirect to the verified authorization endpoint with only
 `client_id` and the returned `request_uri`, once and before expiry.
 
-## Approve and Return
+## Approve and Return {#approve}
 
 The publisher authenticates the administrator in its own console. It
-MUST match the selected tenant to `tenant` and verify authority for the
-service and any named connection. The administrator approves the whole
+MUST match the selected tenant to `tenant`, verify authority for the
+service and any named connection, and establish or verify tenant
+correspondence under {{customer}}. The administrator approves the whole
 request or denies it, having been shown the verified application, both
 tenants, the service, the relevant endpoints and any existing
 connection. Do not substitute another tenant. Use OAuth errors,
 including `access_denied` for refusal, and never redirect to an invalid
 URI.
 
-Bind the code to that decision and the approved configuration.
-On success or error the application MUST verify the transaction,
-`state` and exact expected `iss` ({{RFC9207}}) before acting on
-the response. Never select a token endpoint from the callback.
-Require the same authenticated administrator and tenant. If the
-transaction binding is lost, start again.
+Bind the code to that decision and the approved configuration. Commit
+nothing before the code is redeemed. On success or error the application
+MUST verify the transaction, `state` and exact expected `iss`
+({{RFC9207}}) before acting on the response. Never select a token
+endpoint from the callback. Require the same authenticated administrator
+and tenant. If the transaction binding is lost, start again.
 
 ## Redeem the Code
 
@@ -438,11 +484,12 @@ in the token response already state the approved request. Require 200,
 media type `application/json` with any parameters ignored, and
 `Cache-Control: no-store`. The application MUST validate the result
 under its service section and present it with the granted request to the
-same administrator. Install only after local confirmation and a final
-authority and conflict check. Immediately before installing, repeat the
-GET and require the same result. If the token has expired, obtain fresh
-approval; the publisher then returns the configuration it committed
-({{lifecycle}}). A GET has no activation effect.
+same administrator. Install only after local confirmation, evidence of
+tenant correspondence ({{customer}}) and a final authority and conflict
+check. Immediately before installing, repeat the GET and require the
+same result. If the token has expired, obtain fresh approval; the
+publisher then returns the configuration it committed ({{lifecycle}}). A
+GET has no activation effect.
 
 ## Errors {#errors}
 
@@ -456,10 +503,10 @@ to try again ({{lifecycle}}).
 | PAR or token | Client authentication fails | `invalid_client` |
 | PAR or token | Invalid DPoP proof | `invalid_dpop_proof` |
 | PAR or token | DPoP nonce required or stale; retry | `use_dpop_nonce` |
-| PAR | Client cannot request this type, no matching tenant binding, or invalid terms or evidence | `invalid_authorization_details` |
+| PAR | Client cannot request this type or represent `aud_tenant`, or invalid terms or evidence | `invalid_authorization_details` |
 | PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
 | Authorization | Request without a pushed `request_uri` | `invalid_request` |
-| Authorization | Denial, tenant mismatch or missing authority | `access_denied` |
+| Authorization | Denial, tenant mismatch, missing authority or no accepted evidence of correspondence | `access_denied` |
 | Token | Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant | `invalid_grant` |
 | Token | Server failure prevents rechecking or committing the approved setup | HTTP 5xx ({{RFC9110}}) |
 | Token | `authorization_details` present | `invalid_request` |
@@ -768,6 +815,21 @@ a self-asserted tenant or an OAuth issuer alone choose a local
 account. Confusing the workload recipient with the configuration
 resource can disclose the setup token to another operator.
 
+Because tenant correspondence is settled at authorization, any client
+the publisher permits can bring an administrator to an approval page.
+The publisher's client policy ({{client}}) is that gate; trust lists of
+applications are one approach (Section 8.3 of {{FASTFED}}). The
+application binds the transaction to the initiating browser and
+administrator, and the publisher commits only when the client redeems
+the code. An approval given in another browser returns a code the
+application rejects, so nothing is committed. That binding does not
+show that the two tenants belong to one customer. A publisher session
+signed in to another customer's tenant, together with a candidate
+tenant from a crafted link, pairs unrelated tenants even though every
+authentication and confirmation succeeds. Hence the independent check
+in {{customer}}, and the exclusion of first contact where a wrong
+pairing would attach existing accounts or workloads.
+
 Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
 address against local policy, including after DNS changes. Exclude
@@ -825,8 +887,13 @@ Server Metadata registry ({{RFC8414}}).
 
 --- back
 
-# Open Questions
+# Open Questions {#open-questions}
 
+* First contact requires each party to hold information, obtained
+  independently of the request, that ties the peer's tenant to its
+  customer ({{customer}}). This document carries none. Should the
+  client send, and the publisher return, DNS domains each has verified
+  for its tenant, or should this rest on each party's records?
 * Choose a permanent collision-resistant prefix for the three types
   (Section 2.1 of {{RFC9396}}).
 * Which deployments require a separate setup issuer or different

@@ -31,10 +31,13 @@ configuration. The administrator confirms installation locally.
 
 This revision replaces the two-link exchange. Both sides need OAuth
 infrastructure, including for initial SAML setup. The publisher must
-operate an authorization server and a protected resource. For OIDC
-and workload trust, its setup issuer must be the service issuer. A
-client can register beforehand or use a Client ID Metadata Document
-where supported. Both sides still verify the customer independently.
+operate an authorization server and a protected resource. For OIDC and
+workload trust, its setup issuer must be the service issuer. A client
+can register beforehand or use a Client ID Metadata Document where
+supported. Tenant correspondence is settled at authorization, not before
+PAR. For first contact one administrator signs in at both parties, and
+each side still needs its own evidence that the other tenant belongs to
+the same customer.
 
 A catalog can link to setup or use third-party initiated login with an
 existing OIDC provider. The draft assumes one administrator can complete
@@ -91,8 +94,8 @@ verified the client's signing key separately.
 }
 ~~~
 
-The registration permits this request type. The record for B9
-determines which tenant pair this client can request.
+The registration permits this request type. The build platform checks
+its record for B9 against `P42` when its administrator approves.
 
 ### 3. Push one request to the PAR endpoint
 
@@ -214,9 +217,9 @@ Report unsupported deployments separately from failed exchanges.
 | Scenario | Expected result |
 | --- | --- |
 | Publisher offers only SAML metadata or workload keys | Stop before PAR. Record which OAuth capabilities are unavailable. |
-| Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even with a valid tenant binding. |
+| Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even when the tenants correspond. |
 | Application administrator lacks publisher approval rights | Expect `access_denied` at authorization. No code or configuration. Do not forward the browser transaction to another administrator. |
-| New customer | Verify both tenants independently. Test SAML and OIDC separately. Neither links old accounts. |
+| New customer with no prior relationship | One administrator signs in at both parties and confirms both tenants. A publisher without its own evidence that the tenants belong to one customer returns `access_denied`; an application without it installs nothing. Test SAML and OIDC separately. Neither links old accounts. |
 | Migrating the SAML example | Resolve the existing connection on both sides. Bind the issuer through the identity provider's trusted or signed SAML metadata. Request `sub_id` and test account resolution before enabling sign-in. |
 | Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
 | Several tenants at one party hold the same entity IDs and ACS URL | That party refuses unless other evidence ties the tenants. |
@@ -234,7 +237,8 @@ Report unsupported deployments separately from failed exchanges.
 | Remove SAML before every account is linked | The provider keeps returning `sub_id` from a configured mapping. Remaining accounts still link. |
 | Requested `sub_id` is missing | Refuse the sign-in. Create no account. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
-| Unknown client or no record for the tenant pair | Reject failed client authentication with `invalid_client`. For an authenticated client with no matching record return `invalid_authorization_details` at PAR. |
+| Workload request with no federation or onboarding record for B9 and P42 | PAR succeeds. Expect `access_denied` at authorization. First contact does not apply to workload trust. |
+| Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
 | Test a dedicated workload issuer | Require `issuer_tenancy=dedicated` with no selector. Reject unknown values and shared issuers without a selector. |
 | Withdraw authority before code redemption | Return `invalid_grant` and invalidate the code. A server outage during the check or commit returns 5xx. Restart either way. |
