@@ -409,27 +409,21 @@ Cache-Control: no-store
 
 ~~~ json
 {
-  "type": "https://mcguinness.github.io/tenant-pairing/workload",
-  "tenant": "B9",
-  "aud_tenant": "P42",
-  "authorization_server": "https://as.payroll.example",
-  "client_id": "https://payroll.example/clients/P42",
   "issuer": "https://build.example",
   "issuer_tenancy": "shared",
   "selector": {"claim": "org", "value": "acme"}
 }
 ~~~
 
-Return a UTF-8 JSON object ({{RFC8259}}) with the approved detail
-members, the authenticated `client_id` and the service result in
-{{services}}. Require 200, media type `application/json` with any
-parameters ignored, and `Cache-Control: no-store`. The application
-MUST match the client and every requested member to its saved
-transaction, validate the publisher's additions and present the
-complete configuration to the same administrator.
-Install only after local confirmation and a final authority and
-conflict check. Token expiry does not limit confirmation after a
-validated response. A GET has no activation effect.
+Return a UTF-8 JSON object ({{RFC8259}}) holding only the result members
+of the granted service ({{services}}). The granted authorization details
+in the token response already state the approved request. Require 200,
+media type `application/json` with any parameters ignored, and
+`Cache-Control: no-store`. The application MUST validate the result
+under its service section and present it with the granted request to the
+same administrator. Install only after local confirmation and a final
+authority and conflict check. Token expiry does not limit confirmation
+after a validated response. A GET has no activation effect.
 
 ## Errors {#errors}
 
@@ -483,12 +477,6 @@ from the SAML service provider entity.
 
 ~~~ json
 {
-  "type": "https://mcguinness.github.io/tenant-pairing/saml",
-  "tenant": "A17",
-  "aud_tenant": "P42",
-  "sp_entity_id": "https://payroll.example/sp/P42",
-  "sp_metadata_uri": "https://payroll.example/md/P42",
-  "client_id": "https://payroll.example/clients/P42",
   "idp_entity_id": "https://login.example/saml/A17",
   "idp_metadata_uri": "https://login.example/md/A17"
 }
@@ -542,16 +530,6 @@ required strings.
 
 ~~~ json
 {
-  "type": "https://mcguinness.github.io/tenant-pairing/oidc",
-  "tenant": "A17",
-  "aud_tenant": "P42",
-  "connection": {
-    "type": "saml2",
-    "sp_entity_id": "https://payroll.example/sp/P42",
-    "idp_entity_id": "https://login.example/saml/A17",
-    "acs_url": "https://payroll.example/acs/P42"
-  },
-  "client_id": "https://payroll.example/clients/P42",
   "issuer": "https://login.example"
 }
 ~~~

@@ -52,9 +52,7 @@ class Examples(unittest.TestCase):
                 self.assertNotIn("service", detail)
                 self.assertEqual(detail["aud_tenant"], "P42")
                 self.assertEqual(detail["tenant"], tenant)
-                self.assertEqual(set(config), set(detail) | extra | {"client_id"})
-                self.assertEqual(config["client_id"], CLIENT)
-                self.assertEqual({name: config[name] for name in detail}, detail)
+                self.assertEqual(set(config), extra)
 
     def test_discovery(self):
         m = self.metadata
@@ -125,16 +123,16 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.workload["issuer"], BUILD)
         self.assertEqual(self.workload["issuer_tenancy"], "shared")
         self.assertEqual(self.workload["selector"], {"claim": "org", "value": "acme"})
-        self.assertEqual(self.workload["authorization_server"], "https://as.payroll.example")
-        self.assertNotEqual(self.workload["authorization_server"], self.metadata["issuer"])
+        self.assertEqual(self.wag[0]["authorization_server"], "https://as.payroll.example")
+        self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
 
     def test_saml_continuity(self):
         conn = self.oidc[0]["connection"]
         self.assertEqual(conn, {"type": "saml2",
-                                "sp_entity_id": self.sign_in["sp_entity_id"],
+                                "sp_entity_id": self.saml[0]["sp_entity_id"],
                                 "idp_entity_id": self.sign_in["idp_entity_id"],
                                 "acs_url": "https://payroll.example/acs/P42"})
-        self.assertTrue(self.sign_in["sp_metadata_uri"].startswith("https://payroll.example/"))
+        self.assertTrue(self.saml[0]["sp_metadata_uri"].startswith("https://payroll.example/"))
         self.assertTrue(self.sign_in["idp_metadata_uri"].startswith(DIRECTORY + "/"))
         self.assertEqual(self.migration["issuer"], DIRECTORY)
         xml, = re.findall(r"~~~ xml\n(.*?)\n~~~", DRAFT, re.S)
