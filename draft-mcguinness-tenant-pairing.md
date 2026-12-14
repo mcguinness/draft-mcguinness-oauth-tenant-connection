@@ -847,8 +847,9 @@ organization name is unsuitable unless the provider guarantees it is
 never reassigned. Section 6.3 of {{I-D.carleton-workload-authz-grant}}
 recommends a dedicated issuer and, where one is not possible, the
 `tenant` claim (Section 3.1 of
-{{I-D.ietf-oauth-identity-assertion-authz-grant}}). For `dedicated` omit
-it. The application MUST reject missing or unknown `issuer_tenancy`
+{{I-D.ietf-oauth-identity-assertion-authz-grant}}). For `dedicated`,
+omit `selector`. The application MUST reject missing or unknown
+`issuer_tenancy`
 values, a `shared` result without `selector` or a `dedicated` result
 with one. A provider MUST NOT start signing for a second tenant under an
 issuer still trusted as `dedicated`. Use a distinct issuer unless every
