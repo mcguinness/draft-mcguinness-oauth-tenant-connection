@@ -155,6 +155,13 @@ Separate administrator handoff, remote removal and configuring
 ID-JAG issuance are outside this profile. Migration uses the SAML
 NameID format defined by ID-JAG.
 
+A first setup for a new customer assumes that the publisher has already
+authorized the application's client, either for that application tenant
+or, by the application operator's designation, for every tenant the
+operator assigns ({{client}}). A publisher can then admit an application
+once and serve many of its customers without configuring each tenant
+pair in advance.
+
 # Roles and Conventions
 
 {::boilerplate bcp14-tagged}
