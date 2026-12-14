@@ -446,15 +446,15 @@ Redirect to the verified authorization endpoint with only
 
 ## Approve and Return {#approve}
 
-The publisher authenticates the administrator in its own console. It
-MUST match the selected tenant to `tenant`, verify authority for the
-service and any named connection, and establish or verify tenant
-correspondence under {{customer}}. The administrator approves the whole
-request or denies it, having been shown the signed-in account, the
-verified application, both tenants, the service, the relevant endpoints
-and any existing connection. Do not substitute another tenant. Use OAuth
-errors, including `access_denied` for refusal, and never redirect to an
-invalid URI.
+The publisher authenticates the administrator in its own console, afresh
+for first contact ({{customer}}). It MUST match the selected tenant to
+`tenant`, verify authority for the service and any named connection, and
+establish or verify tenant correspondence under {{customer}}. The
+administrator approves the whole request or denies it, having been shown
+the signed-in account, the verified application, both tenants, the
+service, the relevant endpoints and any existing connection. Do not
+substitute another tenant. Use OAuth errors, including `access_denied`
+for refusal, and never redirect to an invalid URI.
 
 Bind the code to that decision and the approved configuration. Commit
 nothing before the code is redeemed. On success or error the application
