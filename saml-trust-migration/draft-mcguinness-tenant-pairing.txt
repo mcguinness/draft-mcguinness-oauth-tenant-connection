@@ -619,10 +619,16 @@ Table of Contents
 
    Each party MUST resolve its own tenant, both entity IDs and the
    registered assertion consumer service URL to one active SAML record,
-   and match the peer tenant where that record holds one.  Verify that
-   the original operators still control the application and publisher.
-   Migration requires a connection whose accounts resolve by a stable
-   NameID.  Each party MUST refuse a connection that, on its side, uses
+   and match the peer tenant where that record holds one.  Each party
+   MUST also confirm that no other tenant of its own holds an active
+   record with the same entity IDs and acs_url, whatever its own record
+   holds.  A peer tenant recorded in a SAML record does not lift this
+   check; only evidence outside the SAML records, such as a customer
+   onboarding record under Section 3.1, can stand in for it.  Verify
+   that the original operators still control the application and
+   publisher.  Migration requires a connection whose accounts resolve by
+   a stable NameID; moving trust without account continuity is out of
+   scope.  Each party MUST refuse a connection that, on its side, uses
    transient NameIDs or resolves accounts by an attribute, which the
    SAML NameID format does not carry (Section 3.2.2 of
    [I-D.ietf-oauth-identity-assertion-authz-grant]).  The publisher MUST
@@ -634,47 +640,46 @@ Table of Contents
    The application MUST bind the setup AS issuer to idp_entity_id before
    PAR.  Accept the exact AS issuer, and use the tenant, recorded for
    that connection at establishment (Section 6.1).  Otherwise require
-   the entity's SAML metadata to contain one
-   md:AdditionalMetadataLocation whose value is the metadata URL used in
-   Section 3.2.  Use that metadata only if it came from the exact HTTPS
-   URL trusted at establishment, or is signed by a metadata or
-   federation key trusted for that entity at establishment, or is signed
-   with an identity provider signing certificate stored in that SAML
-   record.  The last option requires the identity provider to sign its
-   metadata with that key.  Signed metadata can come from any location,
-   such as saml_metadata_uri in [SAML-SP-MIGRATION].  Apply the original
-   signature policy and reject metadata whose validUntil has passed.  A
-   signature that admits the metadata MUST cover the md:EntityDescriptor
-   that carries the pointer, and such metadata MUST carry a validUntil,
-   which the application checks again before installing.  Select exactly
-   the named entity and identity provider role.  For example:
+   the entity's SAML metadata to carry one mig:OpenIDProvider element
+   (Section 3.2 of [SAML-MIGRATION]) whose issuer is exactly the setup
+   AS issuer.  That document treats the element as a hint; here it binds
+   only in metadata admitted as follows.  Use that metadata only if it
+   came from the exact HTTPS URL trusted at establishment, or is signed
+   by a metadata or federation key trusted for that entity at
+   establishment, or is signed with an identity provider signing
+   certificate stored in that SAML record.  The last option requires the
+   identity provider to sign its metadata with that key.  Signed
+   metadata can come from any location, such as saml_metadata_uri in
+   [SAML-SP-MIGRATION].  Apply the original signature policy and reject
+   metadata whose validUntil has passed.  A signature that admits the
+   metadata MUST cover the md:EntityDescriptor that carries the element,
+   and such metadata MUST carry a validUntil, which the application
+   checks again before installing.  Select exactly the named entity and
+   identity provider role.  For example:
 
    <md:EntityDescriptor
        xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
        entityID="https://login.example/saml/A17">
+     <md:Extensions>
+       <mig:OpenIDProvider
+           xmlns:mig="urn:ietf:params:xml:ns:saml-connection-migration"
+           issuer="https://login.example"/>
+     </md:Extensions>
      <!-- md:IDPSSODescriptor with keys and endpoints -->
-     <md:AdditionalMetadataLocation
-         namespace="https://datatracker.ietf.org/doc/html/rfc8414">
-       https://login.example/.well-known/oauth-authorization-server
-     </md:AdditionalMetadataLocation>
    </md:EntityDescriptor>
 
-   The SAML connection establishes which customers correspond only if
-   each party's record ties the connection to the peer's tenant.  A peer
-   tenant recorded at establishment ties it directly.  Otherwise a
-   record ties it only if the peer's identifiers in that record serve
-   that one tenant.  Each party whose record holds no peer tenant MUST
-   therefore confirm this for its own identifiers: the application for
-   sp_entity_id or acs_url, the publisher for idp_entity_id.  Reject a
-   shared entity or endpoint without other tenant-specific evidence
-   (Section 3.1).  Once the connection ties the tenants, it supplies the
-   bindings that Section 3.1 requires.  At the publisher, that is the
-   named connection in publisher_tenant, whose acs_url shares the
-   client's origin, together with the authenticated application's
-   statement that the connection belongs to tenant.  At the application,
-   it is the connection together with the issuer binding above.  Only
-   then, and only where its record holds no publisher tenant, can the
-   application take publisher_tenant from the administrator; the
+   These checks are what let the SAML connection establish which
+   customers correspond: each party's records hold the connection in
+   exactly one tenant, and each party relies on the other's check
+   through the request and the approval.  A shared entity ID or endpoint
+   passes only where the remaining identifiers keep the record unique.
+   The connection then supplies the bindings that Section 3.1 requires.
+   At the publisher, that is the named connection in publisher_tenant,
+   whose acs_url shares the client's origin, together with the
+   authenticated application's statement that the connection belongs to
+   tenant.  At the application, it is the connection together with the
+   issuer binding above.  Where its record holds no publisher tenant,
+   the application can take publisher_tenant from the administrator; the
    publisher's resolution of the named connection in that tenant
    confirms it.
 
@@ -692,8 +697,11 @@ Table of Contents
    the application requests sub_id in the ID Token with the claims
    parameter (Section 5.5 of [OIDC-CORE]), for example
    {"id_token":{"sub_id":{"essential":true}}}. The provider MUST support
-   that parameter and include sub_id when so requested.  The application
-   resolves each sign-in in this order:
+   that parameter and include sub_id when so requested, for as long as
+   the client stays bound to the connection's entity IDs.  Once the SAML
+   connection is gone, derive it from a configured mapping
+   (Section 3.2.2 of [I-D.ietf-oauth-identity-assertion-authz-grant]).
+   The application resolves each sign-in in this order:
 
    1.  The account in this tenant already linked to the ID Token's iss
        and sub.
@@ -708,14 +716,20 @@ Table of Contents
 
    3.  Otherwise its policy for unknown users.
 
-   If step 2 selects more than one account, or an account already linked
-   to another subject from this issuer, refuse the sign-in and link
-   nothing; such a conflict requires account recovery.  Never match by
-   sub alone or by a sub_id with another issuer.  Use step 2 only on a
-   connection installed under this section.  A link inherits the
-   properties of the NameID, such as reassignment of an email address.
-   Removing the SAML connection leaves recorded links in place.  Test
-   resolution before enabling sign-in.
+   If a requested sub_id is absent or fails the format, issuer or
+   sp_name_qualifier test of step 2, refuse the sign-in rather than
+   apply step 3, so that an existing user never gets a second account.
+   A sub_id that passes those tests but selects no account goes to step
+   3.  If step 2 selects more than one account, or an account already
+   linked to another subject from this issuer, refuse the sign-in and
+   link nothing; such a conflict requires account recovery.  Check and
+   link atomically, so that concurrent sign-ins never link one account
+   to two subjects from this issuer.  Never match by sub alone or by a
+   sub_id with another issuer.  Use step 2 only on a connection
+   installed under this section.  A link inherits the properties of the
+   NameID, such as reassignment of an email address.  Removing the SAML
+   connection leaves recorded links in place.  Test resolution before
+   enabling sign-in.
 
 6.3.  Workload Issuer Trust
 
@@ -842,7 +856,7 @@ Table of Contents
    authorization from the publisher's approval.  Each of those checks is
    therefore required.  An issuer that the identity provider later
    abandons stays bound until the metadata expires, so keep the validity
-   period of metadata carrying the pointer short.
+   period of metadata carrying the element short.
 
    The setup token is a Bearer token although Section 2.2.1 of [RFC9700]
    recommends sender-constrained tokens.  It lasts at most 300 seconds,
@@ -999,6 +1013,12 @@ Table of Contents
               Language (SAML) V2.0", 2005, <https://docs.oasis-
               open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf>.
 
+   [SAML-MIGRATION]
+              Parecki, A., "SAML Connection Migration to OpenID
+              Connect", 11 December 2026, <https://drafts.aaronpk.com/
+              draft-openid-ipsie-saml-connection-migration/draft-openid-
+              ipsie-saml-connection-migration.html>.
+
 11.2.  Informative References
 
    [SAML-SP-MIGRATION]
@@ -1017,10 +1037,11 @@ Appendix A.  Open Questions
       administrators?  Collect implementation experience before defining
       extensions for these cases.
 
-   *  Section 2.3.2.3 of [SAML2-METADATA] describes
-      AdditionalMetadataLocation for XML-based metadata.  Align with
-      [SAML-SP-MIGRATION] on pointing it at JSON OAuth metadata, or
-      define one extension element for both documents.
+   *  Agree with the authors of [SAML-MIGRATION] that mig:OpenIDProvider
+      in authenticated metadata is binding evidence.
+      [SAML-SP-MIGRATION] points AdditionalMetadataLocation at JSON
+      OAuth metadata, which Section 2.3.2.3 of [SAML2-METADATA] defines
+      for XML-based metadata; align it with this element.
 
    *  How does an application find signed metadata before PAR for an
       identity provider that uses a different entity ID for each service
