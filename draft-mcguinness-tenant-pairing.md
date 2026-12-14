@@ -200,10 +200,10 @@ Onboarding record:
   verified contact details.
 
 Administrator:
-: First contact. One administrator, whom each party authenticates
-  with authority over its own tenant, confirms both tenants at each
-  party: at the publisher before approval and at the application
-  before installation. Each party also verifies the customer that owns
+: First contact. Each party authenticates, in the one browser
+  transaction, an administrator with authority over its own tenant,
+  who confirms both tenants there: at the publisher before approval
+  and at the application before installation. Each party also verifies the customer that owns
   its own tenant and holds information, obtained independently of the
   request, that ties the peer's tenant to that customer. Without such
   information this evidence is unavailable. Identifiers supplied by
@@ -401,11 +401,11 @@ The publisher authenticates the administrator in its own console. It
 MUST match the selected tenant to `tenant`, verify authority for the
 service and any named connection, and establish or verify tenant
 correspondence under {{customer}}. The administrator approves the whole
-request or denies it, having been shown the verified application, both
-tenants, the service, the relevant endpoints and any existing
-connection. Do not substitute another tenant. Use OAuth errors,
-including `access_denied` for refusal, and never redirect to an invalid
-URI.
+request or denies it, having been shown the signed-in account, the
+verified application, both tenants, the service, the relevant endpoints
+and any existing connection. Do not substitute another tenant. Use OAuth
+errors, including `access_denied` for refusal, and never redirect to an
+invalid URI.
 
 Bind the code to that decision and the approved configuration. Commit
 nothing before the code is redeemed. On success or error the application
@@ -824,13 +824,15 @@ applications are one approach (Section 8.3 of {{FASTFED}}). The
 application binds the transaction to the initiating browser and
 administrator, and the publisher commits only when the client redeems
 the code. An approval given in another browser returns a code the
-application rejects, so nothing is committed. That binding does not
-show that the two tenants belong to one customer. A publisher session
-signed in to another customer's tenant, together with a candidate
-tenant from a crafted link, pairs unrelated tenants even though every
-authentication and confirmation succeeds. Hence the independent check
-in {{customer}}, and the exclusion of first contact where a wrong
-pairing would attach existing accounts or workloads.
+application rejects there, so nothing is committed unless the approver
+passes that response back to the initiator; the correspondence check has
+to stop that case. That binding does not show that the two tenants
+belong to one customer. A publisher session signed in to another
+customer's tenant, together with a candidate tenant from a crafted link,
+pairs unrelated tenants even though every authentication and
+confirmation succeeds. Hence the independent check in {{customer}}, and
+the exclusion of first contact from migration and workload trust, which
+attach existing accounts or workloads.
 
 Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
