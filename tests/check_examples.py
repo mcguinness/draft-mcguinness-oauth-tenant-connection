@@ -65,7 +65,7 @@ class Examples(unittest.TestCase):
         self.assertIn("S256", m["code_challenge_methods_supported"])
         self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
-                     "token_endpoint", "tenant_pairing_endpoint", "jwks_uri"):
+                     "token_endpoint", "tenant_configuration_endpoint", "jwks_uri"):
             self.assertTrue(m[name].startswith(BUILD + "/"), name)
 
     def test_registered_client(self):
@@ -113,7 +113,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.token["token_type"], "Bearer")
         self.assertIs(type(self.token["expires_in"]), int)
         self.assertTrue(0 < self.token["expires_in"] <= 300)
-        endpoint = urlsplit(self.metadata["tenant_pairing_endpoint"])
+        endpoint = urlsplit(self.metadata["tenant_configuration_endpoint"])
         self.assertFalse(endpoint.query or endpoint.fragment)
         request, = re.findall(r"~~~\n(GET .*?)\n~~~", DRAFT, re.S)
         self.assertEqual(request.splitlines(), [

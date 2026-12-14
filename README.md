@@ -68,7 +68,7 @@ values in a real deployment.
   "code_challenge_methods_supported": ["S256"],
   "authorization_response_iss_parameter_supported": true,
   "authorization_details_types_supported": ["https://mcguinness.github.io/tenant-pairing/workload"],
-  "tenant_pairing_endpoint": "https://build.example/pairing"
+  "tenant_configuration_endpoint": "https://build.example/tenant-configuration"
 }
 ~~~
 
@@ -181,7 +181,7 @@ Payroll checks the entire grant before using the token.
 
 ### 6. Retrieve the approved configuration
 
-Send the token to `https://build.example/pairing`. Section 5.5 of
+Send the token to `https://build.example/tenant-configuration`. Section 5.5 of
 the draft shows the HTTP request and result. The build platform
 reports a shared issuer and derives `org=acme` from its own records.
 Payroll verifies the result and asks for confirmation before

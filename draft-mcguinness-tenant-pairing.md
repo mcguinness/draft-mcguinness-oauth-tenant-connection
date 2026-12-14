@@ -201,14 +201,14 @@ token and pushed authorization request endpoints and these values:
 * `token_endpoint_auth_methods_supported` includes `private_key_jwt`,
   and `token_endpoint_auth_signing_alg_values_supported` includes an
   algorithm the client supports.
-* `tenant_pairing_endpoint` is the absolute HTTPS URL of the
+* `tenant_configuration_endpoint` is the absolute HTTPS URL of the
   protected resource in {{read}}, on the issuer's origin, without
   userinfo, query or fragment.
 
 Use only endpoints from this verified metadata. Pin them for the
-exchange. The path `/pairing` below is illustrative. If the profile
-is unavailable, stop. A generic OAuth grant cannot substitute for
-a pairing approval.
+exchange. The path `/tenant-configuration` below is illustrative. If the
+profile is unavailable, stop. A generic OAuth grant cannot substitute
+for a pairing approval.
 
 ## Identify the Application {#client}
 
@@ -369,27 +369,27 @@ Before issuing a token the publisher MUST recheck authority,
 dependencies and conflicts and commit its approved local setup,
 if any. A failed local commit MUST NOT leave a partially enabled service.
 
-Issue only a Bearer access token restricted to the pairing endpoint
-and that one approved configuration. Require integer `expires_in`
-from 1 to 300 seconds. Do not issue a refresh token or grant other
-access. The token response MUST include the complete granted
+Issue only a Bearer access token restricted to the configuration
+endpoint and that one approved configuration. Require integer
+`expires_in` from 1 to 300 seconds. Do not issue a refresh token or
+grant other access. The token response MUST include the complete granted
 `authorization_details` (Section 7 of {{RFC9396}}). The client MUST
-reject a missing or changed grant before using the token. Require
-the same one-element array by JSON value, including every member.
-The publisher MUST return service result fields only at the
-protected resource. These types permit no omission or enrichment
-(Section 7.1 of {{RFC9396}}). The publisher MUST bind the token to
-the approved terms, client and result. The resource can obtain them
-from a local grant record.
+reject a missing or changed grant before using the token. Require the
+same one-element array by JSON value, including every member. The
+publisher MUST return service result fields only at the protected
+resource. These types permit no omission or enrichment (Section 7.1 of
+{{RFC9396}}). The publisher MUST bind the token to the approved terms,
+client and result. The resource can obtain them from a local grant
+record.
 
 ## Retrieve and Confirm {#read}
 
 Use HTTPS GET ({{RFC9110}}) and send the token only to the pinned
-pairing endpoint in the Authorization header ({{RFC6750}}).
+configuration endpoint in the Authorization header ({{RFC6750}}).
 For the example in {{details}}:
 
 ~~~
-GET /pairing HTTP/1.1
+GET /tenant-configuration HTTP/1.1
 Host: build.example
 Authorization: Bearer EXAMPLE_ACCESS_TOKEN
 Accept: application/json
@@ -816,7 +816,7 @@ Do not include user or workload lists in configuration.
 This document requests one entry in the OAuth Authorization
 Server Metadata registry ({{RFC8414}}).
 
-* Metadata Name: `tenant_pairing_endpoint`
+* Metadata Name: `tenant_configuration_endpoint`
 * Metadata Description: URL of the protected tenant configuration resource
 * Change Controller: Karl McGuinness
 * Specification Document: {{discovery}} and {{read}}
