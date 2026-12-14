@@ -388,6 +388,9 @@ Payroll                 Administrator                 Publisher
    |--- GET configuration with access token ------------->|
    |<----------------------------- approved configuration |
    |<-- Confirm installation -------|                     |
+   |--- GET configuration again ------------------------->|
+   |<--------------------------------- same configuration |
+   |    Install locally             |                     |
 ~~~
 
 ## Start in the Application
@@ -530,9 +533,10 @@ media type `application/json` with any parameters ignored, and
 under its service section and present it with the granted request to the
 same administrator. Install only after local confirmation and a final
 authority and conflict check. Immediately before installing, repeat the
-GET and require the same result. If the token has expired, obtain fresh
-approval; the publisher then returns the configuration it committed
-({{lifecycle}}). A GET has no activation effect.
+GET with a new DPoP proof (Section 4 of {{RFC9449}}) and require the
+same result. If the token has expired, obtain fresh approval; the
+publisher then returns the configuration it committed ({{lifecycle}}). A
+GET has no activation effect.
 
 ## Errors {#errors}
 

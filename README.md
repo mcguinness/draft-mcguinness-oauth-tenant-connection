@@ -198,6 +198,12 @@ installing the registration at `https://as.payroll.example`. Payroll
 never forwards the setup token to that AS. Permissions remain a separate
 policy decision.
 
+### 7. Re-read and install
+
+After the administrator confirms, Payroll repeats the GET with a new
+DPoP proof and requires the same result. If the token has expired, it
+obtains fresh approval. It then installs the registration.
+
 ## Checking the examples
 
 Run `python3 tests/check_examples.py -v` with Python 3.9 or newer.
