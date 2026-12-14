@@ -24,7 +24,6 @@ author:
 normative:
   RFC3986:
   RFC6749:
-  RFC6750:
   RFC7523:
   RFC7636:
   RFC8259:
@@ -33,6 +32,7 @@ normative:
   RFC9126:
   RFC9207:
   RFC9396:
+  RFC9449:
   RFC9493:
   RFC9700:
   I-D.carleton-workload-authz-grant:
@@ -199,6 +199,8 @@ token and pushed authorization request endpoints and these values:
   requested service ({{services}}).
 * `authorization_response_iss_parameter_supported` is true.
 * `code_challenge_methods_supported` includes `S256`.
+* `dpop_signing_alg_values_supported` includes an algorithm the client
+  supports (Section 5.1 of {{RFC9449}}).
 * `token_endpoint_auth_methods_supported` includes `private_key_jwt`,
   and `token_endpoint_auth_signing_alg_values_supported` includes an
   algorithm the client supports.
@@ -318,11 +320,12 @@ records ({{customer}}).
 ## Push and Redirect
 
 Send a pushed authorization request (PAR, {{RFC9126}}) with
-`response_type=code`, `client_id`, the registered `redirect_uri`,
-fresh unpredictable `state`, a fresh PKCE challenge with
-`code_challenge_method=S256` ({{RFC7636}}), client authentication
-and the JSON array from {{details}} encoded as one form parameter.
-Do not request additional permissions, scopes or resources.
+`response_type=code`, `client_id`, the registered `redirect_uri`, fresh
+unpredictable `state`, a fresh PKCE challenge with
+`code_challenge_method=S256` ({{RFC7636}}), client authentication, a
+`DPoP` header for a key generated for this transaction (Section 10.1 of
+{{RFC9449}}) and the JSON array from {{details}} encoded as one form
+parameter. Do not request additional permissions, scopes or resources.
 
 Bind the transaction to the initiating browser, administrator,
 tenant, issuer, client, redirect URI, verifier and exact requested
@@ -362,44 +365,53 @@ transaction binding is lost, start again.
 
 ## Redeem the Code
 
-Send `grant_type=authorization_code`, the code, original redirect
-URI, client authentication and PKCE verifier to the token endpoint
-once. Do not resubmit or change the authorization details. The
-publisher MUST reject `authorization_details` in the token request.
-Before issuing a token the publisher MUST recheck authority,
-dependencies and conflicts and commit its approved local setup,
-if any. A failed local commit MUST NOT leave a partially enabled service.
+Send `grant_type=authorization_code`, the code, original redirect URI,
+client authentication, PKCE verifier and a DPoP proof for the same key
+(Section 5 of {{RFC9449}}) to the token endpoint once. The publisher
+checks the DPoP proof, including any nonce, before the code, so a
+`use_dpop_nonce` error (Section 8 of {{RFC9449}}) leaves the code
+unused; retry with the supplied nonce. Do not resubmit or change the
+authorization details. The publisher MUST reject `authorization_details`
+in the token request. Before issuing a token the publisher MUST recheck
+authority, dependencies and conflicts and commit its approved local
+setup, if any. A failed local commit MUST NOT leave a partially enabled
+service.
 
-Issue only a Bearer access token restricted to the configuration
-endpoint and that one approved configuration. Require integer
-`expires_in` from 1 to 300 seconds. Do not issue a refresh token or
-grant other access. The token response MUST include the complete granted
-`authorization_details` (Section 7 of {{RFC9396}}). The client MUST
-reject a missing or changed grant before using the token. Require the
-same one-element array by JSON value, including every member. The
-publisher MUST return service result fields only at the protected
-resource. These types permit no omission or enrichment (Section 7.1 of
-{{RFC9396}}). The publisher MUST bind the token to the approved terms,
-client and result. The resource can obtain them from a local grant
-record.
+Issue only a DPoP-bound access token with `token_type` `DPoP` (Section 5
+of {{RFC9449}}), restricted to the configuration endpoint and that one
+approved configuration. The client MUST reject any other `token_type`.
+Require integer `expires_in` from 1 to 300 seconds. Do not issue a
+refresh token or grant other access. The token response MUST include the
+complete granted `authorization_details` (Section 7 of {{RFC9396}}). The
+client MUST reject a missing or changed grant before using the token.
+Require the same one-element array by JSON value, including every
+member. The publisher MUST return service result fields only at the
+protected resource. These types permit no omission or enrichment
+(Section 7.1 of {{RFC9396}}). The publisher MUST bind the token to the
+approved terms, client and result. The resource can obtain them from a
+local grant record.
 
 ## Retrieve and Confirm {#read}
 
 Use HTTPS GET ({{RFC9110}}) and send the token only to the pinned
-configuration endpoint in the Authorization header ({{RFC6750}}).
+configuration endpoint, with the `DPoP` authentication scheme and a
+DPoP proof that includes `ath` (Section 7 of {{RFC9449}}).
 For the example in {{details}}:
 
 ~~~
 GET /tenant-configuration HTTP/1.1
 Host: build.example
-Authorization: Bearer EXAMPLE_ACCESS_TOKEN
+Authorization: DPoP EXAMPLE_ACCESS_TOKEN
+DPoP: EXAMPLE_DPOP_PROOF
 Accept: application/json
 ~~~
 
-The resource MUST validate the token, its audience, expiry and
-grant. Select the approved configuration from the grant alone.
-Reject caller-supplied selectors. Invalid, expired or withdrawn
-tokens get 401 with a Bearer challenge under {{RFC6750}}.
+The resource MUST validate the token, its audience, expiry, grant and
+DPoP proof (Section 7 of {{RFC9449}}), and reject the token when
+presented with the Bearer scheme (Section 7.2 of {{RFC9449}}). Select
+the approved configuration from the grant alone. Reject caller-supplied
+selectors. Invalid, expired or withdrawn tokens and invalid proofs get
+401 with a `DPoP` challenge (Section 7.1 of {{RFC9449}}).
 
 ~~~
 HTTP/1.1 200 OK
@@ -435,6 +447,8 @@ to try again ({{lifecycle}}).
 | Step | Condition | Error |
 | --- | --- | --- |
 | PAR or token | Client authentication fails | `invalid_client` |
+| PAR or token | Invalid DPoP proof | `invalid_dpop_proof` |
+| PAR or token | DPoP nonce required or stale; retry | `use_dpop_nonce` |
 | PAR | Client cannot request this type, no matching tenant binding, or invalid terms or evidence | `invalid_authorization_details` |
 | PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
 | Authorization | Request without a pushed `request_uri` | `invalid_request` |
@@ -442,7 +456,8 @@ to try again ({{lifecycle}}).
 | Token | Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant | `invalid_grant` |
 | Token | Server failure prevents rechecking or committing the approved setup | HTTP 5xx ({{RFC9110}}) |
 | Token | `authorization_details` present | `invalid_request` |
-| Resource | Invalid, expired or withdrawn token | 401 `invalid_token` |
+| Resource | Invalid, expired or withdrawn token, or Bearer presentation | 401 `invalid_token` |
+| Resource | Invalid DPoP proof | 401 `invalid_dpop_proof` |
 | Resource | Caller-supplied selector | 400 `invalid_request` |
 
 # Services {#services}
@@ -777,10 +792,11 @@ is therefore required. An issuer that the identity provider later
 abandons stays bound until the metadata expires, so keep the validity
 period of metadata carrying the element short.
 
-The setup token is a Bearer token although Section 2.2.1 of
-{{RFC9700}} recommends sender-constrained tokens. It lasts at most
-300 seconds, travels only over a back channel to one pinned
-resource and grants no other access.
+The setup token is sender-constrained with DPoP ({{RFC9449}}), as
+Section 2.2.1 of {{RFC9700}} recommends. It lasts at most 300 seconds,
+travels only over a back channel to one pinned resource and grants no
+other access. Attaching the transaction's DPoP key to PAR also binds
+the code to that key (Section 10.1 of {{RFC9449}}).
 
 # Privacy Considerations
 

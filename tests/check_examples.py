@@ -62,6 +62,7 @@ class Examples(unittest.TestCase):
         self.assertIn("private_key_jwt", m["token_endpoint_auth_methods_supported"])
         self.assertIn("S256", m["code_challenge_methods_supported"])
         self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
+        self.assertTrue(m["dpop_signing_alg_values_supported"])
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
                      "token_endpoint", "tenant_configuration_endpoint", "jwks_uri"):
             self.assertTrue(m[name].startswith(BUILD + "/"), name)
@@ -108,7 +109,7 @@ class Examples(unittest.TestCase):
     def test_token_and_configuration_get(self):
         self.assertEqual(self.token["authorization_details"], self.par["authorization_details"])
         self.assertNotIn("refresh_token", self.token)
-        self.assertEqual(self.token["token_type"], "Bearer")
+        self.assertEqual(self.token["token_type"], "DPoP")
         self.assertIs(type(self.token["expires_in"]), int)
         self.assertTrue(0 < self.token["expires_in"] <= 300)
         endpoint = urlsplit(self.metadata["tenant_configuration_endpoint"])
@@ -116,7 +117,8 @@ class Examples(unittest.TestCase):
         request, = re.findall(r"~~~\n(GET .*?)\n~~~", DRAFT, re.S)
         self.assertEqual(request.splitlines(), [
             f"GET {endpoint.path} HTTP/1.1", f"Host: {endpoint.netloc}",
-            "Authorization: Bearer " + self.token["access_token"], "Accept: application/json"])
+            "Authorization: DPoP " + self.token["access_token"],
+            "DPoP: EXAMPLE_DPOP_PROOF", "Accept: application/json"])
         self.assertIn("HTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store", DRAFT)
 
     def test_workload_assignment(self):

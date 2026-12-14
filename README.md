@@ -66,6 +66,7 @@ values in a real deployment.
   "token_endpoint_auth_methods_supported": ["private_key_jwt"],
   "token_endpoint_auth_signing_alg_values_supported": ["ES256"],
   "code_challenge_methods_supported": ["S256"],
+  "dpop_signing_alg_values_supported": ["ES256"],
   "authorization_response_iss_parameter_supported": true,
   "authorization_details_types_supported": ["https://mcguinness.github.io/tenant-pairing/workload"],
   "tenant_configuration_endpoint": "https://build.example/tenant-configuration"
@@ -94,6 +95,9 @@ The registration permits this request type. The record for B9
 determines which tenant pair this client can request.
 
 ### 3. Push one request to the PAR endpoint
+
+Payroll generates a DPoP key for this transaction and sends a `DPoP`
+header with the request, which binds the code to that key.
 
 ~~~ json
 {
@@ -149,6 +153,8 @@ Payroll checks the callback against its original browser transaction.
 
 ### 5. Redeem once at the token endpoint
 
+Payroll sends a DPoP proof for the same key with this request.
+
 ~~~ json
 {
   "grant_type": "authorization_code",
@@ -166,7 +172,7 @@ Payroll checks the entire grant before using the token.
 ~~~ json
 {
   "access_token": "EXAMPLE_ACCESS_TOKEN",
-  "token_type": "Bearer",
+  "token_type": "DPoP",
   "expires_in": 300,
   "authorization_details": [
     {
