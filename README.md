@@ -242,6 +242,8 @@ Report unsupported deployments separately from failed exchanges.
 | Deny approval or cancel at Payroll | No local installation at Payroll. Review any configuration already committed at the publisher. |
 | Lose the token response | Restart with fresh state and PKCE. After fresh approval the publisher returns the committed configuration. No code replay or duplicate configuration. |
 | Lose the configuration response | Repeat GET during the token lifetime. Reject expired or withdrawn grants. |
+| Confirmation outlasts the token | The re-read fails. Obtain fresh approval. The publisher returns the committed configuration. |
+| Publisher withdraws the configuration after the first read | The re-read before installing fails. Install nothing. |
 | Rotate a key or change a redirect URI | Accept verified rotation. Require fresh approval for a changed endpoint. |
 | Remove workload trust locally | Reject subsequent grants under that registration. Keep sign-in active. |
 

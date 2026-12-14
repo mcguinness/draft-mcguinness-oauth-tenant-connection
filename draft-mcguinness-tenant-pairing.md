@@ -434,8 +434,10 @@ media type `application/json` with any parameters ignored, and
 `Cache-Control: no-store`. The application MUST validate the result
 under its service section and present it with the granted request to the
 same administrator. Install only after local confirmation and a final
-authority and conflict check. Token expiry does not limit confirmation
-after a validated response. A GET has no activation effect.
+authority and conflict check. Immediately before installing, repeat the
+GET and require the same result. If the token has expired, obtain fresh
+approval; the publisher then returns the configuration it committed
+({{lifecycle}}). A GET has no activation effect.
 
 ## Errors {#errors}
 
@@ -727,7 +729,7 @@ workload client or credential.
 | Denial or callback mismatch | Stop without installing at the application |
 | Token endpoint 5xx or lost token response | Start again. Never redeem a code twice. If setup committed, reuse it after fresh approval of identical terms |
 | Interrupted configuration GET | Retry the same GET with the same valid token |
-| Token expired before a validated response, or abandoned transaction | Obtain fresh approval for a new import |
+| Token expired before installation, or abandoned transaction | Obtain fresh approval. The publisher returns the committed configuration |
 | Local suspension or removal | Stop using the affected service locally |
 
 A live grant returns the same approved configuration on every read.
