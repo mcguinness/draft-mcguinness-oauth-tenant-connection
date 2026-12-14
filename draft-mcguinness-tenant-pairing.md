@@ -85,6 +85,7 @@ normative:
     date: 2026-12-11
 
 informative:
+  RFC6750:
   FASTFED:
     title: "FastFed Core 1.0 - draft 03"
     target: "https://openid.net/specs/fastfed-core-1_0.html"
@@ -512,11 +513,11 @@ The resource MUST validate the token, its audience, expiry, grant and
 DPoP proof (Section 7 of {{RFC9449}}). It supports only the DPoP scheme
 and MUST reject the token when presented with the Bearer scheme,
 answering as to a request without authentication: a `DPoP` challenge
-with no error code (Section 7.1 of {{RFC9449}}). Select the approved
-configuration from the grant alone. Reject caller-supplied selectors.
-Invalid, expired or withdrawn tokens, proofs whose key differs from the
-token's binding and otherwise invalid proofs get 401 with a `DPoP`
-challenge carrying the error in {{errors}}.
+with no error code (Section 3.1 of {{RFC6750}}, Section 7.1 of
+{{RFC9449}}). Select the approved configuration from the grant alone.
+Reject caller-supplied selectors. Invalid, expired or withdrawn tokens,
+proofs whose key differs from the token's binding and otherwise invalid
+proofs get 401 with a `DPoP` challenge carrying the error in {{errors}}.
 
 ~~~
 HTTP/1.1 200 OK
