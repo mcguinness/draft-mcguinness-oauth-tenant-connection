@@ -211,8 +211,12 @@ First contact:
   enterprise directory, other than the peer, that it trusts to identify
   the peer's tenant. The application completes its check before PAR,
   earlier than {{redeem}} otherwise requires, and the publisher before
-  approval.
-  Identifiers supplied by the client or the browser never suffice.
+  approval. Identifiers supplied by the client or the browser never
+  suffice. A party can rely on an earlier confirmation in a later
+  transaction only for the same two operators, tenant identifiers and
+  service, and only while local policy still accepts it. Such a
+  confirmation remains first-contact evidence and never becomes an
+  onboarding record.
 
 | Service | Accepted evidence |
 | --- | --- |
@@ -268,8 +272,8 @@ federation relationship or record for the other's tenant.
    setup browser. The administrator, shown the signed-in account, both
    tenants and the service, then approves. Had the confirmation not
    arrived in time, the identity provider would deny with
-   `access_denied`; a fresh transaction could use a confirmation the
-   contact gives later, still as first-contact evidence.
+   `access_denied`; a fresh transaction for the same tenants and service
+   could rely on a confirmation the contact gives later.
 4. Payroll validates the callback and redeems the code. The identity
    provider commits the OpenID Connect client for `P42` and issues the
    token.
