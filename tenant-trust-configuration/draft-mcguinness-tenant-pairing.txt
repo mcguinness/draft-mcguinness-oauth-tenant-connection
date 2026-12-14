@@ -114,8 +114,22 @@ Table of Contents
 
                                   Table 1
 
-   Which provider tenant corresponds to which Payroll tenant is settled
-   during approval (Section 3.1).
+   Three decisions stay separate:
+
+         +===============================+======================+
+         | Decision                      | Made by              |
+         +===============================+======================+
+         | Can Payroll's client          | The provider         |
+         | represent the Payroll tenant? | (Section 3.3)        |
+         +-------------------------------+----------------------+
+         | Do the two tenants belong to  | Both parties, during |
+         | one customer?                 | setup (Section 3.1)  |
+         +-------------------------------+----------------------+
+         | What access does the          | Payroll's local      |
+         | configured trust confer?      | policy (Section 6)   |
+         +-------------------------------+----------------------+
+
+                                 Table 2
 
    The OAuth authorization code grant lets the application retrieve the
    approved configuration for one service.  The token response
@@ -197,10 +211,7 @@ Table of Contents
       this pair.
 
    First contact:  A new relationship, where the party holds neither of
-      the above for the peer's tenant.  Each party authenticates, in the
-      one browser transaction and not from an earlier session, an
-      administrator with authority over its own tenant, who confirms
-      both tenants there.  Each party also verifies, outside this
+      the above for the peer's tenant.  The party verifies, outside this
       exchange, that the peer's tenant belongs to the customer: through
       a contact for its own tenant whose details it verified before this
       request, who is shown the peer operator and tenant identifier and
@@ -209,7 +220,11 @@ Table of Contents
       that it trusts to identify the peer's tenant.  The application
       completes its check before PAR, earlier than Section 5.4 otherwise
       requires, and the publisher before approval.  Identifiers supplied
-      by the client or the browser never suffice.
+      by the client or the browser never suffice.  A party can rely on
+      an earlier confirmation in a later transaction only for the same
+      two operators, tenant identifiers and service, and only while
+      local policy still accepts it.  Such a confirmation remains first-
+      contact evidence and never becomes an onboarding record.
 
     +================================+===============================+
     | Service                        | Accepted evidence             |
@@ -224,12 +239,21 @@ Table of Contents
     |                                | record                        |
     +--------------------------------+-------------------------------+
 
-                                 Table 2
+                                 Table 3
 
-   Onboarding evidence exists apart from any setup and suffices on its
-   own.  First-contact evidence is gathered during setup and counts only
-   together with the administrator's authentication at both parties,
-   which is why it is limited to sign-in.
+   For SAML and OpenID Connect sign-in, the services that accept first
+   contact (the saml type, and the oidc type without connection), each
+   party MUST authenticate the administrator afresh whatever evidence it
+   relies on, so neither needs to know which evidence the other used.
+   Afresh means after the party's part of this setup began, when the
+   administrator chose the service at the application or when the
+   publisher accepted the pushed request, and not from an earlier
+   session.  Single sign-on counts only if the identity provider serving
+   that login reauthenticates the administrator after that point and the
+   party verifies it, for example with max_age and the returned
+   auth_time (Section 3.1.2.1 of [OIDC-CORE]).  First-contact evidence
+   is gathered during setup, which is why migration and workload trust,
+   which attach existing accounts or workloads, do not accept it.
 
    FastFed [FASTFED] likewise has each provider authenticate the
    administrator, verify their authority and obtain explicit
@@ -249,25 +273,28 @@ Table of Contents
    identity provider that knows it as A17.  Neither party holds a
    federation relationship or record for the other's tenant.
 
-   1.  Acme's administrator signs in to Payroll as an administrator of
-       P42, chooses OpenID Connect sign-in with https://login.example,
-       enters A17 and confirms both tenants.
+   1.  Acme's administrator, at Payroll, chooses OpenID Connect sign-in
+       with https://login.example for tenant P42 and enters A17.
+       Payroll then authenticates the administrator afresh as an
+       administrator of P42, who confirms both tenants.
 
    2.  Payroll asks the security contact it verified for P42 when Acme
        subscribed whether A17 at https://login.example is Acme's.  The
        contact looks up Acme's tenant with the identity provider, not
        through the setup browser, and confirms.  Payroll sends PAR.
 
-   3.  The identity provider authenticates Payroll's client, checks that
-       it may represent P42 and accepts the request.  It authenticates
-       the administrator afresh as an administrator of A17 and asks the
-       contact it verified for A17 to confirm Payroll tenant P42, which
-       the contact checks with Payroll, again not through the setup
-       browser.  The administrator, shown the signed-in account, both
-       tenants and the service, then approves.  Had the confirmation not
-       arrived in time, the identity provider would deny with
-       access_denied; a fresh transaction could use a confirmation the
-       contact gives later, still as first-contact evidence.
+   3.  The identity provider authenticates Payroll's client.  The
+       identity provider's client policy records that Payroll designated
+       the client for every Payroll tenant, so it accepts the request
+       for P42.  It authenticates the administrator afresh as an
+       administrator of A17 and asks the contact it verified for A17 to
+       confirm Payroll tenant P42, which the contact checks with
+       Payroll, again not through the setup browser.  The administrator,
+       shown the signed-in account, both tenants and the service, then
+       approves.  Had the confirmation not arrived in time, the identity
+       provider would deny with access_denied; a fresh transaction for
+       the same tenants and service could rely on a confirmation the
+       contact gives later.
 
    4.  Payroll validates the callback and redeems the code.  The
        identity provider commits the OpenID Connect client for P42 and
@@ -279,7 +306,8 @@ Table of Contents
 
    6.  Existing Payroll accounts are not linked automatically.  Each
        user proves ownership of their account, or an administrator
-       assigns it (Section 6).
+       authorized to manage its identity bindings assigns it
+       (Section 6).
 
 3.2.  Discover the Publisher
 
@@ -334,10 +362,17 @@ Table of Contents
    obtain the application origin from its trusted registration.  Scope
    local client identifiers to the issuing AS.  In both cases verify the
    exact redirect URI and key source against the operator's assignments.
-   The application's operator assigns its own tenant identifiers, so a
-   client verified for that operator has authority for any of them in
-   aud_tenant, within any limit its registration records.  Reject a
-   client that can act for more than one application operator.
+
+   A client has authority for an aud_tenant value only if the
+   publisher's record of the client names that tenant or records that
+   the application operator designated the client for every tenant the
+   operator assigns.  That record is the client's registration or, for a
+   document, the publisher's client policy.  Neither the document nor
+   verification as one of the operator's clients confers such authority
+   by itself.  The publisher obtains a designation from the application
+   operator through a channel it authenticates independently of the
+   client, such as partner onboarding.  Reject a client that can act for
+   more than one application operator.
 
    Where client registration uses authorization_details_types
    (Section 10 of [RFC9396]), include each type the client requests in
@@ -369,7 +404,7 @@ Table of Contents
           | aud_tenant | Application tenant                     |
           +------------+----------------------------------------+
 
-                                  Table 3
+                                  Table 4
 
    Each service defines its additional members.  All identifiers and
    URLs are nonempty strings compared exactly (Section 6.2.1 of
@@ -424,13 +459,14 @@ Table of Contents
    A launch MUST NOT silently replace a session or supply the trust
    decision.
 
-   The application MUST authenticate the administrator and obtain their
-   positive confirmation of the signed-in account, tenant and service.
-   A candidate tenant used to route login requires the same
-   confirmation.  Check local authority to configure that service.  Take
-   the publisher from the application's own policy (Section 3.1).  The
-   publisher tenant can come from a record or from the administrator;
-   the publisher verifies it at approval.
+   The application MUST authenticate the administrator, afresh where
+   Section 3.1 requires it, and obtain their positive confirmation of
+   the signed-in account, both tenants and the service.  A candidate
+   tenant used to route login requires the same confirmation.  Check
+   local authority to configure that service.  Take the publisher from
+   the application's own policy (Section 3.1).  The publisher tenant can
+   come from a record or from the administrator; the publisher verifies
+   it at approval.
 
 5.2.  Push and Redirect
 
@@ -464,7 +500,7 @@ Table of Contents
 5.3.  Approve and Return
 
    The publisher authenticates the administrator in its own console,
-   afresh for first contact (Section 3.1).  It MUST match the selected
+   afresh where Section 3.1 requires it.  It MUST match the selected
    tenant to tenant, verify authority for the service and any named
    connection, and establish or verify tenant correspondence under
    Section 3.1.  The administrator approves the whole request or denies
@@ -634,7 +670,7 @@ Table of Contents
    |             |selector              |                             |
    +-------------+----------------------+-----------------------------+
 
-                                 Table 4
+                                 Table 5
 
 6.  Services
 
@@ -657,16 +693,22 @@ Table of Contents
    |          |                            | conditional selector      |
    +----------+----------------------------+---------------------------+
 
-                                  Table 5
+                                  Table 6
 
    A new sign-in relationship MUST NOT by itself authorize linking an
    identity to an account that already exists at the application.  Link
    such an account only on independently verified account ownership, an
-   administrator's assignment, an existing trusted identity mapping or
-   Section 6.2.1.  Section 5.7 of [OIDC-CORE] forbids using claims such
-   as email as unique identifiers, since they carry no guarantee of
-   stability or uniqueness.  Treat email addresses in SAML assertions
-   the same way.
+   explicit assignment by an application administrator authorized to
+   manage identity bindings for that account, an existing trusted
+   identity mapping or Section 6.2.1.  Section 5.7 of [OIDC-CORE]
+   forbids using claims such as email as unique identifiers, since they
+   carry no guarantee of stability or uniqueness.  Treat email addresses
+   in SAML assertions the same way.
+
+   Establishing a sign-in relationship does not by itself authorize
+   creating application accounts or assigning application privileges.
+   Both require independent application policy, as workload permissions
+   do (Section 6.3).
 
 6.1.  First Sign-In with SAML
 
@@ -724,7 +766,7 @@ Table of Contents
        | acs_url       | Registered assertion consumer service URL |
        +---------------+-------------------------------------------+
 
-                                  Table 6
+                                  Table 7
 
    [
      {
@@ -900,14 +942,15 @@ Table of Contents
    guarantees it is never reassigned.  Section 6.3 of
    [I-D.carleton-workload-authz-grant] recommends a dedicated issuer
    and, where one is not possible, the tenant claim (Section 3.1 of
-   [I-D.ietf-oauth-identity-assertion-authz-grant]).  For dedicated omit
-   it.  The application MUST reject missing or unknown issuer_tenancy
-   values, a shared result without selector or a dedicated result with
-   one.  A provider MUST NOT start signing for a second tenant under an
-   issuer still trusted as dedicated.  Use a distinct issuer unless
-   every relying AS has confirmed removal of the dedicated registration.
-   A provider MUST NOT assign a selector value it has confirmed for one
-   tenant to another tenant under the same issuer and claim.
+   [I-D.ietf-oauth-identity-assertion-authz-grant]).  For dedicated,
+   omit selector.  The application MUST reject missing or unknown
+   issuer_tenancy values, a shared result without selector or a
+   dedicated result with one.  A provider MUST NOT start signing for a
+   second tenant under an issuer still trusted as dedicated.  Use a
+   distinct issuer unless every relying AS has confirmed removal of the
+   dedicated registration.  A provider MUST NOT assign a selector value
+   it has confirmed for one tenant to another tenant under the same
+   issuer and claim.
 
    For example, in Section 5.5 the build platform confirms that its
    workloads with org_id equal to 84729361 belong to Payroll tenant P42.
@@ -950,7 +993,7 @@ Table of Contents
     | removal               |                                         |
     +-----------------------+-----------------------------------------+
 
-                                  Table 7
+                                  Table 8
 
    A live grant returns the same approved configuration on every read.
    The publisher MUST invalidate outstanding reads on withdrawal or a
@@ -998,20 +1041,26 @@ Table of Contents
    show that the two tenants belong to one customer.  A publisher
    session already signed in to another customer's tenant, together with
    a candidate tenant from a crafted link, would pair unrelated tenants
-   if the publisher relied on that session.  First contact therefore
-   requires fresh authentication, after which the tenant match at
-   approval fails; the other evidence names the peer's tenant in
-   advance.  Hence the independent check in Section 3.1, the exclusion
-   of first contact from migration and workload trust, which attach
-   existing accounts or workloads, and the rule in Section 6 that a new
-   sign-in relationship links no existing account by itself.  A first-
-   contact check that reaches the same person who confirmed in the
-   browser adds a channel, which defeats a hijacked or pre-signed-in
-   session only if the check avoids the initiating browser, but not
-   knowledge: it helps only if that person checks the peer's tenant with
-   its operator.  Linking no existing account does not stop a wrongly
-   paired identity provider's users from signing in as new users under
-   the application's provisioning policy; only the correspondence check
+   if the publisher relied on that session.  Sign-in therefore requires
+   fresh authentication (Section 3.1): the administrator signs in to a
+   tenant they administer, so a leftover session no longer passes the
+   tenant match at approval.  At the application it likewise keeps a
+   leftover session in another customer's tenant from starting setup.
+   An administrator of several tenants, such as a managed service
+   provider, still passes the match for a wrong tenant, whether from a
+   crafted link or a mistake at the application.  Federation and
+   onboarding evidence name the peer's tenant apart from any setup;
+   first-contact evidence does not.  Hence the independent check in
+   Section 3.1, the exclusion of first contact from migration and
+   workload trust, which attach existing accounts or workloads, and the
+   rule in Section 6 that a new sign-in relationship links no existing
+   account by itself.  A first-contact check that reaches the same
+   person who confirmed in the browser adds a channel, which defeats a
+   hijacked or pre-signed-in session only if the check avoids the
+   initiating browser, but not knowledge: it helps only if that person
+   checks the peer's tenant with its operator.  Where application policy
+   allows new accounts (Section 6), a wrongly paired identity provider's
+   users can still sign in as new users; only the correspondence check
    prevents that.
 
    Use HTTPS with certificate and host verification throughout.  Before
