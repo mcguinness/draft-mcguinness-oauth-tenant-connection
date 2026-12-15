@@ -263,16 +263,12 @@ The publisher acts as the identity provider. The application requests
 either SAML 2.0 or OpenID Connect sign-in on an existing pairing or
 as part of a combined request ({{details}}).
 
-Each value that identifies the application to the identity provider
-can be specific to one application tenant or shared by several. These
-values are the service provider entity identifier, audience, metadata
-and assertion consumer service locations, and, for OpenID Connect, the
-client identifier ({{client}}). Sharing does not relax {{saml}},
-{{oidc}} or {{accounts}}: each assertion or ID Token selects exactly
-one route. Shared values cannot tell application tenants apart, so a
-publisher tenant that signs in to more than one application tenant
-needs a value specific to each, such as a service provider entity
-identifier, assertion consumer service location or client identifier.
+The service provider entity identifier, metadata and assertion
+consumer service locations, and the OAuth client identifier
+({{client}}) MAY each be shared by several application tenants. Each
+validated assertion or ID Token still selects exactly one sign-in
+route ({{accounts}}). {{saml}} and {{oidc}} define the values that
+select a route at sign-in and the effect of sharing them.
 
 For either method, both providers MUST authenticate the administrator
 afresh and verify authority to configure sign-in ({{approval}}).
@@ -351,6 +347,12 @@ application MUST validate assertions under {{SAML2-CORE}} and identify
 exactly one tenant by issuer, service provider audience and receiving
 location matching the validated recipient.
 
+The metadata document URL is not among these values. Sharing is
+possible only while these values together still select one route. For
+example, a publisher tenant with its own issuer that signs in to more
+than one application tenant needs a service provider audience or
+receiving location specific to each.
+
 ### OpenID Connect Sign-In {#oidc}
 
 The authorization details type
@@ -382,7 +384,9 @@ verified issuer used for setup. Validate discovery and ID Tokens under
 contain the stable `tenant` claim of Section 2.2 of
 {{OIDC-ENTERPRISE}} equal to the `tenant` member. Reject missing,
 generic or mismatched values. Issuer, client ID and tenant MUST
-identify one connection.
+identify one sign-in route. A distinct redirect URI does not separate
+routes, so a publisher tenant that signs in to more than one
+application tenant needs a different client ID for each.
 
 # Client Registration and Server Metadata
 
