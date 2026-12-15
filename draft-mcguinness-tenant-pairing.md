@@ -231,8 +231,10 @@ object. Each value is a nonempty JSON string.
 : The application's identifier for its tenant.
 
 The pairing object contains only these members. An operation object
-also contains any members defined for that operation. The client
-MUST use one of the following forms for `authorization_details`.
+also contains any members defined for that operation. {{signin}}
+defines the sign-in operations, and a profile defines any other
+operation ({{profiles}}). The client MUST use one of the following
+forms for `authorization_details`.
 
 | Array contents, in order | Effect of approval |
 | --- | --- |
@@ -320,7 +322,10 @@ result for an existing pairing.
 Each provider MUST verify the peer's metadata, select exactly the
 named entity and role ({{SAML2-METADATA}}) and verify the keys,
 identifiers and endpoints for the operator and tenant
-({{tenant-substitution}}). An off-origin or non-HTTPS entity
+({{tenant-substitution}}). The publisher verifies the service
+provider metadata as evidence for the operation ({{evidence}}). The
+application verifies the identity provider metadata when it validates
+the result ({{read}}). An off-origin or non-HTTPS entity
 identifier requires an independently trusted federation record or
 verified mapping. The reference origins are the application origin
 for the service provider and the authorization server issuer's origin
@@ -460,7 +465,7 @@ application then sends no request, and the publisher denies it with
   The publisher checks at the pushed authorization request endpoint.
   The client binding in {{lifecycle}} applies.
 * For any operation, including one requested with a pairing, each
-  provider MUST also verify the evidence required by the profile.
+  provider MUST also verify the evidence the operation requires.
 
 At first contact, a provider with no existing record MUST verify the
 peer's tenant through a directory, other than the peer, that it trusts
@@ -488,8 +493,8 @@ endpoints and connections affected. If the administrator lacks
 authority for either object, neither object can be approved.
 
 Each provider MUST authenticate the administrator afresh when the
-request includes a pairing or the profile requires it. One such
-authentication covers both objects in a combined request. The
+request includes a pairing or a requested operation requires it. One
+such authentication covers both objects in a combined request. The
 application authenticates after setup starts and the publisher after
 accepting the pushed request. An existing session alone is
 insufficient. A provider that authenticates the administrator through
@@ -518,8 +523,8 @@ in the `DPoP` header using a key generated for this transaction. This
 binds the code to the key (Section 10.1 of {{RFC9449}}). Before
 accepting the request the authorization server MUST authenticate the
 client, validate the proof and details, and verify permission for
-`aud_tenant` and each type. It MUST check any profile prerequisites
-for this endpoint.
+`aud_tenant` and each type. It MUST check any prerequisites that the
+definition of a requested operation sets for this endpoint.
 
 ## Authorization Endpoint
 
@@ -539,7 +544,7 @@ endpoint from the response.
 # Token Request and Response {#token}
 
 Before redeeming the code the client MUST recheck local authority,
-tenant verification and profile requirements. It sends the code,
+tenant verification and operation requirements. It sends the code,
 original redirect URI and PKCE verifier with client authentication and
 a DPoP proof for the key used at PAR. The authorization server MUST
 reject `authorization_details` in the token request.
@@ -604,7 +609,7 @@ The pairing result contains exactly four REQUIRED strings.
 
 For a pairing, the client MUST match all four values to the original
 transaction. For an operation, the client MUST validate the result as
-specified by its profile. It MUST present the request and verified
+specified for that operation. It MUST present the request and verified
 result to the initiating administrator. After confirmation,
 immediately before installation, the client MUST repeat the GET with a
 new proof and verify that the result is unchanged. A failed check
@@ -618,7 +623,7 @@ atomically. A GET has no effect on the publisher's configuration.
 
 The error responses defined in {{RFC6749}}, {{RFC9126}}, {{RFC9396}}
 and {{RFC9449}} apply. The following table specifies errors for this
-profile.
+specification.
 
 | Endpoint | Condition | Error |
 | --- | --- | --- |
