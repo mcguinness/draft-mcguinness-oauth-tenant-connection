@@ -1,82 +1,72 @@
 <!-- regenerate: off (set to off if you edit this file) -->
 
-# OAuth 2.0 for Tenant Trust Configuration
+# OAuth 2.0 Tenant Pairing
 
-This is the working area for the individual Internet-Draft, "OAuth 2.0 for Tenant Trust Configuration". It keeps the name draft-mcguinness-tenant-pairing.
+Acme uses tenant `P42` at Payroll and tenant `A17` at its identity
+provider. Pairing lets the two providers verify that association once.
+Every subsequent change needs its own authority. No pairing grants
+a user access or enables an application feature.
 
-The draft is unsubmitted. Its intended working group and status are provisional.
+| Working draft | What to implement |
+| --- | --- |
+| [OAuth 2.0 Tenant Pairing](draft-mcguinness-tenant-pairing.md) | Agree on the two provider-qualified tenants, keep local references and check the pairing on reuse. |
+| [Initial Sign-In](draft-mcguinness-tenant-pairing-signin.md) | Authorize the first SAML or OpenID Connect sign-in route between paired tenants without granting access to existing accounts. |
+| [Workload Issuer Trust](draft-mcguinness-tenant-pairing-workload.md) | Approve an issuer registration and verify both the source and recipient tenants at redemption. |
 
-* [Editor's Copy](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.html)
-* [Datatracker Page](https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing)
-* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-mcguinness-tenant-pairing)
-* [Compare Editor's Copy to Individual Draft](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.diff)
+These are experimental, unsubmitted drafts. [Editor's copies](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/)
+are built from this repository. The operation type URIs are provisional.
+This revision changes the wire protocol. A previous service approval
+does not create a pairing. Require explicit pairing, alone or in the
+same request as the first operation, before using a profile, and never
+downgrade to an older operation type on rejection.
 
-## What the draft does
+## Why separate the documents?
 
-Payroll needs to know which customer a new trust relationship belongs
-to and who can approve it. This experimental
-[OAuth profile](draft-mcguinness-tenant-pairing.md) uses one
-authorization code flow for three common changes.
+[FastFed Core §7.2](https://openid.net/specs/fastfed-core-1_0.html#section-7.2)
+provides a design precedent. The [OpenID Foundation closed the FastFed working group in 2025](https://openid.net/wg/fastfed/).
+The core establishes which tenants belong together. The sign-in profile
+uses that relationship to configure one sign-in method. Adding provisioning
+later requires its own authorization on the same pair.
 
-| Change | Publisher | Decision |
-| --- | --- | --- |
-| Set up sign-in | Identity provider | Enable SAML or OpenID Connect for these two tenants |
-| Upgrade SAML to OpenID Connect | Existing identity provider | Link this client to the original SAML connection |
-| Add a workload issuer | Workload provider | Confirm the issuer and its tenant selector for Payroll's AS |
+The [WIMSE shared-issuer question](https://mailarchive.ietf.org/arch/msg/wimse/BZOqvedlzsc1tWx9kGMT3_TM4nc/)
+motivates the second profile. Registering build tenant `B9` for `P42`
+cannot authorize the same workload grant for Payroll tenant `P99`.
+The workload profile requires signed `aud_tenant` for a shared recipient
+issuer, a stricter rule than [WAG §6.3](https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3).
 
-The application requests one service using pushed authorization
-requests (PAR) and rich authorization requests (RAR). After approval
-it redeems a code with PKCE. The access token lets it read one approved
-configuration. The administrator confirms installation locally.
+## Worked pairing
 
-This revision replaces the two-link exchange. Both sides need OAuth
-infrastructure, including for initial SAML setup. The publisher must
-operate an authorization server and a protected resource. For OIDC and
-workload trust, its setup issuer must be the service issuer. A client
-can register beforehand or use a Client ID Metadata Document where
-supported. Either way, a first setup for a new customer needs the
-publisher to have authorized the client beforehand, for that application
-tenant or for all of the operator's tenants. The application verifies
-tenant correspondence before redeeming the authorization code,
-completing first-contact verification before PAR. The publisher verifies
-correspondence before approving the request. For sign-in one
-administrator signs in afresh at both parties, and each side still needs
-its own evidence that the other tenant belongs to the same customer.
+Either party can initiate setup. The application always runs the OAuth
+client. Start from an approved issuer and a client authorized for P42.
+Both parties freshly authenticate the administrator and independently
+verify the customer relationship. Payroll checks before PAR and the
+identity provider before approval. No tenant correspondence is inferred
+from a shared host, prior browser session or client document.
 
-A catalog can link to setup or use third-party initiated login with an
-existing OIDC provider. The draft assumes one administrator can complete
-both approvals. Manual link handoff, ID-JAG setup, issuer introductions
-and remote removal are outside this version.
+The examples show decoded parameters. Send PAR and token requests as
+form data and serialize `authorization_details` once as a JSON string.
+Assertions, tokens and codes are placeholders. Use fresh credentials.
 
-## Worked flow for workload trust
-
-Acme's administrator confirms Payroll account `P42`. The build
-platform's record for `B9` already links Payroll's client, `P42` and
-the receiving AS `https://as.payroll.example`. Payroll verifies the
-platform's issuer and Acme's build account `B9` independently.
-
-These JSON examples show selected metadata and decoded parameter
-values. Send PAR and token requests as form data and serialize
-`authorization_details` once as a JSON string in the PAR form.
-The assertions, tokens and codes are placeholders. Generate fresh
-values in a real deployment.
-
-### 1. Discover the build platform
+### 1. Discover the identity provider
 
 ~~~ json
 {
-  "issuer": "https://build.example",
-  "authorization_endpoint": "https://build.example/authorize",
-  "pushed_authorization_request_endpoint": "https://build.example/par",
-  "token_endpoint": "https://build.example/token",
-  "jwks_uri": "https://build.example/jwks",
+  "issuer": "https://login.example",
+  "authorization_endpoint": "https://login.example/authorize",
+  "pushed_authorization_request_endpoint": "https://login.example/par",
+  "token_endpoint": "https://login.example/token",
+  "jwks_uri": "https://login.example/jwks",
   "token_endpoint_auth_methods_supported": ["private_key_jwt"],
   "token_endpoint_auth_signing_alg_values_supported": ["ES256"],
   "code_challenge_methods_supported": ["S256"],
   "dpop_signing_alg_values_supported": ["ES256"],
   "authorization_response_iss_parameter_supported": true,
-  "authorization_details_types_supported": ["https://mcguinness.github.io/tenant-pairing/workload"],
-  "tenant_configuration_endpoint": "https://build.example/tenant-configuration"
+  "authorization_details_types_supported": [
+    "https://mcguinness.github.io/tenant-pairing/pair",
+    "https://mcguinness.github.io/tenant-pairing/pair/saml",
+    "https://mcguinness.github.io/tenant-pairing/pair/oidc"
+  ],
+  "tenant_configuration_endpoint": "https://login.example/tenant-configuration"
 }
 ~~~
 
@@ -91,17 +81,24 @@ verified the client's signing key separately.
 ~~~ json
 {
   "client_id": "https://payroll.example/clients/P42",
-  "redirect_uris": ["https://payroll.example/pairing/callback"],
+  "redirect_uris": [
+    "https://payroll.example/pairing/callback",
+    "https://payroll.example/signin/callback"
+  ],
   "token_endpoint_auth_method": "private_key_jwt",
   "token_endpoint_auth_signing_alg": "ES256",
-  "authorization_details_types": ["https://mcguinness.github.io/tenant-pairing/workload"]
+  "authorization_details_types": [
+    "https://mcguinness.github.io/tenant-pairing/pair",
+    "https://mcguinness.github.io/tenant-pairing/pair/saml",
+    "https://mcguinness.github.io/tenant-pairing/pair/oidc"
+  ]
 }
 ~~~
 
 The registration permits this request type, and the publisher's record
 of the client names Payroll tenant `P42`, so the client has authority
-for that `aud_tenant`. The build platform checks its record for B9
-against `P42` when its administrator approves.
+for that `aud_tenant`. The identity provider verifies
+that `A17` belongs to the same customer as `P42` before approval.
 
 ### 3. Push one request to the PAR endpoint
 
@@ -120,10 +117,9 @@ header with the request, which binds the code to that key.
   "client_assertion": "EXAMPLE_PAR_ASSERTION",
   "authorization_details": [
     {
-      "type": "https://mcguinness.github.io/tenant-pairing/workload",
-      "tenant": "B9",
-      "aud_tenant": "P42",
-      "authorization_server": "https://as.payroll.example"
+      "type": "https://mcguinness.github.io/tenant-pairing/pair",
+      "tenant": "A17",
+      "aud_tenant": "P42"
     }
   ]
 }
@@ -149,14 +145,14 @@ Send these parameters to the authorization endpoint.
 }
 ~~~
 
-The administrator approves the exact assignment at the build platform.
+The administrator approves the exact pair at the identity provider.
 Payroll checks the callback against its original browser transaction.
 
 ~~~ json
 {
   "code": "EXAMPLE_CODE",
   "state": "V6NTWidm5pLCo0NG77hyJA",
-  "iss": "https://build.example"
+  "iss": "https://login.example"
 }
 ~~~
 
@@ -185,77 +181,83 @@ Payroll checks the entire grant before using the token.
   "expires_in": 300,
   "authorization_details": [
     {
-      "type": "https://mcguinness.github.io/tenant-pairing/workload",
-      "tenant": "B9",
-      "aud_tenant": "P42",
-      "authorization_server": "https://as.payroll.example"
+      "type": "https://mcguinness.github.io/tenant-pairing/pair",
+      "tenant": "A17",
+      "aud_tenant": "P42"
     }
   ]
 }
 ~~~
 
-### 6. Retrieve the approved configuration
+### 6. Confirm the pair
 
-Send the token to `https://build.example/tenant-configuration`. Section
-5.5 of the draft shows the HTTP request and result. The build platform
-reports a shared issuer and derives `org_id=84729361` from its own
-records. Payroll verifies the result and asks for confirmation before
-installing the registration at `https://as.payroll.example`. Payroll
-never forwards the setup token to that AS. Permissions remain a separate
-policy decision.
+Read the protected result as shown in the core draft. Check the application
+origin, issuer, `tenant` and `aud_tenant`. Show the proposal and result
+to the initiating administrator. Immediately before installation, repeat
+the GET with a fresh DPoP proof and check for the same result. The two
+sides can use unrelated local database keys. Neither key is sent.
 
-### 7. Re-read and install
+A new pair can also carry its first operation. Send the `pair` object
+followed by one profile object in the same PAR. The administrator
+approves both on one page, the token grants both, and the read returns
+an array with the pairing result first. The sign-in profile shows a
+combined SAML request and result.
 
-After the administrator confirms, Payroll repeats the GET with a new
-DPoP proof and requires the same result. If the token has expired, it
-obtains fresh approval. It then installs the registration.
+## Reuse and isolation tests
 
-## Checking the examples
+1. Pair Payroll P42 with A17 once. With no further approval, attempts
+   to configure SSO, provisioning or workload trust must fail.
+2. Authorize SAML separately and add SCIM through the providers' existing
+   authorized administration channel. Check the same active pair for
+   each operation. Reject a substitution of P99 at either side. SCIM is
+   an integration test here. No SCIM wire profile is specified.
+3. Pair the build provider separately and authorize workload trust.
+   With P42 and P99 sharing an AS issuer, reject missing, conflicting
+   or mismatched targets even if the same source serves both tenants.
+4. Disable either local pairing while an operation is in flight. Verify
+   local rejection and the relevant profile's installed-service rules.
+   There is no remote disable message or implicit credential revocation.
+5. Pair P42 with A17 and authorize SAML in one exchange. Deny it and
+   verify that neither party commits anything. Approve it and verify one
+   fresh authentication per party, a two-object grant and a two-element
+   result in request order. After a lost token response, repeat the same
+   combined request.
 
-Run `python3 tests/check_examples.py -v` with Python 3.9 or newer.
-The offline checks compare this example with the draft, recompute the
-PKCE challenge and check the service examples. They do not implement
-an OAuth server or verify live credentials.
+## Checks
+
+Run `python3 -m unittest discover -s tests -p 'check_*.py' -v` with
+Python 3.9 or newer. The offline tests check examples and model the
+authorization decisions. They use no live credentials or network calls.
+Independent implementations still need to exercise the wire flows.
 
 ## Interoperability cases
 
-Use independent implementations and fresh credentials. Start with
-the WAG example, then reuse the flow for the two sign-in cases.
-For each, record whether the publisher can serve the profile at the
-required issuer, which client permissions were needed and whether
-one administrator can complete both approvals under existing policy.
-Report unsupported deployments separately from failed exchanges.
+Run these with fresh credentials. Establish the applicable pairing
+before each profile test. Report unsupported deployments separately.
 
 | Scenario | Expected result |
 | --- | --- |
 | Publisher offers only SAML metadata or workload keys | Stop before PAR. Record which OAuth capabilities are unavailable. |
 | Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even when the tenants correspond. |
 | Application administrator lacks publisher approval rights | Expect `access_denied` at authorization. No code or configuration. Do not forward the browser transaction to another administrator. |
-| New customer with no prior relationship | One administrator signs in afresh at both parties and confirms both tenants. Each party confirms the peer tenant through its own verified contact or a trusted directory: Payroll before PAR, the identity provider before approval. Test SAML and OIDC separately. Neither links old accounts. |
+| New customer with no prior relationship | One administrator signs in afresh at both parties and confirms both tenants. Each party confirms the peer tenant through its own verified contact or a trusted directory: Payroll before PAR, the identity provider before approval. Test SAML and OIDC separately. Pairing enables no service. Initial sign-in requires its own approval, alone or combined with the pairing, and never links old accounts automatically. |
 | New customer; Payroll's contact has not confirmed `A17` | Payroll stops before PAR. The identity provider receives no request. |
 | New customer; the identity provider's contact has not confirmed `P42` | Expect `access_denied` at authorization. No code and nothing committed. |
 | Onboarding record at one party, first contact at the other (test both ways) | Both parties authenticate the administrator afresh. Setup completes once the party using first contact has its confirmation. |
-| Migrating the SAML example | Resolve the existing connection on both sides. Bind the issuer through the identity provider's trusted or signed SAML metadata. Request `sub_id` and test account resolution before enabling sign-in. |
-| Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
-| Several tenants at one party hold the same entity IDs and ACS URL | That party refuses unless other evidence ties the tenants. |
-| Only the identity provider records `P42`; its entity ID is shared and the ACS URL is specific to `P42` | Proceed only if no other identity provider tenant holds those identifiers. |
-| Only Payroll records `A17`; its entity ID and ACS URL are shared | Proceed only if no other Payroll tenant holds those identifiers. |
-| `P42` is already paired with `A17`; a new OIDC sign-in request pairs `P42` with `A66` | First contact applies to the new pair. Both connections can coexist, even under one issuer, because each ID Token's `tenant` claim matches only one. Refuse if independently verified evidence assigns `A66` to another customer. |
-| Each side records a different peer tenant | Refuse migration. |
-| Connection uses transient NameIDs or resolves accounts by an attribute | Refuse migration. |
-| `sub_id.sp_name_qualifier` differs from `sp_entity_id` | Refuse the sign-in. Link nothing. |
-| `name_qualifier` differs where the connection resolves by it | No account matches. Apply the policy for unknown users. |
-| NameID already linked to a different OpenID Connect subject | Refuse the sign-in and link nothing. |
-| Remove SAML after accounts are linked | Accounts keep resolving by `iss` and `sub`. |
-| Expired signed metadata, metadata signed by an unrelated key, or a signature over another element | Refuse migration. |
-| Signed metadata expires between PAR and installation | Do not install. Start again. |
+| A SAML assertion matches more than one tenant on issuer, audience and receiving location | Refuse sign-in. |
+| An OpenID Connect ID Token omits `tenant` or names another tenant at the same issuer | Refuse sign-in. |
+| `P42` is already paired with `A17`; a new pairing request associates `P42` with `A66` | First contact applies to the new pair. Both pairs can coexist. Sign-in on either pair still requires separate authorization. Refuse if independently verified evidence assigns `A66` to another customer. |
+| `P42` already has a SAML connection with `A17`, configured manually; Payroll requests `oidc` or `saml` for that pair | Payroll stops before PAR. If it cannot tell the connection's peer tenant, it asks the administrator and stops unless they confirm it belongs to another tenant. The identity provider denies at approval with `access_denied` if its records tie the connection to `P42`, or if it cannot tell and its administrator does not confirm otherwise. A request with identical terms does not adopt the manual connection. Moving the connection and keeping accounts are out of scope. |
+| `P42` has a sign-in route with `A66` only; Payroll requests `saml` with `A17` | Proceed. A route to another tenant does not block. |
+| Lose the token response after the publisher committed a `saml` route | Retry with identical terms. The publisher reuses the route it committed. |
+| Payroll rejects the `saml` result of a combined grant after the publisher committed | Payroll installs nothing. The publisher keeps the pairing and the route, which blocks a corrected request until the publisher's administrator removes it. |
 | A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
-| Two first sign-ins race for one unlinked account | At most one subject is linked. The other sign-in is refused. |
-| Remove SAML before every account is linked | The provider keeps returning `sub_id` from a configured mapping. Remaining accounts still link. |
-| Requested `sub_id` is missing | Refuse the sign-in. Create no account. |
-| Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a conflicting P99 assignment. |
-| Workload request with no federation or onboarding record for B9 and P42 | PAR succeeds. Expect `access_denied` at authorization. First contact does not apply to workload trust. |
+| Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |
+| Workload profile requested on a first-contact pair with no independent workload evidence | Reject before committing. A first-contact pairing cannot establish workload trust alone. |
+| Combined request with the profile object first, two profile objects or differing tenants | Expect `invalid_authorization_details` at PAR. |
+| Combined pairing and workload request relying on first-contact evidence | Reject the whole request. Neither the pairing nor the registration is committed. |
+| Publisher requires different administrators for the pairing and the operation | Expect `access_denied` for a combined request. No automatic retry. Separate exchanges succeed. |
 | Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |
 | Payroll client registered for `P42` only, with no operator-wide designation, requests setup for `P43` | Expect `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |

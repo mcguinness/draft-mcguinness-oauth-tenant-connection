@@ -1,6 +1,6 @@
 ---
-title: "OAuth 2.0 for Tenant Trust Configuration"
-abbrev: "Tenant Trust Configuration"
+title: "OAuth 2.0 Tenant Pairing"
+abbrev: "Tenant Pairing"
 category: info
 docname: draft-mcguinness-tenant-pairing-latest
 submissiontype: independent
@@ -33,19 +33,9 @@ normative:
   RFC9207:
   RFC9396:
   RFC9449:
-  RFC9493:
   RFC9700:
   RFC10070:
-  I-D.carleton-workload-authz-grant:
-  I-D.ietf-oauth-identity-assertion-authz-grant:
   I-D.ietf-oauth-client-id-metadata-document:
-  OIDC-ENTERPRISE:
-    title: "OpenID Connect Enterprise Extensions 1.0 - draft 01"
-    target: "https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html"
-    author:
-      - ins: D. Hardt
-      - ins: K. McGuinness
-    date: false
   OIDC-CORE:
     title: "OpenID Connect Core 1.0 incorporating errata set 2"
     target: "https://openid.net/specs/openid-connect-core-1_0.html"
@@ -65,24 +55,6 @@ normative:
       - ins: M.B. Jones
       - ins: E. Jay
     date: false
-  SAML2-CORE:
-    title: "Assertions and Protocols for the OASIS Security Assertion Markup Language (SAML) V2.0"
-    target: "https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf"
-    author:
-      - org: OASIS
-    date: 2005
-  SAML2-METADATA:
-    title: "Metadata for the OASIS Security Assertion Markup Language (SAML) V2.0"
-    target: "https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf"
-    author:
-      - org: OASIS
-    date: 2005
-  SAML-MIGRATION:
-    title: "SAML Connection Migration to OpenID Connect"
-    target: "https://drafts.aaronpk.com/draft-openid-ipsie-saml-connection-migration/draft-openid-ipsie-saml-connection-migration.html"
-    author:
-      - ins: A. Parecki
-    date: 2026-12-11
 
 informative:
   RFC6750:
@@ -93,67 +65,52 @@ informative:
       - ins: D. McAdams
         org: Amazon
     date: 2020-10-07
-  SAML-SP-MIGRATION:
-    title: "OpenID Connect Migration Profile for SAML 2.0 Service Providers"
-    target: "https://mcguinness.github.io/connect-saml-profiles/draft-connect-saml-migration-profile.html"
-    author:
-      - ins: K. McGuinness
-    date: false
 
 --- abstract
 
-An application can use OAuth to set up sign-in for a new customer,
-upgrade an existing SAML connection to OpenID Connect, or register a
-workload issuer. An administrator approves one service for two named
-tenants. The application receives a short-lived access token to read
-the approved configuration. Each party decides what to enable locally.
+Tenant Pairing uses OAuth to record that two specific tenants at
+different providers belong to the same customer. Either party can
+initiate setup. Both parties approve the exact pair. A later operation
+can reuse the verified relationship, but requires its own authorization.
+Either party can disable further use locally.
 
 --- middle
 
 # Introduction
 
-Acme buys Payroll, configures SAML sign-in and later moves to OpenID
-Connect. Acme also wants workloads from its build platform to access
-Payroll's API. Each change needs a decision about who can supply
-configuration for a particular Payroll tenant.
+Acme uses Payroll tenant P42 and identity provider tenant A17.
+After establishing that relationship once, Acme can request SAML
+sign-in and later authorize provisioning on the same pairing.
+Each approval concerns one operation, except that a new pair and its
+first operation can be approved together ({{combined}}). The
+administrators who approve the pairing and each operation may differ.
 
-| Task | Who approves at the provider | What Payroll verifies |
-| --- | --- | --- |
-| First sign-in | Acme's identity administrator | The provider and customer tenant |
-| Upgrade sign-in | Administrator of the existing SAML connection | Continuity of the operators and user accounts |
-| Add a workload issuer | Acme's build platform administrator | The issuer and its assignment of workloads to Acme |
+Section 7.2 of {{FASTFED}} combines establishing a federation with
+configuring services. This protocol separates three decisions.
 
-Three decisions stay separate:
-
-| Decision | Made by |
+| Decision | Authority |
 | --- | --- |
-| Can Payroll's client represent the Payroll tenant? | The provider ({{client}}) |
-| Do the two tenants belong to one customer? | Both parties, during setup ({{customer}}) |
-| What access does the configured trust confer? | Payroll's local policy ({{services}}) |
+| Can this client represent P42? | Publisher's client policy |
+| Do P42 and A17 belong to Acme? | Both parties, at pairing |
+| May this client perform this operation for this pair? | Both parties, under the applicable profile and current policy |
 
-The OAuth authorization code grant lets the application retrieve
-the approved configuration for one service. The token response
-identifies what was approved. A protected GET returns the resulting
-configuration and can be retried while the token is valid.
-The token conveys no permission to sign in, run a workload, access
-Payroll's API or manage the relationship.
+The core defines a pairing operation and the checks to reuse its result.
+It defines no capability negotiation, service configuration format,
+user identity mapping or synchronized teardown. A pairing grants no
+sign-in, provisioning, workload token issuance or service API access. FastFed is a design
+precedent. Existing FastFed handshakes are unchanged.
 
 ## Applicability
 
-The publisher operates an OAuth authorization server and a protected
-resource, even for SAML setup. For OpenID Connect and workload trust
-this profile requires the setup issuer to be the service issuer. That is
-a restriction of this profile, not of the architecture: separating the
-two would need a delegation mechanism this document does not define. A
-SAML-only provider or a workload issuer that only publishes keys cannot
-use this profile.
+The application uses a confidential OAuth web client. The publisher
+operates an authorization server (AS) and a protected resource. Start
+with trusted operator information and an exact AS issuer. This protocol
+does not discover a peer from an email address or domain.
 
-One administrator needs authority at both parties and completes
-the flow in one browser. Each party checks its own account and
-permissions independently. The account identifiers can differ.
-Separate administrator handoff, remote removal and configuring
-ID-JAG issuance are outside this profile. Migration uses the SAML
-NameID format defined by ID-JAG.
+One administrator with authority on both sides completes each exchange
+in one browser. The local accounts can differ. No administrator handoff
+is defined. Either side can invite the other to start ({{start}}).
+The OAuth roles stay fixed.
 
 A first setup for a new customer assumes that the publisher has already
 authorized the application's client, either for that application tenant
@@ -166,43 +123,47 @@ pair in advance.
 
 {::boilerplate bcp14-tagged}
 
-The **application** (Payroll) is a confidential OAuth web client.
-The **publisher** operates the authorization server (AS) and the
-protected configuration resource. For sign-in it is the identity
-provider. For workload trust it is the workload provider. The
-application's own AS that accepts workload grants has a separate
-role. It never receives the setup token.
+A **pairing** is a durable association of two qualified identities.
+For example, the following two rows identify one pair.
 
-Each party assigns its own stable tenant identifiers. In the examples,
-Payroll calls Acme `P42`, its identity provider calls it `A17` and the
-build platform calls it `B9`. An identifier has meaning only within its
-assigning authority. In authorization details, `tenant` names the
-publisher's tenant and `aud_tenant` the application's, following the
-claims of the same names in Section 3.1 of
-{{I-D.ietf-oauth-identity-assertion-authz-grant}}. Both describe the
-service being configured. The audience of the setup access token is
-always the configuration resource. The relationship this exchange
-configures between two tenants is a tenant pairing.
+| Role | Assigning authority | Tenant |
+| --- | --- | --- |
+| Application | `https://payroll.example` | `P42` (`aud_tenant`) |
+| Publisher | `https://login.example` | `A17` (`tenant`) |
+
+The application authority is its verified HTTPS origin from {{client}}.
+The publisher authority is the exact verified AS issuer, including any
+path. Each MUST control its tenant namespace and use stable identifiers
+that it does not reassign. A deployment sharing an origin across
+independent application operators without a unique authority cannot use
+this profile. An issuer, client identifier or hostname alone is
+insufficient. The setup token's audience is the protected resource.
+
+Use the application HTTPS origin with lowercase host, no path or
+trailing slash and no default port. Preserve the exact issuer string.
+Both parties MUST bind transactions, approvals and stored relationships
+to all four values. Each MUST retain an opaque local reference, status,
+evidence, authenticated client binding and audit record. Local
+references never travel on the wire.
+Neither a reference nor knowledge of the tuple authenticates a caller.
 
 # Before Authorization {#before}
 
 ## Identify the Customer {#customer}
 
 Each party MUST independently verify the peer operator, its exact
-HTTPS origin and its authority for the requested service. The
+HTTPS origin and its authority for the proposed relationship. The
 application takes the publisher's exact AS issuer from its own policy,
 never from a browser parameter alone. The publisher verifies the client
 and the application tenants it may represent ({{client}}).
 
-Tenant correspondence, that `tenant` and `aud_tenant` belong to one
-customer, is established or verified by the publisher when approving
-({{approve}}) and by the application before redeeming the code
-({{redeem}}). Of this evidence, PAR validates only migration evidence
-({{anchor}}). Section 2.1 of {{RFC9126}} lets a server perform at the
-authorization endpoint checks it cannot perform on the pushed request,
-as for a first contact. Each party MUST rely on one of the following
-kinds of evidence that the table below accepts for the requested
-service:
+## Evidence for Pairing {#evidence}
+
+Before accepting a pairing, each party MUST independently verify that
+the two tenants belong to one customer. The application completes this
+check before PAR and the publisher before approval. Section 2.1 of
+{{RFC9126}} allows a publisher to complete checks requiring administrator
+interaction at authorization. Each party uses one of the following.
 
 Federation:
 : An existing verified federation relationship between the two
@@ -221,44 +182,33 @@ First contact:
   peer operator and tenant identifier and checks them with that operator
   without using the initiating browser, or through an enterprise
   directory, other than the peer, that it trusts to identify the peer's
-  tenant. The application completes its check before PAR, earlier than
-  {{redeem}} otherwise requires, and the publisher before approval.
-  Identifiers supplied by the client or the browser never suffice. A
+  tenant. Identifiers supplied by the client or the browser never suffice. A
   party can rely on an earlier confirmation in a later transaction only
   for the same two operators, publisher issuer, tenant identifiers and
-  service, and only while local policy still accepts it. Such a
+  pairing purpose, and only while local policy still accepts it. Such a
   confirmation remains first-contact evidence and never becomes an
   onboarding record.
-
-| Service | Accepted evidence |
-| --- | --- |
-| SAML or OpenID Connect sign-in | Federation, onboarding record or first contact |
-| OpenID Connect continuity of a SAML connection | The existing SAML connection, with {{anchor}} |
-| Workload issuer trust | Federation or onboarding record |
 
 First contact concerns the requested pair of tenants. A relationship
 that either tenant already has with a third tenant does not preclude
 another, since one customer can hold several tenants at a party, for
 subsidiaries or regions, for example. A party MUST stop the setup if
 evidence it verified independently contradicts the correspondence, such
-as a record that assigns the peer's tenant to another customer: the
-application sends no PAR, redeems no code and installs nothing, and the
-publisher rejects the request ({{errors}}). A configuration that would
-overlap another is refused under {{lifecycle}}.
+as a record that assigns the peer's tenant to another customer. The
+application sends no PAR, redeems no code and installs nothing. The
+publisher rejects the request ({{errors}}).
 
-For SAML and OpenID Connect sign-in, the services that accept first
-contact (the `saml` type, and the `oidc` type without `connection`),
-each party MUST authenticate the administrator afresh whatever evidence
-it relies on, so neither needs to know which evidence the other used.
+## Administrator authentication {#authentication}
+
+For pairing and where a profile requires it, both parties MUST
+authenticate the administrator afresh, regardless of evidence.
 Afresh means after the party's part of this setup began, when the
-administrator chose the service at the application or when the publisher
+administrator selected the operation at the application or when the publisher
 accepted the pushed request, and not from an earlier session. Single
 sign-on counts only if the identity provider serving that login
 reauthenticates the administrator after that point and the party
 verifies it, for example with `max_age` and the returned `auth_time`
-(Section 3.1.2.1 of {{OIDC-CORE}}). First-contact evidence is gathered
-during setup, which is why migration and workload trust, which attach
-existing accounts or workloads, do not accept it.
+(Section 3.1.2.1 of {{OIDC-CORE}}).
 
 FastFed {{FASTFED}} likewise has each provider authenticate the
 administrator, verify their authority and obtain explicit confirmation
@@ -277,7 +227,7 @@ Acme has used Payroll as `P42` with password sign-in and now deploys an
 identity provider that knows it as `A17`. Neither party holds a
 federation relationship or record for the other's tenant.
 
-1. Acme's administrator, at Payroll, chooses OpenID Connect sign-in with
+1. Acme's administrator, at Payroll, chooses pairing with
    `https://login.example` for tenant `P42` and enters `A17`. Payroll
    then authenticates the administrator afresh as an administrator of
    `P42`, who confirms both tenants.
@@ -292,21 +242,15 @@ federation relationship or record for the other's tenant.
    and asks the contact it verified for `A17` to confirm Payroll tenant
    `P42`, which the contact checks with Payroll, again not through the
    setup browser. The administrator, shown the signed-in account, both
-   tenants and the service, then approves. Had the confirmation not
+   tenants and the pairing proposal, then approves. Had the confirmation not
    arrived in time, the identity provider would deny with
-   `access_denied`; a fresh transaction for the same issuer, tenants and
-   service could rely on a confirmation the contact gives later.
-4. Payroll validates the callback and redeems the code. The identity
-   provider commits the OpenID Connect client for `P42` and issues the
-   token.
-5. Payroll reads `{"issuer": "https://login.example"}`. The
-   administrator confirms installation, and Payroll repeats the read
-   and installs the connection.
-6. Existing Payroll accounts are not linked automatically. Each user
-   proves ownership of their account, or an administrator authorized to
-   manage its identity bindings assigns it ({{services}}).
+   `access_denied`. A fresh transaction for the same issuer, tenants and
+   operation could rely on a confirmation the contact gives later.
+4. Payroll verifies the callback and redeems the code. The publisher
+   records the pair. Payroll checks the result, confirms it with the
+   administrator and records its own pairing. No login route changes.
 
-## Discover the Publisher {#discovery}
+## Obtain Metadata for the Trusted Issuer {#discovery}
 
 Retrieve AS metadata for the verified issuer using the well-known
 suffix `oauth-authorization-server` (Section 3 of {{RFC8414}}).
@@ -324,8 +268,8 @@ back after a validation failure. For example, the paths for
 In either document require an exact `issuer` match, the authorization,
 token and pushed authorization request endpoints and these values:
 
-* `authorization_details_types_supported` includes the type of the
-  requested service ({{services}}).
+* `authorization_details_types_supported` includes each requested
+  type ({{details}}).
 * `authorization_response_iss_parameter_supported` is true.
 * `code_challenge_methods_supported` includes `S256`.
 * `dpop_signing_alg_values_supported` includes an algorithm the client
@@ -338,8 +282,8 @@ token and pushed authorization request endpoints and these values:
   userinfo, query or fragment.
 
 Use only endpoints from this verified metadata. Pin them for the
-exchange. The path `/tenant-configuration` below is illustrative. If the
-profile is unavailable, stop. A generic OAuth grant cannot substitute
+exchange. The path `/tenant-configuration` below is illustrative. If a
+requested type is unavailable, stop. A generic OAuth grant cannot substitute
 for a pairing approval.
 
 ## Identify the Application {#client}
@@ -347,8 +291,8 @@ for a pairing approval.
 Use a client registered with the publisher or an HTTPS Client ID
 Metadata Document ({{I-D.ietf-oauth-client-id-metadata-document}}) when
 supported. A document lets the publisher obtain client metadata before
-the first service exists. The publisher still establishes tenant
-correspondence under {{customer}}.
+the first pairing exists. Client authority and tenant correspondence
+are separate checks.
 
 For a document, the publisher MUST verify the client origin before
 retrieval, require the exact URL as `client_id`, and require the
@@ -366,13 +310,15 @@ of the operator's clients confers such authority by itself. The
 publisher obtains a designation from the application operator through a
 channel it authenticates independently of the client, such as partner
 onboarding. Reject a client that can act for more than one application
-operator.
+operator. Bind each verified client identifier to exactly one
+application authority at a given issuer. An origin or issuer change
+requires new pairing.
 
 Where client registration uses `authorization_details_types` (Section 10
 of {{RFC9396}}), include each type the client requests in that array.
 The server's advertised support alone does not grant client access.
 Check the publisher's policy for the authenticated client separately
-from tenant correspondence ({{customer}}).
+from tenant correspondence ({{evidence}}).
 
 Authenticate the client at the pushed request and token endpoints using
 `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}). At both endpoints the
@@ -382,49 +328,48 @@ assertion with a unique `jti` for each request. Reject replays. Only
 keys trusted for this client may verify the assertion. Never fall back
 to unauthenticated access.
 
-# Requesting One Service {#details}
+# Pairing Proposal {#details}
 
-Use `authorization_details` from {{RFC9396}}. The array MUST contain
-one object. This lets the parties approve and remove each
-service independently. The following members are required:
-
-| Member | Value |
-| --- | --- |
-| `type` | The type of one service from {{services}} |
-| `tenant` | Expected tenant at the publisher |
-| `aud_tenant` | Application tenant |
-
-Each service defines its additional members. All identifiers and
-URLs are nonempty strings compared exactly (Section 6.2.1 of
-{{RFC3986}}). In the details and configuration, reject duplicate
-names, missing or unknown members, incorrect types and unsupported
-combinations. Object member order is immaterial. OAuth envelopes
-and referenced metadata follow their own extension rules.
-
-For example, Payroll wants to accept grants from Acme's build
-platform. This is the decoded authorization detail it pushes
-({{flow}}).
+Use a single object in the `authorization_details` array ({{RFC9396}}),
+except when combining the pairing with a profile operation
+({{combined}}).
+For pairing these are the only members.
 
 ~~~ json
 [
   {
-    "type": "https://mcguinness.github.io/tenant-pairing/workload",
-    "tenant": "B9",
-    "aud_tenant": "P42",
-    "authorization_server": "https://as.payroll.example"
+    "type": "https://mcguinness.github.io/tenant-pairing/pair",
+    "tenant": "A17",
+    "aud_tenant": "P42"
   }
 ]
 ~~~
+
+The type above identifies the pairing operation. `tenant` names the
+publisher tenant and `aud_tenant` the application tenant. The authenticated
+client registration and selected issuer fix the two authorities. Both
+sides MUST verify those authorities on every operation. Reject
+replacements from the browser. A profile defines a different type for
+each independently authorized operation ({{profiles}}).
+
+Require nonempty strings for identifiers and URLs. Compare them exactly
+(Section 6.2.1 of {{RFC3986}}). Reject duplicate names, unexpected types,
+missing or unknown members and unsupported combinations in details and
+results. Compare JSON by value, ignoring object member order. OAuth
+envelopes and referenced metadata retain their own extension rules.
 
 # Authorization Code Flow {#flow}
 
 Apply {{RFC6749}} and {{RFC9700}} with the following restrictions.
 The browser carries the authorization request reference and code.
-The servers exchange the configuration directly.
+Only the servers exchange the result. The example shows establishment.
+A separate profile approval uses the same steps with the operation
+and result defined by the profile. A combined request ({{combined}})
+uses them once for both.
 
 ~~~
 Payroll                 Administrator                 Publisher
-   |<-- Confirm account and tenant --|                    |
+   |<-- Confirm account and tenants -|                    |
    |--- PAR with authorization_details ------------------>|
    |<------------------------------------- request_uri --|
    |--- Redirect ------------------>|--- Authorize ------>|
@@ -432,15 +377,21 @@ Payroll                 Administrator                 Publisher
    |<-- Callback -------------------|<-- code, state, iss |
    |--- Redeem code with PKCE verifier ------------------>|
    |<---------------- access_token, authorization_details |
-   |--- GET configuration with access token ------------->|
-   |<----------------------------- approved configuration |
+   |--- GET accepted pair with access token ------------->|
+   |<-------------------------------------- accepted pair |
    |<-- Confirm installation -------|                     |
-   |--- GET configuration again ------------------------->|
-   |<--------------------------------- same configuration |
+   |--- GET accepted pair again ------------------------->|
+   |<--------------------------------- same accepted pair |
    |    Install locally             |                     |
 ~~~
 
-## Start in the Application
+## Start in the Application {#start}
+
+Either administrator console can initiate pairing. A publisher can
+invite the administrator to open the application's known setup page.
+The application always constructs the proposal and the publisher always
+answers it. An invitation carries no authority and cannot select a tenant
+or a return URL.
 
 An administrator can open Payroll directly or follow a catalog
 link to its local setup page. Where Payroll already uses the
@@ -452,12 +403,12 @@ as the existing SAML connection. A launch MUST NOT silently replace
 a session or supply the trust decision.
 
 The application MUST authenticate the administrator, afresh where
-{{customer}} requires it, and obtain their positive confirmation of the
-signed-in account, both tenants and the service. A candidate tenant used
+{{authentication}} requires it, and obtain their positive confirmation of the
+signed-in account, both qualified tenants and the operation. A candidate tenant used
 to route login requires the same confirmation. Check local authority to
-configure that service. Take the publisher from the application's own
+configure that operation. Take the publisher from the application's own
 policy ({{customer}}). The publisher tenant can come from a record or
-from the administrator; the publisher verifies it at approval.
+from the administrator. The publisher verifies it at approval.
 
 ## Push and Redirect
 
@@ -469,16 +420,17 @@ unpredictable `state`, a fresh PKCE challenge with
 {{RFC9449}}) and the JSON array from {{details}} encoded as one form
 parameter. Do not request additional permissions, scopes or resources.
 
-Bind the transaction to the initiating browser, administrator,
-tenant, issuer, client, redirect URI, verifier and exact requested
-terms. Protect local actions against cross-site request forgery.
+Bind the transaction to the initiating browser, administrator, both
+qualified tenants, client, redirect URI, verifier and exact terms.
+Protect local actions against cross-site request forgery.
 
 The publisher MUST authenticate the client and, before accepting PAR,
-check under {{client}} the client's permission for the type and its
-authority for `aud_tenant`. If either check fails, reject the request
-before approval without disclosing other tenants' data. Validate service
-terms and any migration evidence. Pin the verified metadata and recheck
-it before committing. Stop if terms change. Reject invalid details with
+check under {{client}} the client's permission for each requested type
+and its authority for `aud_tenant`. If either check fails, reject
+the request
+before approval without disclosing other tenants' data. Validate the
+proposal and profile evidence required at PAR. Pin the verified metadata
+and recheck it before committing. Stop if terms change. Reject invalid details with
 `invalid_authorization_details` ({{RFC9396}}). The publisher MUST reject
 authorization requests for these types outside PAR and any attempt to
 override pushed terms. Require an S256 code challenge.
@@ -489,16 +441,18 @@ Redirect to the verified authorization endpoint with only
 ## Approve and Return {#approve}
 
 The publisher authenticates the administrator in its own console, afresh
-where {{customer}} requires it. It MUST match the selected tenant to
-`tenant`, verify authority for the service and any named connection, and
-establish or verify tenant correspondence under {{customer}}. The
+where {{authentication}} requires it. It MUST match the selected tenant to
+`tenant`, verify authority for each requested operation and any named
+connection, and
+establish or verify tenant correspondence under {{evidence}} or {{profiles}}. The
 administrator approves the whole request or denies it, having been shown
-the signed-in account, the verified application, both tenants, the
-service, the relevant endpoints and any existing connection. Do not
+the signed-in account, the verified application, both qualified
+tenants, each
+operation, the relevant endpoints and any existing connection. Do not
 substitute another tenant. Use OAuth errors, including `access_denied`
 for refusal, and never redirect to an invalid URI.
 
-Bind the code to that decision and the approved configuration. Commit
+Bind the code to the exact proposal, authorities and decision. Commit
 nothing before the code is redeemed. On success or error the application
 MUST verify the transaction, `state` and exact expected `iss`
 ({{RFC9207}}) before acting on the response. Never select a token
@@ -507,9 +461,11 @@ and tenant. If the transaction binding is lost, start again.
 
 ## Redeem the Code {#redeem}
 
-Before redeeming the code, the application MUST have established tenant
-correspondence ({{customer}}). It knows both tenants and normally does
-so before PAR. Send `grant_type=authorization_code`, the code, original
+Before redemption the application MUST recheck its administrator's
+authority, the evidence in {{evidence}} if the request proposes a
+pairing or the active pairing if it does not, and any profile
+requirements ({{profiles}}).
+Send `grant_type=authorization_code`, the code, original
 redirect URI, client authentication, PKCE verifier and a DPoP proof for
 the same key (Section 5 of {{RFC9449}}) to the token endpoint. Redeem
 the code once. The publisher MUST check the DPoP proof, including any
@@ -518,22 +474,23 @@ nonce, before the code, so that a `use_dpop_nonce` error (Section 8 of
 resubmit or change the authorization details. The publisher MUST reject
 `authorization_details` in the token request. Before issuing a token the
 publisher MUST recheck authority, dependencies and conflicts and commit
-its approved local setup, if any. A failed local commit MUST NOT leave a
-partially enabled service.
+its local pairing record, the profile's approved change or, for a
+combined request, both, atomically.
+Failure MUST leave no partial change. Pairing alone creates no service.
 
 Issue only a DPoP-bound access token with `token_type` `DPoP` (Section 5
-of {{RFC9449}}), restricted to the configuration endpoint and that one
-approved configuration. The client MUST reject any other `token_type`,
+of {{RFC9449}}), restricted to the configuration endpoint and the
+approved result. The client MUST reject any other `token_type`,
 compared case-insensitively (Section 5.1 of {{RFC6749}}). Require
 integer `expires_in` from 1 to 300 seconds. Do not issue a refresh token
 or grant other access. The token response MUST include the complete
 granted `authorization_details` (Section 7 of {{RFC9396}}). The client
 MUST reject a missing or changed grant before using the token. Require
-the same one-element array by JSON value, including every member. The
-publisher MUST return service result fields only at the protected
+the same array by JSON value, in the same order and including every
+member. The publisher MUST return the result only at the protected
 resource. These types permit no omission or enrichment (Section 7.1 of
 {{RFC9396}}). The publisher MUST bind the token to the approved terms,
-client and result. The resource can obtain them from a local grant
+client, qualified pair and result. The resource can obtain them from a local grant
 record.
 
 ## Retrieve and Confirm {#read}
@@ -545,7 +502,7 @@ For the example in {{details}}:
 
 ~~~
 GET /tenant-configuration HTTP/1.1
-Host: build.example
+Host: login.example
 Authorization: DPoP EXAMPLE_ACCESS_TOKEN
 DPoP: EXAMPLE_DPOP_PROOF
 Accept: application/json
@@ -556,7 +513,7 @@ DPoP proof (Section 7 of {{RFC9449}}). It supports only the DPoP scheme
 and MUST reject the token when presented with the Bearer scheme,
 answering as to a request without authentication: a `DPoP` challenge
 with no error code (Section 3.1 of {{RFC6750}}, Section 7.1 of
-{{RFC9449}}). Select the approved configuration from the grant alone.
+{{RFC9449}}). Select the approved result from the grant alone.
 Reject caller-supplied selectors. Invalid, expired or withdrawn tokens,
 proofs whose key differs from the token's binding and otherwise invalid
 proofs get 401 with a `DPoP` challenge carrying the error in {{errors}}.
@@ -569,24 +526,27 @@ Cache-Control: no-store
 
 ~~~ json
 {
-  "issuer": "https://build.example",
-  "issuer_tenancy": "shared",
-  "selector": {"claim": "org_id", "value": "84729361"}
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
+  "issuer": "https://login.example",
+  "tenant": "A17"
 }
 ~~~
 
-Return a UTF-8 JSON object ({{RFC8259}}) holding only the result members
-of the granted service ({{services}}). The granted authorization details
-in the token response already state the approved request. Require 200,
-media type `application/json` with any parameters ignored, and
-`Cache-Control: no-store`. The application MUST validate the result
-under its service section and present it with the granted request to the
-same administrator. Install only after local confirmation and a final
-authority and conflict check. Immediately before installing, repeat the
-GET with a new DPoP proof (Section 4 of {{RFC9449}}) and require the
-same result. If the token has expired, obtain fresh approval; the
-publisher then returns the configuration it committed ({{lifecycle}}). A
-GET has no activation effect.
+For pairing, return exactly these four members derived from the
+authenticated application origin, exact issuer and accepted proposal.
+The application MUST match all four to the initiating transaction. Each profile
+defines its result. Require UTF-8 JSON ({{RFC8259}}), an object except
+for the array of a combined grant ({{combined}}), HTTP 200, media type
+`application/json` (ignore parameters) and `Cache-Control: no-store`.
+Fail closed on any mismatch.
+
+Present the validated result and proposal to the same administrator.
+After local confirmation and immediately before installing, repeat
+the GET with a new DPoP proof. Require the same result. Check current
+authority, cancellation, evidence and conflicts atomically with local
+installation. A failed read or check prevents installation. Reads
+have no activation effect. On expiry see {{lifecycle}}.
 
 ## Errors {#errors}
 
@@ -596,16 +556,16 @@ token on failure. Except after `use_dpop_nonce`, the client MUST start a
 fresh transaction to try again ({{lifecycle}}). After `use_dpop_nonce`
 at PAR or the token endpoint, retry the same request with a new DPoP
 proof for the same key carrying the supplied nonce and a fresh client
-assertion; the publisher rejects a reused assertion as a replay.
+assertion. The publisher rejects a reused assertion as a replay.
 
 | Step | Condition | Error |
 | --- | --- | --- |
 | PAR or token | Client authentication fails | `invalid_client` |
 | PAR or token | Invalid DPoP proof | `invalid_dpop_proof` |
-| PAR or token | DPoP nonce required or stale; retry | `use_dpop_nonce` |
-| PAR | Client cannot request this type or represent `aud_tenant`, or invalid terms or evidence | `invalid_authorization_details` |
+| PAR or token | DPoP nonce required or stale (retry) | `use_dpop_nonce` |
+| PAR | Client lacks permission for a requested type or authority for `aud_tenant`, invalid terms, evidence or combination, or a profile object with no pairing | `invalid_authorization_details` |
 | PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
-| Authorization | Request without a pushed `request_uri` | `invalid_request` |
+| Authorization | Missing pushed `request_uri` or attempt to override pushed terms | `invalid_request` |
 | Authorization | Denial, tenant mismatch, missing authority, no accepted evidence of correspondence or contradicting evidence | `access_denied` |
 | Token | Invalid code, mismatched redirect URI or verifier, or a recheck invalidates the grant | `invalid_grant` |
 | Token | Server failure prevents rechecking or committing the approved setup | HTTP 5xx ({{RFC9110}}) |
@@ -613,370 +573,138 @@ assertion; the publisher rejects a reused assertion as a replay.
 | Resource | Invalid, expired or withdrawn token, or proof key differing from the token's binding | 401 `invalid_token` |
 | Resource | Bearer presentation | 401 `DPoP` challenge without an error code |
 | Resource | Invalid DPoP proof | 401 `invalid_dpop_proof` |
-| Resource | DPoP nonce required or stale; retry | 401 `use_dpop_nonce` |
+| Resource | DPoP nonce required or stale (retry) | 401 `use_dpop_nonce` |
 | Resource | Caller-supplied selector | 400 `invalid_request` |
 
-# Services {#services}
+# Using a Pairing {#profiles}
 
-Each service has its own authorization details type, formed by
-appending its name below to `https://mcguinness.github.io/tenant-pairing/`. That prefix is a
-placeholder until this document has a permanent home.
+An operation relying on a pairing MUST resolve the exact qualified
+tuple to one active local record at each party, unless the same request
+proposes that pairing ({{combined}}). The application checks
+before sending a request. The publisher checks after authenticating the
+client and before accepting a request. Both recheck at commit. A party
+MUST reject an absent, ambiguous, disabled or contradicted pairing.
+Never select another tenant by client, host or issuer alone.
 
-| Name | Additional request members | Additional result members |
-| --- | --- | --- |
-| `saml` | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri` |
-| `oidc` | Optional `connection` for migration | `issuer` |
-| `workload` | `authorization_server` | `issuer`, `issuer_tenancy`, conditional `selector` |
+A profile specifies the permitted operation, evidence, administrator
+rights, authenticated request and result, and effects on existing
+configuration, sessions and credentials when pairing is disabled.
+An existing authenticated management API can carry an operation if
+it binds the two authorities, tenant identifiers and exact terms to
+an independently authorized caller and enforces these checks.
 
-A new sign-in relationship MUST NOT by itself authorize linking an
-identity to an account that already exists at the application. Link such
-an account only on independently verified account ownership, an
-explicit assignment by an application administrator authorized to
-manage identity bindings for that account, an existing trusted
-identity mapping or {{anchor}}. Section 5.7 of {{OIDC-CORE}} forbids
-using claims such as
-`email` as unique identifiers, since they carry no guarantee of
-stability or uniqueness. Treat email addresses in SAML assertions the
-same way.
+Profiles using {{flow}} require a fresh grant with their own
+authorization detail type, the same `tenant` and `aud_tenant` members
+and any profile terms. The original authenticated client MUST match
+the pairing's client binding. Require a new pairing decision to change
+that binding. Check client and administrator rights for the operation
+separately. At PAR reject with `invalid_authorization_details` a
+profile object that has neither an active pairing nor a pairing
+proposal in the same request, or that lacks evidence required at that
+step. Check the pairing in place of repeating
+first contact. A profile can require stronger evidence. Record and
+validate the profile result under its own rules. When a profile
+requires an operation-specific configuration or credential, issue
+it only under that profile's approval. Never accept a token granted for
+pairing alone as approval of a profile operation, or a grant without the
+pairing object as approval to pair.
 
-Establishing a sign-in relationship does not by itself authorize
-creating application accounts or assigning application privileges.
-Both require independent application policy, as workload permissions
-do ({{wag}}).
+For example, after approving sign-in, Acme might authorize a provisioning
+client through a separate API. Both decisions can use the same pairing.
+Removing provisioning leaves sign-in and the pairing in place. A
+workload issuer operated by another provider needs its own pairing.
+Accepting an issuer for one purpose never authorizes another purpose.
 
-## First Sign-In with SAML {#saml}
+## Pairing with the First Operation {#combined}
 
-These examples show decoded authorization details followed by the
-corresponding resource response. The setup client is distinct
-from the SAML service provider entity.
+An application that holds no active pairing for the tuple can propose
+the pairing and its first profile operation in one exchange of
+{{flow}}. The `authorization_details` array then holds exactly two
+objects: the pairing object of {{details}} first, then one profile
+object with the same `tenant` and `aud_tenant`. Reject any other
+combination. A publisher MUST accept this form at PAR for every profile
+type it supports. At a publisher that already holds an active pairing
+for the tuple, the pairing object is an identical proposal
+({{lifecycle}}).
 
-~~~ json
-[
-  {
-    "type": "https://mcguinness.github.io/tenant-pairing/saml",
-    "tenant": "A17",
-    "aud_tenant": "P42",
-    "sp_entity_id": "https://payroll.example/sp/P42",
-    "sp_metadata_uri": "https://payroll.example/md/P42"
-  }
-]
-~~~
+Each party applies the checks for both objects. The pairing object is
+subject to every pairing rule, including those for disabled pairings
+({{lifecycle}}). The proposed pairing
+stands in for an active pairing wherever {{profiles}} or a profile
+requires one, including the rechecks at commit. Each object keeps its
+own evidence rule, so a profile that requires stronger evidence than
+first contact still requires it. At each party the administrator needs
+authority for the pairing and for the operation. One fresh
+authentication ({{authentication}}) per party covers the exchange, and
+one approval page shows both objects. If a check fails for either
+object, the whole request fails with the error for that check
+({{errors}}).
 
-~~~ json
-{
-  "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17"
-}
-~~~
+At redemption the publisher commits the pairing record and the
+operation together or not at all. The granted `authorization_details`
+holds both objects in request order. The protected resource returns a
+JSON array holding the pairing result of {{read}} and then the profile
+result. The application validates each under its own rules and, after
+the final re-read, records its pairing and installs the operation
+together. After a lost token response, the application starts a fresh
+transaction with the same `authorization_details`, and each object
+follows the rule for an identical proposal ({{lifecycle}}).
 
-Each party MUST validate the peer's HTTPS metadata, select exactly
-the named entity and role ({{SAML2-METADATA}}) and verify its keys,
-identifiers and endpoints for that operator and tenant ({{customer}}).
-Require an independently trusted federation record or verified
-mapping for off-origin or non-HTTPS entity identifiers. The origin is
-the verified setup AS issuer's for the identity provider and the
-client's for the service provider. Copying another entity's
-certificate cannot establish this binding.
-
-The publisher registers the exact HTTPS assertion consumer service
-locations for the service provider. Payroll records the identity
-provider and its signing keys. Both save the verified operators,
-tenants, AS issuer and client binding for future use. At sign-in
-validate assertions under {{SAML2-CORE}}. Require a unique tenant
-match on issuer, service provider audience and actual receiving
-location matching the validated recipient.
-
-## OpenID Connect Sign-In {#oidc}
-
-For first-time setup omit `connection`. For migration include this
-object naming the existing SAML connection. All members are
-required strings.
-
-| Member | Value |
-| --- | --- |
-| `type` | `saml2` |
-| `sp_entity_id` | Service provider entity ID |
-| `idp_entity_id` | Identity provider entity ID |
-| `acs_url` | Registered assertion consumer service URL |
-
-~~~ json
-[
-  {
-    "type": "https://mcguinness.github.io/tenant-pairing/oidc",
-    "tenant": "A17",
-    "aud_tenant": "P42",
-    "connection": {
-      "type": "saml2",
-      "sp_entity_id": "https://payroll.example/sp/P42",
-      "idp_entity_id": "https://login.example/saml/A17",
-      "acs_url": "https://payroll.example/acs/P42"
-    }
-  }
-]
-~~~
-
-~~~ json
-{
-  "issuer": "https://login.example"
-}
-~~~
-
-The publisher enables sign-in for the authenticated client and approved
-tenant. The client MUST have distinct registered callbacks for setup and
-sign-in. Use the authorization code flow with PKCE and client
-authentication for sign-in. The returned `issuer` MUST equal the
-verified setup AS issuer. Validate discovery and ID Tokens under
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST
-contain the stable `tenant` claim of Section 2.2 of {{OIDC-ENTERPRISE}}
-equal to the `tenant` member. Reject missing, generic or mismatched
-values. Issuer, client ID and tenant MUST identify one connection.
-
-### Continuity of a SAML Connection {#anchor}
-
-This section moves trust in an existing SAML connection, and the
-accounts linked through it, to the OpenID Connect client. Migration
-profiles such as {{SAML-SP-MIGRATION}} bind a client to a service
-provider entity and an issuer to an identity provider entity, but
-assume the administrative authorization for both. The approved
-request supplies it. The new connection is no stronger than the
-SAML connection at the moment of migration. Neither party changes
-the SAML connection in this exchange. Cutover and rollback are local
-decisions.
-
-Each party MUST resolve its own tenant, both entity IDs and the
-registered assertion consumer service URL to one active SAML record, and
-match the peer tenant where that record holds one. Each party MUST also
-confirm that no other tenant of its own holds an active record with the
-same entity IDs and `acs_url`, whatever its own record holds. A peer
-tenant recorded in a SAML record does not lift this check; only evidence
-outside the SAML records, such as a customer onboarding record under
-{{customer}}, can stand in for it. Verify that the original operators
-still control the application and publisher. Migration requires a
-connection whose accounts resolve by a stable NameID; moving trust
-without account continuity is out of scope. Each party MUST refuse a
-connection that, on its side, uses transient NameIDs or resolves
-accounts by an attribute, which the SAML NameID format does not carry
-(Section 3.2.2 of {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
-The publisher MUST require the application origin, all client redirect
-URIs and any client key URL to share the origin of `acs_url`. On
-approval it binds the client to both entity IDs, as `saml_sp_entity_id`
-and `saml_idp_entity_id` do in {{SAML-SP-MIGRATION}}.
-
-The application MUST bind the setup AS issuer to `idp_entity_id` before
-PAR. Accept the exact AS issuer, and use the tenant, recorded for that
-connection at establishment ({{saml}}). Otherwise require the entity's
-SAML metadata to carry one `mig:OpenIDProvider` element (Section 3.2 of
-{{SAML-MIGRATION}}) whose `issuer` is exactly the setup AS issuer. That
-document treats the element as a hint; here it binds only in metadata
-admitted as follows. Use that metadata only if it came from the exact
-HTTPS URL trusted at establishment, or is signed by a metadata or
-federation key trusted for that entity at establishment, or is signed
-with an identity provider signing certificate stored in that SAML
-record. The last option requires the identity provider to sign its
-metadata with that key. Signed metadata can come from any location, such
-as `saml_metadata_uri` in {{SAML-SP-MIGRATION}}. Apply the original
-signature policy and reject metadata whose `validUntil` has passed. A
-signature that admits the metadata MUST cover the `md:EntityDescriptor`
-that carries the element, and such metadata MUST carry a `validUntil`,
-which the application checks again before installing. Select exactly the
-named entity and identity provider role. For example:
-
-~~~ xml
-<md:EntityDescriptor
-    xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
-    entityID="https://login.example/saml/A17">
-  <md:Extensions>
-    <mig:OpenIDProvider
-        xmlns:mig="urn:ietf:params:xml:ns:saml-connection-migration"
-        issuer="https://login.example"/>
-  </md:Extensions>
-  <!-- md:IDPSSODescriptor with keys and endpoints -->
-</md:EntityDescriptor>
-~~~
-
-These checks are what let the SAML connection establish which customers
-correspond: each party's records hold the connection in exactly one
-tenant, and each party relies on the other's check through the request
-and the approval. A shared entity ID or endpoint passes only where the
-remaining identifiers keep the record unique. The connection then
-supplies the bindings that {{customer}} requires. At the publisher, that
-is the named connection in `tenant`, whose `acs_url` shares
-the client's origin, together with the authenticated application's
-statement that the connection belongs to `aud_tenant`. At the application,
-it is the connection together with the issuer binding above. Where its
-record holds no publisher tenant, the application can take
-`tenant` from the administrator; the publisher's resolution of
-the named connection in that tenant confirms it.
-
-Reject conflicting records and later administrative substitutions.
-The new issuer's own metadata or a catalog hint cannot supply the
-binding. On failure stop. Never fall back to linking accounts
-through a new sign-in registration.
-
-The approval authorizes the provider to release to this client, as
-`sub_id` (Section 4.1 of {{RFC9493}}), the NameID it would assert for
-the user over that connection, in the SAML NameID format (Section 3.2.1
-of {{I-D.ietf-oauth-identity-assertion-authz-grant}}). Derive its
-members as Section 3.2.2 of that document requires, with the named
-service provider as the target. While it still has accounts to link, the
-application requests `sub_id` in the ID Token with the `claims`
-parameter (Section 5.5 of {{OIDC-CORE}}), for example
-`{"id_token":{"sub_id":{"essential":true}}}`. The provider MUST support
-that parameter and include `sub_id` when so requested, for as long as
-the client stays bound to the connection's entity IDs. Once the SAML
-connection is gone, derive it from a configured mapping (Section 3.2.2
-of {{I-D.ietf-oauth-identity-assertion-authz-grant}}). The application
-resolves each sign-in in this order:
-
-1. The account in this tenant already linked to the ID Token's
-   `iss` and `sub`.
-2. Otherwise, if `sub_id.format` is `saml-nameid`, `sub_id.issuer`
-   equals `idp_entity_id` and any `sub_id.sp_name_qualifier` equals
-   `sp_entity_id`, the account on this connection that the
-   connection's own subject-resolution rules select for that NameID,
-   comparing every member those rules use (Section 3.2.2 of
-   {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
-   Record `iss` and `sub` on that account.
-3. Otherwise its policy for unknown users.
-
-If a requested `sub_id` is absent or fails the format, issuer or
-`sp_name_qualifier` test of step 2, refuse the sign-in rather than apply
-step 3, so that an existing user never gets a second account. A `sub_id`
-that passes those tests but selects no account goes to step 3. If step 2
-selects more than one account, or an account already linked to another
-subject from this issuer, refuse the sign-in and link nothing; such a
-conflict requires account recovery. Check and link atomically, so that
-concurrent sign-ins never link one account to two subjects from this
-issuer. Never match by `sub` alone or by a `sub_id` with another issuer.
-Use step 2 only on a connection installed under this section. A link
-inherits the properties of the NameID, such as reassignment of an email
-address. Removing the SAML connection leaves recorded links in place.
-Test resolution before enabling sign-in.
-
-## Workload Issuer Trust {#wag}
-
-In {{details}}, `authorization_server` is Payroll's exact HTTPS
-AS issuer for workload grants. It is distinct from the publisher's
-setup token audience. The publisher MUST verify that server for
-the application and tenant. For a different origin, require an
-existing trusted mapping or independent confirmation of the three
-values with a known customer contact.
-
-Only the workload provider can approve this service. Its returned
-`issuer` MUST equal the verified setup AS issuer. The publisher derives
-the workload assignment from its own authenticated record for `tenant`.
-Set `issuer_tenancy` to `dedicated` when the issuer signs only for that
-tenant's workloads and to `shared` otherwise. For `shared` include
-`selector` with `claim` naming a top-level claim and `value` its exact
-string value. Use a claim whose values the provider assigns and never
-reassigns, such as an immutable organization identifier. A mutable
-organization name is unsuitable unless the provider guarantees it is
-never reassigned. Section 6.3 of {{I-D.carleton-workload-authz-grant}}
-recommends a dedicated issuer and, where one is not possible, the
-`tenant` claim (Section 3.1 of
-{{I-D.ietf-oauth-identity-assertion-authz-grant}}). For `dedicated`,
-omit `selector`. The application MUST reject missing or unknown
-`issuer_tenancy`
-values, a `shared` result without `selector` or a `dedicated` result
-with one. A provider MUST NOT start signing for a second tenant under an
-issuer still trusted as `dedicated`. Use a distinct issuer unless every
-relying AS has confirmed removal of the dedicated registration. A
-provider MUST NOT assign a selector value it has confirmed for one
-tenant to another tenant under the same issuer and claim.
-
-For example, in {{read}} the build platform confirms that its workloads
-with `org_id` equal to `84729361` belong to Payroll tenant `P42`. A
-directory suggestion cannot reserve this mapping. The workload
-provider's tenant identifier and selector value need not coincide. The
-build platform already holds a trusted mapping of Payroll's AS
-`https://as.payroll.example`.
-
-Payroll's AS records the issuer, verified `jwks_uri` from its AS
-metadata, and any selector for this tenant. Apply Section 6 of
-{{I-D.carleton-workload-authz-grant}}. Verify grants with that issuer's
-keys and require exactly one matching registration. If present, the
-grant's `aud_tenant` claim MUST equal the application tenant. Separate
-local policy grants permissions. Registering the issuer creates no
-workload client or credential.
+A publisher whose policy requires different administrators for the
+pairing and the operation denies a combined request at authorization
+with `access_denied`. As after any denial, the application does not
+retry automatically. The administrators can then use separate
+exchanges, as they can whenever local policy calls for separate
+approvals.
 
 # Failure and Local Lifecycle {#lifecycle}
 
+Each side keeps at most one active pairing per qualified tuple. The
+publisher records acceptance at code redemption. The application records
+acceptance only after {{read}}. The parties can therefore temporarily
+or permanently differ. Both must be able to review and disable local
+records, including ones the peer never installed.
+
 | Event | Action |
 | --- | --- |
-| Lost PAR response or expired request URI | Start a fresh transaction |
-| Denial or callback mismatch | Stop without installing at the application |
-| Token endpoint 5xx or lost token response | Start again. Never redeem a code twice. If setup committed, reuse it after fresh approval of identical terms |
-| Interrupted configuration GET | Retry the same GET with the same valid token and a fresh DPoP proof |
-| Token expired before installation, or abandoned transaction | Obtain fresh approval. The publisher returns the committed configuration |
-| Local suspension or removal | Stop using the affected service locally |
+| Lost PAR response or expired request URI | Start a new transaction |
+| Denial or callback mismatch | Stop without local installation |
+| Lost token response or server error | Start over with fresh approval. Never replay a redeemed code |
+| Interrupted read | Retry with the same live token and a new DPoP proof |
+| Expired token | Obtain fresh approval before installing |
+| Identical proposal: the same pair, client, type and terms as an active pairing or a committed operation | Recheck authority and evidence, then reuse the existing record after approval. It is not an overlap |
 
-A live grant returns the same approved configuration on every read.
-The publisher MUST invalidate outstanding reads on withdrawal or
-a change to approved terms. Expiry limits retrieval. It never
-withdraws installed trust. A publisher can commit even if the
-application never receives the token. Each party MUST expose its
-configuration for local review and removal. Coordinate withdrawal
-independently. There is no synchronized activation or remote delete.
+Evidence can change without creating a second record. A retry MUST NOT
+adopt unrelated configuration, revive disabled records or change terms.
+Return the same result on each read of a live grant. Invalidate
+outstanding reads on withdrawal or changes to approved terms.
 
-Make local installation atomic with conflict checks and cancellation.
-Recheck authorizations and anchors at commit. A repeated setup for the
-same active service, parties, tenants, client and terms reuses one local
-record. The repeat still needs evidence under {{customer}}, which need
-not be the evidence of the first approval. The publisher MUST NOT refuse
-it as an overlap and, after fresh approval, returns that record's
-configuration. Never adopt manual configuration or revive a disabled
-service. Never create a configuration that overlaps another, including a
-suspended one: two configurations overlap if one incoming sign-in
-assertion, ID Token or workload grant could match both. Check uniqueness
-again at use.
-
-Refresh only keys under the same authority and pinned metadata and
-key URLs. Reject changes to identifiers, endpoints, redirect URIs,
-tenant assignments or selectors without new approval. Distinguishable
-services can coexist during cutover. Conflicting terms require
-withdrawal first and can entail downtime.
+Either party MAY disable its local pairing at any time. It MUST then
+reject new and unfinished operations using it, invalidate local grants
+and pending approvals for it, and prevent stale replies from committing.
+Bind pending work to the local record instance. On disablement
+cancel outstanding work for the tuple, including pairing attempts.
+Reject attempts to reuse disabled pairings at PAR. Re-establishment
+requires an explicit local decision to allow a new pairing attempt,
+fresh approval at both parties and a new reference on the disabled
+side. It never revives pending work. No notification or remote
+teardown is assumed. A peer may continue local use until it learns of
+the change. Profiles specify the fate of installed services.
 
 # Security Considerations
 
-A shared client may represent many customers. Verify the client's
-authority for `aud_tenant` ({{client}}) on every request. Never let a
-browser parameter, a self-asserted tenant or an OAuth issuer alone
-choose a local account. Confusing the workload recipient with the
-configuration resource can disclose the setup token to another operator.
+A client permitted to represent many tenants still needs authority for
+this tenant and operation every time. A catalog entry, administrator
+login, operator-wide client designation or control of a domain alone
+cannot establish customer correspondence. A managed service provider
+can authenticate successfully for several unrelated customers.
 
-Because the publisher settles tenant correspondence at authorization,
-any client it permits can bring an administrator to an approval page.
-The publisher's client policy ({{client}}) is that gate; trust lists of
-applications are one approach (Section 8.3 of {{FASTFED}}). The
-application binds the transaction to the initiating browser and
-administrator, and the publisher commits only when the client redeems
-the code. An approval given in another browser returns a code the
-application rejects there, so nothing is committed unless the approver
-passes that response back to the initiator; the correspondence check has
-to stop that case. That binding does not show that the two tenants
-belong to one customer. A publisher session already signed in to another
-customer's tenant, together with a candidate tenant from a crafted link,
-would pair unrelated tenants if the publisher relied on that session.
-Sign-in therefore requires fresh authentication ({{customer}}): the
-administrator signs in to a tenant they administer, so a leftover
-session no longer passes the tenant match at approval. At the
-application it likewise keeps a leftover session in another customer's
-tenant from starting setup. An administrator of several tenants, such
-as a managed service provider, still passes the match for a wrong
-`tenant`, whether from a crafted link or a mistake at the application.
-Federation and onboarding evidence name the peer's tenant apart from
-any setup; first-contact evidence does not. Hence the independent check
-in {{customer}}, the
-exclusion of first contact from migration and workload trust, which
-attach existing accounts or workloads, and the rule in {{services}} that
-a new sign-in relationship links no existing account by itself. A
-first-contact check that reaches the same person who confirmed in the
-browser adds a channel, which defeats a hijacked or pre-signed-in
-session only if the check avoids the initiating browser, but not
-knowledge: it helps only if that person checks the peer's tenant with
-its operator. Where application policy allows new accounts
-({{services}}), a wrongly paired identity provider's users can still
-sign in as new users; only the correspondence check prevents that.
+Bind the callback to its initiating browser and administrator. An
+administrator who forwards the response can defeat that safeguard.
+Check correspondence independently even with fresh authentication.
+A contact reached outside the initiating browser adds useful evidence
+only if the contact checks with the peer operator. Do not rely on
+redisplaying information from the request.
 
 Use HTTPS with certificate and host verification throughout. Before
 server requests, verify the destination and actual connection
@@ -991,23 +719,7 @@ Keep client credentials, codes, verifiers, state and setup tokens
 out of logs and third-party content. Prevent framing and referrer
 leakage on approval and callback pages. Reject stale or replayed
 transactions. A setup token MUST NOT be accepted at a sign-in,
-workload or management endpoint. Never use a SAML certificate to
-verify an OAuth token on the strength of this exchange. When an
-identity provider signing certificate verifies metadata under
-{{anchor}}, require the signature to cover the root
-`md:EntityDescriptor` and reject any other signed element, so that a
-signed assertion or a wrapped fragment cannot pass as metadata.
-
-Signed metadata is weaker evidence than a statement signed for one
-migration. It binds the identity provider entity to the issuer but
-names no service provider, client or approval, and anyone holding it
-can replay it until it expires. {{anchor}} takes those properties
-from elsewhere: the client binding from client authentication and the
-`acs_url` origin rule, tenant correspondence from the SAML records,
-and authorization from the publisher's approval. Each of those checks
-is therefore required. An issuer that the identity provider later
-abandons stays bound until the metadata expires, so keep the validity
-period of metadata carrying the element short.
+workload or management endpoint.
 
 The setup token is sender-constrained with DPoP ({{RFC9449}}), as
 Section 2.2.1 of {{RFC9700}} recommends. It lasts at most 300 seconds,
@@ -1029,32 +741,16 @@ This document requests one entry in the OAuth Authorization
 Server Metadata registry ({{RFC8414}}).
 
 * Metadata Name: `tenant_configuration_endpoint`
-* Metadata Description: URL of the protected tenant configuration resource
+* Metadata Description: URL of the protected tenant pairing and profile results resource
 * Change Controller: Karl McGuinness
 * Specification Document: {{discovery}} and {{read}}
 
 --- back
 
-# Open Questions {#open-questions}
+# Implementation Questions
 
-* Choose a permanent collision-resistant prefix for the three types
-  (Section 2.1 of {{RFC9396}}).
-* Which deployments require a separate setup issuer or different
-  administrators? Collect implementation experience before defining
-  extensions for these cases.
-* Agree with the authors of {{SAML-MIGRATION}} that
-  `mig:OpenIDProvider` in authenticated metadata is binding evidence.
-  {{SAML-SP-MIGRATION}} points `AdditionalMetadataLocation` at JSON
-  OAuth metadata, which Section 2.3.2.3 of {{SAML2-METADATA}}
-  defines for XML-based metadata; align it with this element.
-* How does an application find signed metadata before PAR for an
-  identity provider that uses a different entity ID for each service
-  provider?
-* Review the dependency on the workload grant draft before
-  publication.
-
-# Acknowledgments
-{:numbered="false"}
-
-This document builds on Aaron Parecki's work on SAML connection
-migration and the OpenID Foundation's FastFed work.
+* Can two independent implementations reuse one pair for sign-in and
+  provisioning without a common wire identifier?
+* Which deployments need a separate authorization server for setup?
+* Choose a permanent namespace for the experimental authorization
+  detail types before publication (Section 2.1 of {{RFC9396}}).
