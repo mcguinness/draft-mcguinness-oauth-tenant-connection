@@ -1,9 +1,9 @@
 ---
 title: "OAuth 2.0 Tenant Pairing"
 abbrev: "Tenant Pairing"
-category: info
+category: std
 docname: draft-mcguinness-tenant-pairing-latest
-submissiontype: independent
+submissiontype: IETF
 number:
 date:
 v: 3

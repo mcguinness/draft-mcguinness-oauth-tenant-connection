@@ -1,9 +1,9 @@
 ---
 title: "Initial Sign-In with Tenant Pairing"
 abbrev: "Initial Sign-In"
-category: info
+category: std
 docname: draft-mcguinness-tenant-pairing-signin-latest
-submissiontype: independent
+submissiontype: IETF
 number:
 date:
 v: 3

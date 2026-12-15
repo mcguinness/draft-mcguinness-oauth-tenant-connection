@@ -1,9 +1,9 @@
 ---
 title: "Workload Issuer Trust with Tenant Pairing"
 abbrev: "Paired Workload Issuers"
-category: info
+category: std
 docname: draft-mcguinness-tenant-pairing-workload-latest
-submissiontype: independent
+submissiontype: IETF
 number:
 date:
 v: 3
