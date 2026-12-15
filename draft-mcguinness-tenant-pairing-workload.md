@@ -192,11 +192,13 @@ redemption and reject grants for a registration it disables. Other
 registrations and sign-in routes are unaffected.
 
 A provider MUST NOT resume a suspended registration automatically.
-It MAY resume an identical registration after explicit local permission
-and fresh authorization under {{registration}}, including a new check
-of the workload evidence. The issuer, selector and receiving server
-MUST be unchanged. The application MUST reject a registration if a
-grant could also match another active or suspended registration.
+It MAY replace an identical suspended registration with the same
+client through a new setup under {{registration}}, after a local
+administrator's permission (Section 9 of {{PAIRING}}), with fresh
+authorization and a new check of the workload evidence. The issuer,
+selector and receiving server MUST be unchanged. The application MUST
+reject a registration if a grant could also match another active or
+suspended registration, other than the one being replaced.
 
 # Security Considerations
 

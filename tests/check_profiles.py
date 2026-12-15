@@ -240,7 +240,7 @@ class SharedRecipient(unittest.TestCase):
 
 
 class WorkloadResumption(unittest.TestCase):
-    """A suspended registration returns only through a fresh approval."""
+    """A suspended registration returns only through a permitted, fresh approval."""
 
     TERMS = {"tenant": "B9", "aud_tenant": "P42",
              "authorization_server": "https://as.payroll.example"}
@@ -250,8 +250,9 @@ class WorkloadResumption(unittest.TestCase):
         # A grant from the same source for the same target could match both.
         return (a["tenant"], a["aud_tenant"]) == (b["tenant"], b["aud_tenant"])
 
-    def approve(self, registrations, client, terms, *, fresh, verified):
-        if not (fresh and verified):
+    def approve(self, registrations, client, terms, *, fresh, verified,
+                permitted=True):
+        if not (fresh and verified and permitted):
             raise PermissionError
         identical = [r for r in registrations
                      if r["client"] == client and r["terms"] == terms]
@@ -264,9 +265,11 @@ class WorkloadResumption(unittest.TestCase):
     def test_fresh_approval_replaces_identical_suspended_registration(self):
         suspended = [{"client": "payroll", "terms": self.TERMS,
                       "state": "suspended"}]
-        for fresh, verified in [(True, False), (False, True)]:
+        for fresh, verified, permitted in [(True, False, True), (False, True, True),
+                                           (True, True, False)]:
             with self.assertRaises(PermissionError):
-                self.approve(suspended, "payroll", self.TERMS, fresh=fresh, verified=verified)
+                self.approve(suspended, "payroll", self.TERMS, fresh=fresh,
+                             verified=verified, permitted=permitted)
         replaced = self.approve(suspended, "payroll", self.TERMS, fresh=True, verified=True)
         self.assertEqual(replaced, [{"client": "payroll",
                                      "terms": self.TERMS, "state": "active"}])

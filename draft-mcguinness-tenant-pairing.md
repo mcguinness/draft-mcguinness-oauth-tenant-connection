@@ -660,8 +660,11 @@ Each provider MUST allow local review, disablement and removal of
 each service. On disablement or removal it MUST cancel pending setup
 for that service and those tenants, invalidate local setup grants and
 prevent stale responses from completing work. It MUST reject new
-setup until explicitly permitted locally. Restoration requires fresh
-authorization and never resumes canceled work. Other services retain
+setup of that service for those tenants until a local administrator
+with authority to configure that service ({{approval}}) explicitly
+permits it. Restoration then requires a new setup with
+fresh authorization and never resumes canceled work. Other services
+retain
 their own records and grants.
 
 The publisher commits at code redemption and the application commits
@@ -691,8 +694,10 @@ the result remains stable for the life of the grant.
 
 Disabling or removing a sign-in route stops new sign-ins through
 that route locally. A disabled route still blocks initial setup
-({{signin}}). Remove it before requesting a new route. Existing
-sessions and credentials retain their own revocation rules.
+({{signin}}). Remove it before requesting a new route. After
+removal, setup by the same method also needs local permission
+({{lifecycle}}). Existing sessions and credentials retain their own
+revocation rules.
 
 ## Defining Additional Services {#profiles}
 
