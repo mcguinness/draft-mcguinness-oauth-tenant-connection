@@ -314,12 +314,13 @@ evidence. The applicable checks depend on the request.
   provider MUST also verify the evidence required by the profile.
 
 At first contact, a provider with no existing record MUST verify the
-peer's tenant through an independent trusted directory or a previously
-verified contact for its own tenant. The contact checks the operator
-and tenant directly with the peer outside the initiating browser. A
-confirmation is reusable only for the same pair and purpose while
-local policy accepts it. It remains first-contact evidence. Consent
-alone is insufficient.
+peer's tenant through a directory, other than the peer, that it trusts
+to identify the peer's tenant, or through a previously verified
+contact for its own tenant. The contact checks the operator and tenant
+directly with the peer outside the initiating browser. A confirmation
+is reusable only for the same pair and purpose while local policy
+accepts it. It remains first-contact evidence. Consent alone is
+insufficient.
 
 ## Administrator Authorization {#approval}
 
