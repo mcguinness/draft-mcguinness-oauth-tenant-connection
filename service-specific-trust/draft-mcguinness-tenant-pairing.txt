@@ -117,7 +117,8 @@ Table of Contents
    uses Rich Authorization Requests ([RFC9396]) to authorize one service
    at a time.  For example, to enable SAML sign-in, each provider
    verifies the tenant correspondence and obtains approval for the sign-
-   in route.  The route is the only configuration they establish.
+   in route (Section 3.1).  The route is the only configuration they
+   establish.
 
    A subsequent service requires its own authorization.  Either provider
    can reuse independent evidence of tenant correspondence within its
@@ -458,13 +459,25 @@ Table of Contents
    Each provider MUST also verify any evidence required by that service.
 
    Each provider MUST use an independent onboarding record, a verified
-   federation or, where permitted, the first-contact procedure below.  A
-   provider MAY reuse onboarding or federation evidence only within its
-   original scope.  It MUST verify that the evidence still covers the
-   requested purpose independently of any service approval.  An earlier
-   approval, its configuration result or the service record it created
+   federation or, where permitted, the first-contact procedure below.
+   The scope of onboarding or federation evidence is the set of
+   combinations of tenants, service type and purpose that its source
+   verified.  A purpose is the use a service type serves, such as
+   initial sign-in or workload trust.  A provider MAY reuse onboarding
+   or federation evidence only within its original scope.  It MUST
+   verify that the evidence still covers the requested purpose
+   independently of any service approval.  An earlier approval, its
+   configuration result or the service record (Section 9) it created
    MUST NOT serve as evidence of tenant correspondence.  Neither consent
    nor identifiers supplied by the client or the browser suffice.
+
+   A verified federation is an existing trust configuration between the
+   two tenants, such as a sign-in route, whose tenant correspondence was
+   verified when it was established, independently of any approval,
+   configuration result or service record.  That verification, not the
+   configuration, is the evidence.  If it was a directory or contact
+   check, it counts as first-contact evidence if it met the first-
+   contact procedure below, and otherwise as none.
 
    At first contact, a provider MUST verify the peer's tenant through a
    trusted directory independent of the peer or through a previously
@@ -698,13 +711,16 @@ Table of Contents
    Changing the client identifier requires removing the old record and
    obtaining new authorization.  Other services can use different
    clients.  Local record identifiers are never exchanged and confer no
-   authority.
+   authority.  Knowledge of the four identity values authenticates no
+   caller.
 
    Each provider MUST allow local review, disablement and removal of
    each service.  On disablement or removal it MUST cancel pending setup
    for that service and those tenants, invalidate local setup grants and
    prevent stale responses from completing work.  It MUST reject new
-   setup until explicitly permitted locally.  Restoration requires fresh
+   setup of that service for those tenants until a local administrator
+   with authority to configure that service (Section 5.2) explicitly
+   permits it.  Restoration then requires a new setup with fresh
    authorization and never resumes canceled work.  Other services retain
    their own records and grants.
 
@@ -735,17 +751,19 @@ Table of Contents
 
    Disabling or removing a sign-in route stops new sign-ins through that
    route locally.  A disabled route still blocks initial setup
-   (Section 3.1).  Remove it before requesting a new route.  Existing
-   sessions and credentials retain their own revocation rules.
+   (Section 3.1).  Remove it before requesting a new route.  After
+   removal, setup by the same method also needs local permission
+   (Section 9).  Existing sessions and credentials retain their own
+   revocation rules.
 
 9.2.  Defining Additional Services
 
-   A profile defines a distinct authorization details type, additional
-   request and result members, required evidence, whether first contact
-   is permitted, administrator permissions and the effect of local
-   disablement on the service, sessions and credentials.  Accepting an
-   issuer, key or configuration for one service never authorizes
-   another.
+   A profile defines a distinct authorization details type and the
+   purpose it serves (Section 5.1), additional request and result
+   members, required evidence, whether first contact is permitted,
+   administrator permissions and the effect of local disablement on the
+   service, sessions and credentials.  Accepting an issuer, key or
+   configuration for one service never authorizes another.
 
 10.  Security Considerations
 
