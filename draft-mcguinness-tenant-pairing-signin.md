@@ -233,16 +233,17 @@ the connection.
 # IANA Considerations
 
 IANA is requested to register the following URNs in the "OAuth URI"
-registry established by {{RFC6755}}.
+registry established by {{RFC6755}}. Until IANA registers them, the
+values are provisional.
 
 * URN: `urn:ietf:params:oauth:tenant-pairing:saml`
 * Common Name: Tenant Pairing for SAML Sign-In
-* Change Controller: Karl McGuinness
+* Change Controller: IETF
 * Specification Document: {{saml}} of this document
 
 * URN: `urn:ietf:params:oauth:tenant-pairing:oidc`
 * Common Name: Tenant Pairing for OpenID Connect Sign-In
-* Change Controller: Karl McGuinness
+* Change Controller: IETF
 * Specification Document: {{oidc}} of this document
 
 --- back

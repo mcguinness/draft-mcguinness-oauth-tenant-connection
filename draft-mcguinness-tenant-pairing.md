@@ -629,21 +629,23 @@ user or workload lists.
 ## OAuth URI Registration
 
 IANA is requested to register the following URN in the "OAuth URI"
-registry established by {{RFC6755}}.
+registry established by {{RFC6755}}. Until IANA registers it, the
+value is provisional.
 
 * URN: `urn:ietf:params:oauth:tenant-pairing`
 * Common Name: OAuth 2.0 Tenant Pairing
-* Change Controller: Karl McGuinness
+* Change Controller: IETF
 * Specification Document: {{details}} of this document
 
 ## OAuth Authorization Server Metadata Registration
 
 IANA is requested to register the following parameter in the "OAuth
 Authorization Server Metadata" registry established by {{RFC8414}}.
+Until IANA registers it, the parameter name is provisional.
 
 * Metadata Name: `tenant_configuration_endpoint`
 * Metadata Description: URL of the tenant configuration endpoint
-* Change Controller: Karl McGuinness
+* Change Controller: IESG
 * Specification Document: {{discovery}} and {{read}} of this document
 
 --- back

@@ -213,9 +213,10 @@ Do not send workload lists or user identities during registration.
 # IANA Considerations
 
 IANA is requested to register the following URN in the "OAuth URI"
-registry established by {{RFC6755}}.
+registry established by {{RFC6755}}. Until IANA registers it, the
+value is provisional.
 
 * URN: `urn:ietf:params:oauth:tenant-pairing:workload`
 * Common Name: Tenant Pairing for Workload Issuer Trust
-* Change Controller: Karl McGuinness
+* Change Controller: IETF
 * Specification Document: {{registration}} of this document
