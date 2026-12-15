@@ -80,8 +80,8 @@ Either party can disable further use locally.
 
 Acme uses Payroll tenant P42 and identity provider tenant A17.
 After establishing that relationship once, Acme can request SAML
-sign-in, later authorize provisioning and eventually stage a replacement
-OpenID Connect client. Each approval concerns just one operation.
+sign-in and later authorize provisioning on the same pairing.
+Each approval concerns just one operation.
 The administrators who can approve those operations may differ.
 
 Section 7.2 of {{FASTFED}} combines establishing a federation with

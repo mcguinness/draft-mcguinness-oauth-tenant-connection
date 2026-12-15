@@ -7,11 +7,10 @@ import re
 import unittest
 from pathlib import Path
 from urllib.parse import urlsplit
-from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT = (ROOT / "draft-mcguinness-tenant-pairing.md").read_text(encoding="utf-8")
-MIGRATION = (ROOT / "draft-mcguinness-tenant-pairing-migration.md").read_text(encoding="utf-8")
+SIGN_IN = (ROOT / "draft-mcguinness-tenant-pairing-signin.md").read_text(encoding="utf-8")
 WORKLOAD = (ROOT / "draft-mcguinness-tenant-pairing-workload.md").read_text(encoding="utf-8")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 CLIENT = "https://payroll.example/clients/P42"
@@ -36,7 +35,7 @@ class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pair, cls.acceptance = examples(DRAFT)
-        cls.oidc, cls.migration, cls.saml, cls.sign_in = examples(MIGRATION)
+        cls.saml, cls.sign_in, cls.oidc, cls.oidc_result = examples(SIGN_IN)
         cls.wag, cls.workload = examples(WORKLOAD)
         (cls.metadata, cls.registration, cls.par, cls.reference, cls.redirect,
          cls.callback, cls.redemption, cls.token) = examples(README)
@@ -56,7 +55,7 @@ class Examples(unittest.TestCase):
              {"authorization_server"}, {"issuer", "issuer_tenancy", "selector"}),
             (self.saml, self.sign_in, "saml", "A17",
              {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri"}),
-            (self.oidc, self.migration, "migrate", "A17", {"connection"}, {"issuer"}),
+            (self.oidc, self.oidc_result, "oidc", "A17", set(), {"issuer"}),
         ]:
             with self.subTest(operation=operation):
                 self.assertIsInstance(details, list)
@@ -143,23 +142,19 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.wag[0]["authorization_server"], "https://as.payroll.example")
         self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
 
-    def test_saml_continuity(self):
-        conn = self.oidc[0]["connection"]
-        self.assertEqual(conn, {"type": "saml2",
-                                "sp_entity_id": self.saml[0]["sp_entity_id"],
-                                "idp_entity_id": self.sign_in["idp_entity_id"],
-                                "acs_url": "https://payroll.example/acs/P42"})
-        self.assertTrue(self.saml[0]["sp_metadata_uri"].startswith("https://payroll.example/"))
-        self.assertTrue(self.sign_in["idp_metadata_uri"].startswith(DIRECTORY + "/"))
-        self.assertEqual(self.migration["issuer"], DIRECTORY)
-        xml, = re.findall(r"~~~ xml\n(.*?)\n~~~", MIGRATION, re.S)
-        entity = ElementTree.fromstring(xml)
-        md = "{urn:oasis:names:tc:SAML:2.0:metadata}"
-        self.assertEqual(entity.tag, md + "EntityDescriptor")
-        self.assertEqual(entity.attrib["entityID"], self.sign_in["idp_entity_id"])
-        mig = "{urn:ietf:params:xml:ns:saml-connection-migration}"
-        provider, = entity.findall(md + "Extensions/" + mig + "OpenIDProvider")
-        self.assertEqual(provider.attrib, {"issuer": DIRECTORY})
+    def test_initial_sign_in(self):
+        for details in (self.saml, self.oidc):
+            for key in ("tenant", "aud_tenant"):
+                self.assertEqual(details[0][key], self.acceptance[key])
+        app, issuer = self.acceptance["application"], self.acceptance["issuer"]
+        self.assertEqual(self.saml[0]["sp_entity_id"], app + "/sp/P42")
+        self.assertEqual(self.saml[0]["sp_metadata_uri"], app + "/md/P42")
+        self.assertEqual(self.sign_in["idp_entity_id"], issuer + "/saml/A17")
+        self.assertEqual(self.sign_in["idp_metadata_uri"], issuer + "/md/A17")
+        self.assertEqual(self.oidc_result["issuer"], issuer)
+        callback = app + "/signin/callback"
+        self.assertIn(callback, self.registration["redirect_uris"])
+        self.assertNotEqual(callback, self.par["redirect_uri"])
 
 
 if __name__ == "__main__":

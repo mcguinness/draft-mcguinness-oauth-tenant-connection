@@ -10,7 +10,7 @@ a user access or enables an application feature.
 | Working draft | What to implement |
 | --- | --- |
 | [OAuth 2.0 Tenant Pairing](draft-mcguinness-tenant-pairing.md) | Agree on the two provider-qualified tenants, keep local references and check the pairing on reuse. |
-| [SAML to OpenID Connect Migration](draft-mcguinness-tenant-pairing-migration.md) | Authorize a replacement for one SAML connection, test it without writes, then cut over explicitly. Also covers initial SAML and OIDC sign-in. |
+| [Initial Sign-In](draft-mcguinness-tenant-pairing-signin.md) | Authorize initial SAML or OpenID Connect sign-in on a paired tenant without granting access to existing accounts. |
 | [Workload Issuer Trust](draft-mcguinness-tenant-pairing-workload.md) | Approve an issuer registration and verify both the source and recipient tenants at redemption. |
 
 These are experimental, unsubmitted drafts. [Editor's copies](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/)
@@ -23,11 +23,9 @@ profile, and never downgrade to an older operation type on rejection.
 
 [FastFed Core §7.2](https://openid.net/specs/fastfed-core-1_0.html#section-7.2)
 provides a design precedent. The [OpenID Foundation closed the FastFed working group in 2025](https://openid.net/wg/fastfed/).
-The first profile exercises the authenticated configuration channel in
-[SAML Connection Migration §12](https://drafts.aaronpk.com/draft-openid-ipsie-saml-connection-migration/draft-openid-ipsie-saml-connection-migration.html#section-12).
-An SP with only SAML can still use that draft's migration handshake.
-A pairing must never substitute for proof that the same operator controls
-the original SAML connection and the proposed OpenID issuer.
+The core establishes which tenants belong together. The sign-in profile
+uses that relationship to configure one sign-in method. Adding provisioning
+later requires its own authorization on the same pair.
 
 The [WIMSE shared-issuer question](https://mailarchive.ietf.org/arch/msg/wimse/BZOqvedlzsc1tWx9kGMT3_TM4nc/)
 motivates the second profile. Registering build tenant `B9` for `P42`
@@ -65,7 +63,7 @@ Assertions, tokens and codes are placeholders. Use fresh credentials.
   "authorization_details_types_supported": [
     "https://mcguinness.github.io/tenant-pairing/pair",
     "https://mcguinness.github.io/tenant-pairing/pair/saml",
-    "https://mcguinness.github.io/tenant-pairing/pair/migrate"
+    "https://mcguinness.github.io/tenant-pairing/pair/oidc"
   ],
   "tenant_configuration_endpoint": "https://login.example/tenant-configuration"
 }
@@ -82,13 +80,16 @@ verified the client's signing key separately.
 ~~~ json
 {
   "client_id": "https://payroll.example/clients/P42",
-  "redirect_uris": ["https://payroll.example/pairing/callback"],
+  "redirect_uris": [
+    "https://payroll.example/pairing/callback",
+    "https://payroll.example/signin/callback"
+  ],
   "token_endpoint_auth_method": "private_key_jwt",
   "token_endpoint_auth_signing_alg": "ES256",
   "authorization_details_types": [
     "https://mcguinness.github.io/tenant-pairing/pair",
     "https://mcguinness.github.io/tenant-pairing/pair/saml",
-    "https://mcguinness.github.io/tenant-pairing/pair/migrate"
+    "https://mcguinness.github.io/tenant-pairing/pair/oidc"
   ]
 }
 ~~~
@@ -203,14 +204,10 @@ sides can use unrelated local database keys. Neither key is sent.
    authorized administration channel. Check the same active pair for
    each operation. Reject a substitution of P99 at either side. SCIM is
    an integration test here. No SCIM wire profile is specified.
-3. Stage the migration profile on that pair. A test sign-in reports
-   the matching account without changing the route, user, links or
-   session. Reject a different SAML record or issuer. Require explicit
-   cutover. Roll back without re-pairing.
-4. Pair the build provider separately and authorize workload trust.
+3. Pair the build provider separately and authorize workload trust.
    With P42 and P99 sharing an AS issuer, reject missing, conflicting
    or mismatched targets even if the same source serves both tenants.
-5. Disable either local pairing while an operation is in flight. Verify
+4. Disable either local pairing while an operation is in flight. Verify
    local rejection and the relevant profile's installed-service rules.
    There is no remote disable message or implicit credential revocation.
 
@@ -235,25 +232,11 @@ before each profile test. Report unsupported deployments separately.
 | New customer; Payroll's contact has not confirmed `A17` | Payroll stops before PAR. The identity provider receives no request. |
 | New customer; the identity provider's contact has not confirmed `P42` | Expect `access_denied` at authorization. No code and nothing committed. |
 | Onboarding record at one party, first contact at the other (test both ways) | Both parties authenticate the administrator afresh. Setup completes once the party using first contact has its confirmation. |
-| Migrating the SAML example | Resolve the existing connection on both sides. Bind the issuer through the identity provider's trusted or signed SAML metadata. Verify `sub_id` in every ID Token and test account resolution without writes before explicit cutover. |
-| Supply only the new issuer's metadata, unsigned metadata from a new URL or a changed saved metadata URL | Refuse migration. The old route keeps working. |
-| Several tenants at one party hold the same entity IDs and ACS URL | That party refuses unless other evidence ties the tenants. |
-| Only the identity provider records `P42`; its entity ID is shared and the ACS URL is specific to `P42` | Proceed only if no other identity provider tenant holds those identifiers. |
-| Only Payroll records `A17`; its entity ID and ACS URL are shared | Proceed only if no other Payroll tenant holds those identifiers. |
+| A SAML assertion matches more than one tenant on issuer, audience and receiving location | Refuse sign-in. |
+| An OpenID Connect ID Token omits `tenant` or names another tenant at the same issuer | Refuse sign-in. |
 | `P42` is already paired with `A17`; a new pairing request associates `P42` with `A66` | First contact applies to the new pair. Both pairs can coexist. Sign-in on either pair still requires separate authorization. Refuse if independently verified evidence assigns `A66` to another customer. |
-| Each side records a different peer tenant | Refuse migration. |
-| Connection uses transient NameIDs or resolves accounts by an attribute | Refuse migration. |
-| `sub_id.sp_name_qualifier` differs from `sp_entity_id` | Refuse the sign-in. Link nothing. |
-| `name_qualifier` differs where the connection resolves by it | Reject the test without writing a link or provisioning an account. |
-| NameID already linked to a different OpenID Connect subject | Refuse the sign-in and link nothing. |
-| Remove SAML after accounts are linked | Accounts keep resolving by `iss` and `sub`. |
-| Expired signed metadata, metadata signed by an unrelated key, or a signature over another element | Refuse migration. |
-| Signed metadata expires between PAR and installation | Do not install. Start again. |
 | A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
-| Two first sign-ins race for one unlinked account | At most one subject is linked. The other sign-in is refused. |
-| Remove SAML before every account is linked | The provider keeps returning `sub_id` from a configured mapping. Remaining accounts still link. |
-| Migration ID Token lacks `sub_id` | Refuse the sign-in. Create no account. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |
 | Workload profile requested on a first-contact pair with no independent workload evidence | Reject before committing. A first-contact pairing cannot establish workload trust alone. |
 | Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |

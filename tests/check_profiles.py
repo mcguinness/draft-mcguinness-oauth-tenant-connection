@@ -3,7 +3,7 @@
 import unittest
 from dataclasses import dataclass, replace
 
-from check_examples import DRAFT, MIGRATION, WORKLOAD, examples
+from check_examples import DRAFT, WORKLOAD, examples
 
 
 @dataclass(frozen=True)
@@ -36,37 +36,6 @@ class LocalRecord:
         self.services.add(operation)
 
 
-class Migration:
-    """A pending route. A test can look up an account but cannot create a link."""
-
-    def __init__(self, record, connection, issuer):
-        self.record = record
-        self.connection = connection
-        self.issuer = issuer
-        self.route = "saml"
-        self.tested = False
-        self.accounts = {"qualified-Alice": "account-1"}
-        self.links = {}
-
-    def stage(self, approval, connection, issuer):
-        if approval[1] != "migrate" or issuer != self.issuer or connection != self.connection:
-            raise PermissionError
-        self.record.commit(approval)
-        self.tested = False
-
-    def test_sign_in(self, name):
-        if not self.record.active or "migrate" not in self.record.services:
-            raise PermissionError
-        account = self.accounts.get(name)
-        self.tested = account is not None
-        return account
-
-    def cut_over(self):
-        if not self.record.active or not self.tested:
-            raise PermissionError
-        self.route = "oidc"
-
-
 class Reuse(unittest.TestCase):
     def setUp(self):
         _, result = examples(DRAFT)
@@ -74,21 +43,12 @@ class Reuse(unittest.TestCase):
         self.client = "payroll"
         self.app = LocalRecord(self.pair, self.client)
         self.publisher = LocalRecord(self.pair, self.client)
-        request, response, saml, sign_in = examples(MIGRATION)
-        self.connection = request[0]["connection"]
-        original = dict(self.connection, sp_entity_id=saml[0]["sp_entity_id"],
-                        idp_entity_id=sign_in["idp_entity_id"])
-        self.migration = Migration(self.app, original, self.pair.issuer)
-        self.issuer = response["issuer"]
-
-    def approve(self, operation):
-        return self.app.approve(self.pair, self.client, operation, {operation})
 
     def test_one_pair_independent_permissions(self):
         for side in (self.app, self.publisher):
             self.assertFalse(side.services)
             side.commit(side.approve(self.pair, self.client, "saml", {"saml"}))
-            for other in ("scim", "migrate", "workload", "xaa"):
+            for other in ("scim", "oidc", "workload", "xaa"):
                 with self.assertRaises(PermissionError):
                     side.approve(self.pair, self.client, other, {"saml"})
             side.commit(side.approve(self.pair, self.client, "scim", {"scim"}))
@@ -114,32 +74,6 @@ class Reuse(unittest.TestCase):
                 side.approve(self.pair, self.client, "scim", {"scim"})
             with self.assertRaises(PermissionError):
                 LocalRecord(self.pair, self.client).commit(approval)
-
-    def test_pending_route_and_read_only_test(self):
-        m = self.migration
-        before = m.accounts.copy()
-        m.stage(self.approve("migrate"), self.connection, self.issuer)
-        with self.assertRaises(PermissionError):
-            m.cut_over()
-        self.assertEqual(m.test_sign_in("qualified-Alice"), "account-1")
-        self.assertEqual((m.route, m.accounts, m.links), ("saml", before, {}))
-        m.cut_over()
-        self.assertEqual(m.route, "oidc")
-
-    def test_pair_alone_does_not_prove_migration(self):
-        m = self.migration
-        approval = self.approve("migrate")
-        with self.assertRaises(PermissionError):
-            m.stage(approval, dict(self.connection, acs_url="https://payroll.example/acs/P99"),
-                    self.issuer)
-        with self.assertRaises(PermissionError):
-            m.stage(approval, self.connection, self.issuer + "/other")
-        m.stage(approval, self.connection, self.issuer)
-        m.test_sign_in("qualified-Alice")
-        self.app.active = False
-        with self.assertRaises(PermissionError):
-            m.cut_over()
-        self.assertEqual(m.route, "saml")
 
 
 class SharedRecipient(unittest.TestCase):
