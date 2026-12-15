@@ -162,6 +162,8 @@ In addition, the following rules apply.
 4. The AS MUST find exactly one active registration for the source
    and target. It rejects missing, conflicting or ambiguous matches
    with `invalid_grant`. It evaluates permissions only in that tenant.
+   It MUST NOT retry a failed grant against another tenant's
+   registration.
 
 For example, the following excerpt shows the claims used to select the
 registration above. Other grant claims are omitted.
