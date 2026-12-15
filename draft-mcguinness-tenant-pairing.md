@@ -856,10 +856,12 @@ Until IANA registers it, the parameter name is provisional.
 # Example of Pairing and SAML Sign-In {#example}
 
 This non-normative example shows the exchange in {{overview}}.
-The client is registered for Payroll tenant `P42`. Each provider
-has verified Acme's tenant at the other provider through its customer
-onboarding records. Neither has an existing sign-in route for this
-pair.
+The client is registered for Payroll tenant `P42`. The example uses
+a client identifier and service provider values specific to `P42`.
+Shared values are also allowed, subject to {{client}} and {{signin}}.
+Each provider has verified Acme's tenant at the other provider
+through its customer onboarding records. Neither has an existing
+sign-in route for this pair.
 
 Line breaks and indentation in form bodies, request targets and
 the Location header are for display only. Assertions, proofs,

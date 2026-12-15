@@ -106,6 +106,12 @@ The identity provider has independently verified that the client
 may represent tenant `P42`. Both providers have verified that `P42`
 and `A17` belong to Acme.
 
+This client identifier and the service provider values are specific
+to `P42`. A client shared by all of Payroll's tenants needs the
+publisher to record each permitted tenant, or a designation by
+Payroll's operator obtained independently of the client, such as
+through partner onboarding.
+
 ## Interoperability question
 
 Would returning an array for a single result simplify implementations?
