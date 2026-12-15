@@ -123,9 +123,8 @@ Profiles can define additional services ({{profiles}}). Migration and
 account continuity are outside the scope of this document.
 
 Setup starts with trusted operator information ({{discovery}}).
-For OpenID Connect sign-in the setup issuer is also the OpenID
-Provider. This protocol does not discover a peer from an email
-address or domain.
+This protocol does not discover a peer from an email address or
+domain.
 
 A first setup for a new customer assumes that the publisher has
 already authorized the application's client, either for the
@@ -245,14 +244,17 @@ A sign-in route is a SAML or OpenID Connect configuration for the two
 tenants, including manual configurations and routes temporarily
 disabled for use. A password login is not a sign-in route.
 
-Each provider MUST reject setup if a route already connects the
-tenants. The sole exception is an identical retry ({{lifecycle}}) of
-an active route set up under this section. Each provider uses its recorded
-tenant and entity identifiers to identify the peer. If they are
-inconclusive, the route counts as a match unless the local
-administrator confirms that it belongs to another tenant. A route
-between either tenant and a third tenant does not by itself block
-setup.
+For either initial sign-in type in this section, each provider MUST
+reject setup if a route already connects the tenants. The sole
+exception is an identical retry ({{lifecycle}}) of an active route
+set up under this section. Other profiles that install sign-in routes
+are subject to {{signin-lifecycle}} and {{profiles}}.
+
+Each provider uses its recorded tenant and entity identifiers to
+identify the peer. If they are inconclusive, the route counts as
+a match unless the local administrator confirms that it belongs to
+another tenant. A route between either tenant and a third tenant
+does not by itself block setup.
 
 The application checks before pushing the request. The publisher
 checks at authorization (`access_denied`). The publisher checks
@@ -308,10 +310,12 @@ The authorization details type
 `urn:ietf:params:oauth:tenant-pairing:oidc` has no
 additional members. It enables sign-in for the authenticated client.
 The result contains only the four members defined in {{read}}.
-This method permits immediate installation under {{read}}. For
-example, Payroll can approve the issuer, client, sign-in callback
-and both tenants before sending the request. If the result matches,
-Payroll can install the route after one GET.
+
+Before pushing the request, the application MUST obtain the
+administrator's explicit approval ({{approval}}) of the exact issuer,
+client identifier, sign-in redirect URI and both tenants. The
+application MUST install only the approved configuration. This method
+permits immediate installation under {{read}}.
 
 ~~~ json
 [
@@ -394,13 +398,14 @@ Client registration can restrict the permitted types using
 
 ## Authorization Server Metadata {#discovery}
 
-The client MUST establish the exact issuer, including any path,
-from trusted operator information before fetching metadata. An
-administrator can supply a candidate. For a per-tenant issuer, the
-client can check the candidate against an independently verified
-tenant directory or derive the issuer from a trusted operator's
-mapping for that tenant. A browser value, a matching hostname or
-the candidate's own metadata alone cannot establish trust.
+An administrator can suggest an issuer. Before fetching metadata,
+the client MUST verify the exact issuer, including any path, against
+trusted operator information independent of the browser. For a
+per-tenant issuer, the client MUST also verify that the operator
+assigned that exact issuer to the requested `tenant`. For example,
+the client can use a trusted mapping from the operator. Browser
+input, a hostname match and the candidate's own metadata cannot
+establish either binding, alone or in combination.
 
 The client MUST obtain metadata using {{RFC8414}}. For an OpenID
 Provider, only HTTP 404 permits fallback. In that case the client
@@ -445,17 +450,17 @@ can differ.
 
 ## Tenant Verification {#evidence}
 
-Each provider MUST independently verify that both tenants belong to
-the same customer. The evidence MUST cover the application origin,
-`aud_tenant`, exact issuer and `tenant`. Each provider MUST use one
-or more of the following sources within its original scope and
-validity period.
+Each provider MUST independently establish that the two tenants
+belong to the same customer. It MUST verify the exact application
+origin, `aud_tenant`, issuer and `tenant` using one or more of the
+following sources. Each provider MUST respect the scope and validity
+of each source.
 
 | Source | What it establishes | Limits on reuse |
 | --- | --- | --- |
 | Independent onboarding records | Customer ownership of the named tenants | Only the facts and uses verified |
-| Independent checks made during federation setup | The correspondence verified at setup | The federation itself supplies no evidence |
-| First contact, where permitted | Correspondence for this request | Same four values, service type and purpose while local policy accepts it |
+| Independent checks during federation setup | Tenant correspondence verified at setup | Only the tenants and uses originally verified |
+| First contact, where permitted | Confirmation of the peer tenant | Same tenants, service and purpose |
 
 Both initial sign-in methods permit first contact. For example,
 the publisher can use it when it knows Acme owns `A17` but has
@@ -468,17 +473,23 @@ tenant directly with the peer outside the initiating browser. A
 directory or contact check qualifies only as first contact and only
 under this procedure, even if recorded during onboarding or federation.
 
-Client permission ({{client}}), consent, identifiers supplied by the
-client or browser, prior approvals and their configuration results or
-service records ({{lifecycle}}) MUST NOT substitute for verification.
-Each provider MUST separately check any evidence the service requires.
+A provider MAY reuse a first-contact confirmation only for the same
+four identity values, service type and purpose while local policy
+accepts it. The purpose is the use for which the check was made,
+such as initial sign-in.
+
+Each provider MUST NOT use client permission ({{client}}), consent,
+client or browser input, an earlier approval, its result or a service
+record ({{lifecycle}}) as a substitute for independent verification.
+Common ownership alone grants no service authority. Each provider
+MUST separately verify any evidence the service requires.
 
 Insufficient evidence or a contradiction from an independently
 verified source fails verification. A relationship with a third
-tenant alone is no contradiction. The
-application MUST stop before pushing the request on failure. The
-publisher checks before approval and MUST deny authorization with
-`access_denied` on failure. Both MUST recheck at commit.
+tenant alone is no contradiction. On failure, the application MUST
+stop before pushing the request. The publisher checks before approval
+and MUST deny authorization with `access_denied` on failure. Both
+providers MUST recheck at commit.
 
 ## Administrator Authorization {#approval}
 
@@ -601,20 +612,22 @@ members defined for the service.
 The client MUST match all four values to the original transaction
 and validate the complete result under the service definition.
 
-The application MAY install immediately after validation without
-further confirmation if all of the following hold.
+If the service definition permits immediate installation
+({{profiles}}), the application MAY install the verified configuration
+without further confirmation while processing the GET response.
+Installation is deferred if the application does not complete it
+during that processing, including when it queues the work.
 
-* The service permits immediate installation ({{oidc}}).
-* Local approval already covers the exact configuration.
-* The result contains only the four values above.
-
-If any condition fails or the application defers installation, it
+In all other cases, including deferred installation, the application
 MUST obtain the initiating administrator's confirmation of the
 request and verified result. Immediately before installation it MUST
 repeat the GET with a fresh proof and verify that the result is
-unchanged. For example, SAML setup requires confirmation because
-the result supplies the identity provider's entity identifier and
-metadata URL.
+unchanged.
+
+Immediate installation relies on approval given before the pushed
+request. If authorization takes a long time, for example during
+first contact, the application can still require confirmation and
+repeat the GET.
 
 In both cases, the application MUST discard canceled transactions.
 Before installation it MUST recheck authority, evidence and conflicts
@@ -655,45 +668,48 @@ HTTP 401.
 
 Each provider MUST maintain at most one active service record for
 each combination of `type` and the four identity values in {{read}}.
-A record MUST remain bound to the authenticated client at that
-issuer. A different client MUST NOT replace the binding or create
-a parallel record. Key rotation preserves the binding. Changing
-clients requires removal and fresh authorization. Local record
-identifiers are never exchanged. Neither they nor knowledge of the
-four values authenticates a caller.
+Each provider MUST bind the record to the OAuth client authenticated
+during setup. The client identifier is scoped to the authorization
+server issuer. Each provider MUST reject attempts by a different
+client to replace that binding or create a parallel record. Key
+rotation preserves the binding. Changing clients requires removal
+and fresh authorization. Local record identifiers are never exchanged.
+Neither they nor knowledge of the four values authenticates a caller.
 
 The publisher commits at code redemption ({{token}}) and the
 application at installation ({{read}}). Each MUST recheck local
 status, client binding and conflicts atomically with the change.
 
-**Retries.** After a lost token response, start a new authorization
-with the same details. The client MUST NOT replay a code. A denial
-MUST NOT trigger an automatic retry. Except for a nonce challenge,
-a failed authorization or token request requires a new transaction.
-Retry an interrupted GET with a fresh proof until token expiry.
-After expiry, obtain fresh authorization.
+After a lost token response, the client starts a new authorization
+with the same details. The client MUST NOT replay a code or
+automatically retry a denial. Except for a nonce challenge, a failed
+authorization or token request requires a new transaction. The client
+can retry an interrupted GET with a fresh proof until token expiry.
+After expiry the client needs fresh authorization.
 
-After renewed approval each provider MUST reuse an identical active
-record established under this protocol. The four identity values,
-client and authorization detail object ({{details}}) MUST match.
-The publisher returns the committed configuration even if the
-application never installed it. A provider MUST NOT adopt unrelated
-configuration or automatically revive a disabled record.
+A retry is identical only if the provider established the record
+under this protocol for the same four identity values and the same
+client, and the authorization detail object matches the original
+under {{details}}. After renewed approval of an identical retry,
+each provider MUST reuse its active record if present. The publisher
+returns the committed configuration even if the application never
+installed it. A provider MUST NOT adopt unrelated configuration or
+automatically revive a disabled record.
 
-**Local controls.** Each provider MUST allow review, disablement and
-removal. Disablement or removal MUST cancel pending setup, invalidate
-local setup grants and prevent stale responses from completing work
-for the affected service and tenants. Unrelated services retain their
-records and grants. The publisher MUST also invalidate outstanding
-reads on changes to approved terms. Otherwise the result remains
-stable for the life of the grant.
+Each provider MUST allow local review, disablement and removal. When
+it disables or removes a service, it MUST cancel pending setup,
+invalidate local setup grants and prevent stale responses from
+completing work for that service and those tenants. Unrelated services
+retain their records and grants. The publisher MUST invalidate
+outstanding reads on disablement, removal or a change to approved
+terms. Otherwise the result remains stable for the life of the grant.
 
 Disablement prohibits new setup locally. Removal preserves any
 prohibition. While a prohibition applies, the provider MUST reject
 setup unless a local administrator authorized to configure that
-service explicitly lifts the prohibition. This
-decision can accompany {{approval}} and takes effect at local commit.
-Approval alone MUST NOT lift a prohibition.
+service explicitly lifts the prohibition. A provider MAY obtain this
+decision during {{approval}}. It takes effect at local commit. The
+provider MUST NOT treat approval alone as lifting the prohibition.
 
 Restoration requires fresh setup and never resumes canceled work.
 Unless the service requires prior removal, the provider MUST replace
@@ -701,14 +717,14 @@ the disabled record atomically at commit. Failure leaves it disabled.
 
 ## Sign-In Routes {#signin-lifecycle}
 
-The route exclusion in {{signin}} applies only to the two initial
-sign-in types. Disabling or removing a route stops new sign-ins
-through that route locally. For the same two tenants, cancellation
-of pending setup and any prohibition on new sign-in setup apply to
-both SAML and OpenID Connect. Removing a disabled SAML route leaves
-the prohibition in effect for both methods until explicitly lifted.
+Disabling or removing a sign-in route stops new sign-ins through
+that route locally. For the same two tenants, each provider MUST
+apply cancellation of pending setup and any prohibition on new
+sign-in setup across all methods, including routes installed by
+other profiles. Removing a disabled SAML route leaves the prohibition
+in effect for OpenID Connect until explicitly lifted.
 
-A disabled route blocks setup of either method until a local
+A disabled route blocks both initial sign-in methods until a local
 administrator removes it ({{signin}}). Existing sessions and
 credentials retain their own revocation rules.
 
@@ -717,16 +733,22 @@ credentials retain their own revocation rules.
 A profile defines a distinct type, request and result members,
 required evidence, administrator permissions, and the effects of
 disablement on the service, sessions and credentials. It specifies
-any restrictions on restoration. First contact and immediate
-installation require explicit permission in the service definition.
+any restrictions on restoration and whether first contact is
+permitted. Authors of profiles that install sign-in routes MUST
+specify how those profiles handle existing routes and apply the
+prohibitions in {{signin-lifecycle}}.
+
+Profile authors MAY permit immediate installation ({{read}}) only
+if the result adds no members to the four identity values. Without
+explicit permission, the application follows the confirmation
+procedure in {{read}}.
 
 A profile MAY require an existing service. It then specifies how to
 identify that record, when to check it and what happens if it is
-disabled, removed or replaced. A profile for a transition MUST
-define how both parties verify authority over the existing
-configuration and its proposed successor. Neither dependency nor
-control of a record replaces {{evidence}} or authorizes a new
-service.
+disabled, removed or replaced. Neither a dependency nor control of
+a record establishes tenant correspondence ({{evidence}}). Accepting
+an issuer, key or configuration for one service never authorizes
+another.
 
 # Security Considerations
 
@@ -749,9 +771,10 @@ selectors without new authorization.
 ## Browser and Token Security
 
 An unsolicited launch can exploit an existing session to select
-another customer. An invitation MUST NOT select the tenant or redirect
-URI or silently replace a session. Where the application already uses
-the publisher for administrator login, an invitation can use
+another customer. The application MUST NOT allow an invitation to
+select the authorization server issuer, tenant or redirect URI or
+silently replace a session. Where the application already uses the
+publisher for administrator login, an invitation can use
 third-party initiated login (Section 4 of {{OIDC-CORE}}). It requires
 a known login issuer and an exact preconfigured local
 `target_link_uri`.
