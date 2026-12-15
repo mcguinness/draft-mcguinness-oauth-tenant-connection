@@ -764,7 +764,7 @@ configuration the application never installed. Disabling a pairing at
 one provider cannot guarantee revocation at the other. Operators
 should coordinate removal directly when this matters.
 
-## Initial Sign-In and Existing Accounts {#accounts}
+## Sign-In Routes and Existing Accounts {#accounts}
 
 Key rotation MUST NOT change approved entity identifiers, assertion
 consumer service locations or redirect URIs. A SAML certificate
