@@ -104,7 +104,9 @@ tenants. The sole exception is an identical retry of a route committed
 by this profile (Section 9 of {{PAIRING}}). A provider uses its
 recorded tenant and entity identifiers to identify the peer. If they
 are inconclusive, the route counts as a match unless the local
-administrator confirms that it belongs to another tenant.
+administrator confirms that it belongs to another tenant. A route
+between either tenant and a third tenant does not by itself block
+setup.
 
 The application checks before pushing the request. The publisher
 checks at authorization (`access_denied`). Both check again at commit

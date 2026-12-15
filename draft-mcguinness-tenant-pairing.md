@@ -322,6 +322,11 @@ is reusable only for the same pair and purpose while local policy
 accepts it. It remains first-contact evidence. Consent alone is
 insufficient.
 
+First contact concerns the requested pair of tenants. A relationship
+that either tenant already has with a third tenant does not preclude a
+new pairing, since one customer can hold several tenants at a
+provider.
+
 ## Administrator Authorization {#approval}
 
 Each provider MUST authenticate the administrator, verify authority
