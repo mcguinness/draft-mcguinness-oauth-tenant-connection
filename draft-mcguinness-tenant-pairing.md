@@ -440,9 +440,13 @@ Each provider MUST also verify any evidence required by that service.
 
 Each provider MUST use an independent onboarding record, a verified
 federation or, where permitted, the first-contact procedure below.
-A provider MAY reuse onboarding or federation evidence only within
-its original scope. It MUST verify that the evidence still covers
-the requested purpose independently of any service approval.
+The scope of onboarding or federation evidence is the set of
+combinations of tenants, service type and purpose that its source
+verified. A purpose is the use
+a service type serves, such as initial sign-in or workload trust.
+A provider MAY reuse onboarding or federation evidence
+only within its original scope. It MUST verify that the evidence still
+covers the requested purpose independently of any service approval.
 An earlier approval, its configuration result or the service record
 it created MUST NOT serve as evidence of tenant correspondence.
 Neither consent nor identifiers supplied by the client or the browser
@@ -692,8 +696,9 @@ sessions and credentials retain their own revocation rules.
 
 ## Defining Additional Services {#profiles}
 
-A profile defines a distinct authorization details type, additional
-request and result members, required evidence, whether first contact
+A profile defines a distinct authorization details type and the
+purpose it serves ({{evidence}}), additional request and result
+members, required evidence, whether first contact
 is permitted, administrator permissions and the effect of local
 disablement on the service, sessions and credentials. Accepting an
 issuer, key or configuration for one service never authorizes another.

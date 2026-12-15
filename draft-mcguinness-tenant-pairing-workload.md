@@ -60,9 +60,10 @@ authorization policy still apply to every exchange.
 The application acts as the OAuth client and the workload provider as
 the publisher. Each provider MUST verify the administrator's authority
 to configure workload trust and independently verify tenant
-correspondence under Section 5.1 of {{PAIRING}}. An onboarding record
-or verified federation MUST cover the workload assignment within its
-original scope. Neither first contact nor a sign-in route qualifies.
+correspondence under Section 5.1 of {{PAIRING}}. The purpose of this
+type is workload trust. An onboarding record or verified federation
+MUST cover that purpose within its original scope. Neither first
+contact nor a sign-in route qualifies.
 
 The application checks before pushing the request. The publisher
 denies authorization with `access_denied` if its check fails. Both

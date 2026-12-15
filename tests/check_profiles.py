@@ -71,7 +71,7 @@ class EvidenceReuse(unittest.TestCase):
         _, result = examples(OVERVIEW)
         self.tenants = Tenants(**{k: result[k] for k in Tenants.__annotations__})
         self.sign_in = ("saml", "initial sign-in")
-        self.trust = ("workload", "issuer registration")
+        self.trust = ("workload", "workload trust")
         self.scope = frozenset([self.sign_in, self.trust])
         self.evidence = Evidence(self.tenants, "onboarding", self.scope)
 
