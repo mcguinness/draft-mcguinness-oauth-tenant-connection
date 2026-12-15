@@ -4,7 +4,7 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Informational                          15 December 2026
+Intended status: Standards Track                        15 December 2026
 Expires: 18 June 2027
 
 
@@ -51,7 +51,10 @@ Copyright Notice
    Provisions Relating to IETF Documents (https://trustee.ietf.org/
    license-info) in effect on the date of publication of this document.
    Please review these documents carefully, as they describe your rights
-   and restrictions with respect to this document.
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
 
 Table of Contents
 
@@ -145,9 +148,11 @@ Table of Contents
 
    selector  REQUIRED for a shared issuer and prohibited for a dedicated
       issuer.  This object contains two REQUIRED strings. claim names a
-      signed top-level claim and value is its exact value for the
-      approved tenant.  The application MUST reject a missing or
-      unexpected selector.
+      signed top-level claim whose values the provider assigns, such as
+      an immutable organization identifier, and value is its exact value
+      for the approved tenant.  A mutable organization name is
+      unsuitable.  The application MUST reject a missing or unexpected
+      selector.
 
    In the example, org_id identifies build tenant B9.  Section 6.3 of
    [I-D.carleton-workload-authz-grant] recommends a dedicated issuer or
@@ -190,7 +195,8 @@ Table of Contents
    4.  The AS MUST find exactly one active registration for the source
        and target.  It rejects missing, conflicting or ambiguous matches
        with invalid_grant.  It evaluates permissions only in that
-       tenant.
+       tenant.  It MUST NOT retry a failed grant against another
+       tenant's registration.
 
    For example, the following excerpt shows the claims used to select
    the registration above.  Other grant claims are omitted.
@@ -210,10 +216,11 @@ Table of Contents
    When a provider disables its pairing, it rejects pending setup.  The
    publisher stops issuing grants for the assignment.  The application
    suspends dependent registrations and checks their status at
-   redemption.  A fresh approval on an active pairing replaces an
-   identical suspended registration.  Otherwise the application MUST
-   reject a registration if a grant could also match another active or
-   suspended registration.
+   redemption.  The application MUST NOT resume a suspended registration
+   automatically, even after the pairing is re-established.  Only a
+   fresh approval on an active pairing replaces an identical suspended
+   registration.  Otherwise the application MUST reject a registration
+   if a grant could also match another active or suspended registration.
 
 6.  Security Considerations
 
@@ -236,13 +243,14 @@ Table of Contents
 8.  IANA Considerations
 
    IANA is requested to register the following URN in the "OAuth URI"
-   registry established by [RFC6755].
+   registry established by [RFC6755].  Until IANA registers it, the
+   value is provisional.
 
    *  URN: urn:ietf:params:oauth:tenant-pairing:workload
 
    *  Common Name: Tenant Pairing for Workload Issuer Trust
 
-   *  Change Controller: Karl McGuinness
+   *  Change Controller: IETF
 
    *  Specification Document: Section 2 of this document
 

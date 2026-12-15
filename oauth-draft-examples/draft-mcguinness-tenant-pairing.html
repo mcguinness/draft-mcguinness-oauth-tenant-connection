@@ -1070,7 +1070,7 @@ svg {
 <time datetime="2026-12-15" class="published">15 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
-<dd class="intended-status">Informational</dd>
+<dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
 <dd class="expires"><time datetime="2027-06-18">18 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
@@ -1136,7 +1136,10 @@ separate authorization.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
             (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
             publication of this document. Please review these documents
             carefully, as they describe your rights and restrictions with
-            respect to this document.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+            respect to this document. Code Components extracted from this
+            document must include Revised BSD License text as described in
+            Section 4.e of the Trust Legal Provisions and are provided without
+            warranty as described in the Revised BSD License.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="toc">
@@ -1266,6 +1269,9 @@ separate authorization.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.5">
                 <p id="section-toc.1-1.14.2.5.1"><a href="#appendix-A.5" class="auto internal xref">A.5</a>.  <a href="#name-error-response" class="internal xref">Error Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.6">
+                <p id="section-toc.1-1.14.2.6.1"><a href="#appendix-A.6" class="auto internal xref">A.6</a>.  <a href="#name-first-contact" class="internal xref">First Contact</a></p>
 </li>
             </ul>
 </li>
@@ -1485,11 +1491,13 @@ without regard to member order (<span>[<a href="#RFC8259" class="cite xref">RFC8
 <a href="#section-4.1" class="section-number selfRef">4.1. </a><a href="#name-client-identification" class="section-name selfRef">Client Identification</a>
         </h3>
 <p id="section-4.1-1">The authorization server <span class="bcp14">MUST</span> associate each client identifier with
-one verified application origin. The origin consists of the HTTPS
-scheme, lowercase host and non-default port, if any, without a
-trailing slash. The issuer identifier includes any path. Both
-providers <span class="bcp14">MUST</span> control their tenant identifiers and <span class="bcp14">MUST NOT</span> reassign
-them.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
+one verified application origin and one application operator, and
+<span class="bcp14">MUST</span> reject a client that can act for more than one operator. It
+<span class="bcp14">MUST NOT</span> associate one origin with more than one application
+operator. The origin consists of the HTTPS scheme, lowercase host and
+non-default port, if any, without a trailing slash. The issuer
+identifier includes any path. Both providers <span class="bcp14">MUST</span> control their
+tenant identifiers and <span class="bcp14">MUST NOT</span> reassign them.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
 <p id="section-4.1-2">The authorization server obtains the origin, redirect URIs and keys
 from a trusted registration. If it supports Client ID Metadata
 Documents (<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>), it <span class="bcp14">MUST</span>
@@ -1607,26 +1615,26 @@ can differ.<a href="#section-5-1" class="pilcrow">¶</a></p>
         <h3 id="name-tenant-verification">
 <a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-tenant-verification" class="section-name selfRef">Tenant Verification</a>
         </h3>
-<p id="section-5.1-1">Each provider <span class="bcp14">MUST</span> verify that both tenants belong to the same
-customer. The application checks before pushing the request. The
-publisher checks before approval. Each provider <span class="bcp14">MUST</span> stop if evidence
-it verified independently contradicts the association, such as a
-record that assigns the peer's tenant to another customer. The
+<p id="section-5.1-1">Each provider <span class="bcp14">MUST</span> independently verify that both tenants belong to
+the same customer. The application checks before pushing the request.
+The publisher checks before approval. Each provider <span class="bcp14">MUST</span> stop if
+evidence it verified independently contradicts the association, such
+as a record that assigns the peer's tenant to another customer. The
 application then sends no request, and the publisher denies it with
 <code>access_denied</code>. The applicable checks depend on the request.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.1-2.1">
             <p id="section-5.1-2.1.1">For a pairing, each provider <span class="bcp14">MUST</span> verify the association using
-an existing federation within its scope, an independent onboarding
-record or the first-contact procedure below.<a href="#section-5.1-2.1.1" class="pilcrow">¶</a></p>
+an existing verified federation between the two tenants within its
+original scope, an independent onboarding record or the
+first-contact procedure below.<a href="#section-5.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.1-2.2">
             <p id="section-5.1-2.2.1">For an operation alone, each provider <span class="bcp14">MUST</span> find exactly one active
 pairing for the application origin, <code>aud_tenant</code>, issuer and
 <code>tenant</code>. The application checks before sending the request.
 The publisher checks at the pushed authorization request endpoint.
-The authenticated client <span class="bcp14">MUST</span> match the client bound to the
-pairing (<a href="#lifecycle" class="auto internal xref">Section 9</a>).<a href="#section-5.1-2.2.1" class="pilcrow">¶</a></p>
+The client binding in <a href="#lifecycle" class="auto internal xref">Section 9</a> applies.<a href="#section-5.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.1-2.3">
             <p id="section-5.1-2.3.1">For any operation, including one requested with a pairing, each
@@ -1639,8 +1647,8 @@ to identify the peer's tenant, or through a previously verified
 contact for its own tenant. The contact checks the operator and tenant
 directly with the peer outside the initiating browser. A confirmation
 is reusable only for the same pair and purpose while local policy
-accepts it. It remains first-contact evidence. Consent alone is
-insufficient.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+accepts it. It remains first-contact evidence. Neither consent nor
+identifiers supplied by the client or the browser suffice.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
 <p id="section-5.1-4">First contact concerns the requested pair of tenants. A relationship
 that either tenant already has with a third tenant does not preclude a
 new pairing, since one customer can hold several tenants at a
@@ -1665,9 +1673,11 @@ request includes a pairing or the profile requires it. One such
 authentication covers both objects in a combined request. The
 application authenticates after setup starts and the publisher after
 accepting the pushed request. An existing session alone is
-insufficient. For OpenID Connect, the provider can request
-reauthentication with <code>max_age</code> and verify <code>auth_time</code> (Section
-3.1.2.1 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-5.2-2" class="pilcrow">¶</a></p>
+insufficient. A provider that authenticates the administrator through
+single sign-on <span class="bcp14">MUST</span> verify that the identity provider reauthenticated
+the administrator after the point given above for that provider, for
+example with <code>max_age</code> and the returned <code>auth_time</code> (Section 3.1.2.1
+of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-5.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="par">
@@ -1928,11 +1938,17 @@ HTTP 401.<a href="#section-8-3" class="pilcrow">¶</a></p>
 <a href="#section-9" class="section-number selfRef">9. </a><a href="#name-pairing-management" class="section-name selfRef">Pairing Management</a>
       </h2>
 <p id="section-9-1">The four values in <a href="#read" class="auto internal xref">Section 7</a> identify a pairing. Each party <span class="bcp14">MUST</span>
-maintain at most one active pairing for those values. The client
-binding restricts use of the pairing. A request from a different
-client <span class="bcp14">MUST NOT</span> replace the binding or create a parallel pairing.
-Changing clients requires disabling the old pairing and establishing a
-new one. Local record identifiers are never exchanged.<a href="#section-9-1" class="pilcrow">¶</a></p>
+maintain at most one active pairing for those values. Each party <span class="bcp14">MUST</span>
+bind the pairing to the OAuth client authenticated in the transaction
+that established it. The client identifier is scoped to the
+authorization server issuer. Subsequent requests under this
+specification that use the pairing <span class="bcp14">MUST</span> authenticate as that client. A
+request from a different client <span class="bcp14">MUST NOT</span> replace the binding or create
+a parallel pairing. Key rotation preserves the binding. Changing the
+client identifier requires disabling the old pairing and establishing
+a new one. Local record identifiers are never exchanged. Neither a
+local reference nor knowledge of the four values authenticates a
+caller.<a href="#section-9-1" class="pilcrow">¶</a></p>
 <p id="section-9-2">Each party <span class="bcp14">MUST</span> allow local review and removal of its configuration.
 Either party <span class="bcp14">MAY</span> disable a pairing locally. It <span class="bcp14">MUST</span> then reject new
 and pending operations on that pairing, invalidate local grants and
@@ -1948,11 +1964,16 @@ An interrupted GET can be retried with a fresh proof until token
 expiry. After expiry the client needs fresh authorization. A denial
 <span class="bcp14">MUST NOT</span> trigger an automatic retry. Except for a nonce challenge, a
 failed authorization or token request requires a new transaction.<a href="#section-9-3" class="pilcrow">¶</a></p>
-<p id="section-9-4">After renewed approval, a party <span class="bcp14">MUST</span> reuse an identical active record
-for the same client, pair, type and terms. It <span class="bcp14">MUST NOT</span> adopt unrelated
-configuration or revive a disabled pairing. The publisher <span class="bcp14">MUST</span>
-invalidate outstanding reads on withdrawal or a change to approved
-terms. Otherwise the result remains stable for the life of the grant.<a href="#section-9-4" class="pilcrow">¶</a></p>
+<p id="section-9-4">After renewed approval, a party <span class="bcp14">MUST</span> reuse an identical active record.
+The terms of a record are the members of the authorization detail
+object under which it was committed. A record is identical when it was
+committed under this specification or one of its profiles for the same
+client and pair, with terms equal to the corresponding object in the
+new request under the comparison rules in <a href="#details" class="auto internal xref">Section 3</a>. A party
+<span class="bcp14">MUST NOT</span> adopt unrelated configuration or revive a disabled pairing.
+The publisher <span class="bcp14">MUST</span> invalidate outstanding reads on withdrawal or a
+change to approved terms. Otherwise the result remains stable for the
+life of the grant.<a href="#section-9-4" class="pilcrow">¶</a></p>
 <div id="profiles">
 <section id="section-9.1">
         <h3 id="name-profiles">
@@ -1961,9 +1982,11 @@ terms. Otherwise the result remains stable for the life of the grant.<a href="#s
 <p id="section-9.1-1">An operation profile defines its type, additional members, result,
 required evidence, administrator permissions and the effect of local
 disablement on installed services, sessions and credentials. A pairing
-alone grants no service access. An independently authenticated
-management API can reuse a pairing if it verifies both providers, both
-tenants and the caller's authority for the specific operation.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+alone grants no service access. Accepting an issuer, key or
+configuration for one operation never authorizes another. An
+independently authenticated management API can reuse a pairing if it
+verifies both providers, both tenants and the caller's authority for
+the specific operation.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2062,7 +2085,8 @@ user or workload lists.<a href="#section-11-1" class="pilcrow">¶</a></p>
 <a href="#section-12.1" class="section-number selfRef">12.1. </a><a href="#name-oauth-uri-registration" class="section-name selfRef">OAuth URI Registration</a>
         </h3>
 <p id="section-12.1-1">IANA is requested to register the following URN in the "OAuth URI"
-registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
+registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>. Until IANA registers it, the
+value is provisional.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.1-2.1">
             <p id="section-12.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing</code><a href="#section-12.1-2.1.1" class="pilcrow">¶</a></p>
@@ -2071,7 +2095,7 @@ registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]
             <p id="section-12.1-2.2.1">Common Name: OAuth 2.0 Tenant Pairing<a href="#section-12.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-2.3">
-            <p id="section-12.1-2.3.1">Change Controller: Karl McGuinness<a href="#section-12.1-2.3.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-2.3.1">Change Controller: IETF<a href="#section-12.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-2.4">
             <p id="section-12.1-2.4.1">Specification Document: <a href="#details" class="auto internal xref">Section 3</a> of this document<a href="#section-12.1-2.4.1" class="pilcrow">¶</a></p>
@@ -2085,7 +2109,8 @@ registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]
 <a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-oauth-authorization-server-" class="section-name selfRef">OAuth Authorization Server Metadata Registration</a>
         </h3>
 <p id="section-12.2-1">IANA is requested to register the following parameter in the "OAuth
-Authorization Server Metadata" registry established by <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>.<a href="#section-12.2-1" class="pilcrow">¶</a></p>
+Authorization Server Metadata" registry established by <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>.
+Until IANA registers it, the parameter name is provisional.<a href="#section-12.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.2-2.1">
             <p id="section-12.2-2.1.1">Metadata Name: <code>tenant_configuration_endpoint</code><a href="#section-12.2-2.1.1" class="pilcrow">¶</a></p>
@@ -2094,7 +2119,7 @@ Authorization Server Metadata" registry established by <span>[<a href="#RFC8414"
             <p id="section-12.2-2.2.1">Metadata Description: URL of the tenant configuration endpoint<a href="#section-12.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.2-2.3">
-            <p id="section-12.2-2.3.1">Change Controller: Karl McGuinness<a href="#section-12.2-2.3.1" class="pilcrow">¶</a></p>
+            <p id="section-12.2-2.3.1">Change Controller: IESG<a href="#section-12.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.2-2.4">
             <p id="section-12.2-2.4.1">Specification Document: <a href="#discovery" class="auto internal xref">Section 4.2</a> and <a href="#read" class="auto internal xref">Section 7</a> of this document<a href="#section-12.2-2.4.1" class="pilcrow">¶</a></p>
@@ -2425,6 +2450,39 @@ Cache-Control: no-store
 }
 </pre><a href="#appendix-A.5-2" class="pilcrow">¶</a>
 </div>
+</section>
+</div>
+<div id="first-contact">
+<section id="appendix-A.6">
+        <h3 id="name-first-contact">
+<a href="#appendix-A.6" class="section-number selfRef">A.6. </a><a href="#name-first-contact" class="section-name selfRef">First Contact</a>
+        </h3>
+<p id="appendix-A.6-1">Suppose instead that neither provider holds a record for the other's
+tenant.<a href="#appendix-A.6-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="appendix-A.6-2">
+<li id="appendix-A.6-2.1">
+            <p id="appendix-A.6-2.1.1">Payroll authenticates the administrator afresh and obtains
+approval. Before pushing the request, it asks the contact it
+verified for <code>P42</code> when Acme subscribed whether <code>A17</code> at
+<code>https://login.example</code> belongs to Acme. The contact checks with
+the identity provider outside the initiating browser and confirms.<a href="#appendix-A.6-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="appendix-A.6-2.2">
+            <p id="appendix-A.6-2.2.1">Payroll pushes the request shown above.<a href="#appendix-A.6-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="appendix-A.6-2.3">
+            <p id="appendix-A.6-2.3.1">The identity provider authenticates the administrator afresh and,
+before approval, confirms through the contact it verified for
+<code>A17</code> that Payroll tenant <code>P42</code> belongs to Acme.<a href="#appendix-A.6-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="appendix-A.6-2.4">
+            <p id="appendix-A.6-2.4.1">The administrator approves the pairing and SAML sign-in at the
+identity provider.<a href="#appendix-A.6-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ol>
+<p id="appendix-A.6-3">If Payroll's check fails, it sends no request. If the identity
+provider's check fails, it denies the request with <code>access_denied</code>
+and commits nothing.<a href="#appendix-A.6-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>

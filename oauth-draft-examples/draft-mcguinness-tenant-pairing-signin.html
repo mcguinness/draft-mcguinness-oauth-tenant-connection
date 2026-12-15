@@ -1067,7 +1067,7 @@ svg {
 <time datetime="2026-12-15" class="published">15 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
-<dd class="intended-status">Informational</dd>
+<dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
 <dd class="expires"><time datetime="2027-06-18">18 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
@@ -1130,7 +1130,10 @@ Tenant Pairing.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
             (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
             publication of this document. Please review these documents
             carefully, as they describe your rights and restrictions with
-            respect to this document.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+            respect to this document. Code Components extracted from this
+            document must include Revised BSD License text as described in
+            Section 4.e of the Trust Legal Provisions and are provided without
+            warranty as described in the Revised BSD License.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="toc">
@@ -1220,8 +1223,9 @@ setup.<a href="#section-2-3" class="pilcrow">¶</a></p>
 <p id="section-2-4">The application checks before pushing the request. The publisher
 checks at authorization (<code>access_denied</code>). Both check again before
 committing: the publisher at code redemption, returning
-<code>invalid_grant</code> if it finds a route, and the application before
-installing. A route committed only at the publisher still blocks a
+<code>invalid_grant</code> if it finds a blocking route, and the application
+before installing. The identical-retry exception applies at each of
+these checks. A route committed only at the publisher still blocks a
 request with different terms.<a href="#section-2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -1342,7 +1346,9 @@ email address (Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC
 of ownership, an assignment by an application administrator
 authorized to manage that account's identity bindings, or a previously
 verified binding of this provider's subject to that account in the
-tenant. Account creation and privileges require independent policy.<a href="#section-6-3" class="pilcrow">¶</a></p>
+tenant. Account creation and privileges require independent policy.
+Setting up a route never changes how an existing account is
+identified. Only linking under the rules above adds a binding.<a href="#section-6-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="privacy-considerations">
@@ -1361,7 +1367,8 @@ the connection.<a href="#section-7-1" class="pilcrow">¶</a></p>
 <a href="#section-8" class="section-number selfRef">8. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
       </h2>
 <p id="section-8-1">IANA is requested to register the following URNs in the "OAuth URI"
-registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>.<a href="#section-8-1" class="pilcrow">¶</a></p>
+registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>. Until IANA registers them, the
+values are provisional.<a href="#section-8-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8-2.1">
           <p id="section-8-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:saml</code><a href="#section-8-2.1.1" class="pilcrow">¶</a></p>
@@ -1370,7 +1377,7 @@ registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]
           <p id="section-8-2.2.1">Common Name: Tenant Pairing for SAML Sign-In<a href="#section-8-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.3">
-          <p id="section-8-2.3.1">Change Controller: Karl McGuinness<a href="#section-8-2.3.1" class="pilcrow">¶</a></p>
+          <p id="section-8-2.3.1">Change Controller: IETF<a href="#section-8-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.4">
           <p id="section-8-2.4.1">Specification Document: <a href="#saml" class="auto internal xref">Section 3</a> of this document<a href="#section-8-2.4.1" class="pilcrow">¶</a></p>
@@ -1382,7 +1389,7 @@ registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]
           <p id="section-8-2.6.1">Common Name: Tenant Pairing for OpenID Connect Sign-In<a href="#section-8-2.6.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.7">
-          <p id="section-8-2.7.1">Change Controller: Karl McGuinness<a href="#section-8-2.7.1" class="pilcrow">¶</a></p>
+          <p id="section-8-2.7.1">Change Controller: IETF<a href="#section-8-2.7.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.8">
           <p id="section-8-2.8.1">Specification Document: <a href="#oidc" class="auto internal xref">Section 4</a> of this document<a href="#section-8-2.8.1" class="pilcrow">¶</a></p>

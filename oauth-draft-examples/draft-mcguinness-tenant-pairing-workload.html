@@ -1066,7 +1066,7 @@ svg {
 <time datetime="2026-12-15" class="published">15 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
-<dd class="intended-status">Informational</dd>
+<dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
 <dd class="expires"><time datetime="2027-06-18">18 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
@@ -1129,7 +1129,10 @@ multiple tenants checks the intended recipient before issuing a token.<a href="#
             (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
             publication of this document. Please review these documents
             carefully, as they describe your rights and restrictions with
-            respect to this document.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+            respect to this document. Code Components extracted from this
+            document must include Revised BSD License text as described in
+            Section 4.e of the Trust Legal Provisions and are provided without
+            warranty as described in the Revised BSD License.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="toc">
@@ -1275,9 +1278,11 @@ issuer. The client <span class="bcp14">MUST</span> reject other values.<a href="
         <dd style="margin-left: 1.5em" id="section-3-4.6">
           <p id="section-3-4.6.1"><span class="bcp14">REQUIRED</span> for a shared issuer and prohibited for a dedicated
 issuer. This object contains two <span class="bcp14">REQUIRED</span> strings. <code>claim</code>
-names a signed top-level claim and <code>value</code> is its exact value
-for the approved tenant. The application <span class="bcp14">MUST</span> reject a missing
-or unexpected selector.<a href="#section-3-4.6.1" class="pilcrow">¶</a></p>
+names a signed top-level claim whose values the provider assigns,
+such as an immutable organization identifier, and <code>value</code> is its
+exact value for the approved tenant. A mutable organization name
+is unsuitable. The application <span class="bcp14">MUST</span> reject a missing or unexpected
+selector.<a href="#section-3-4.6.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -1327,7 +1332,9 @@ requested resource and any independently selected target.<a href="#section-4-3.3
         <li id="section-4-3.4">
           <p id="section-4-3.4.1">The AS <span class="bcp14">MUST</span> find exactly one active registration for the source
 and target. It rejects missing, conflicting or ambiguous matches
-with <code>invalid_grant</code>. It evaluates permissions only in that tenant.<a href="#section-4-3.4.1" class="pilcrow">¶</a></p>
+with <code>invalid_grant</code>. It evaluates permissions only in that tenant.
+It <span class="bcp14">MUST NOT</span> retry a failed grant against another tenant's
+registration.<a href="#section-4-3.4.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 <p id="section-4-4">For example, the following excerpt shows the claims used to select the
@@ -1354,10 +1361,11 @@ the same source also has a registration for <code>P99</code>.<a href="#section-4
 <p id="section-5-1">When a provider disables its pairing, it rejects pending setup. The
 publisher stops issuing grants for the assignment. The application
 suspends dependent registrations and checks their status at
-redemption. A fresh approval on an active pairing replaces an
-identical suspended registration. Otherwise the application <span class="bcp14">MUST</span>
-reject a registration if a grant could also match another active or
-suspended registration.<a href="#section-5-1" class="pilcrow">¶</a></p>
+redemption. The application <span class="bcp14">MUST NOT</span> resume a suspended registration
+automatically, even after the pairing is re-established. Only a fresh
+approval on an active pairing replaces an identical suspended
+registration. Otherwise the application <span class="bcp14">MUST</span> reject a registration if
+a grant could also match another active or suspended registration.<a href="#section-5-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-considerations">
@@ -1390,7 +1398,8 @@ Do not send workload lists or user identities during registration.<a href="#sect
 <a href="#section-8" class="section-number selfRef">8. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
       </h2>
 <p id="section-8-1">IANA is requested to register the following URN in the "OAuth URI"
-registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>.<a href="#section-8-1" class="pilcrow">¶</a></p>
+registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>. Until IANA registers it, the
+value is provisional.<a href="#section-8-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8-2.1">
           <p id="section-8-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:workload</code><a href="#section-8-2.1.1" class="pilcrow">¶</a></p>
@@ -1399,7 +1408,7 @@ registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]
           <p id="section-8-2.2.1">Common Name: Tenant Pairing for Workload Issuer Trust<a href="#section-8-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.3">
-          <p id="section-8-2.3.1">Change Controller: Karl McGuinness<a href="#section-8-2.3.1" class="pilcrow">¶</a></p>
+          <p id="section-8-2.3.1">Change Controller: IETF<a href="#section-8-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.4">
           <p id="section-8-2.4.1">Specification Document: <a href="#registration" class="auto internal xref">Section 2</a> of this document<a href="#section-8-2.4.1" class="pilcrow">¶</a></p>

@@ -4,7 +4,7 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Informational                          15 December 2026
+Intended status: Standards Track                        15 December 2026
 Expires: 18 June 2027
 
 
@@ -50,7 +50,10 @@ Copyright Notice
    Provisions Relating to IETF Documents (https://trustee.ietf.org/
    license-info) in effect on the date of publication of this document.
    Please review these documents carefully, as they describe your rights
-   and restrictions with respect to this document.
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
 
 Table of Contents
 
@@ -105,9 +108,10 @@ Table of Contents
    The application checks before pushing the request.  The publisher
    checks at authorization (access_denied).  Both check again before
    committing: the publisher at code redemption, returning invalid_grant
-   if it finds a route, and the application before installing.  A route
-   committed only at the publisher still blocks a request with different
-   terms.
+   if it finds a blocking route, and the application before installing.
+   The identical-retry exception applies at each of these checks.  A
+   route committed only at the publisher still blocks a request with
+   different terms.
 
 3.  SAML 2.0 Sign-In
 
@@ -205,7 +209,9 @@ Table of Contents
    authorized to manage that account's identity bindings, or a
    previously verified binding of this provider's subject to that
    account in the tenant.  Account creation and privileges require
-   independent policy.
+   independent policy.  Setting up a route never changes how an existing
+   account is identified.  Only linking under the rules above adds a
+   binding.
 
 7.  Privacy Considerations
 
@@ -216,13 +222,14 @@ Table of Contents
 8.  IANA Considerations
 
    IANA is requested to register the following URNs in the "OAuth URI"
-   registry established by [RFC6755].
+   registry established by [RFC6755].  Until IANA registers them, the
+   values are provisional.
 
    *  URN: urn:ietf:params:oauth:tenant-pairing:saml
 
    *  Common Name: Tenant Pairing for SAML Sign-In
 
-   *  Change Controller: Karl McGuinness
+   *  Change Controller: IETF
 
    *  Specification Document: Section 3 of this document
 
@@ -230,7 +237,7 @@ Table of Contents
 
    *  Common Name: Tenant Pairing for OpenID Connect Sign-In
 
-   *  Change Controller: Karl McGuinness
+   *  Change Controller: IETF
 
    *  Specification Document: Section 4 of this document
 
