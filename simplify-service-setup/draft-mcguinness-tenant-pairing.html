@@ -1330,9 +1330,8 @@ correspondence within its original scope (<a href="#evidence" class="auto intern
 Profiles can define additional services (<a href="#profiles" class="auto internal xref">Section 9.2</a>). Migration and
 account continuity are outside the scope of this document.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
 <p id="section-1.1-2">Setup starts with trusted operator information (<a href="#discovery" class="auto internal xref">Section 4.2</a>).
-For OpenID Connect sign-in the setup issuer is also the OpenID
-Provider. This protocol does not discover a peer from an email
-address or domain.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+This protocol does not discover a peer from an email address or
+domain.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
 <p id="section-1.1-3">A first setup for a new customer assumes that the publisher has
 already authorized the application's client, either for the
 customer's application tenant or, by the application operator's
@@ -1480,21 +1479,23 @@ the effect of disabling a route.<a href="#section-3.1-4" class="pilcrow">¶</a><
 <p id="section-3.1-5">A sign-in route is a SAML or OpenID Connect configuration for the two
 tenants, including manual configurations and routes temporarily
 disabled for use. A password login is not a sign-in route.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
-<p id="section-3.1-6">Each provider <span class="bcp14">MUST</span> reject setup if a route already connects the
-tenants. The sole exception is an identical retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) of
-an active route set up under this section. Each provider uses its recorded
-tenant and entity identifiers to identify the peer. If they are
-inconclusive, the route counts as a match unless the local
-administrator confirms that it belongs to another tenant. A route
-between either tenant and a third tenant does not by itself block
-setup.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
-<p id="section-3.1-7">The application checks before pushing the request. The publisher
+<p id="section-3.1-6">For either initial sign-in type in this section, each provider <span class="bcp14">MUST</span>
+reject setup if a route already connects the tenants. The sole
+exception is an identical retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) of an active route
+set up under this section. Other profiles that install sign-in routes
+are subject to <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a> and <a href="#profiles" class="auto internal xref">Section 9.2</a>.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
+<p id="section-3.1-7">Each provider uses its recorded tenant and entity identifiers to
+identify the peer. If they are inconclusive, the route counts as
+a match unless the local administrator confirms that it belongs to
+another tenant. A route between either tenant and a third tenant
+does not by itself block setup.<a href="#section-3.1-7" class="pilcrow">¶</a></p>
+<p id="section-3.1-8">The application checks before pushing the request. The publisher
 checks at authorization (<code>access_denied</code>). The publisher checks
 again at code redemption and returns <code>invalid_grant</code> if it finds a
 blocking route. The application checks again before installation.
 The identical-retry exception applies at each of these checks. A route
 committed only at the publisher still blocks a request with different
-terms.<a href="#section-3.1-7" class="pilcrow">¶</a></p>
+terms.<a href="#section-3.1-8" class="pilcrow">¶</a></p>
 <div id="saml">
 <section id="section-3.1.1">
           <h4 id="name-saml-20-sign-in">
@@ -1544,12 +1545,13 @@ receiving location specific to each.<a href="#section-3.1.1-4" class="pilcrow">�
 <p id="section-3.1.2-1">The authorization details type
 <code>urn:ietf:params:oauth:tenant-pairing:oidc</code> has no
 additional members. It enables sign-in for the authenticated client.
-The result contains only the four members defined in <a href="#read" class="auto internal xref">Section 7</a>.
-This method permits immediate installation under <a href="#read" class="auto internal xref">Section 7</a>. For
-example, Payroll can approve the issuer, client, sign-in callback
-and both tenants before sending the request. If the result matches,
-Payroll can install the route after one GET.<a href="#section-3.1.2-1" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-3.1.2-2">
+The result contains only the four members defined in <a href="#read" class="auto internal xref">Section 7</a>.<a href="#section-3.1.2-1" class="pilcrow">¶</a></p>
+<p id="section-3.1.2-2">Before pushing the request, the application <span class="bcp14">MUST</span> obtain the
+administrator's explicit approval (<a href="#approval" class="auto internal xref">Section 5.2</a>) of the exact issuer,
+client identifier, sign-in redirect URI and both tenants. The
+application <span class="bcp14">MUST</span> install only the approved configuration. This method
+permits immediate installation under <a href="#read" class="auto internal xref">Section 7</a>.<a href="#section-3.1.2-2" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-3.1.2-3">
 <pre>
 [
   {
@@ -1558,9 +1560,9 @@ Payroll can install the route after one GET.<a href="#section-3.1.2-1" class="pi
     "aud_tenant": "P42"
   }
 ]
-</pre><a href="#section-3.1.2-2" class="pilcrow">¶</a>
+</pre><a href="#section-3.1.2-3" class="pilcrow">¶</a>
 </div>
-<div class="lang-json sourcecode" id="section-3.1.2-3">
+<div class="lang-json sourcecode" id="section-3.1.2-4">
 <pre>
 {
   "application": "https://payroll.example",
@@ -1568,9 +1570,9 @@ Payroll can install the route after one GET.<a href="#section-3.1.2-1" class="pi
   "issuer": "https://login.example",
   "tenant": "A17"
 }
-</pre><a href="#section-3.1.2-3" class="pilcrow">¶</a>
+</pre><a href="#section-3.1.2-4" class="pilcrow">¶</a>
 </div>
-<p id="section-3.1.2-4">The client <span class="bcp14">MUST</span> have distinct registered callbacks for setup and
+<p id="section-3.1.2-5">The client <span class="bcp14">MUST</span> have distinct registered callbacks for setup and
 sign-in. Use the authorization code flow with PKCE and client
 authentication for sign-in. The returned <code>issuer</code> <span class="bcp14">MUST</span> equal the
 verified issuer used for setup. Validate discovery and ID Tokens under
@@ -1580,9 +1582,9 @@ contain the stable <code>tenant</code> claim of Section 2.2 of
 generic or mismatched values. Issuer, client ID and tenant <span class="bcp14">MUST</span>
 identify one sign-in route. A distinct redirect URI does not separate
 routes, so a publisher tenant that signs in to more than one
-application tenant needs a different client ID for each.<a href="#section-3.1.2-4" class="pilcrow">¶</a></p>
-<p id="section-3.1.2-5">For example, the following routes share one issuer and are set up in
-the order shown.<a href="#section-3.1.2-5" class="pilcrow">¶</a></p>
+application tenant needs a different client ID for each.<a href="#section-3.1.2-5" class="pilcrow">¶</a></p>
+<p id="section-3.1.2-6">For example, the following routes share one issuer and are set up in
+the order shown.<a href="#section-3.1.2-6" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
             <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -1681,13 +1683,14 @@ Client registration can restrict the permitted types using
         <h3 id="name-authorization-server-metada">
 <a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-authorization-server-metada" class="section-name selfRef">Authorization Server Metadata</a>
         </h3>
-<p id="section-4.2-1">The client <span class="bcp14">MUST</span> establish the exact issuer, including any path,
-from trusted operator information before fetching metadata. An
-administrator can supply a candidate. For a per-tenant issuer, the
-client can check the candidate against an independently verified
-tenant directory or derive the issuer from a trusted operator's
-mapping for that tenant. A browser value, a matching hostname or
-the candidate's own metadata alone cannot establish trust.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
+<p id="section-4.2-1">An administrator can suggest an issuer. Before fetching metadata,
+the client <span class="bcp14">MUST</span> verify the exact issuer, including any path, against
+trusted operator information independent of the browser. For a
+per-tenant issuer, the client <span class="bcp14">MUST</span> also verify that the operator
+assigned that exact issuer to the requested <code>tenant</code>. For example,
+the client can use a trusted mapping from the operator. Browser
+input, a hostname match and the candidate's own metadata cannot
+establish either binding, alone or in combination.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
 <p id="section-4.2-2">The client <span class="bcp14">MUST</span> obtain metadata using <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>. For an OpenID
 Provider, only HTTP 404 permits fallback. In that case the client
 <span class="bcp14">MUST</span> try Section 4 of <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> for the same issuer. The
@@ -1782,11 +1785,11 @@ can differ.<a href="#section-5-1" class="pilcrow">¶</a></p>
         <h3 id="name-tenant-verification">
 <a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-tenant-verification" class="section-name selfRef">Tenant Verification</a>
         </h3>
-<p id="section-5.1-1">Each provider <span class="bcp14">MUST</span> independently verify that both tenants belong to
-the same customer. The evidence <span class="bcp14">MUST</span> cover the application origin,
-<code>aud_tenant</code>, exact issuer and <code>tenant</code>. Each provider <span class="bcp14">MUST</span> use one
-or more of the following sources within its original scope and
-validity period.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.1-1">Each provider <span class="bcp14">MUST</span> independently establish that the two tenants
+belong to the same customer. It <span class="bcp14">MUST</span> verify the exact application
+origin, <code>aud_tenant</code>, issuer and <code>tenant</code> using one or more of the
+following sources. Each provider <span class="bcp14">MUST</span> respect the scope and validity
+of each source.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-3">
           <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
 <thead>
@@ -1803,14 +1806,14 @@ validity period.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
               <td class="text-left" rowspan="1" colspan="1">Only the facts and uses verified</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Independent checks made during federation setup</td>
-              <td class="text-left" rowspan="1" colspan="1">The correspondence verified at setup</td>
-              <td class="text-left" rowspan="1" colspan="1">The federation itself supplies no evidence</td>
+              <td class="text-left" rowspan="1" colspan="1">Independent checks during federation setup</td>
+              <td class="text-left" rowspan="1" colspan="1">Tenant correspondence verified at setup</td>
+              <td class="text-left" rowspan="1" colspan="1">Only the tenants and uses originally verified</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">First contact, where permitted</td>
-              <td class="text-left" rowspan="1" colspan="1">Correspondence for this request</td>
-              <td class="text-left" rowspan="1" colspan="1">Same four values, service type and purpose while local policy accepts it</td>
+              <td class="text-left" rowspan="1" colspan="1">Confirmation of the peer tenant</td>
+              <td class="text-left" rowspan="1" colspan="1">Same tenants, service and purpose</td>
             </tr>
           </tbody>
         </table>
@@ -1823,16 +1826,21 @@ contact for its own tenant. The contact checks the operator and
 tenant directly with the peer outside the initiating browser. A
 directory or contact check qualifies only as first contact and only
 under this procedure, even if recorded during onboarding or federation.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
-<p id="section-5.1-5">Client permission (<a href="#client" class="auto internal xref">Section 4.1</a>), consent, identifiers supplied by the
-client or browser, prior approvals and their configuration results or
-service records (<a href="#lifecycle" class="auto internal xref">Section 9</a>) <span class="bcp14">MUST NOT</span> substitute for verification.
-Each provider <span class="bcp14">MUST</span> separately check any evidence the service requires.<a href="#section-5.1-5" class="pilcrow">¶</a></p>
-<p id="section-5.1-6">Insufficient evidence or a contradiction from an independently
+<p id="section-5.1-5">A provider <span class="bcp14">MAY</span> reuse a first-contact confirmation only for the same
+four identity values, service type and purpose while local policy
+accepts it. The purpose is the use for which the check was made,
+such as initial sign-in.<a href="#section-5.1-5" class="pilcrow">¶</a></p>
+<p id="section-5.1-6">Each provider <span class="bcp14">MUST NOT</span> use client permission (<a href="#client" class="auto internal xref">Section 4.1</a>), consent,
+client or browser input, an earlier approval, its result or a service
+record (<a href="#lifecycle" class="auto internal xref">Section 9</a>) as a substitute for independent verification.
+Common ownership alone grants no service authority. Each provider
+<span class="bcp14">MUST</span> separately verify any evidence the service requires.<a href="#section-5.1-6" class="pilcrow">¶</a></p>
+<p id="section-5.1-7">Insufficient evidence or a contradiction from an independently
 verified source fails verification. A relationship with a third
-tenant alone is no contradiction. The
-application <span class="bcp14">MUST</span> stop before pushing the request on failure. The
-publisher checks before approval and <span class="bcp14">MUST</span> deny authorization with
-<code>access_denied</code> on failure. Both <span class="bcp14">MUST</span> recheck at commit.<a href="#section-5.1-6" class="pilcrow">¶</a></p>
+tenant alone is no contradiction. On failure, the application <span class="bcp14">MUST</span>
+stop before pushing the request. The publisher checks before approval
+and <span class="bcp14">MUST</span> deny authorization with <code>access_denied</code> on failure. Both
+providers <span class="bcp14">MUST</span> recheck at commit.<a href="#section-5.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="approval">
@@ -1986,26 +1994,20 @@ members defined for the service.<a href="#section-7-2" class="pilcrow">¶</a></p
 </dl>
 <p id="section-7-4">The client <span class="bcp14">MUST</span> match all four values to the original transaction
 and validate the complete result under the service definition.<a href="#section-7-4" class="pilcrow">¶</a></p>
-<p id="section-7-5">The application <span class="bcp14">MAY</span> install immediately after validation without
-further confirmation if all of the following hold.<a href="#section-7-5" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-7-6.1">
-          <p id="section-7-6.1.1">The service permits immediate installation (<a href="#oidc" class="auto internal xref">Section 3.1.2</a>).<a href="#section-7-6.1.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="section-7-6.2">
-          <p id="section-7-6.2.1">Local approval already covers the exact configuration.<a href="#section-7-6.2.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="section-7-6.3">
-          <p id="section-7-6.3.1">The result contains only the four values above.<a href="#section-7-6.3.1" class="pilcrow">¶</a></p>
-</li>
-      </ul>
-<p id="section-7-7">If any condition fails or the application defers installation, it
+<p id="section-7-5">If the service definition permits immediate installation
+(<a href="#profiles" class="auto internal xref">Section 9.2</a>), the application <span class="bcp14">MAY</span> install the verified configuration
+without further confirmation while processing the GET response.
+Installation is deferred if the application does not complete it
+during that processing, including when it queues the work.<a href="#section-7-5" class="pilcrow">¶</a></p>
+<p id="section-7-6">In all other cases, including deferred installation, the application
 <span class="bcp14">MUST</span> obtain the initiating administrator's confirmation of the
 request and verified result. Immediately before installation it <span class="bcp14">MUST</span>
 repeat the GET with a fresh proof and verify that the result is
-unchanged. For example, SAML setup requires confirmation because
-the result supplies the identity provider's entity identifier and
-metadata URL.<a href="#section-7-7" class="pilcrow">¶</a></p>
+unchanged.<a href="#section-7-6" class="pilcrow">¶</a></p>
+<p id="section-7-7">Immediate installation relies on approval given before the pushed
+request. If authorization takes a long time, for example during
+first contact, the application can still require confirmation and
+repeat the GET.<a href="#section-7-7" class="pilcrow">¶</a></p>
 <p id="section-7-8">In both cases, the application <span class="bcp14">MUST</span> discard canceled transactions.
 Before installation it <span class="bcp14">MUST</span> recheck authority, evidence and conflicts
 and commit atomically. A failed check prevents installation. A GET
@@ -2128,40 +2130,43 @@ HTTP 401.<a href="#section-8-3" class="pilcrow">¶</a></p>
       </h2>
 <p id="section-9-1">Each provider <span class="bcp14">MUST</span> maintain at most one active service record for
 each combination of <code>type</code> and the four identity values in <a href="#read" class="auto internal xref">Section 7</a>.
-A record <span class="bcp14">MUST</span> remain bound to the authenticated client at that
-issuer. A different client <span class="bcp14">MUST NOT</span> replace the binding or create
-a parallel record. Key rotation preserves the binding. Changing
-clients requires removal and fresh authorization. Local record
-identifiers are never exchanged. Neither they nor knowledge of the
-four values authenticates a caller.<a href="#section-9-1" class="pilcrow">¶</a></p>
+Each provider <span class="bcp14">MUST</span> bind the record to the OAuth client authenticated
+during setup. The client identifier is scoped to the authorization
+server issuer. Each provider <span class="bcp14">MUST</span> reject attempts by a different
+client to replace that binding or create a parallel record. Key
+rotation preserves the binding. Changing clients requires removal
+and fresh authorization. Local record identifiers are never exchanged.
+Neither they nor knowledge of the four values authenticates a caller.<a href="#section-9-1" class="pilcrow">¶</a></p>
 <p id="section-9-2">The publisher commits at code redemption (<a href="#token" class="auto internal xref">Section 6</a>) and the
 application at installation (<a href="#read" class="auto internal xref">Section 7</a>). Each <span class="bcp14">MUST</span> recheck local
 status, client binding and conflicts atomically with the change.<a href="#section-9-2" class="pilcrow">¶</a></p>
-<p id="section-9-3"><strong>Retries.</strong> After a lost token response, start a new authorization
-with the same details. The client <span class="bcp14">MUST NOT</span> replay a code. A denial
-<span class="bcp14">MUST NOT</span> trigger an automatic retry. Except for a nonce challenge,
-a failed authorization or token request requires a new transaction.
-Retry an interrupted GET with a fresh proof until token expiry.
-After expiry, obtain fresh authorization.<a href="#section-9-3" class="pilcrow">¶</a></p>
-<p id="section-9-4">After renewed approval each provider <span class="bcp14">MUST</span> reuse an identical active
-record established under this protocol. The four identity values,
-client and authorization detail object (<a href="#details" class="auto internal xref">Section 3</a>) <span class="bcp14">MUST</span> match.
-The publisher returns the committed configuration even if the
-application never installed it. A provider <span class="bcp14">MUST NOT</span> adopt unrelated
-configuration or automatically revive a disabled record.<a href="#section-9-4" class="pilcrow">¶</a></p>
-<p id="section-9-5"><strong>Local controls.</strong> Each provider <span class="bcp14">MUST</span> allow review, disablement and
-removal. Disablement or removal <span class="bcp14">MUST</span> cancel pending setup, invalidate
-local setup grants and prevent stale responses from completing work
-for the affected service and tenants. Unrelated services retain their
-records and grants. The publisher <span class="bcp14">MUST</span> also invalidate outstanding
-reads on changes to approved terms. Otherwise the result remains
-stable for the life of the grant.<a href="#section-9-5" class="pilcrow">¶</a></p>
+<p id="section-9-3">After a lost token response, the client starts a new authorization
+with the same details. The client <span class="bcp14">MUST NOT</span> replay a code or
+automatically retry a denial. Except for a nonce challenge, a failed
+authorization or token request requires a new transaction. The client
+can retry an interrupted GET with a fresh proof until token expiry.
+After expiry the client needs fresh authorization.<a href="#section-9-3" class="pilcrow">¶</a></p>
+<p id="section-9-4">A retry is identical only if the provider established the record
+under this protocol for the same four identity values and the same
+client, and the authorization detail object matches the original
+under <a href="#details" class="auto internal xref">Section 3</a>. After renewed approval of an identical retry,
+each provider <span class="bcp14">MUST</span> reuse its active record if present. The publisher
+returns the committed configuration even if the application never
+installed it. A provider <span class="bcp14">MUST NOT</span> adopt unrelated configuration or
+automatically revive a disabled record.<a href="#section-9-4" class="pilcrow">¶</a></p>
+<p id="section-9-5">Each provider <span class="bcp14">MUST</span> allow local review, disablement and removal. When
+it disables or removes a service, it <span class="bcp14">MUST</span> cancel pending setup,
+invalidate local setup grants and prevent stale responses from
+completing work for that service and those tenants. Unrelated services
+retain their records and grants. The publisher <span class="bcp14">MUST</span> invalidate
+outstanding reads on disablement, removal or a change to approved
+terms. Otherwise the result remains stable for the life of the grant.<a href="#section-9-5" class="pilcrow">¶</a></p>
 <p id="section-9-6">Disablement prohibits new setup locally. Removal preserves any
 prohibition. While a prohibition applies, the provider <span class="bcp14">MUST</span> reject
 setup unless a local administrator authorized to configure that
-service explicitly lifts the prohibition. This
-decision can accompany <a href="#approval" class="auto internal xref">Section 5.2</a> and takes effect at local commit.
-Approval alone <span class="bcp14">MUST NOT</span> lift a prohibition.<a href="#section-9-6" class="pilcrow">¶</a></p>
+service explicitly lifts the prohibition. A provider <span class="bcp14">MAY</span> obtain this
+decision during <a href="#approval" class="auto internal xref">Section 5.2</a>. It takes effect at local commit. The
+provider <span class="bcp14">MUST NOT</span> treat approval alone as lifting the prohibition.<a href="#section-9-6" class="pilcrow">¶</a></p>
 <p id="section-9-7">Restoration requires fresh setup and never resumes canceled work.
 Unless the service requires prior removal, the provider <span class="bcp14">MUST</span> replace
 the disabled record atomically at commit. Failure leaves it disabled.<a href="#section-9-7" class="pilcrow">¶</a></p>
@@ -2170,13 +2175,13 @@ the disabled record atomically at commit. Failure leaves it disabled.<a href="#s
         <h3 id="name-sign-in-routes">
 <a href="#section-9.1" class="section-number selfRef">9.1. </a><a href="#name-sign-in-routes" class="section-name selfRef">Sign-In Routes</a>
         </h3>
-<p id="section-9.1-1">The route exclusion in <a href="#signin" class="auto internal xref">Section 3.1</a> applies only to the two initial
-sign-in types. Disabling or removing a route stops new sign-ins
-through that route locally. For the same two tenants, cancellation
-of pending setup and any prohibition on new sign-in setup apply to
-both SAML and OpenID Connect. Removing a disabled SAML route leaves
-the prohibition in effect for both methods until explicitly lifted.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
-<p id="section-9.1-2">A disabled route blocks setup of either method until a local
+<p id="section-9.1-1">Disabling or removing a sign-in route stops new sign-ins through
+that route locally. For the same two tenants, each provider <span class="bcp14">MUST</span>
+apply cancellation of pending setup and any prohibition on new
+sign-in setup across all methods, including routes installed by
+other profiles. Removing a disabled SAML route leaves the prohibition
+in effect for OpenID Connect until explicitly lifted.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.1-2">A disabled route blocks both initial sign-in methods until a local
 administrator removes it (<a href="#signin" class="auto internal xref">Section 3.1</a>). Existing sessions and
 credentials retain their own revocation rules.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
 </section>
@@ -2189,15 +2194,20 @@ credentials retain their own revocation rules.<a href="#section-9.1-2" class="pi
 <p id="section-9.2-1">A profile defines a distinct type, request and result members,
 required evidence, administrator permissions, and the effects of
 disablement on the service, sessions and credentials. It specifies
-any restrictions on restoration. First contact and immediate
-installation require explicit permission in the service definition.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
-<p id="section-9.2-2">A profile <span class="bcp14">MAY</span> require an existing service. It then specifies how to
+any restrictions on restoration and whether first contact is
+permitted. Authors of profiles that install sign-in routes <span class="bcp14">MUST</span>
+specify how those profiles handle existing routes and apply the
+prohibitions in <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a>.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
+<p id="section-9.2-2">Profile authors <span class="bcp14">MAY</span> permit immediate installation (<a href="#read" class="auto internal xref">Section 7</a>) only
+if the result adds no members to the four identity values. Without
+explicit permission, the application follows the confirmation
+procedure in <a href="#read" class="auto internal xref">Section 7</a>.<a href="#section-9.2-2" class="pilcrow">¶</a></p>
+<p id="section-9.2-3">A profile <span class="bcp14">MAY</span> require an existing service. It then specifies how to
 identify that record, when to check it and what happens if it is
-disabled, removed or replaced. A profile for a transition <span class="bcp14">MUST</span>
-define how both parties verify authority over the existing
-configuration and its proposed successor. Neither dependency nor
-control of a record replaces <a href="#evidence" class="auto internal xref">Section 5.1</a> or authorizes a new
-service.<a href="#section-9.2-2" class="pilcrow">¶</a></p>
+disabled, removed or replaced. Neither a dependency nor control of
+a record establishes tenant correspondence (<a href="#evidence" class="auto internal xref">Section 5.1</a>). Accepting
+an issuer, key or configuration for one service never authorizes
+another.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2232,9 +2242,10 @@ selectors without new authorization.<a href="#section-10.1-2" class="pilcrow">¶
 <a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-browser-and-token-security" class="section-name selfRef">Browser and Token Security</a>
         </h3>
 <p id="section-10.2-1">An unsolicited launch can exploit an existing session to select
-another customer. An invitation <span class="bcp14">MUST NOT</span> select the tenant or redirect
-URI or silently replace a session. Where the application already uses
-the publisher for administrator login, an invitation can use
+another customer. The application <span class="bcp14">MUST NOT</span> allow an invitation to
+select the authorization server issuer, tenant or redirect URI or
+silently replace a session. Where the application already uses the
+publisher for administrator login, an invitation can use
 third-party initiated login (Section 4 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). It requires
 a known login issuer and an exact preconfigured local
 <code>target_link_uri</code>.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
