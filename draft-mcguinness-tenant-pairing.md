@@ -308,11 +308,11 @@ can differ.
 
 ## Tenant Verification {#evidence}
 
-Each provider MUST verify that both tenants belong to the same
-customer. The application checks before pushing the request. The
-publisher checks before approval. Each provider MUST stop if evidence
-it verified independently contradicts the association, such as a
-record that assigns the peer's tenant to another customer. The
+Each provider MUST independently verify that both tenants belong to
+the same customer. The application checks before pushing the request.
+The publisher checks before approval. Each provider MUST stop if
+evidence it verified independently contradicts the association, such
+as a record that assigns the peer's tenant to another customer. The
 application then sends no request, and the publisher denies it with
 `access_denied`. The applicable checks depend on the request.
 
