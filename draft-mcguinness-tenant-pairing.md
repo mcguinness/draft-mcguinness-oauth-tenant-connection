@@ -294,9 +294,12 @@ endpoints for the transaction.
 
 The client uses the authorization code grant (Section 4.1 of
 {{RFC6749}}) with the security requirements of {{RFC9700}}. Either
-party can initiate setup. The application always acts as the client.
-One administrator authorized at both providers completes the
-transaction in one browser. The two accounts can differ.
+party can initiate setup. The publisher initiates by inviting the
+administrator to open the application's known setup page. The
+application always builds the request and acts as the client. An
+invitation carries no authority. One administrator authorized at both
+providers completes the transaction in one browser. The two accounts
+can differ.
 
 ## Tenant Verification {#evidence}
 
@@ -560,9 +563,11 @@ selectors without new authorization.
 
 An unsolicited launch can exploit an existing session to select
 another customer. An invitation MUST NOT select the tenant or redirect
-URI or silently replace a session. Third-party initiated login
-(Section 4 of {{OIDC-CORE}}) requires a known login issuer and exact
-preconfigured local `target_link_uri`.
+URI or silently replace a session. Where the application already uses
+the publisher for administrator login, an invitation can use
+third-party initiated login (Section 4 of {{OIDC-CORE}}). It requires
+a known login issuer and an exact preconfigured local
+`target_link_uri`.
 
 The client MUST bind the browser session, administrator, tenants,
 issuer, client, redirect URI, PKCE verifier and approved terms to the
