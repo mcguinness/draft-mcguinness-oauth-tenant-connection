@@ -1240,7 +1240,7 @@ one operation. Subsequent operations require separate authorization.<a href="#se
                 <p id="section-toc.1-1.10.2.4.1"><a href="#section-10.4" class="auto internal xref">10.4</a>.  <a href="#name-local-disablement" class="internal xref">Local Disablement</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.5">
-                <p id="section-toc.1-1.10.2.5.1"><a href="#section-10.5" class="auto internal xref">10.5</a>.  <a href="#name-initial-sign-in-and-existin" class="internal xref">Initial Sign-In and Existing Accounts</a></p>
+                <p id="section-toc.1-1.10.2.5.1"><a href="#section-10.5" class="auto internal xref">10.5</a>.  <a href="#name-sign-in-routes-and-existing" class="internal xref">Sign-In Routes and Existing Accounts</a></p>
 </li>
             </ul>
 </li>
@@ -1318,20 +1318,18 @@ one transaction. The customer can later authorize provisioning on the
 same pairing. If different administrators manage pairing and sign-in,
 they can use separate transactions.<a href="#section-1-3" class="pilcrow">¶</a></p>
 <p id="section-1-4">The federation handshake in Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> combines
-relationship establishment and service configuration. This document
-defines pairing and initial sign-in as separately authorized
-operations. Other profiles can define additional operations
-(<a href="#profiles" class="auto internal xref">Section 9.2</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
+relationship establishment and service configuration. In this
+document, a pairing can exist without any service. A client can
+request it alone or with one operation (<a href="#details" class="auto internal xref">Section 3</a>). Profiles can
+define additional operations (<a href="#profiles" class="auto internal xref">Section 9.2</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
 <div id="applicability">
 <section id="section-1.1">
         <h3 id="name-applicability">
 <a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-applicability" class="section-name selfRef">Applicability</a>
         </h3>
-<p id="section-1.1-1">Support for initial sign-in is <span class="bcp14">OPTIONAL</span>. A provider can support SAML
-2.0, OpenID Connect, both, or neither. Each sign-in method has its own
-authorization details type (<a href="#signin" class="auto internal xref">Section 3.1</a>). Pairing alone enables neither
-method. Migration and account continuity are outside the scope of this
-document.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+<p id="section-1.1-1">Support for initial sign-in is optional (<a href="#signin" class="auto internal xref">Section 3.1</a>). Pairing alone
+enables no sign-in method. Migration and account continuity are
+outside the scope of this document.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
 <p id="section-1.1-2">Each party starts from trusted operator information and the exact
 authorization server issuer (<a href="#discovery" class="auto internal xref">Section 4.2</a>). This protocol does not
 discover a peer from an email address or domain.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
@@ -1467,8 +1465,10 @@ Prefix matching is not permitted.<a href="#section-3-2.2.1" class="pilcrow">¶</
       <dd class="break"></dd>
 </dl>
 <p id="section-3-3">The pairing object contains only these members. An operation object
-also contains any members defined for that operation. The client
-<span class="bcp14">MUST</span> use one of the following forms for <code>authorization_details</code>.<a href="#section-3-3" class="pilcrow">¶</a></p>
+also contains any members defined for that operation. <a href="#signin" class="auto internal xref">Section 3.1</a>
+defines the sign-in operations, and a profile defines any other
+operation (<a href="#profiles" class="auto internal xref">Section 9.2</a>). The client <span class="bcp14">MUST</span> use one of the following
+forms for <code>authorization_details</code>.<a href="#section-3-3" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
         <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -1508,31 +1508,34 @@ without regard to member order (<span>[<a href="#RFC8259" class="cite xref">RFC8
         <h3 id="name-initial-sign-in">
 <a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-initial-sign-in" class="section-name selfRef">Initial Sign-In</a>
         </h3>
-<p id="section-3.1-1">The publisher acts as the identity provider. The application requests
+<p id="section-3.1-1">Support for initial sign-in is <span class="bcp14">OPTIONAL</span>. A provider can support SAML
+2.0, OpenID Connect, both, or neither. Each method has its own
+authorization details type.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.1-2">The publisher acts as the identity provider. The application requests
 either SAML 2.0 or OpenID Connect sign-in on an existing pairing or
-as part of a combined request (<a href="#overview" class="auto internal xref">Section 2</a>).<a href="#section-3.1-1" class="pilcrow">¶</a></p>
-<p id="section-3.1-2">For either method, both providers <span class="bcp14">MUST</span> authenticate the administrator
+as part of a combined request (<a href="#details" class="auto internal xref">Section 3</a>).<a href="#section-3.1-2" class="pilcrow">¶</a></p>
+<p id="section-3.1-3">For either method, both providers <span class="bcp14">MUST</span> authenticate the administrator
 afresh and verify authority to configure sign-in (<a href="#approval" class="auto internal xref">Section 5.2</a>).
 See <a href="#accounts" class="auto internal xref">Section 10.5</a> for account linking and <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a> for
-the effect of disabling a pairing.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
-<p id="section-3.1-3">A sign-in route is a SAML or OpenID Connect configuration for the two
+the effect of disabling a pairing.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+<p id="section-3.1-4">A sign-in route is a SAML or OpenID Connect configuration for the two
 tenants, including manual configurations and routes temporarily
-disabled for use. A password login is not a sign-in route.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
-<p id="section-3.1-4">Each provider <span class="bcp14">MUST</span> reject setup if a route already connects the
-tenants. The sole exception is an identical retry of a route committed
-under this section (<a href="#lifecycle" class="auto internal xref">Section 9</a>). Each provider uses its recorded
+disabled for use. A password login is not a sign-in route.<a href="#section-3.1-4" class="pilcrow">¶</a></p>
+<p id="section-3.1-5">Each provider <span class="bcp14">MUST</span> reject setup if a route already connects the
+tenants. The sole exception is an identical retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) of
+a route committed under this section. Each provider uses its recorded
 tenant and entity identifiers to identify the peer. If they are
 inconclusive, the route counts as a match unless the local
 administrator confirms that it belongs to another tenant. A route
 between either tenant and a third tenant does not by itself block
-setup.<a href="#section-3.1-4" class="pilcrow">¶</a></p>
-<p id="section-3.1-5">The application checks before pushing the request. The publisher
+setup.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+<p id="section-3.1-6">The application checks before pushing the request. The publisher
 checks at authorization (<code>access_denied</code>). The publisher checks
 again at code redemption and returns <code>invalid_grant</code> if it finds a
 blocking route. The application checks again before installation.
 The identical-retry exception applies at each of these checks. A route
 committed only at the publisher still blocks a request with different
-terms.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+terms.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
 <div id="saml">
 <section id="section-3.1.1">
           <h4 id="name-saml-20-sign-in">
@@ -1571,7 +1574,10 @@ result for an existing pairing.<a href="#section-3.1.1-2" class="pilcrow">¶</a>
 <p id="section-3.1.1-5">Each provider <span class="bcp14">MUST</span> verify the peer's metadata, select exactly the
 named entity and role (<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>) and verify the keys,
 identifiers and endpoints for the operator and tenant
-(<a href="#tenant-substitution" class="auto internal xref">Section 10.1</a>). An off-origin or non-HTTPS entity
+(<a href="#tenant-substitution" class="auto internal xref">Section 10.1</a>). The publisher verifies the service
+provider metadata as evidence for the operation (<a href="#evidence" class="auto internal xref">Section 5.1</a>). The
+application verifies the identity provider metadata when it validates
+the result (<a href="#read" class="auto internal xref">Section 7</a>). An off-origin or non-HTTPS entity
 identifier requires an independently trusted federation record or
 verified mapping. The reference origins are the application origin
 for the service provider and the authorization server issuer's origin
@@ -1784,7 +1790,7 @@ The client binding in <a href="#lifecycle" class="auto internal xref">Section 9<
 </li>
           <li class="normal" id="section-5.1-2.3">
             <p id="section-5.1-2.3.1">For any operation, including one requested with a pairing, each
-provider <span class="bcp14">MUST</span> also verify the evidence required by the profile.<a href="#section-5.1-2.3.1" class="pilcrow">¶</a></p>
+provider <span class="bcp14">MUST</span> also verify the evidence the operation requires.<a href="#section-5.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-5.1-3">At first contact, a provider with no existing record <span class="bcp14">MUST</span> verify the
@@ -1815,8 +1821,8 @@ signed-in account, both providers and tenants, each operation and the
 endpoints and connections affected. If the administrator lacks
 authority for either object, neither object can be approved.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
 <p id="section-5.2-2">Each provider <span class="bcp14">MUST</span> authenticate the administrator afresh when the
-request includes a pairing or the profile requires it. One such
-authentication covers both objects in a combined request. The
+request includes a pairing or a requested operation requires it. One
+such authentication covers both objects in a combined request. The
 application authenticates after setup starts and the publisher after
 accepting the pushed request. An existing session alone is
 insufficient. A provider that authenticates the administrator through
@@ -1846,8 +1852,8 @@ in the <code>DPoP</code> header using a key generated for this transaction. This
 binds the code to the key (Section 10.1 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). Before
 accepting the request the authorization server <span class="bcp14">MUST</span> authenticate the
 client, validate the proof and details, and verify permission for
-<code>aud_tenant</code> and each type. It <span class="bcp14">MUST</span> check any profile prerequisites
-for this endpoint.<a href="#section-5.3-3" class="pilcrow">¶</a></p>
+<code>aud_tenant</code> and each type. It <span class="bcp14">MUST</span> check any prerequisites that the
+definition of a requested operation sets for this endpoint.<a href="#section-5.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="authorization-endpoint">
@@ -1876,7 +1882,7 @@ endpoint from the response.<a href="#section-5.4-2" class="pilcrow">¶</a></p>
 <a href="#section-6" class="section-number selfRef">6. </a><a href="#name-token-request-and-response" class="section-name selfRef">Token Request and Response</a>
       </h2>
 <p id="section-6-1">Before redeeming the code the client <span class="bcp14">MUST</span> recheck local authority,
-tenant verification and profile requirements. It sends the code,
+tenant verification and operation requirements. It sends the code,
 original redirect URI and PKCE verifier with client authentication and
 a DPoP proof for the key used at PAR. The authorization server <span class="bcp14">MUST</span>
 reject <code>authorization_details</code> in the token request.<a href="#section-6-1" class="pilcrow">¶</a></p>
@@ -1959,7 +1965,7 @@ two objects in request order (<a href="#overview" class="auto internal xref">Sec
 </dl>
 <p id="section-7-5">For a pairing, the client <span class="bcp14">MUST</span> match all four values to the original
 transaction. For an operation, the client <span class="bcp14">MUST</span> validate the result as
-specified by its profile. It <span class="bcp14">MUST</span> present the request and verified
+specified for that operation. It <span class="bcp14">MUST</span> present the request and verified
 result to the initiating administrator. After confirmation,
 immediately before installation, the client <span class="bcp14">MUST</span> repeat the GET with a
 new proof and verify that the result is unchanged. A failed check
@@ -1976,7 +1982,7 @@ atomically. A GET has no effect on the publisher's configuration.<a href="#secti
       </h2>
 <p id="section-8-1">The error responses defined in <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>, <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>, <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>
 and <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span> apply. The following table specifies errors for this
-profile.<a href="#section-8-1" class="pilcrow">¶</a></p>
+specification.<a href="#section-8-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-3">
         <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
 <thead>
@@ -2024,7 +2030,7 @@ profile.<a href="#section-8-1" class="pilcrow">¶</a></p>
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">Authorization</td>
-            <td class="text-left" rowspan="1" colspan="1">Denial, tenant mismatch, insufficient or contradicting evidence, or missing authority</td>
+            <td class="text-left" rowspan="1" colspan="1">Denial, tenant mismatch, insufficient or contradicting evidence, missing authority or a blocking sign-in route</td>
             <td class="text-left" rowspan="1" colspan="1">
               <code>access_denied</code>
 </td>
@@ -2219,8 +2225,8 @@ should coordinate removal directly when this matters.<a href="#section-10.4-1" c
 </div>
 <div id="accounts">
 <section id="section-10.5">
-        <h3 id="name-initial-sign-in-and-existin">
-<a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-initial-sign-in-and-existin" class="section-name selfRef">Initial Sign-In and Existing Accounts</a>
+        <h3 id="name-sign-in-routes-and-existing">
+<a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-sign-in-routes-and-existing" class="section-name selfRef">Sign-In Routes and Existing Accounts</a>
         </h3>
 <p id="section-10.5-1">Key rotation <span class="bcp14">MUST NOT</span> change approved entity identifiers, assertion
 consumer service locations or redirect URIs. A SAML certificate
@@ -2268,42 +2274,46 @@ parties administering the connection.<a href="#section-11-1" class="pilcrow">¶<
 <p id="section-12.1-1">IANA is requested to register the following URNs in the "OAuth URI"
 registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>. Until IANA registers them, the
 values are provisional.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-12.1-2.1">
+<ul class="compact">
+<li class="compact" id="section-12.1-2.1">
             <p id="section-12.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing</code><a href="#section-12.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.2">
+          <li class="compact" id="section-12.1-2.2">
             <p id="section-12.1-2.2.1">Common Name: OAuth 2.0 Tenant Pairing<a href="#section-12.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.3">
+          <li class="compact" id="section-12.1-2.3">
             <p id="section-12.1-2.3.1">Change Controller: IETF<a href="#section-12.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.4">
+          <li class="compact" id="section-12.1-2.4">
             <p id="section-12.1-2.4.1">Specification Document: <a href="#details" class="auto internal xref">Section 3</a> of this document<a href="#section-12.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.5">
-            <p id="section-12.1-2.5.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:saml</code><a href="#section-12.1-2.5.1" class="pilcrow">¶</a></p>
+        </ul>
+<ul class="compact">
+<li class="compact" id="section-12.1-3.1">
+            <p id="section-12.1-3.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:saml</code><a href="#section-12.1-3.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.6">
-            <p id="section-12.1-2.6.1">Common Name: Tenant Pairing for SAML Sign-In<a href="#section-12.1-2.6.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-12.1-3.2">
+            <p id="section-12.1-3.2.1">Common Name: Tenant Pairing for SAML Sign-In<a href="#section-12.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.7">
-            <p id="section-12.1-2.7.1">Change Controller: IETF<a href="#section-12.1-2.7.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-12.1-3.3">
+            <p id="section-12.1-3.3.1">Change Controller: IETF<a href="#section-12.1-3.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.8">
-            <p id="section-12.1-2.8.1">Specification Document: <a href="#saml" class="auto internal xref">Section 3.1.1</a> of this document<a href="#section-12.1-2.8.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-12.1-3.4">
+            <p id="section-12.1-3.4.1">Specification Document: <a href="#saml" class="auto internal xref">Section 3.1.1</a> of this document<a href="#section-12.1-3.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.9">
-            <p id="section-12.1-2.9.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:oidc</code><a href="#section-12.1-2.9.1" class="pilcrow">¶</a></p>
+        </ul>
+<ul class="compact">
+<li class="compact" id="section-12.1-4.1">
+            <p id="section-12.1-4.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:oidc</code><a href="#section-12.1-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.10">
-            <p id="section-12.1-2.10.1">Common Name: Tenant Pairing for OpenID Connect Sign-In<a href="#section-12.1-2.10.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-12.1-4.2">
+            <p id="section-12.1-4.2.1">Common Name: Tenant Pairing for OpenID Connect Sign-In<a href="#section-12.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.11">
-            <p id="section-12.1-2.11.1">Change Controller: IETF<a href="#section-12.1-2.11.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-12.1-4.3">
+            <p id="section-12.1-4.3.1">Change Controller: IETF<a href="#section-12.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-2.12">
-            <p id="section-12.1-2.12.1">Specification Document: <a href="#oidc" class="auto internal xref">Section 3.1.2</a> of this document<a href="#section-12.1-2.12.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-12.1-4.4">
+            <p id="section-12.1-4.4.1">Specification Document: <a href="#oidc" class="auto internal xref">Section 3.1.2</a> of this document<a href="#section-12.1-4.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -2316,17 +2326,17 @@ values are provisional.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
 <p id="section-12.2-1">IANA is requested to register the following parameter in the "OAuth
 Authorization Server Metadata" registry established by <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>.
 Until IANA registers it, the parameter name is provisional.<a href="#section-12.2-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-12.2-2.1">
+<ul class="compact">
+<li class="compact" id="section-12.2-2.1">
             <p id="section-12.2-2.1.1">Metadata Name: <code>tenant_configuration_endpoint</code><a href="#section-12.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.2-2.2">
+          <li class="compact" id="section-12.2-2.2">
             <p id="section-12.2-2.2.1">Metadata Description: URL of the tenant configuration endpoint<a href="#section-12.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.2-2.3">
+          <li class="compact" id="section-12.2-2.3">
             <p id="section-12.2-2.3.1">Change Controller: IESG<a href="#section-12.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.2-2.4">
+          <li class="compact" id="section-12.2-2.4">
             <p id="section-12.2-2.4.1">Specification Document: <a href="#discovery" class="auto internal xref">Section 4.2</a> and <a href="#read" class="auto internal xref">Section 7</a> of this document<a href="#section-12.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>

@@ -86,7 +86,7 @@ Table of Contents
      10.2.  Browser and Token Security
      10.3.  Server Requests
      10.4.  Local Disablement
-     10.5.  Initial Sign-In and Existing Accounts
+     10.5.  Sign-In Routes and Existing Accounts
    11. Privacy Considerations
    12. IANA Considerations
      12.1.  OAuth URI Registrations
@@ -123,18 +123,16 @@ Table of Contents
    sign-in, they can use separate transactions.
 
    The federation handshake in Section 7.2 of [FASTFED] combines
-   relationship establishment and service configuration.  This document
-   defines pairing and initial sign-in as separately authorized
-   operations.  Other profiles can define additional operations
-   (Section 9.2).
+   relationship establishment and service configuration.  In this
+   document, a pairing can exist without any service.  A client can
+   request it alone or with one operation (Section 3).  Profiles can
+   define additional operations (Section 9.2).
 
 1.1.  Applicability
 
-   Support for initial sign-in is OPTIONAL.  A provider can support SAML
-   2.0, OpenID Connect, both, or neither.  Each sign-in method has its
-   own authorization details type (Section 3.1).  Pairing alone enables
-   neither method.  Migration and account continuity are outside the
-   scope of this document.
+   Support for initial sign-in is optional (Section 3.1).  Pairing alone
+   enables no sign-in method.  Migration and account continuity are
+   outside the scope of this document.
 
    Each party starts from trusted operator information and the exact
    authorization server issuer (Section 4.2).  This protocol does not
@@ -233,8 +231,10 @@ Table of Contents
    aud_tenant  The application's identifier for its tenant.
 
    The pairing object contains only these members.  An operation object
-   also contains any members defined for that operation.  The client
-   MUST use one of the following forms for authorization_details.
+   also contains any members defined for that operation.  Section 3.1
+   defines the sign-in operations, and a profile defines any other
+   operation (Section 9.2).  The client MUST use one of the following
+   forms for authorization_details.
 
        +==========================+===============================+
        | Array contents, in order | Effect of approval            |
@@ -265,9 +265,13 @@ Table of Contents
 
 3.1.  Initial Sign-In
 
+   Support for initial sign-in is OPTIONAL.  A provider can support SAML
+   2.0, OpenID Connect, both, or neither.  Each method has its own
+   authorization details type.
+
    The publisher acts as the identity provider.  The application
    requests either SAML 2.0 or OpenID Connect sign-in on an existing
-   pairing or as part of a combined request (Section 2).
+   pairing or as part of a combined request (Section 3).
 
    For either method, both providers MUST authenticate the administrator
    afresh and verify authority to configure sign-in (Section 5.2).  See
@@ -279,10 +283,10 @@ Table of Contents
    disabled for use.  A password login is not a sign-in route.
 
    Each provider MUST reject setup if a route already connects the
-   tenants.  The sole exception is an identical retry of a route
-   committed under this section (Section 9).  Each provider uses its
-   recorded tenant and entity identifiers to identify the peer.  If they
-   are inconclusive, the route counts as a match unless the local
+   tenants.  The sole exception is an identical retry (Section 9) of a
+   route committed under this section.  Each provider uses its recorded
+   tenant and entity identifiers to identify the peer.  If they are
+   inconclusive, the route counts as a match unless the local
    administrator confirms that it belongs to another tenant.  A route
    between either tenant and a third tenant does not by itself block
    setup.
@@ -326,11 +330,13 @@ Table of Contents
    Each provider MUST verify the peer's metadata, select exactly the
    named entity and role ([SAML2-METADATA]) and verify the keys,
    identifiers and endpoints for the operator and tenant (Section 10.1).
-   An off-origin or non-HTTPS entity identifier requires an
-   independently trusted federation record or verified mapping.  The
-   reference origins are the application origin for the service provider
-   and the authorization server issuer's origin for the identity
-   provider.
+   The publisher verifies the service provider metadata as evidence for
+   the operation (Section 5.1).  The application verifies the identity
+   provider metadata when it validates the result (Section 7).  An off-
+   origin or non-HTTPS entity identifier requires an independently
+   trusted federation record or verified mapping.  The reference origins
+   are the application origin for the service provider and the
+   authorization server issuer's origin for the identity provider.
 
    The identity provider registers the exact HTTPS assertion consumer
    service locations.  The application records the identity provider and
@@ -477,7 +483,7 @@ Table of Contents
       binding in Section 9 applies.
 
    *  For any operation, including one requested with a pairing, each
-      provider MUST also verify the evidence required by the profile.
+      provider MUST also verify the evidence the operation requires.
 
    At first contact, a provider with no existing record MUST verify the
    peer's tenant through a directory, other than the peer, that it
@@ -506,8 +512,8 @@ Table of Contents
    authority for either object, neither object can be approved.
 
    Each provider MUST authenticate the administrator afresh when the
-   request includes a pairing or the profile requires it.  One such
-   authentication covers both objects in a combined request.  The
+   request includes a pairing or a requested operation requires it.  One
+   such authentication covers both objects in a combined request.  The
    application authenticates after setup starts and the publisher after
    accepting the pushed request.  An existing session alone is
    insufficient.  A provider that authenticates the administrator
@@ -536,8 +542,8 @@ Table of Contents
    binds the code to the key (Section 10.1 of [RFC9449]).  Before
    accepting the request the authorization server MUST authenticate the
    client, validate the proof and details, and verify permission for
-   aud_tenant and each type.  It MUST check any profile prerequisites
-   for this endpoint.
+   aud_tenant and each type.  It MUST check any prerequisites that the
+   definition of a requested operation sets for this endpoint.
 
 5.4.  Authorization Endpoint
 
@@ -557,7 +563,7 @@ Table of Contents
 6.  Token Request and Response
 
    Before redeeming the code the client MUST recheck local authority,
-   tenant verification and profile requirements.  It sends the code,
+   tenant verification and operation requirements.  It sends the code,
    original redirect URI and PKCE verifier with client authentication
    and a DPoP proof for the key used at PAR.  The authorization server
    MUST reject authorization_details in the token request.
@@ -616,7 +622,7 @@ Table of Contents
 
    For a pairing, the client MUST match all four values to the original
    transaction.  For an operation, the client MUST validate the result
-   as specified by its profile.  It MUST present the request and
+   as specified for that operation.  It MUST present the request and
    verified result to the initiating administrator.  After confirmation,
    immediately before installation, the client MUST repeat the GET with
    a new proof and verify that the result is unchanged.  A failed check
@@ -630,7 +636,7 @@ Table of Contents
 
    The error responses defined in [RFC6749], [RFC9126], [RFC9396] and
    [RFC9449] apply.  The following table specifies errors for this
-   profile.
+   specification.
 
    +===============+===================+===============================+
    | Endpoint      | Condition         | Error                         |
@@ -641,7 +647,8 @@ Table of Contents
    | PAR or token  | Invalid DPoP      | invalid_dpop_proof            |
    |               | proof             |                               |
    +---------------+-------------------+-------------------------------+
-   | PAR           | Invalid details,  | invalid_authorization_details |
+   | PAR           | Invalid           | invalid_authorization_details |
+   |               | details,          |                               |
    |               | combination,      |                               |
    |               | pairing,          |                               |
    |               | evidence or       |                               |
@@ -650,7 +657,8 @@ Table of Contents
    +---------------+-------------------+-------------------------------+
    | PAR           | S256 absent or    | invalid_request               |
    |               | scope or          |                               |
-   |               | resource present  |                               |
+   |               | resource          |                               |
+   |               | present           |                               |
    +---------------+-------------------+-------------------------------+
    | Authorization | Missing request   | invalid_request               |
    |               | URI or            |                               |
@@ -661,12 +669,15 @@ Table of Contents
    |               | mismatch,         |                               |
    |               | insufficient or   |                               |
    |               | contradicting     |                               |
-   |               | evidence, or      |                               |
+   |               | evidence,         |                               |
    |               | missing           |                               |
-   |               | authority         |                               |
+   |               | authority or a    |                               |
+   |               | blocking sign-    |                               |
+   |               | in route          |                               |
    +---------------+-------------------+-------------------------------+
    | Token         | Authorization     | invalid_request               |
-   |               | details supplied  |                               |
+   |               | details           |                               |
+   |               | supplied          |                               |
    +---------------+-------------------+-------------------------------+
    | Token         | Failed grant      | invalid_grant                 |
    |               | recheck           |                               |
@@ -678,10 +689,11 @@ Table of Contents
    | Configuration | Caller supplied   | HTTP 400 invalid_request      |
    |               | a selector        |                               |
    +---------------+-------------------+-------------------------------+
-   | Configuration | Invalid, expired  | HTTP 401 invalid_token        |
-   |               | or withdrawn      |                               |
-   |               | token or wrong    |                               |
-   |               | proof key         |                               |
+   | Configuration | Invalid,          | HTTP 401 invalid_token        |
+   |               | expired or        |                               |
+   |               | withdrawn token   |                               |
+   |               | or wrong proof    |                               |
+   |               | key               |                               |
    +---------------+-------------------+-------------------------------+
    | Configuration | Invalid proof     | HTTP 401 invalid_dpop_proof   |
    +---------------+-------------------+-------------------------------+
@@ -811,7 +823,7 @@ Table of Contents
    at one provider cannot guarantee revocation at the other.  Operators
    should coordinate removal directly when this matters.
 
-10.5.  Initial Sign-In and Existing Accounts
+10.5.  Sign-In Routes and Existing Accounts
 
    Key rotation MUST NOT change approved entity identifiers, assertion
    consumer service locations or redirect URIs.  A SAML certificate MUST
@@ -851,27 +863,18 @@ Table of Contents
    values are provisional.
 
    *  URN: urn:ietf:params:oauth:tenant-pairing
-
    *  Common Name: OAuth 2.0 Tenant Pairing
-
    *  Change Controller: IETF
-
    *  Specification Document: Section 3 of this document
 
    *  URN: urn:ietf:params:oauth:tenant-pairing:saml
-
    *  Common Name: Tenant Pairing for SAML Sign-In
-
    *  Change Controller: IETF
-
    *  Specification Document: Section 3.1.1 of this document
 
    *  URN: urn:ietf:params:oauth:tenant-pairing:oidc
-
    *  Common Name: Tenant Pairing for OpenID Connect Sign-In
-
    *  Change Controller: IETF
-
    *  Specification Document: Section 3.1.2 of this document
 
 12.2.  OAuth Authorization Server Metadata Registration
@@ -881,11 +884,8 @@ Table of Contents
    Until IANA registers it, the parameter name is provisional.
 
    *  Metadata Name: tenant_configuration_endpoint
-
    *  Metadata Description: URL of the tenant configuration endpoint
-
    *  Change Controller: IESG
-
    *  Specification Document: Section 4.2 and Section 7 of this document
 
 13.  References
