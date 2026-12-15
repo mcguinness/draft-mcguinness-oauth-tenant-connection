@@ -832,3 +832,24 @@ Cache-Control: no-store
   "error": "invalid_authorization_details"
 }
 ~~~
+
+## First Contact
+
+Suppose instead that neither provider holds a record for the other's
+tenant.
+
+1. Payroll authenticates the administrator afresh and obtains
+   approval. Before pushing the request, it asks the contact it
+   verified for `P42` when Acme subscribed whether `A17` at
+   `https://login.example` belongs to Acme. The contact checks with
+   the identity provider outside the initiating browser and confirms.
+2. Payroll pushes the request shown above.
+3. The identity provider authenticates the administrator afresh and,
+   before approval, confirms through the contact it verified for
+   `A17` that Payroll tenant `P42` belongs to Acme.
+4. The administrator approves the pairing and SAML sign-in at the
+   identity provider.
+
+If Payroll's check fails, it sends no request. If the identity
+provider's check fails, it denies the request with `access_denied`
+and commits nothing.
