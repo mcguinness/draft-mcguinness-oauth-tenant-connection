@@ -114,10 +114,10 @@ same pairing. If different administrators manage pairing and sign-in,
 they can use separate transactions.
 
 The federation handshake in Section 7.2 of {{FASTFED}} combines
-relationship establishment and service configuration. This document
-defines pairing and initial sign-in as separately authorized
-operations. Other profiles can define additional operations
-({{profiles}}).
+relationship establishment and service configuration. In this
+document, a pairing can exist without any service. A client can
+request it alone or with one operation ({{details}}). Profiles can
+define additional operations ({{profiles}}).
 
 ## Applicability
 
