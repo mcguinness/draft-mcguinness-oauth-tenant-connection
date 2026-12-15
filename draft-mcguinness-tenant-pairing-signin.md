@@ -220,6 +220,8 @@ of ownership, an assignment by an application administrator
 authorized to manage that account's identity bindings, or a previously
 verified binding of this provider's subject to that account in the
 tenant. Account creation and privileges require independent policy.
+Setting up a route never changes how an existing account is
+identified. Only linking under the rules above adds a binding.
 
 # Privacy Considerations
 
