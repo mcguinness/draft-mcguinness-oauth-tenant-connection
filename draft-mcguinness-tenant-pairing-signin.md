@@ -111,8 +111,9 @@ setup.
 The application checks before pushing the request. The publisher
 checks at authorization (`access_denied`). Both check again before
 committing: the publisher at code redemption, returning
-`invalid_grant` if it finds a route, and the application before
-installing. A route committed only at the publisher still blocks a
+`invalid_grant` if it finds a blocking route, and the application
+before installing. The identical-retry exception applies at each of
+these checks. A route committed only at the publisher still blocks a
 request with different terms.
 
 # SAML 2.0 Sign-In {#saml}

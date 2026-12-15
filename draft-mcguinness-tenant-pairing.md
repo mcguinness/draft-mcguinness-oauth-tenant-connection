@@ -542,11 +542,16 @@ expiry. After expiry the client needs fresh authorization. A denial
 MUST NOT trigger an automatic retry. Except for a nonce challenge, a
 failed authorization or token request requires a new transaction.
 
-After renewed approval, a party MUST reuse an identical active record
-for the same client, pair, type and terms. It MUST NOT adopt unrelated
-configuration or revive a disabled pairing. The publisher MUST
-invalidate outstanding reads on withdrawal or a change to approved
-terms. Otherwise the result remains stable for the life of the grant.
+After renewed approval, a party MUST reuse an identical active record.
+The terms of a record are the members of the authorization detail
+object under which it was committed. A record is identical when it was
+committed under this specification or one of its profiles for the same
+client and pair, with terms equal to the corresponding object in the
+new request under the comparison rules in {{details}}. A party
+MUST NOT adopt unrelated configuration or revive a disabled pairing.
+The publisher MUST invalidate outstanding reads on withdrawal or a
+change to approved terms. Otherwise the result remains stable for the
+life of the grant.
 
 ## Profiles
 
