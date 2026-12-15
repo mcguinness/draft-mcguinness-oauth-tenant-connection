@@ -213,4 +213,4 @@ registry established by {{RFC6755}}.
 * URN: `urn:ietf:params:oauth:tenant-pairing:workload`
 * Common Name: Tenant Pairing for Workload Issuer Trust
 * Change Controller: Karl McGuinness
-* Specification Document: {{registration}}
+* Specification Document: {{registration}} of this document

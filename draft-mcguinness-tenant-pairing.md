@@ -277,8 +277,9 @@ parameter.
   {{read}}. The URL MUST have the issuer's origin and MUST NOT
   contain user information, a query or a fragment.
 
-The client MUST verify the authorization, token and pushed
-authorization request endpoints and check the following metadata.
+The client MUST verify that the metadata includes the authorization,
+token and pushed authorization request endpoints and check the
+following values.
 
 | Parameter | Required value |
 | --- | --- |
@@ -289,8 +290,8 @@ authorization request endpoints and check the following metadata.
 | `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
 | `dpop_signing_alg_values_supported` | A supported algorithm |
 
-The client MUST abort if a check fails. It MUST use only the verified
-endpoints for the transaction.
+The client MUST abort if a check fails. It MUST use only endpoints
+from this verified metadata for the transaction.
 
 # Authorization Request {#authorization}
 
@@ -497,11 +498,13 @@ profile.
 | Configuration | Invalid proof | HTTP 401 `invalid_dpop_proof` |
 
 The resource server MUST include a `WWW-Authenticate: DPoP` challenge
-in a 401 response. For the Bearer scheme it MUST omit the error code
-(Section 3.1 of {{RFC6750}}). A `use_dpop_nonce` response permits
-retry with the supplied nonce, a new proof for the same key and, where
-applicable, a fresh client assertion. A nonce challenge leaves the
-code usable. At the configuration endpoint it results in HTTP 401.
+in a 401 response. A request presenting the token with the Bearer
+scheme lacks supported authentication, so the response MUST omit the
+error code (Section 3.1 of {{RFC6750}}). A `use_dpop_nonce` response
+permits retry with the supplied nonce, a new proof for the same key
+and, where applicable, a fresh client assertion. A nonce challenge
+leaves the code usable. At the configuration endpoint it results in
+HTTP 401.
 
 # Pairing Management {#lifecycle}
 
@@ -614,7 +617,7 @@ registry established by {{RFC6755}}.
 * URN: `urn:ietf:params:oauth:tenant-pairing`
 * Common Name: OAuth 2.0 Tenant Pairing
 * Change Controller: Karl McGuinness
-* Specification Document: {{details}}
+* Specification Document: {{details}} of this document
 
 ## OAuth Authorization Server Metadata Registration
 
@@ -624,7 +627,7 @@ Authorization Server Metadata" registry established by {{RFC8414}}.
 * Metadata Name: `tenant_configuration_endpoint`
 * Metadata Description: URL of the tenant configuration endpoint
 * Change Controller: Karl McGuinness
-* Specification Document: {{discovery}} and {{read}}
+* Specification Document: {{discovery}} and {{read}} of this document
 
 --- back
 

@@ -93,7 +93,7 @@ tenants. Migration and account continuity are outside its scope.
 
 Both providers MUST authenticate the administrator afresh and verify
 authority to configure sign-in (Section 5.2 of {{PAIRING}}). The
-administrator chooses one sign-in method per request.
+administrator chooses one sign-in method, SAML or OpenID Connect.
 
 A sign-in route is a SAML or OpenID Connect configuration for the two
 tenants, including manual configurations and routes temporarily
@@ -109,9 +109,11 @@ between either tenant and a third tenant does not by itself block
 setup.
 
 The application checks before pushing the request. The publisher
-checks at authorization (`access_denied`). Both check again at commit
-(`invalid_grant` at the token endpoint). A route committed only at the
-publisher still blocks a request with different terms.
+checks at authorization (`access_denied`). Both check again before
+committing: the publisher at code redemption, returning
+`invalid_grant` if it finds a route, and the application before
+installing. A route committed only at the publisher still blocks a
+request with different terms.
 
 # SAML 2.0 Sign-In {#saml}
 
@@ -186,7 +188,7 @@ The result contains one REQUIRED string, `issuer`.
 The client MUST have distinct registered callbacks for setup and
 sign-in. Use the authorization code flow with PKCE and client
 authentication for sign-in. The returned `issuer` MUST equal the
-verified setup AS issuer. Validate discovery and ID Tokens under
+verified issuer used for setup. Validate discovery and ID Tokens under
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST
 contain the stable `tenant` claim of Section 2.2 of
 {{OIDC-ENTERPRISE}} equal to the `tenant` member. Reject missing,
@@ -233,11 +235,11 @@ registry established by {{RFC6755}}.
 * URN: `urn:ietf:params:oauth:tenant-pairing:saml`
 * Common Name: Tenant Pairing for SAML Sign-In
 * Change Controller: Karl McGuinness
-* Specification Document: {{saml}}
+* Specification Document: {{saml}} of this document
 
 * URN: `urn:ietf:params:oauth:tenant-pairing:oidc`
 * Common Name: Tenant Pairing for OpenID Connect Sign-In
 * Change Controller: Karl McGuinness
-* Specification Document: {{oidc}}
+* Specification Document: {{oidc}} of this document
 
 --- back
