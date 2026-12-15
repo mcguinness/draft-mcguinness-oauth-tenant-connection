@@ -244,7 +244,7 @@ Table of Contents
 
    *  Change Controller: Karl McGuinness
 
-   *  Specification Document: Section 2
+   *  Specification Document: Section 2 of this document
 
 9.  References
 

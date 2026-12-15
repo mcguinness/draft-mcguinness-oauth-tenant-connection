@@ -87,7 +87,7 @@ Table of Contents
 
    Both providers MUST authenticate the administrator afresh and verify
    authority to configure sign-in (Section 5.2 of [PAIRING]).  The
-   administrator chooses one sign-in method per request.
+   administrator chooses one sign-in method, SAML or OpenID Connect.
 
    A sign-in route is a SAML or OpenID Connect configuration for the two
    tenants, including manual configurations and routes temporarily
@@ -98,12 +98,16 @@ Table of Contents
    committed by this profile (Section 9 of [PAIRING]).  A provider uses
    its recorded tenant and entity identifiers to identify the peer.  If
    they are inconclusive, the route counts as a match unless the local
-   administrator confirms that it belongs to another tenant.
+   administrator confirms that it belongs to another tenant.  A route
+   between either tenant and a third tenant does not by itself block
+   setup.
 
    The application checks before pushing the request.  The publisher
-   checks at authorization (access_denied).  Both check again at commit
-   (invalid_grant at the token endpoint).  A route committed only at the
-   publisher still blocks a request with different terms.
+   checks at authorization (access_denied).  Both check again before
+   committing: the publisher at code redemption, returning invalid_grant
+   if it finds a route, and the application before installing.  A route
+   committed only at the publisher still blocks a request with different
+   terms.
 
 3.  SAML 2.0 Sign-In
 
@@ -170,8 +174,8 @@ Table of Contents
    The client MUST have distinct registered callbacks for setup and
    sign-in.  Use the authorization code flow with PKCE and client
    authentication for sign-in.  The returned issuer MUST equal the
-   verified setup AS issuer.  Validate discovery and ID Tokens under
-   [OIDC-DISCOVERY] and [OIDC-CORE].  Every sign-in ID Token MUST
+   verified issuer used for setup.  Validate discovery and ID Tokens
+   under [OIDC-DISCOVERY] and [OIDC-CORE].  Every sign-in ID Token MUST
    contain the stable tenant claim of Section 2.2 of [OIDC-ENTERPRISE]
    equal to the tenant member.  Reject missing, generic or mismatched
    values.  Issuer, client ID and tenant MUST identify one connection.
@@ -197,9 +201,11 @@ Table of Contents
    A new route MUST NOT by itself authorize linking an existing account.
    An attacker could otherwise claim an account by asserting the same
    email address (Section 5.7 of [OIDC-CORE]).  Linking requires proof
-   of ownership, an authorized account assignment or a previously
-   verified binding of this provider's subject to that account in the
-   tenant.  Account creation and privileges require independent policy.
+   of ownership, an assignment by an application administrator
+   authorized to manage that account's identity bindings, or a
+   previously verified binding of this provider's subject to that
+   account in the tenant.  Account creation and privileges require
+   independent policy.
 
 7.  Privacy Considerations
 
@@ -218,7 +224,7 @@ Table of Contents
 
    *  Change Controller: Karl McGuinness
 
-   *  Specification Document: Section 3
+   *  Specification Document: Section 3 of this document
 
    *  URN: urn:ietf:params:oauth:tenant-pairing:oidc
 
@@ -226,7 +232,7 @@ Table of Contents
 
    *  Change Controller: Karl McGuinness
 
-   *  Specification Document: Section 4
+   *  Specification Document: Section 4 of this document
 
 9.  References
 

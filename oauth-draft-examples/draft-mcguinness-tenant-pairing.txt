@@ -58,7 +58,8 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
-     1.1.  Conventions and Terminology
+     1.1.  Applicability
+     1.2.  Conventions and Terminology
    2.  Protocol Overview
    3.  Authorization Details
    4.  Client Registration and Server Metadata
@@ -116,7 +117,20 @@ Table of Contents
    Unlike the federation handshake in Section 7.2 of [FASTFED], this
    specification leaves service configuration to individual profiles.
 
-1.1.  Conventions and Terminology
+1.1.  Applicability
+
+   Each party starts from trusted operator information and the exact
+   authorization server issuer (Section 4.2).  This protocol does not
+   discover a peer from an email address or domain.
+
+   A first setup for a new customer assumes that the publisher has
+   already authorized the application's client, either for the
+   customer's application tenant or, by the application operator's
+   designation, for every tenant the operator assigns (Section 4.1).  A
+   publisher can then admit an application once and serve many of its
+   customers without configuring each tenant pair in advance.
+
+1.2.  Conventions and Terminology
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -221,8 +235,10 @@ Table of Contents
 
    The client MAY combine a new pairing with one operation.  The two
    objects MUST contain identical tenant and aud_tenant values.  The
-   authorization server MUST support the combined form for each
-   operation it supports.  It MUST reject all other combinations.
+   authorization server MUST NOT reject a pushed authorization request
+   only because it combines a new pairing with an operation it supports.
+   The other checks and the approval policy still apply (Section 5.3,
+   Section 5.2).  It MUST reject all other combinations.
 
    Clients and servers MUST reject duplicate member names, unknown
    members, missing required members and invalid values in these objects
@@ -248,11 +264,15 @@ Table of Contents
    as client_id and same-origin redirect URIs and jwks_uri.
 
    The authorization server MUST independently verify which tenants the
-   application operator permits the client to represent.  The operator
-   can designate a client for all its tenants.  A client document alone
-   cannot establish this permission.  Client registration can restrict
-   the permitted types using authorization_details_types (Section 10 of
-   [RFC9396]).
+   application operator permits the client to represent.  A client has
+   that permission for a tenant only if its registration or the
+   authorization server's client policy names that tenant or records the
+   operator's designation of the client for every tenant the operator
+   assigns.  The authorization server obtains a designation through a
+   channel it authenticates independently of the client, such as partner
+   onboarding.  A client document alone cannot establish this
+   permission.  Client registration can restrict the permitted types
+   using authorization_details_types (Section 10 of [RFC9396]).
 
 4.2.  Authorization Server Metadata
 
@@ -271,8 +291,9 @@ Table of Contents
       issuer's origin and MUST NOT contain user information, a query or
       a fragment.
 
-   The client MUST verify the authorization, token and pushed
-   authorization request endpoints and check the following metadata.
+   The client MUST verify that the metadata includes the authorization,
+   token and pushed authorization request endpoints and check the
+   following values.
 
    +==================================================+===============+
    | Parameter                                        |Required value |
@@ -296,23 +317,29 @@ Table of Contents
 
                                  Table 2
 
-   The client MUST abort if a check fails.  It MUST use only the
-   verified endpoints for the transaction.
+   The client MUST abort if a check fails.  It MUST use only endpoints
+   from this verified metadata for the transaction.
 
 5.  Authorization Request
 
    The client uses the authorization code grant (Section 4.1 of
    [RFC6749]) with the security requirements of [RFC9700].  Either party
-   can initiate setup.  The application always acts as the client.  One
-   administrator authorized at both providers completes the transaction
-   in one browser.  The two accounts can differ.
+   can initiate setup.  The publisher initiates by inviting the
+   administrator to open the application's known setup page.  The
+   application always builds the request and acts as the client.  An
+   invitation carries no authority.  One administrator authorized at
+   both providers completes the transaction in one browser.  The two
+   accounts can differ.
 
 5.1.  Tenant Verification
 
    Each provider MUST verify that both tenants belong to the same
    customer.  The application checks before pushing the request.  The
-   publisher checks before approval.  Both MUST reject contradictory
-   evidence.  The applicable checks depend on the request.
+   publisher checks before approval.  Each provider MUST stop if
+   evidence it verified independently contradicts the association, such
+   as a record that assigns the peer's tenant to another customer.  The
+   application then sends no request, and the publisher denies it with
+   access_denied.  The applicable checks depend on the request.
 
    *  For a pairing, each provider MUST verify the association using an
       existing federation within its scope, an independent onboarding
@@ -329,22 +356,29 @@ Table of Contents
       provider MUST also verify the evidence required by the profile.
 
    At first contact, a provider with no existing record MUST verify the
-   peer's tenant through an independent trusted directory or a
-   previously verified contact for its own tenant.  The contact checks
-   the operator and tenant directly with the peer outside the initiating
-   browser.  A confirmation is reusable only for the same pair and
-   purpose while local policy accepts it.  It remains first-contact
-   evidence.  Consent alone is insufficient.
+   peer's tenant through a directory, other than the peer, that it
+   trusts to identify the peer's tenant, or through a previously
+   verified contact for its own tenant.  The contact checks the operator
+   and tenant directly with the peer outside the initiating browser.  A
+   confirmation is reusable only for the same pair and purpose while
+   local policy accepts it.  It remains first-contact evidence.  Consent
+   alone is insufficient.
+
+   First contact concerns the requested pair of tenants.  A relationship
+   that either tenant already has with a third tenant does not preclude
+   a new pairing, since one customer can hold several tenants at a
+   provider.
 
 5.2.  Administrator Authorization
 
    Each provider MUST authenticate the administrator, verify authority
    for every requested action and obtain approval of the entire request.
    A provider that requires separate approvals MUST deny a combined
-   request.  The approval identifies the signed-in account, both
-   providers and tenants, each operation and the endpoints and
-   connections affected.  If the administrator lacks authority for
-   either object, neither object can be approved.
+   request: the application does not send it, and the publisher denies
+   it at authorization with access_denied.  The approval identifies the
+   signed-in account, both providers and tenants, each operation and the
+   endpoints and connections affected.  If the administrator lacks
+   authority for either object, neither object can be approved.
 
    Each provider MUST authenticate the administrator afresh when the
    request includes a pairing or the profile requires it.  One such
@@ -498,8 +532,10 @@ Table of Contents
    +---------------+-------------------+-------------------------------+
    | Authorization | Denial, tenant    | access_denied                 |
    |               | mismatch,         |                               |
-   |               | insufficient      |                               |
-   |               | evidence or       |                               |
+   |               | insufficient or   |                               |
+   |               | contradicting     |                               |
+   |               | evidence, or      |                               |
+   |               | missing           |                               |
    |               | authority         |                               |
    +---------------+-------------------+-------------------------------+
    | Token         | Authorization     | invalid_request               |
@@ -526,11 +562,13 @@ Table of Contents
                                   Table 3
 
    The resource server MUST include a WWW-Authenticate: DPoP challenge
-   in a 401 response.  For the Bearer scheme it MUST omit the error code
-   (Section 3.1 of [RFC6750]).  A use_dpop_nonce response permits retry
-   with the supplied nonce, a new proof for the same key and, where
-   applicable, a fresh client assertion.  A nonce challenge leaves the
-   code usable.  At the configuration endpoint it results in HTTP 401.
+   in a 401 response.  A request presenting the token with the Bearer
+   scheme lacks supported authentication, so the response MUST omit the
+   error code (Section 3.1 of [RFC6750]).  A use_dpop_nonce response
+   permits retry with the supplied nonce, a new proof for the same key
+   and, where applicable, a fresh client assertion.  A nonce challenge
+   leaves the code usable.  At the configuration endpoint it results in
+   HTTP 401.
 
 9.  Pairing Management
 
@@ -598,9 +636,11 @@ Table of Contents
 
    An unsolicited launch can exploit an existing session to select
    another customer.  An invitation MUST NOT select the tenant or
-   redirect URI or silently replace a session.  Third-party initiated
-   login (Section 4 of [OIDC-CORE]) requires a known login issuer and
-   exact preconfigured local target_link_uri.
+   redirect URI or silently replace a session.  Where the application
+   already uses the publisher for administrator login, an invitation can
+   use third-party initiated login (Section 4 of [OIDC-CORE]).  It
+   requires a known login issuer and an exact preconfigured local
+   target_link_uri.
 
    The client MUST bind the browser session, administrator, tenants,
    issuer, client, redirect URI, PKCE verifier and approved terms to the
@@ -647,7 +687,7 @@ Table of Contents
 
    *  Change Controller: Karl McGuinness
 
-   *  Specification Document: Section 3
+   *  Specification Document: Section 3 of this document
 
 12.2.  OAuth Authorization Server Metadata Registration
 
@@ -660,7 +700,7 @@ Table of Contents
 
    *  Change Controller: Karl McGuinness
 
-   *  Specification Document: Section 4.2 and Section 7
+   *  Specification Document: Section 4.2 and Section 7 of this document
 
 13.  References
 
