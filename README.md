@@ -29,6 +29,12 @@ Each request carries one service object in the `authorization_details`
 array. The protected GET returns one JSON object. Every result includes
 `application`, `aud_tenant`, `issuer` and `tenant`.
 
+For initial OIDC sign-in, the application can install immediately
+after one verified GET when local approval already covers the exact
+route. SAML and workload setup return additional values. The
+administrator confirms those values and the application checks them
+again with a fresh GET immediately before installation.
+
 Providers can combine verified records to establish common ownership
 of both tenants. Reuse is limited to the facts and uses the source
 verified. Workload trust additionally requires independent evidence
@@ -174,6 +180,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | The GET response changes any of the four identity values | Reject the result and install nothing. |
 | Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |
 | Payroll client registered for `P42` only, with no operator-wide designation, requests setup for `P43` | Expect `invalid_authorization_details` at PAR. |
+| An administrator suggests a per-tenant issuer | Check the full issuer against a trusted mapping before discovery. Reject a different tenant path even on the same host. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
 | Test a dedicated workload issuer | Require `issuer_tenancy=dedicated` with no selector. Reject unknown values and shared issuers without a selector. |
 | Withdraw authority before code redemption | Return `invalid_grant` and invalidate the code. A server outage during the check or commit returns 5xx. Restart either way. |
@@ -183,8 +190,11 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Lose the configuration response | Repeat GET during the token lifetime. Reject expired or withdrawn grants. |
 | DPoP nonce challenge at PAR or the token endpoint | Retry with a new proof for the same key carrying the nonce and a fresh client assertion. The code stays usable. A reused client assertion is rejected as a replay. |
 | Present the setup token with the Bearer scheme | 401 with a DPoP challenge and no error code. |
+| Approve the exact OIDC route and install immediately | One verified GET suffices. Recheck local authority, evidence and conflicts at commit. |
+| Defer OIDC installation after the first GET | Obtain confirmation and repeat the GET with a new proof before installation. |
+| SAML or workload setup returns new values | Obtain confirmation and repeat the GET. Reject a changed result. |
 | Confirmation outlasts the token | The re-read fails. Obtain fresh approval. The publisher returns the committed configuration. |
-| Publisher withdraws the configuration after the first read | The re-read before installing fails. Install nothing. |
+| Publisher withdraws the configuration while confirmation is pending | The re-read before installing fails. Install nothing. |
 | Rotate a key or change a redirect URI | Accept verified rotation. Require fresh approval for a changed endpoint. |
 | Disable SAML, remove its route and request OIDC for the same tenants | Require an explicit decision to lift the sign-in prohibition. The administrator can make that decision during setup. Ordinary approval alone fails. |
 | Replace a suspended workload registration | Require fresh approval, explicit permission and unchanged terms. Check that a failed replacement leaves the old registration suspended. |

@@ -260,6 +260,65 @@ class EvidenceReuse(unittest.TestCase):
             self.assertEqual(side.records, {(self.tenants, new): "login"})
 
 
+class Installation(unittest.TestCase):
+    """Read the actual draft examples. Assume OAuth and service validation."""
+
+    def setUp(self):
+        self.oidc, self.result = examples(OIDC)
+        self.identity = {name: self.result[name] for name in Tenants.__annotations__}
+        self.assertIn("permits immediate installation", OIDC)
+
+    @staticmethod
+    def install(details, expected, read, confirm, *, approved=True, deferred=False,
+                local_checks=True):
+        result = read()
+        if any(result.get(k) != value for k, value in expected.items()):
+            raise PermissionError
+        immediate = (details[0]["type"] == "urn:ietf:params:oauth:tenant-pairing:oidc"
+                     and result == expected and approved and not deferred)
+        if not immediate and (not confirm(result) or read() != result):
+            raise PermissionError
+        if not local_checks:
+            raise PermissionError
+        return result
+
+    def test_immediate_oidc_requires_one_read_and_local_checks(self):
+        reads = iter([self.result])
+        result = self.install(self.oidc, self.identity, lambda: next(reads), self.fail)
+        self.assertEqual(result, self.result)
+        with self.assertRaises(PermissionError):
+            self.install(self.oidc, self.identity, lambda: self.result, self.fail,
+                         local_checks=False)
+        for field in self.identity:
+            with self.subTest(field=field), self.assertRaises(PermissionError):
+                changed = dict(self.result, **{field: "other"})
+                self.install(self.oidc, self.identity, lambda: changed, self.fail)
+
+    def test_deferred_or_incomplete_local_approval_requires_confirmation(self):
+        for options in ({"deferred": True}, {"approved": False}):
+            with self.subTest(options=options):
+                reads = iter([self.result, None])  # Withdrawn before the second GET.
+                with self.assertRaises(PermissionError):
+                    self.install(self.oidc, self.identity, lambda: next(reads),
+                                 lambda _: True, **options)
+                with self.assertRaises(PermissionError):
+                    self.install(self.oidc, self.identity, lambda: self.result,
+                                 lambda _: False, **options)
+
+    def test_new_configuration_requires_confirmation_and_stable_result(self):
+        for example, field in ((OVERVIEW, "idp_entity_id"), (WORKLOAD, "selector")):
+            details, result, *_ = examples(example)
+            expected = {name: result[name] for name in Tenants.__annotations__}
+            with self.subTest(field=field):
+                events = []
+                self.install(details, expected, lambda: events.append("GET") or result,
+                             lambda _: events.append("confirm") or True)
+                self.assertEqual(events, ["GET", "confirm", "GET"])
+                reads = iter([result, dict(result, **{field: "changed"})])
+                with self.assertRaises(PermissionError):
+                    self.install(details, expected, lambda: next(reads), lambda _: True)
+
+
 class InitialSignIn(unittest.TestCase):
     """A route is any SAML or OIDC configuration a party holds for the pair."""
 
