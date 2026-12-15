@@ -273,17 +273,12 @@ Table of Contents
    requests either SAML 2.0 or OpenID Connect sign-in on an existing
    pairing or as part of a combined request (Section 3).
 
-   Each value that identifies the application to the identity provider
-   can be specific to one application tenant or shared by several.
-   These values are the service provider entity identifier, audience,
-   metadata and assertion consumer service locations, and, for OpenID
-   Connect, the client identifier (Section 4.1).  Sharing does not relax
-   Section 3.1.1, Section 3.1.2 or Section 10.5: each assertion or ID
-   Token selects exactly one route.  Shared values cannot tell
-   application tenants apart, so a publisher tenant that signs in to
-   more than one application tenant needs a value specific to each, such
-   as a service provider entity identifier, assertion consumer service
-   location or client identifier.
+   The service provider entity identifier, metadata and assertion
+   consumer service locations, and the OAuth client identifier
+   (Section 4.1) MAY each be shared by several application tenants.
+   Each validated assertion or ID Token still selects exactly one sign-
+   in route (Section 10.5).  Section 3.1.1 and Section 3.1.2 define the
+   values that select a route at sign-in and the effect of sharing them.
 
    For either method, both providers MUST authenticate the administrator
    afresh and verify authority to configure sign-in (Section 5.2).  See
@@ -350,12 +345,22 @@ Table of Contents
    are the application origin for the service provider and the
    authorization server issuer's origin for the identity provider.
 
-   The identity provider registers the exact HTTPS assertion consumer
-   service locations.  The application records the identity provider and
-   signing keys.  Both retain the approved tenants and operators.  The
-   application MUST validate assertions under [SAML2-CORE] and identify
-   exactly one tenant by issuer, service provider audience and receiving
-   location matching the validated recipient.
+   The identity provider registers only the exact HTTPS assertion
+   consumer service locations verified for the requested application
+   tenant.  Shared metadata can list locations for several tenants
+   (Section 2.4.4 of [SAML2-METADATA]).  If no location is verified for
+   that tenant, the evidence is insufficient (Section 5.1).  The
+   application records the identity provider and signing keys.  Both
+   retain the approved tenants and operators.  The application MUST
+   validate assertions under [SAML2-CORE] and identify exactly one
+   tenant by issuer, service provider audience and receiving location
+   matching the validated recipient.
+
+   The metadata document URL is not among these values.  Sharing is
+   possible only while these values together still select one route.
+   For example, a publisher tenant with its own issuer that signs in to
+   more than one application tenant needs a service provider audience or
+   receiving location specific to each.
 
 3.1.2.  OpenID Connect Sign-In
 
@@ -383,7 +388,29 @@ Table of Contents
    under [OIDC-DISCOVERY] and [OIDC-CORE].  Every sign-in ID Token MUST
    contain the stable tenant claim of Section 2.2 of [OIDC-ENTERPRISE]
    equal to the tenant member.  Reject missing, generic or mismatched
-   values.  Issuer, client ID and tenant MUST identify one connection.
+   values.  Issuer, client ID and tenant MUST identify one sign-in
+   route.  A distinct redirect URI does not separate routes, so a
+   publisher tenant that signs in to more than one application tenant
+   needs a different client ID for each.
+
+   For example, the following routes share one issuer and are set up in
+   the order shown.
+
+    +===========+=============+=============+=========================+
+    | Publisher | Application | Client      | Allowed                 |
+    | tenant    | tenant      |             |                         |
+    +===========+=============+=============+=========================+
+    | A17       | P42         | payroll     | Yes                     |
+    +-----------+-------------+-------------+-------------------------+
+    | A66       | P99         | payroll     | Yes                     |
+    +-----------+-------------+-------------+-------------------------+
+    | A17       | P99         | payroll     | No, same issuer, client |
+    |           |             |             | ID and tenant as row 1  |
+    +-----------+-------------+-------------+-------------------------+
+    | A17       | P99         | payroll-P99 | Yes                     |
+    +-----------+-------------+-------------+-------------------------+
+
+                                  Table 2
 
 4.  Client Registration and Server Metadata
 
@@ -464,7 +491,7 @@ Table of Contents
    |                                                  |algorithm      |
    +--------------------------------------------------+---------------+
 
-                                 Table 2
+                                 Table 3
 
    The client MUST abort if a check fails.  It MUST use only endpoints
    from this verified metadata for the transaction.
@@ -718,7 +745,7 @@ Table of Contents
    | Configuration | Invalid proof     | HTTP 401 invalid_dpop_proof   |
    +---------------+-------------------+-------------------------------+
 
-                                  Table 3
+                                  Table 4
 
    The resource server MUST include a WWW-Authenticate: DPoP challenge
    in a 401 response.  A request presenting the token with the Bearer
