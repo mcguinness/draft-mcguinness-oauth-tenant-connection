@@ -30,7 +30,7 @@ operation on an active pairing. A combined request uses two objects in
 `authorization_details`. Its result is an array in request order.
 A single requested object still yields one result object.
 
-## Why separate the documents?
+## Why sign-in is in the core and workload is separate
 
 [FastFed Core §7.2](https://openid.net/specs/fastfed-core-1_0.html#section-7.2)
 provides a design precedent. The [OpenID Foundation closed the FastFed working group in 2025](https://openid.net/wg/fastfed/).
@@ -163,7 +163,7 @@ before each operation-only request. Report unsupported deployments separately.
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |
 | Workload profile requested on a first-contact pair with no independent workload evidence | Reject before committing. A first-contact pairing cannot establish workload trust alone. |
-| Combined request with the profile object first, two profile objects or differing tenants | Expect `invalid_authorization_details` at PAR. |
+| Combined request with the operation object first, two operation objects or differing tenants | Expect `invalid_authorization_details` at PAR. |
 | Combined pairing and workload request relying on first-contact evidence | Reject the whole request. Neither the pairing nor the registration is committed. |
 | Publisher requires different administrators for the pairing and the operation | Expect `access_denied` for a combined request. No automatic retry. Separate exchanges succeed. |
 | Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |
