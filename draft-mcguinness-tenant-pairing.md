@@ -121,11 +121,9 @@ define additional operations ({{profiles}}).
 
 ## Applicability
 
-Support for initial sign-in is OPTIONAL. A provider can support SAML
-2.0, OpenID Connect, both, or neither. Each sign-in method has its own
-authorization details type ({{signin}}). Pairing alone enables neither
-method. Migration and account continuity are outside the scope of this
-document.
+Support for initial sign-in is optional ({{signin}}). Pairing alone
+enables no sign-in method. Migration and account continuity are
+outside the scope of this document.
 
 Each party starts from trusted operator information and the exact
 authorization server issuer ({{discovery}}). This protocol does not
@@ -256,6 +254,10 @@ and their results. Compare strings exactly, including URIs (Section
 without regard to member order ({{RFC8259}}).
 
 ## Initial Sign-In {#signin}
+
+Support for initial sign-in is OPTIONAL. A provider can support SAML
+2.0, OpenID Connect, both, or neither. Each method has its own
+authorization details type.
 
 The publisher acts as the identity provider. The application requests
 either SAML 2.0 or OpenID Connect sign-in on an existing pairing or
