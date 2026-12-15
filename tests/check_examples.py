@@ -1,4 +1,4 @@
-"""Check the draft examples and decoded OAuth trace. No network or clock required."""
+"""Check the draft examples and HTTP exchange. No network or clock required."""
 
 import base64
 import hashlib
@@ -6,7 +6,7 @@ import json
 import re
 import unittest
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT = (ROOT / "draft-mcguinness-tenant-pairing.md").read_text(encoding="utf-8")
@@ -22,7 +22,7 @@ PREFIX = "https://mcguinness.github.io/tenant-pairing/"
 def unique(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):
-        raise ValueError("duplicate JSON member")
+        raise ValueError("duplicate member")
     return result
 
 
@@ -31,17 +31,70 @@ def examples(text):
             for block in re.findall(r"~~~ json\n(.*?)\n~~~", text, re.S)]
 
 
+def form(encoded):
+    return unique(parse_qsl(encoded, strict_parsing=True, keep_blank_values=True))
+
+
+def message(block):
+    # Unfold only the line breaks inserted for display in the appendix.
+    head, _, body = block.partition("\n\n")
+    start, *headers = head.replace("\n  ", "").splitlines()
+    fields = unique([line.split(": ", 1) for line in headers])
+    if start.startswith("POST "):
+        body = body.replace("\n  ", "")
+        if len(body.encode("ascii")) != int(fields["Content-Length"]):
+            raise ValueError("incorrect form length")
+        body = form(body)
+    elif body:
+        body = json.loads(body, object_pairs_hook=unique)
+    return start, fields, body
+
+
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pair, cls.acceptance = examples(DRAFT)
-        (cls.saml, cls.sign_in, cls.combined, cls.combined_result,
-         cls.oidc, cls.oidc_result) = examples(SIGN_IN)
-        cls.wag, cls.workload = examples(WORKLOAD)
-        (cls.metadata, cls.registration, cls.par, cls.reference, cls.redirect,
-         cls.callback, cls.redemption, cls.token) = examples(README)
+        cls.combined, cls.combined_result = examples(DRAFT)
+        cls.pair, cls.acceptance = cls.combined[:1], cls.combined_result[0]
+        cls.saml, cls.sign_in, cls.oidc, cls.oidc_result = examples(SIGN_IN)
+        cls.wag, cls.workload, _ = examples(WORKLOAD)
+        cls.metadata, cls.registration = examples(README)
+        blocks = re.findall(r"~~~\n(.*?)\n~~~", DRAFT.split("--- back")[1], re.S)
+        (cls.push, cls.created, cls.authorize, cls.found, cls.redeem,
+         cls.issued, cls.read, cls.result, cls.error) = map(message, blocks)
+        cls.par, cls.reference = cls.push[2], cls.created[2]
+        cls.par["authorization_details"] = json.loads(
+            cls.par["authorization_details"], object_pairs_hook=unique)
+        cls.redirect = form(urlsplit(cls.authorize[0].split()[1]).query)
+        cls.location = urlsplit(cls.found[1]["Location"])
+        cls.callback = form(cls.location.query)
+        cls.redemption, cls.token = cls.redeem[2], cls.issued[2]
 
-    def test_pairing_is_a_separate_grant(self):
+    def test_http_exchange(self):
+        for request, endpoint, method in [
+            (self.push, "pushed_authorization_request_endpoint", "POST"),
+            (self.authorize, "authorization_endpoint", "GET"),
+            (self.redeem, "token_endpoint", "POST"),
+            (self.read, "tenant_configuration_endpoint", "GET"),
+        ]:
+            uri = urlsplit(self.metadata[endpoint])
+            verb, target, version = request[0].split()
+            self.assertEqual((verb, urlsplit(target).path, version),
+                             (method, uri.path, "HTTP/1.1"))
+            self.assertEqual(request[1]["Host"], uri.netloc)
+            if method == "POST":
+                self.assertEqual(request[1]["Content-Type"], "application/x-www-form-urlencoded")
+        self.assertEqual(self.found[0], "HTTP/1.1 302 Found")
+        self.assertEqual(self.location._replace(query="").geturl(), self.par["redirect_uri"])
+        for response, status in [(self.created, 201), (self.issued, 200),
+                                 (self.result, 200), (self.error, 400)]:
+            self.assertEqual(response[0].split()[:2], ["HTTP/1.1", str(status)])
+            self.assertEqual(response[1]["Content-Type"], "application/json")
+            self.assertEqual(response[1]["Cache-Control"], "no-store")
+        self.assertEqual(self.error[2], {"error": "invalid_authorization_details"})
+        self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.redeem, self.read)}), 3)
+        self.assertEqual(self.result[2], self.combined_result)
+
+    def test_pairing_detail_and_result(self):
         self.assertEqual(self.pair, [{"type": PREFIX + "pair", "tenant": "A17", "aud_tenant": "P42"}])
         self.assertEqual(self.acceptance, {
             "application": "https://payroll.example", "issuer": DIRECTORY,
@@ -100,7 +153,7 @@ class Examples(unittest.TestCase):
 
     def test_pushed_request_and_callback(self):
         self.assertEqual(self.par["response_type"], "code")
-        self.assertEqual(self.par["authorization_details"], self.pair)
+        self.assertEqual(self.par["authorization_details"], self.combined)
         self.assertEqual(self.par["client_id"], CLIENT)
         self.assertGreater(self.reference["expires_in"], 0)
         self.assertEqual(self.redirect, {"client_id": CLIENT,
@@ -133,12 +186,10 @@ class Examples(unittest.TestCase):
         self.assertTrue(0 < self.token["expires_in"] <= 300)
         endpoint = urlsplit(self.metadata["tenant_configuration_endpoint"])
         self.assertFalse(endpoint.query or endpoint.fragment)
-        request, = re.findall(r"~~~\n(GET .*?)\n~~~", DRAFT, re.S)
-        self.assertEqual(request.splitlines(), [
-            f"GET {endpoint.path} HTTP/1.1", f"Host: {endpoint.netloc}",
-            "Authorization: DPoP " + self.token["access_token"],
-            "DPoP: EXAMPLE_DPOP_PROOF", "Accept: application/json"])
-        self.assertIn("HTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store", DRAFT)
+        self.assertFalse(self.read[2])
+        self.assertNotIn("?", self.read[0])
+        self.assertEqual(self.read[1]["Authorization"], "DPoP " + self.token["access_token"])
+        self.assertEqual(self.read[1]["Accept"], "application/json")
 
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)

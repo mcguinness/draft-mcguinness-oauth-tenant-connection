@@ -7,7 +7,6 @@ submissiontype: independent
 number:
 date:
 v: 3
-workgroup: "TBD Working Group"
 keyword:
  - federation
  - SAML
@@ -69,98 +68,57 @@ normative:
 
 --- abstract
 
-This profile defines two ways to set up initial sign-in for paired
-tenants not yet connected by a sign-in route. Each requires separate
-authorization for SAML 2.0 or OpenID Connect. Existing accounts remain
-under the application's control.
+This document defines OAuth 2.0 authorization details types for
+configuring initial sign-in using SAML 2.0 or OpenID Connect with
+Tenant Pairing.
 
 --- middle
 
 # Introduction
 
-Acme has paired Payroll tenant P42 with identity provider tenant A17
-under {{PAIRING}}. Payroll can now request sign-in for those tenants.
-The pairing identifies the parties. An administrator at each party
-must still have authority to approve the chosen sign-in method.
-This profile applies only while no sign-in route connects the two
-tenants. Moving or adding to an existing route, and the continuity of
-existing accounts, are left to a separate migration specification.
+The application acts as the OAuth client and the publisher is the
+identity provider. The client requests sign-in for an existing pairing
+or requests pairing and sign-in together. Appendix A of {{PAIRING}}
+illustrates the combined request.
+
+This profile applies only to the first sign-in route between two
+tenants. Migration and account continuity are outside its scope.
 
 {::boilerplate bcp14-tagged}
 
-# Authorization
+# Authorization Requirements
 
-Use the OAuth exchange of {{PAIRING}} on an active pairing, with its
-checks, or with the pairing proposed in the same request (Section 6.1
-of {{PAIRING}}).
-Payroll is the application and the publisher is the identity provider.
-Both parties MUST authenticate the administrator afresh, verify current
-sign-in administration rights and match the authenticated client,
-application origin, issuer and both tenant identifiers to the pairing.
+Both providers MUST authenticate the administrator afresh and verify
+authority to configure sign-in (Section 5.2 of {{PAIRING}}). The
+administrator chooses one sign-in method per request.
 
-The authorization detail type is the following prefix followed by
-the operation name.
+A sign-in route is a SAML or OpenID Connect configuration for the two
+tenants, including manual configurations and routes temporarily
+disabled for use. A password login is not a sign-in route.
 
-~~~
-https://mcguinness.github.io/tenant-pairing/pair/
-~~~
+Each provider MUST reject setup if a route already connects the
+tenants. The sole exception is an identical retry of a route committed
+by this profile (Section 9 of {{PAIRING}}). A provider uses its
+recorded tenant and entity identifiers to identify the peer. If they
+are inconclusive, the route counts as a match unless the local
+administrator confirms that it belongs to another tenant.
 
-| Operation | Additional request members | Complete result |
-| --- | --- | --- |
-| `saml` | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri` |
-| `oidc` | None | `issuer` |
+The application checks before pushing the request. The publisher
+checks at authorization (`access_denied`). Both check again at commit
+(`invalid_grant` at the token endpoint). A route committed only at the
+publisher still blocks a request with different terms.
 
-Reject missing, extra or changed terms. The publisher commits its
-approved profile change at redemption. Payroll installs only after
-the confirmed read and final re-read in {{PAIRING}}. Treat an
-identical approved retry as the same profile configuration.
-Recheck the active pairing, authority, client metadata and conflicts
-before each commit.
+# SAML 2.0 Sign-In {#saml}
 
-A sign-in route is any SAML or OpenID Connect configuration that a
-party's own records hold between its tenant and the peer's tenant,
-however it was created and whether in use or temporarily suspended.
-Password sign-in is not a route. A party matches routes to the pair by
-the peer tenant or peer entity identifiers it recorded. Each party MUST
-refuse either operation while such a route exists. The only exception
-is a configuration that this profile committed for the same pair,
-client and terms, which a request with identical terms reuses (Section
-7 of {{PAIRING}}). The application checks before PAR. The publisher
-checks at approval, after verifying the tenant, and denies with
-`access_denied`, so that PAR reveals nothing about its routes. Both
-check again before committing, where a route found then invalidates
-the grant (`invalid_grant`). A route of its tenant whose peer a party
-cannot identify counts as one for this pair unless that party's
-administrator confirms otherwise, before PAR at the application and at
-approval at the publisher. A configuration that the publisher committed
-but the application never installed blocks any request with other
-terms until the publisher's administrator removes it. A route
-between either
-tenant and a third tenant does not block the operation. Neither
-operation changes how an existing account is identified.
+The authorization details type
+`https://mcguinness.github.io/tenant-pairing/pair/saml` requires two
+additional strings, `sp_entity_id` and `sp_metadata_uri`. They
+identify the SAML service provider and its HTTPS metadata document.
+The configuration endpoint returns `idp_entity_id` and
+`idp_metadata_uri` for the identity provider. Both are REQUIRED.
 
-# Initial Sign-In
-
-Neither initial operation grants authority over existing accounts.
-A new sign-in relationship MUST NOT by itself authorize linking an
-identity to an account that already exists at the application. Link such
-an account only on independently verified account ownership, an
-explicit assignment by an application administrator authorized to
-manage identity bindings for that account or an existing trusted
-identity mapping. Section 5.7 of {{OIDC-CORE}} forbids
-using claims such as `email` as unique identifiers, since they carry no guarantee of
-stability or uniqueness. Treat email addresses in SAML assertions the
-same way.
-
-Establishing a sign-in relationship does not by itself authorize
-creating application accounts or assigning application privileges.
-Both require independent application policy.
-
-## First Sign-In with SAML {#saml}
-
-These examples show decoded authorization details followed by the
-corresponding resource response. Payroll is the SAML service provider. Its
-OAuth client identifier is distinct from its SAML entity identifier.
+The following example shows the decoded request parameter and the
+result for an existing pairing.
 
 ~~~ json
 [
@@ -182,67 +140,27 @@ OAuth client identifier is distinct from its SAML entity identifier.
 }
 ~~~
 
-Each party MUST validate the peer's HTTPS metadata, select exactly
-the named entity and role ({{SAML2-METADATA}}) and verify its keys,
-identifiers and endpoints for that operator and tenant ({{PAIRING}}).
-Require an independently trusted federation record or verified
-mapping for off-origin or non-HTTPS entity identifiers. The origin is
-the verified setup AS issuer's for the identity provider and the
-client's for the service provider. Copying another entity's
-certificate cannot establish this binding.
+Each provider MUST verify the peer's metadata, select exactly the
+named entity and role ({{SAML2-METADATA}}) and verify the keys,
+identifiers and endpoints for the operator and tenant (Section 10.1 of
+{{PAIRING}}). An off-origin or non-HTTPS entity identifier requires an
+independently trusted federation record or verified mapping. The
+reference origins are the application origin for the service provider
+and the issuer's origin for the identity provider.
 
-The publisher registers the exact HTTPS assertion consumer service
-locations for the service provider. Payroll records the identity
-provider and its signing keys. Both save the verified operators,
-tenants, AS issuer and client binding for future use. At sign-in
-validate assertions under {{SAML2-CORE}}. Require a unique tenant
-match on issuer, service provider audience and actual receiving
+The identity provider registers the exact HTTPS assertion consumer
+service locations. The application records the identity provider and
+signing keys. Both retain the approved tenants and operators. The
+application MUST validate assertions under {{SAML2-CORE}} and identify
+exactly one tenant by issuer, service provider audience and receiving
 location matching the validated recipient.
 
-For a new pair, Payroll can request the pairing and SAML sign-in
-together. The request holds the pairing object and then the `saml`
-object.
+# OpenID Connect Sign-In {#oidc}
 
-~~~ json
-[
-  {
-    "type": "https://mcguinness.github.io/tenant-pairing/pair",
-    "tenant": "A17",
-    "aud_tenant": "P42"
-  },
-  {
-    "type":
-      "https://mcguinness.github.io/tenant-pairing/pair/saml",
-    "tenant": "A17",
-    "aud_tenant": "P42",
-    "sp_entity_id": "https://payroll.example/sp/P42",
-    "sp_metadata_uri": "https://payroll.example/md/P42"
-  }
-]
-~~~
-
-The protected result holds the pairing result and then the `saml`
-result.
-
-~~~ json
-[
-  {
-    "application": "https://payroll.example",
-    "aud_tenant": "P42",
-    "issuer": "https://login.example",
-    "tenant": "A17"
-  },
-  {
-    "idp_entity_id": "https://login.example/saml/A17",
-    "idp_metadata_uri": "https://login.example/md/A17"
-  }
-]
-~~~
-
-## OpenID Connect {#oidc}
-
-The `oidc` operation enables sign-in for the authenticated client
-and approved tenant. The request and protected result are shown below.
+The authorization details type
+`https://mcguinness.github.io/tenant-pairing/pair/oidc` has no
+additional members. It enables sign-in for the authenticated client.
+The result contains one REQUIRED string, `issuer`.
 
 ~~~ json
 [
@@ -265,9 +183,10 @@ sign-in. Use the authorization code flow with PKCE and client
 authentication for sign-in. The returned `issuer` MUST equal the
 verified setup AS issuer. Validate discovery and ID Tokens under
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST
-contain the stable `tenant` claim of Section 2.2 of {{OIDC-ENTERPRISE}}
-equal to the `tenant` member. Reject missing, generic or mismatched
-values. Issuer, client ID and tenant MUST identify one connection.
+contain the stable `tenant` claim of Section 2.2 of
+{{OIDC-ENTERPRISE}} equal to the `tenant` member. Reject missing,
+generic or mismatched values. Issuer, client ID and tenant MUST
+identify one connection.
 
 # Disablement
 
@@ -278,10 +197,21 @@ pairing in place.
 
 # Security Considerations
 
-Apply the destination, key refresh and XML protections of {{PAIRING}}.
-Never verify OAuth tokens with a SAML certificate. Refuse configurations
-that would make tenant selection ambiguous, including when another
-sign-in route is temporarily suspended.
+The metadata and request protections in Section 10 of {{PAIRING}}
+apply, including on refresh. Key rotation MUST NOT change approved
+entity identifiers, assertion consumer service locations or redirect
+URIs. A SAML certificate MUST NOT be used to verify OAuth tokens.
+
+The application MUST reject configurations for which one assertion or
+ID Token could select multiple routes. Include temporarily disabled
+routes in this check.
+
+A new route MUST NOT by itself authorize linking an existing account.
+An attacker could otherwise claim an account by asserting the same
+email address (Section 5.7 of {{OIDC-CORE}}). Linking requires proof
+of ownership, an authorized account assignment or a previously
+verified binding of this provider's subject to that account in the
+tenant. Account creation and privileges require independent policy.
 
 # Privacy Considerations
 

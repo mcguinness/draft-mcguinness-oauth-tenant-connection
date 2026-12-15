@@ -38,8 +38,8 @@ class LocalRecord:
 
 class Reuse(unittest.TestCase):
     def setUp(self):
-        _, result = examples(DRAFT)
-        self.pair = Pair(**result)
+        _, results = examples(DRAFT)
+        self.pair = Pair(**results[0])
         self.client = "payroll"
         self.app = LocalRecord(self.pair, self.client)
         self.publisher = LocalRecord(self.pair, self.client)
@@ -103,11 +103,12 @@ class InitialSignIn(unittest.TestCase):
 
 class SharedRecipient(unittest.TestCase):
     def setUp(self):
-        details, provider = examples(WORKLOAD)
+        details, provider, self.grant = examples(WORKLOAD)
         self.claim = provider["selector"]["claim"]
-        self.grant = {"iss": provider["issuer"], "aud": details[0]["authorization_server"],
-                      self.claim: provider["selector"]["value"],
-                      "aud_tenant": details[0]["aud_tenant"]}
+        self.assertEqual(self.grant, {
+            "iss": provider["issuer"], "aud": details[0]["authorization_server"],
+            self.claim: provider["selector"]["value"], "aud_tenant": details[0]["aud_tenant"],
+        })
         self.registrations = [self.grant.copy()]
 
     def eligible(self, grant, target):

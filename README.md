@@ -34,20 +34,16 @@ cannot authorize the same workload grant for Payroll tenant `P99`.
 The workload profile requires signed `aud_tenant` for a shared recipient
 issuer, a stricter rule than [WAG §6.3](https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3).
 
-## Worked pairing
+## Example
 
-Either party can initiate setup. The application always runs the OAuth
-client. Start from an approved issuer and a client authorized for P42.
-Both parties freshly authenticate the administrator and independently
-verify the customer relationship. Payroll checks before PAR and the
-identity provider before approval. No tenant correspondence is inferred
-from a shared host, prior browser session or client document.
+[The protocol overview](draft-mcguinness-tenant-pairing.md#protocol-overview-overview)
+shows the two authorization details for pairing and SAML sign-in.
+[Appendix A](draft-mcguinness-tenant-pairing.md#example-of-pairing-and-saml-sign-in-example)
+shows the HTTP requests and responses, including a tenant mismatch.
+The following metadata and registration supply the endpoints and
+client permissions for that exchange.
 
-The examples show decoded parameters. Send PAR and token requests as
-form data and serialize `authorization_details` once as a JSON string.
-Assertions, tokens and codes are placeholders. Use fresh credentials.
-
-### 1. Discover the identity provider
+### Authorization server metadata
 
 ~~~ json
 {
@@ -70,7 +66,7 @@ Assertions, tokens and codes are placeholders. Use fresh credentials.
 }
 ~~~
 
-### 2. Check the client registration
+### Client registration
 
 The server advertises support in `authorization_details_types_supported`.
 The client registration uses a different field, `authorization_details_types`
@@ -95,113 +91,9 @@ verified the client's signing key separately.
 }
 ~~~
 
-The registration permits this request type, and the publisher's record
-of the client names Payroll tenant `P42`, so the client has authority
-for that `aud_tenant`. The identity provider verifies
-that `A17` belongs to the same customer as `P42` before approval.
-
-### 3. Push one request to the PAR endpoint
-
-Payroll generates a DPoP key for this transaction and sends a `DPoP`
-header with the request, which binds the code to that key.
-
-~~~ json
-{
-  "response_type": "code",
-  "client_id": "https://payroll.example/clients/P42",
-  "redirect_uri": "https://payroll.example/pairing/callback",
-  "state": "V6NTWidm5pLCo0NG77hyJA",
-  "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
-  "code_challenge_method": "S256",
-  "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
-  "client_assertion": "EXAMPLE_PAR_ASSERTION",
-  "authorization_details": [
-    {
-      "type": "https://mcguinness.github.io/tenant-pairing/pair",
-      "tenant": "A17",
-      "aud_tenant": "P42"
-    }
-  ]
-}
-~~~
-
-The publisher returns a short-lived reference.
-
-~~~ json
-{
-  "request_uri": "urn:ietf:params:oauth:request_uri:example1",
-  "expires_in": 90
-}
-~~~
-
-### 4. Redirect and obtain approval
-
-Send these parameters to the authorization endpoint.
-
-~~~ json
-{
-  "client_id": "https://payroll.example/clients/P42",
-  "request_uri": "urn:ietf:params:oauth:request_uri:example1"
-}
-~~~
-
-The administrator approves the exact pair at the identity provider.
-Payroll checks the callback against its original browser transaction.
-
-~~~ json
-{
-  "code": "EXAMPLE_CODE",
-  "state": "V6NTWidm5pLCo0NG77hyJA",
-  "iss": "https://login.example"
-}
-~~~
-
-### 5. Redeem once at the token endpoint
-
-Payroll sends a DPoP proof for the same key with this request.
-
-~~~ json
-{
-  "grant_type": "authorization_code",
-  "client_id": "https://payroll.example/clients/P42",
-  "redirect_uri": "https://payroll.example/pairing/callback",
-  "code": "EXAMPLE_CODE",
-  "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
-  "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
-  "client_assertion": "EXAMPLE_TOKEN_ASSERTION"
-}
-~~~
-
-Payroll checks the entire grant before using the token.
-
-~~~ json
-{
-  "access_token": "EXAMPLE_ACCESS_TOKEN",
-  "token_type": "DPoP",
-  "expires_in": 300,
-  "authorization_details": [
-    {
-      "type": "https://mcguinness.github.io/tenant-pairing/pair",
-      "tenant": "A17",
-      "aud_tenant": "P42"
-    }
-  ]
-}
-~~~
-
-### 6. Confirm the pair
-
-Read the protected result as shown in the core draft. Check the application
-origin, issuer, `tenant` and `aud_tenant`. Show the proposal and result
-to the initiating administrator. Immediately before installation, repeat
-the GET with a fresh DPoP proof and check for the same result. The two
-sides can use unrelated local database keys. Neither key is sent.
-
-A new pair can also carry its first operation. Send the `pair` object
-followed by one profile object in the same PAR. The administrator
-approves both on one page, the token grants both, and the read returns
-an array with the pairing result first. The sign-in profile shows a
-combined SAML request and result.
+The identity provider has independently verified that the client
+may represent tenant `P42`. Both providers have verified that `P42`
+and `A17` belong to Acme.
 
 ## Reuse and isolation tests
 
@@ -233,7 +125,7 @@ Independent implementations still need to exercise the wire flows.
 ## Interoperability cases
 
 Run these with fresh credentials. Establish the applicable pairing
-before each profile test. Report unsupported deployments separately.
+before each operation-only request. Report unsupported deployments separately.
 
 | Scenario | Expected result |
 | --- | --- |
