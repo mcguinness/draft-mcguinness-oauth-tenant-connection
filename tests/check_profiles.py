@@ -38,8 +38,8 @@ class LocalRecord:
 
 class Reuse(unittest.TestCase):
     def setUp(self):
-        _, result = examples(DRAFT)
-        self.pair = Pair(**result)
+        _, results = examples(DRAFT)
+        self.pair = Pair(**results[0])
         self.client = "payroll"
         self.app = LocalRecord(self.pair, self.client)
         self.publisher = LocalRecord(self.pair, self.client)
@@ -103,11 +103,12 @@ class InitialSignIn(unittest.TestCase):
 
 class SharedRecipient(unittest.TestCase):
     def setUp(self):
-        details, provider = examples(WORKLOAD)
+        details, provider, self.grant = examples(WORKLOAD)
         self.claim = provider["selector"]["claim"]
-        self.grant = {"iss": provider["issuer"], "aud": details[0]["authorization_server"],
-                      self.claim: provider["selector"]["value"],
-                      "aud_tenant": details[0]["aud_tenant"]}
+        self.assertEqual(self.grant, {
+            "iss": provider["issuer"], "aud": details[0]["authorization_server"],
+            self.claim: provider["selector"]["value"], "aud_tenant": details[0]["aud_tenant"],
+        })
         self.registrations = [self.grant.copy()]
 
     def eligible(self, grant, target):
@@ -134,6 +135,51 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(other, "P42"))
         self.registrations.append(self.grant.copy())
         self.assertFalse(self.eligible(self.grant, "P42"))
+
+
+class WorkloadResumption(unittest.TestCase):
+    """A suspended registration returns only through a fresh approval."""
+
+    TERMS = {"tenant": "B9", "aud_tenant": "P42",
+             "authorization_server": "https://as.payroll.example"}
+
+    @staticmethod
+    def overlaps(a, b):
+        # A grant from the same source for the same target could match both.
+        return (a["tenant"], a["aud_tenant"]) == (b["tenant"], b["aud_tenant"])
+
+    def approve(self, registrations, client, terms, pairing_active):
+        if not pairing_active:
+            raise PermissionError
+        identical = [r for r in registrations
+                     if r["client"] == client and r["terms"] == terms]
+        if any(self.overlaps(r["terms"], terms)
+               for r in registrations if r not in identical):
+            raise PermissionError
+        kept = [r for r in registrations if r not in identical]
+        return kept + [{"client": client, "terms": terms, "state": "active"}]
+
+    @staticmethod
+    def reestablish(registrations):
+        # Re-establishing the pairing changes no registration.
+        return [dict(r) for r in registrations]
+
+    def test_fresh_approval_replaces_identical_suspended_registration(self):
+        suspended = [{"client": "payroll", "terms": self.TERMS,
+                      "state": "suspended"}]
+        after = self.reestablish(suspended)
+        self.assertEqual([r["state"] for r in after], ["suspended"])
+        with self.assertRaises(PermissionError):
+            self.approve(after, "payroll", self.TERMS, pairing_active=False)
+        replaced = self.approve(after, "payroll", self.TERMS,
+                                pairing_active=True)
+        self.assertEqual(replaced, [{"client": "payroll",
+                                     "terms": self.TERMS, "state": "active"}])
+        with self.assertRaises(PermissionError):
+            self.approve(after, "payroll-2", self.TERMS, pairing_active=True)
+        other = dict(self.TERMS, authorization_server="https://as2.example")
+        with self.assertRaises(PermissionError):
+            self.approve(after, "payroll", other, pairing_active=True)
 
 
 if __name__ == "__main__":
