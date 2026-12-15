@@ -10,7 +10,6 @@ from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT = (ROOT / "draft-mcguinness-tenant-pairing.md").read_text(encoding="utf-8")
-SIGN_IN = (ROOT / "draft-mcguinness-tenant-pairing-signin.md").read_text(encoding="utf-8")
 WORKLOAD = (ROOT / "draft-mcguinness-tenant-pairing-workload.md").read_text(encoding="utf-8")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 CLIENT = "https://payroll.example/clients/P42"
@@ -24,6 +23,20 @@ def unique(pairs):
     if len(result) != len(pairs):
         raise ValueError("duplicate member")
     return result
+
+
+def section(anchor):
+    """Select a draft section by its stable Markdown identifier."""
+    heading = re.search(r"^(#+) .+ \{#" + re.escape(anchor) + r"\}$", DRAFT, re.M)
+    if not heading:
+        raise ValueError(f"missing section {anchor}")
+    following = DRAFT[heading.end():]
+    return re.split(r"^#{1,%d} " % len(heading[1]), following, maxsplit=1, flags=re.M)[0]
+
+
+OVERVIEW = section("overview")
+SAML = section("saml")
+OIDC = section("oidc")
 
 
 def examples(text):
@@ -53,9 +66,10 @@ def message(block):
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.combined, cls.combined_result = examples(DRAFT)
+        cls.combined, cls.combined_result = examples(OVERVIEW)
         cls.pair, cls.acceptance = cls.combined[:1], cls.combined_result[0]
-        cls.saml, cls.sign_in, cls.oidc, cls.oidc_result = examples(SIGN_IN)
+        cls.saml, cls.sign_in = examples(SAML)
+        cls.oidc, cls.oidc_result = examples(OIDC)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata, cls.registration = examples(README)
         blocks = re.findall(r"~~~\n(.*?)\n~~~", DRAFT.split("--- back")[1], re.S)
@@ -125,7 +139,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.combined_result, [self.acceptance, self.sign_in])
 
     def test_oauth_uri_registrations(self):
-        for spec, details in [(DRAFT, self.pair), (SIGN_IN, self.saml + self.oidc),
+        for spec, details in [(DRAFT, self.pair + self.saml + self.oidc),
                               (WORKLOAD, self.wag)]:
             with self.subTest(types=details):
                 proposed = re.findall(r"^\* URN: `([^`]+)`$", spec, re.M)

@@ -3,7 +3,7 @@
 import unittest
 from dataclasses import dataclass, replace
 
-from check_examples import DRAFT, WORKLOAD, examples
+from check_examples import OVERVIEW, WORKLOAD, examples
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ class LocalRecord:
 
 class Reuse(unittest.TestCase):
     def setUp(self):
-        _, results = examples(DRAFT)
+        _, results = examples(OVERVIEW)
         self.pair = Pair(**results[0])
         self.client = "payroll"
         self.app = LocalRecord(self.pair, self.client)

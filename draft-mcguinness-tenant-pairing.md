@@ -36,6 +36,13 @@ normative:
   RFC9700:
   RFC10070:
   I-D.ietf-oauth-client-id-metadata-document:
+  OIDC-ENTERPRISE:
+    title: "OpenID Connect Enterprise Extensions 1.0 - draft 01"
+    target: "https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html"
+    author:
+      - ins: D. Hardt
+      - ins: K. McGuinness
+    date: false
   OIDC-CORE:
     title: "OpenID Connect Core 1.0 incorporating errata set 2"
     target: "https://openid.net/specs/openid-connect-core-1_0.html"
@@ -55,15 +62,21 @@ normative:
       - ins: M.B. Jones
       - ins: E. Jay
     date: false
+  SAML2-CORE:
+    title: "Assertions and Protocols for the OASIS Security Assertion Markup Language (SAML) V2.0"
+    target: "https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf"
+    author:
+      - org: OASIS
+    date: 2005
+  SAML2-METADATA:
+    title: "Metadata for the OASIS Security Assertion Markup Language (SAML) V2.0"
+    target: "https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf"
+    author:
+      - org: OASIS
+    date: 2005
 
 informative:
   RFC6755:
-  SIGNIN:
-    title: "Initial Sign-In with Tenant Pairing"
-    target: "https://mcguinness.github.io/draft-mcguinness-tenant-pairing/draft-mcguinness-tenant-pairing-signin.html"
-    author:
-      - ins: K. McGuinness
-    date: false
   FASTFED:
     title: "FastFed Core 1.0 - draft 03"
     target: "https://openid.net/specs/fastfed-core-1_0.html"
@@ -74,12 +87,11 @@ informative:
 
 --- abstract
 
-This document defines an OAuth 2.0 authorization details type for
-establishing a pairing between two tenants of different providers. A
-pairing records that both tenants belong to the same customer. A
-client can request a pairing and an operation such as initial sign-in
-in a single authorization request. Subsequent operations require
-separate authorization.
+This document defines OAuth 2.0 authorization details types for
+pairing two tenants and configuring initial sign-in using SAML 2.0
+or OpenID Connect. A pairing records that both tenants belong to the
+same customer. A client can request pairing alone or combine it with
+one operation. Subsequent operations require separate authorization.
 
 --- middle
 
@@ -101,10 +113,17 @@ one transaction. The customer can later authorize provisioning on the
 same pairing. If different administrators manage pairing and sign-in,
 they can use separate transactions.
 
-Unlike the federation handshake in Section 7.2 of {{FASTFED}}, this
-specification leaves service configuration to individual profiles.
+The federation handshake in Section 7.2 of {{FASTFED}} combines
+relationship establishment and service configuration. In this
+document, a pairing can exist without any service. A client can
+request it alone or with one operation ({{details}}). Profiles can
+define additional operations ({{profiles}}).
 
 ## Applicability
+
+Support for initial sign-in is optional ({{signin}}). Pairing alone
+enables no sign-in method. Migration and account continuity are
+outside the scope of this document.
 
 Each party starts from trusted operator information and the exact
 authorization server issuer ({{discovery}}). This protocol does not
@@ -164,7 +183,7 @@ Its decoded value is shown below.
 ~~~
 
 The first object requests the pairing. The second requests SAML
-sign-in as defined in {{SIGNIN}}. Payroll authenticates Acme's
+sign-in as defined in {{saml}}. Payroll authenticates Acme's
 administrator and pushes the request to the authorization server. The
 authorization server authenticates the administrator, obtains approval
 for both objects and returns an authorization code.
@@ -199,9 +218,9 @@ object. Each value is a nonempty JSON string.
 
 `type`
 : The value `urn:ietf:params:oauth:tenant-pairing`
-  requests a pairing. A profile defines a distinct value for each
-  operation. Clients and authorization servers MUST compare the
-  entire string. Prefix matching is not permitted.
+  requests a pairing. Each operation has a distinct value. Clients
+  and authorization servers MUST compare the entire string.
+  Prefix matching is not permitted.
 
 `tenant`
 : The publisher's identifier for its tenant.
@@ -210,8 +229,10 @@ object. Each value is a nonempty JSON string.
 : The application's identifier for its tenant.
 
 The pairing object contains only these members. An operation object
-also contains any members specified by its profile. The client MUST
-use one of the following forms for `authorization_details`.
+also contains any members defined for that operation. {{signin}}
+defines the sign-in operations, and a profile defines any other
+operation ({{profiles}}). The client MUST use one of the following
+forms for `authorization_details`.
 
 | Array contents, in order | Effect of approval |
 | --- | --- |
@@ -231,6 +252,126 @@ members, missing required members and invalid values in these objects
 and their results. Compare strings exactly, including URIs (Section
 6.2.1 of {{RFC3986}}). Compare arrays in order and JSON objects
 without regard to member order ({{RFC8259}}).
+
+## Initial Sign-In {#signin}
+
+Support for initial sign-in is OPTIONAL. A provider can support SAML
+2.0, OpenID Connect, both, or neither. Each method has its own
+authorization details type.
+
+The publisher acts as the identity provider. The application requests
+either SAML 2.0 or OpenID Connect sign-in on an existing pairing or
+as part of a combined request ({{details}}).
+
+For either method, both providers MUST authenticate the administrator
+afresh and verify authority to configure sign-in ({{approval}}).
+See {{accounts}} for account linking and {{signin-lifecycle}} for
+the effect of disabling a pairing.
+
+A sign-in route is a SAML or OpenID Connect configuration for the two
+tenants, including manual configurations and routes temporarily
+disabled for use. A password login is not a sign-in route.
+
+Each provider MUST reject setup if a route already connects the
+tenants. The sole exception is an identical retry ({{lifecycle}}) of
+a route committed under this section. Each provider uses its recorded
+tenant and entity identifiers to identify the peer. If they are
+inconclusive, the route counts as a match unless the local
+administrator confirms that it belongs to another tenant. A route
+between either tenant and a third tenant does not by itself block
+setup.
+
+The application checks before pushing the request. The publisher
+checks at authorization (`access_denied`). The publisher checks
+again at code redemption and returns `invalid_grant` if it finds a
+blocking route. The application checks again before installation.
+The identical-retry exception applies at each of these checks. A route
+committed only at the publisher still blocks a request with different
+terms.
+
+### SAML 2.0 Sign-In {#saml}
+
+The authorization details type
+`urn:ietf:params:oauth:tenant-pairing:saml` requires two
+additional strings, `sp_entity_id` and `sp_metadata_uri`. They
+identify the SAML service provider and its HTTPS metadata document.
+The configuration endpoint returns `idp_entity_id` and
+`idp_metadata_uri` for the identity provider. Both are REQUIRED.
+
+The following example shows the decoded request parameter and the
+result for an existing pairing.
+
+~~~ json
+[
+  {
+    "type":
+      "urn:ietf:params:oauth:tenant-pairing:saml",
+    "tenant": "A17",
+    "aud_tenant": "P42",
+    "sp_entity_id": "https://payroll.example/sp/P42",
+    "sp_metadata_uri": "https://payroll.example/md/P42"
+  }
+]
+~~~
+
+~~~ json
+{
+  "idp_entity_id": "https://login.example/saml/A17",
+  "idp_metadata_uri": "https://login.example/md/A17"
+}
+~~~
+
+Each provider MUST verify the peer's metadata, select exactly the
+named entity and role ({{SAML2-METADATA}}) and verify the keys,
+identifiers and endpoints for the operator and tenant
+({{tenant-substitution}}). The publisher verifies the service
+provider metadata as evidence for the operation ({{evidence}}). The
+application verifies the identity provider metadata when it validates
+the result ({{read}}). An off-origin or non-HTTPS entity
+identifier requires an independently trusted federation record or
+verified mapping. The reference origins are the application origin
+for the service provider and the authorization server issuer's origin
+for the identity provider.
+
+The identity provider registers the exact HTTPS assertion consumer
+service locations. The application records the identity provider and
+signing keys. Both retain the approved tenants and operators. The
+application MUST validate assertions under {{SAML2-CORE}} and identify
+exactly one tenant by issuer, service provider audience and receiving
+location matching the validated recipient.
+
+### OpenID Connect Sign-In {#oidc}
+
+The authorization details type
+`urn:ietf:params:oauth:tenant-pairing:oidc` has no
+additional members. It enables sign-in for the authenticated client.
+The result contains one REQUIRED string, `issuer`.
+
+~~~ json
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-pairing:oidc",
+    "tenant": "A17",
+    "aud_tenant": "P42"
+  }
+]
+~~~
+
+~~~ json
+{
+  "issuer": "https://login.example"
+}
+~~~
+
+The client MUST have distinct registered callbacks for setup and
+sign-in. Use the authorization code flow with PKCE and client
+authentication for sign-in. The returned `issuer` MUST equal the
+verified issuer used for setup. Validate discovery and ID Tokens under
+{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST
+contain the stable `tenant` claim of Section 2.2 of
+{{OIDC-ENTERPRISE}} equal to the `tenant` member. Reject missing,
+generic or mismatched values. Issuer, client ID and tenant MUST
+identify one connection.
 
 # Client Registration and Server Metadata
 
@@ -326,7 +467,7 @@ application then sends no request, and the publisher denies it with
   The publisher checks at the pushed authorization request endpoint.
   The client binding in {{lifecycle}} applies.
 * For any operation, including one requested with a pairing, each
-  provider MUST also verify the evidence required by the profile.
+  provider MUST also verify the evidence the operation requires.
 
 At first contact, a provider with no existing record MUST verify the
 peer's tenant through a directory, other than the peer, that it trusts
@@ -354,8 +495,8 @@ endpoints and connections affected. If the administrator lacks
 authority for either object, neither object can be approved.
 
 Each provider MUST authenticate the administrator afresh when the
-request includes a pairing or the profile requires it. One such
-authentication covers both objects in a combined request. The
+request includes a pairing or a requested operation requires it. One
+such authentication covers both objects in a combined request. The
 application authenticates after setup starts and the publisher after
 accepting the pushed request. An existing session alone is
 insufficient. A provider that authenticates the administrator through
@@ -384,8 +525,8 @@ in the `DPoP` header using a key generated for this transaction. This
 binds the code to the key (Section 10.1 of {{RFC9449}}). Before
 accepting the request the authorization server MUST authenticate the
 client, validate the proof and details, and verify permission for
-`aud_tenant` and each type. It MUST check any profile prerequisites
-for this endpoint.
+`aud_tenant` and each type. It MUST check any prerequisites that the
+definition of a requested operation sets for this endpoint.
 
 ## Authorization Endpoint
 
@@ -405,7 +546,7 @@ endpoint from the response.
 # Token Request and Response {#token}
 
 Before redeeming the code the client MUST recheck local authority,
-tenant verification and profile requirements. It sends the code,
+tenant verification and operation requirements. It sends the code,
 original redirect URI and PKCE verifier with client authentication and
 a DPoP proof for the key used at PAR. The authorization server MUST
 reject `authorization_details` in the token request.
@@ -470,7 +611,7 @@ The pairing result contains exactly four REQUIRED strings.
 
 For a pairing, the client MUST match all four values to the original
 transaction. For an operation, the client MUST validate the result as
-specified by its profile. It MUST present the request and verified
+specified for that operation. It MUST present the request and verified
 result to the initiating administrator. After confirmation,
 immediately before installation, the client MUST repeat the GET with a
 new proof and verify that the result is unchanged. A failed check
@@ -484,7 +625,7 @@ atomically. A GET has no effect on the publisher's configuration.
 
 The error responses defined in {{RFC6749}}, {{RFC9126}}, {{RFC9396}}
 and {{RFC9449}} apply. The following table specifies errors for this
-profile.
+specification.
 
 | Endpoint | Condition | Error |
 | --- | --- | --- |
@@ -493,7 +634,7 @@ profile.
 | PAR | Invalid details, combination, pairing, evidence or client permission | `invalid_authorization_details` |
 | PAR | S256 absent or scope or resource present | `invalid_request` |
 | Authorization | Missing request URI or overridden parameters | `invalid_request` |
-| Authorization | Denial, tenant mismatch, insufficient or contradicting evidence, or missing authority | `access_denied` |
+| Authorization | Denial, tenant mismatch, insufficient or contradicting evidence, missing authority or a blocking sign-in route | `access_denied` |
 | Token | Authorization details supplied | `invalid_request` |
 | Token | Failed grant recheck | `invalid_grant` |
 | Token | Server failure during recheck or commit | HTTP 5xx |
@@ -553,9 +694,16 @@ The publisher MUST invalidate outstanding reads on withdrawal or a
 change to approved terms. Otherwise the result remains stable for the
 life of the grant.
 
-## Profiles
+## Effect on Sign-In Routes {#signin-lifecycle}
 
-An operation profile defines its type, additional members, result,
+Disabling the pairing blocks further setup locally. Discard pending
+changes. Installed sign-in routes, sessions and credentials remain
+subject to their own lifecycle. Removing a sign-in route leaves the
+pairing in place.
+
+## Defining Additional Operations {#profiles}
+
+A profile for an additional operation defines its type, members, result,
 required evidence, administrator permissions and the effect of local
 disablement on installed services, sessions and credentials. A pairing
 alone grants no service access. Accepting an issuer, key or
@@ -566,7 +714,7 @@ the specific operation.
 
 # Security Considerations
 
-## Tenant Substitution
+## Tenant Substitution {#tenant-substitution}
 
 A managed service administrator might have privileges for unrelated
 customers at both providers. Even a valid login at each provider can
@@ -616,26 +764,61 @@ configuration the application never installed. Disabling a pairing at
 one provider cannot guarantee revocation at the other. Operators
 should coordinate removal directly when this matters.
 
+## Sign-In Routes and Existing Accounts {#accounts}
+
+Key rotation MUST NOT change approved entity identifiers, assertion
+consumer service locations or redirect URIs. A SAML certificate
+MUST NOT be used to verify OAuth tokens.
+
+The application MUST reject configurations for which one assertion or
+ID Token could select multiple routes. Include temporarily disabled
+routes in this check.
+
+A new route MUST NOT by itself authorize linking an existing account.
+An attacker could otherwise claim an account by asserting the same
+email address (Section 5.7 of {{OIDC-CORE}}). Linking requires proof
+of ownership, an assignment by an application administrator
+authorized to manage that account's identity bindings, or a previously
+verified binding of this provider's subject to that account in the
+tenant. Account creation and privileges require independent policy.
+Setting up a route never changes how an existing account is
+identified. Only linking under the rules above adds a binding.
+
 # Privacy Considerations
 
 PAR keeps tenant identifiers out of the authorization request URL.
 Providers SHOULD use opaque tenant identifiers, limit retained records
 to the approved terms and evidence needed for audit, and discard
 transaction secrets after use. Configuration responses do not require
-user or workload lists.
+user or workload lists. Sign-in setup requires no user identifiers.
+Limit disclosure of tenant identifiers and sign-in endpoints to the
+parties administering the connection.
 
 # IANA Considerations
 
-## OAuth URI Registration
+## OAuth URI Registrations
 
-IANA is requested to register the following URN in the "OAuth URI"
-registry established by {{RFC6755}}. Until IANA registers it, the
-value is provisional.
+IANA is requested to register the following URNs in the "OAuth URI"
+registry established by {{RFC6755}}. Until IANA registers them, the
+values are provisional.
 
+{: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-pairing`
 * Common Name: OAuth 2.0 Tenant Pairing
 * Change Controller: IETF
 * Specification Document: {{details}} of this document
+
+{: spacing="compact"}
+* URN: `urn:ietf:params:oauth:tenant-pairing:saml`
+* Common Name: Tenant Pairing for SAML Sign-In
+* Change Controller: IETF
+* Specification Document: {{saml}} of this document
+
+{: spacing="compact"}
+* URN: `urn:ietf:params:oauth:tenant-pairing:oidc`
+* Common Name: Tenant Pairing for OpenID Connect Sign-In
+* Change Controller: IETF
+* Specification Document: {{oidc}} of this document
 
 ## OAuth Authorization Server Metadata Registration
 
@@ -643,6 +826,7 @@ IANA is requested to register the following parameter in the "OAuth
 Authorization Server Metadata" registry established by {{RFC8414}}.
 Until IANA registers it, the parameter name is provisional.
 
+{: spacing="compact"}
 * Metadata Name: `tenant_configuration_endpoint`
 * Metadata Description: URL of the tenant configuration endpoint
 * Change Controller: IESG
