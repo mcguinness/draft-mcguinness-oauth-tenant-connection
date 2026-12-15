@@ -221,8 +221,10 @@ use one of the following forms for `authorization_details`.
 
 The client MAY combine a new pairing with one operation. The two
 objects MUST contain identical `tenant` and `aud_tenant` values. The
-authorization server MUST support the combined form for each operation
-it supports. It MUST reject all other combinations.
+authorization server MUST NOT reject a pushed authorization request
+only because it combines a new pairing with an operation it supports.
+The other checks and the approval policy still apply ({{par}},
+{{approval}}). It MUST reject all other combinations.
 
 Clients and servers MUST reject duplicate member names, unknown
 members, missing required members and invalid values in these objects
@@ -342,10 +344,11 @@ provider.
 Each provider MUST authenticate the administrator, verify authority
 for every requested action and obtain approval of the entire request.
 A provider that requires separate approvals MUST deny a combined
-request. The approval identifies the signed-in account, both providers
-and tenants, each operation and the endpoints and connections
-affected. If the administrator lacks authority for either object,
-neither object can be approved.
+request: the application does not send it, and the publisher denies
+it at authorization with `access_denied`. The approval identifies the
+signed-in account, both providers and tenants, each operation and the
+endpoints and connections affected. If the administrator lacks
+authority for either object, neither object can be approved.
 
 Each provider MUST authenticate the administrator afresh when the
 request includes a pairing or the profile requires it. One such
