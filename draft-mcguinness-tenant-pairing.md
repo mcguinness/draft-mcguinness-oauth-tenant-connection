@@ -57,6 +57,7 @@ normative:
     date: false
 
 informative:
+  RFC6755:
   SIGNIN:
     title: "Initial Sign-In with Tenant Pairing"
     target: "https://mcguinness.github.io/draft-mcguinness-tenant-pairing/draft-mcguinness-tenant-pairing-signin.html"
@@ -135,12 +136,12 @@ Its decoded value is shown below.
 ~~~ json
 [
   {
-    "type": "https://mcguinness.github.io/tenant-pairing/pair",
+    "type": "urn:ietf:params:oauth:tenant-pairing",
     "tenant": "A17",
     "aud_tenant": "P42"
   },
   {
-    "type": "https://mcguinness.github.io/tenant-pairing/pair/saml",
+    "type": "urn:ietf:params:oauth:tenant-pairing:saml",
     "tenant": "A17",
     "aud_tenant": "P42",
     "sp_entity_id": "https://payroll.example/sp/P42",
@@ -184,10 +185,10 @@ The following members are REQUIRED in each authorization detail
 object. Each value is a nonempty JSON string.
 
 `type`
-: The value `https://mcguinness.github.io/tenant-pairing/pair`
+: The value `urn:ietf:params:oauth:tenant-pairing`
   requests a pairing. A profile defines a distinct value for each
   operation. Clients and authorization servers MUST compare the
-  entire value, including the path.
+  entire string. Prefix matching is not permitted.
 
 `tenant`
 : The publisher's identifier for its tenant.
@@ -571,6 +572,18 @@ user or workload lists.
 
 # IANA Considerations
 
+## OAuth URI Registration
+
+IANA is requested to register the following URN in the "OAuth URI"
+registry established by {{RFC6755}}.
+
+* URN: `urn:ietf:params:oauth:tenant-pairing`
+* Common Name: OAuth 2.0 Tenant Pairing
+* Change Controller: Karl McGuinness
+* Specification Document: {{details}}
+
+## OAuth Authorization Server Metadata Registration
+
 IANA is requested to register the following parameter in the "OAuth
 Authorization Server Metadata" registry established by {{RFC8414}}.
 
@@ -605,7 +618,7 @@ POST /par HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_PAR_PROOF
-Content-Length: 843
+Content-Length: 815
 
 response_type=code
   &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
@@ -616,14 +629,13 @@ response_type=code
   &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
   %3Aclient-assertion-type%3Ajwt-bearer
   &client_assertion=EXAMPLE_PAR_ASSERTION
-  &authorization_details=%5B%7B%22type%22%3A%22https%3A%2F
-  %2Fmcguinness.github.io%2Ftenant-pairing%2Fpair%22%2C%22tenant%22
-  %3A%22A17%22%2C%22aud_tenant%22%3A%22P42%22%7D%2C%7B%22type%22
-  %3A%22https%3A%2F%2Fmcguinness.github.io%2Ftenant-pairing%2Fpair
-  %2Fsaml%22%2C%22tenant%22%3A%22A17%22%2C%22aud_tenant%22
-  %3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A%2F
-  %2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22https
-  %3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
+  &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
+  %3Aoauth%3Atenant-pairing%22%2C%22tenant%22%3A%22A17%22%2C%22
+  aud_tenant%22%3A%22P42%22%7D%2C%7B%22type%22%3A%22urn%3Aietf%3A
+  params%3Aoauth%3Atenant-pairing%3Asaml%22%2C%22tenant%22%3A%22A17
+  %22%2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https
+  %3A%2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A
+  %22https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
 ~~~
 
 The authorization server returns a reference to the request.
@@ -698,12 +710,12 @@ Pragma: no-cache
   "expires_in": 300,
   "authorization_details": [
     {
-      "type": "https://mcguinness.github.io/tenant-pairing/pair",
+      "type": "urn:ietf:params:oauth:tenant-pairing",
       "tenant": "A17",
       "aud_tenant": "P42"
     },
     {
-      "type": "https://mcguinness.github.io/tenant-pairing/pair/saml",
+      "type": "urn:ietf:params:oauth:tenant-pairing:saml",
       "tenant": "A17",
       "aud_tenant": "P42",
       "sp_entity_id": "https://payroll.example/sp/P42",

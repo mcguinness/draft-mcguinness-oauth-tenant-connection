@@ -14,7 +14,18 @@ a user access or enables an application feature.
 | [Workload Issuer Trust](draft-mcguinness-tenant-pairing-workload.md) | Approve an issuer registration and verify both the source and recipient tenants at redemption. |
 
 These are experimental, unsubmitted drafts. [Editor's copies](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/)
-are built from this repository. The operation type URIs are provisional.
+are built from this repository. The drafts propose four authorization
+details types in the [OAuth URI registry](https://www.iana.org/assignments/oauth-parameters/oauth-parameters.xhtml#uri)
+under [RFC 6755](https://www.rfc-editor.org/rfc/rfc6755.html#section-2).
+The URNs are proposals and have no IANA assignments yet.
+
+| Operation | Proposed `type` |
+| --- | --- |
+| Pair tenants | `urn:ietf:params:oauth:tenant-pairing` |
+| SAML sign-in | `urn:ietf:params:oauth:tenant-pairing:saml` |
+| OpenID Connect sign-in | `urn:ietf:params:oauth:tenant-pairing:oidc` |
+| Workload issuer trust | `urn:ietf:params:oauth:tenant-pairing:workload` |
+
 This revision changes the wire protocol. A previous service approval
 does not create a pairing. Require explicit pairing, alone or in the
 same request as the first operation, before using a profile, and never
@@ -58,9 +69,9 @@ client permissions for that exchange.
   "dpop_signing_alg_values_supported": ["ES256"],
   "authorization_response_iss_parameter_supported": true,
   "authorization_details_types_supported": [
-    "https://mcguinness.github.io/tenant-pairing/pair",
-    "https://mcguinness.github.io/tenant-pairing/pair/saml",
-    "https://mcguinness.github.io/tenant-pairing/pair/oidc"
+    "urn:ietf:params:oauth:tenant-pairing",
+    "urn:ietf:params:oauth:tenant-pairing:saml",
+    "urn:ietf:params:oauth:tenant-pairing:oidc"
   ],
   "tenant_configuration_endpoint": "https://login.example/tenant-configuration"
 }
@@ -84,9 +95,9 @@ verified the client's signing key separately.
   "token_endpoint_auth_method": "private_key_jwt",
   "token_endpoint_auth_signing_alg": "ES256",
   "authorization_details_types": [
-    "https://mcguinness.github.io/tenant-pairing/pair",
-    "https://mcguinness.github.io/tenant-pairing/pair/saml",
-    "https://mcguinness.github.io/tenant-pairing/pair/oidc"
+    "urn:ietf:params:oauth:tenant-pairing",
+    "urn:ietf:params:oauth:tenant-pairing:saml",
+    "urn:ietf:params:oauth:tenant-pairing:oidc"
   ]
 }
 ~~~

@@ -16,7 +16,7 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
 BUILD = "https://build.example"
-PREFIX = "https://mcguinness.github.io/tenant-pairing/"
+PAIR_TYPE = "urn:ietf:params:oauth:tenant-pairing"
 
 
 def unique(pairs):
@@ -95,7 +95,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.result[2], self.combined_result)
 
     def test_pairing_detail_and_result(self):
-        self.assertEqual(self.pair, [{"type": PREFIX + "pair", "tenant": "A17", "aud_tenant": "P42"}])
+        self.assertEqual(self.pair, [{"type": PAIR_TYPE, "tenant": "A17", "aud_tenant": "P42"}])
         self.assertEqual(self.acceptance, {
             "application": "https://payroll.example", "issuer": DIRECTORY,
             "tenant": "A17", "aud_tenant": "P42",
@@ -114,7 +114,7 @@ class Examples(unittest.TestCase):
             with self.subTest(operation=operation):
                 self.assertIsInstance(details, list)
                 detail, = details
-                self.assertEqual(detail["type"], PREFIX + "pair/" + operation)
+                self.assertEqual(detail["type"], PAIR_TYPE + ":" + operation)
                 self.assertEqual(detail["aud_tenant"], "P42")
                 self.assertEqual(detail["tenant"], tenant)
                 self.assertEqual(set(detail), {"type", "tenant", "aud_tenant"} | request_keys)
@@ -123,6 +123,13 @@ class Examples(unittest.TestCase):
     def test_combined_first_operation(self):
         self.assertEqual(self.combined, self.pair + self.saml)
         self.assertEqual(self.combined_result, [self.acceptance, self.sign_in])
+
+    def test_oauth_uri_registrations(self):
+        for spec, details in [(DRAFT, self.pair), (SIGN_IN, self.saml + self.oidc),
+                              (WORKLOAD, self.wag)]:
+            with self.subTest(types=details):
+                proposed = re.findall(r"^\* URN: `([^`]+)`$", spec, re.M)
+                self.assertCountEqual(proposed, [item["type"] for item in details])
 
     def test_discovery(self):
         m = self.metadata

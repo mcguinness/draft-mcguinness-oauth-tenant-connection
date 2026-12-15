@@ -29,6 +29,9 @@ normative:
   I-D.carleton-workload-authz-grant:
   I-D.ietf-oauth-identity-assertion-authz-grant:
 
+informative:
+  RFC6755:
+
 --- abstract
 
 This profile authorizes one workload issuer registration for one
@@ -67,7 +70,7 @@ publisher denies authorization with `access_denied` if its check
 fails. Both recheck before committing.
 
 The authorization details type
-`https://mcguinness.github.io/tenant-pairing/pair/workload` adds one
+`urn:ietf:params:oauth:tenant-pairing:workload` adds one
 REQUIRED string, `authorization_server`. Its value is the exact HTTPS
 issuer identifier of the authorization server that receives the
 grants. The following request uses an existing pairing.
@@ -76,7 +79,7 @@ grants. The following request uses an existing pairing.
 [
   {
     "type":
-      "https://mcguinness.github.io/tenant-pairing/pair/workload",
+      "urn:ietf:params:oauth:tenant-pairing:workload",
     "tenant": "B9",
     "aud_tenant": "P42",
     "authorization_server": "https://as.payroll.example"
@@ -204,4 +207,10 @@ Do not send workload lists or user identities during registration.
 
 # IANA Considerations
 
-This document requests no IANA actions.
+IANA is requested to register the following URN in the "OAuth URI"
+registry established by {{RFC6755}}.
+
+* URN: `urn:ietf:params:oauth:tenant-pairing:workload`
+* Common Name: Tenant Pairing for Workload Issuer Trust
+* Change Controller: Karl McGuinness
+* Specification Document: {{registration}}

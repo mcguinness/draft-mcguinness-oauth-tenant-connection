@@ -66,6 +66,9 @@ normative:
       - org: OASIS
     date: 2005
 
+informative:
+  RFC6755:
+
 --- abstract
 
 This document defines OAuth 2.0 authorization details types for
@@ -111,7 +114,7 @@ publisher still blocks a request with different terms.
 # SAML 2.0 Sign-In {#saml}
 
 The authorization details type
-`https://mcguinness.github.io/tenant-pairing/pair/saml` requires two
+`urn:ietf:params:oauth:tenant-pairing:saml` requires two
 additional strings, `sp_entity_id` and `sp_metadata_uri`. They
 identify the SAML service provider and its HTTPS metadata document.
 The configuration endpoint returns `idp_entity_id` and
@@ -124,7 +127,7 @@ result for an existing pairing.
 [
   {
     "type":
-      "https://mcguinness.github.io/tenant-pairing/pair/saml",
+      "urn:ietf:params:oauth:tenant-pairing:saml",
     "tenant": "A17",
     "aud_tenant": "P42",
     "sp_entity_id": "https://payroll.example/sp/P42",
@@ -158,14 +161,14 @@ location matching the validated recipient.
 # OpenID Connect Sign-In {#oidc}
 
 The authorization details type
-`https://mcguinness.github.io/tenant-pairing/pair/oidc` has no
+`urn:ietf:params:oauth:tenant-pairing:oidc` has no
 additional members. It enables sign-in for the authenticated client.
 The result contains one REQUIRED string, `issuer`.
 
 ~~~ json
 [
   {
-    "type": "https://mcguinness.github.io/tenant-pairing/pair/oidc",
+    "type": "urn:ietf:params:oauth:tenant-pairing:oidc",
     "tenant": "A17",
     "aud_tenant": "P42"
   }
@@ -221,6 +224,17 @@ the connection.
 
 # IANA Considerations
 
-This document requests no IANA actions.
+IANA is requested to register the following URNs in the "OAuth URI"
+registry established by {{RFC6755}}.
+
+* URN: `urn:ietf:params:oauth:tenant-pairing:saml`
+* Common Name: Tenant Pairing for SAML Sign-In
+* Change Controller: Karl McGuinness
+* Specification Document: {{saml}}
+
+* URN: `urn:ietf:params:oauth:tenant-pairing:oidc`
+* Common Name: Tenant Pairing for OpenID Connect Sign-In
+* Change Controller: Karl McGuinness
+* Specification Document: {{oidc}}
 
 --- back
