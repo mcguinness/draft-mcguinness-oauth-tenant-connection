@@ -340,9 +340,13 @@ verified mapping. The reference origins are the application origin
 for the service provider and the authorization server issuer's origin
 for the identity provider.
 
-The identity provider registers the exact HTTPS assertion consumer
-service locations. The application records the identity provider and
-signing keys. Both retain the approved tenants and operators. The
+The identity provider registers only the exact HTTPS assertion
+consumer service locations verified for the requested application
+tenant. Shared metadata can list locations for several tenants
+(Section 2.4.4 of {{SAML2-METADATA}}). If no location is verified for
+that tenant, the evidence is insufficient ({{evidence}}). The
+application records the identity provider and signing keys. Both
+retain the approved tenants and operators. The
 application MUST validate assertions under {{SAML2-CORE}} and identify
 exactly one tenant by issuer, service provider audience and receiving
 location matching the validated recipient.
