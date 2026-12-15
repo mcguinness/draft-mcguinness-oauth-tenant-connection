@@ -515,7 +515,8 @@ maintain at most one active pairing for those values. The client
 binding restricts use of the pairing. A request from a different
 client MUST NOT replace the binding or create a parallel pairing.
 Changing clients requires disabling the old pairing and establishing a
-new one. Local record identifiers are never exchanged.
+new one. Local record identifiers are never exchanged. Neither a local
+reference nor knowledge of the four values authenticates a caller.
 
 Each party MUST allow local review and removal of its configuration.
 Either party MAY disable a pairing locally. It MUST then reject new
