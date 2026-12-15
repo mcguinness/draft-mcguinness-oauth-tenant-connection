@@ -120,9 +120,11 @@ The following members are defined.
 `selector`
 : REQUIRED for a shared issuer and prohibited for a dedicated
   issuer. This object contains two REQUIRED strings. `claim`
-  names a signed top-level claim and `value` is its exact value
-  for the approved tenant. The application MUST reject a missing
-  or unexpected selector.
+  names a signed top-level claim whose values the provider assigns,
+  such as an immutable organization identifier, and `value` is its
+  exact value for the approved tenant. A mutable organization name
+  is unsuitable. The application MUST reject a missing or unexpected
+  selector.
 
 In the example, `org_id` identifies build tenant `B9`. Section 6.3 of
 {{I-D.carleton-workload-authz-grant}} recommends a dedicated issuer or
