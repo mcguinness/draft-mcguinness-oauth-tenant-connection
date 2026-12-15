@@ -76,6 +76,31 @@ class Reuse(unittest.TestCase):
                 LocalRecord(self.pair, self.client).commit(approval)
 
 
+class InitialSignIn(unittest.TestCase):
+    """A route is any SAML or OIDC configuration a party holds for the pair."""
+
+    @staticmethod
+    def may_set_up(routes, peer, terms):
+        # Only a route this profile committed with identical terms is reused.
+        return all(route == (peer, terms, "profile")
+                   for route in routes if route[0] == peer)
+
+    def test_existing_route_blocks_either_protocol(self):
+        terms = ("saml", "https://payroll.example/sp/P42")
+        committed = ("A17", terms, "profile")
+        self.assertTrue(self.may_set_up([], "A17", ("oidc",)))
+        self.assertFalse(self.may_set_up([committed], "A17", ("oidc",)))
+        other = ("saml", "https://payroll.example/sp/2")
+        self.assertFalse(self.may_set_up([committed], "A17", other))
+        self.assertTrue(self.may_set_up([committed], "A66", ("oidc",)))
+        self.assertTrue(self.may_set_up([committed], "A17", terms))
+
+    def test_manual_route_is_never_adopted(self):
+        manual = ("A17", ("saml", "https://payroll.example/sp/P42"), "manual")
+        self.assertFalse(self.may_set_up([manual], "A17", manual[1]))
+        self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
+
+
 class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider = examples(WORKLOAD)

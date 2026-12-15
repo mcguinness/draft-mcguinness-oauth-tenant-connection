@@ -10,7 +10,7 @@ a user access or enables an application feature.
 | Working draft | What to implement |
 | --- | --- |
 | [OAuth 2.0 Tenant Pairing](draft-mcguinness-tenant-pairing.md) | Agree on the two provider-qualified tenants, keep local references and check the pairing on reuse. |
-| [Initial Sign-In](draft-mcguinness-tenant-pairing-signin.md) | Authorize initial SAML or OpenID Connect sign-in on a paired tenant without granting access to existing accounts. |
+| [Initial Sign-In](draft-mcguinness-tenant-pairing-signin.md) | Authorize the first SAML or OpenID Connect sign-in route between paired tenants without granting access to existing accounts. |
 | [Workload Issuer Trust](draft-mcguinness-tenant-pairing-workload.md) | Approve an issuer registration and verify both the source and recipient tenants at redemption. |
 
 These are experimental, unsubmitted drafts. [Editor's copies](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/)
@@ -247,6 +247,10 @@ before each profile test. Report unsupported deployments separately.
 | A SAML assertion matches more than one tenant on issuer, audience and receiving location | Refuse sign-in. |
 | An OpenID Connect ID Token omits `tenant` or names another tenant at the same issuer | Refuse sign-in. |
 | `P42` is already paired with `A17`; a new pairing request associates `P42` with `A66` | First contact applies to the new pair. Both pairs can coexist. Sign-in on either pair still requires separate authorization. Refuse if independently verified evidence assigns `A66` to another customer. |
+| `P42` already has a SAML connection with `A17`, configured manually; Payroll requests `oidc` or `saml` for that pair | Payroll stops before PAR. If it cannot tell the connection's peer tenant, it asks the administrator and stops unless they confirm it belongs to another tenant. The identity provider denies at approval with `access_denied` if its records tie the connection to `P42`, or if it cannot tell and its administrator does not confirm otherwise. A request with identical terms does not adopt the manual connection. Moving the connection and keeping accounts are out of scope. |
+| `P42` has a sign-in route with `A66` only; Payroll requests `saml` with `A17` | Proceed. A route to another tenant does not block. |
+| Lose the token response after the publisher committed a `saml` route | Retry with identical terms. The publisher reuses the route it committed. |
+| Payroll rejects the `saml` result of a combined grant after the publisher committed | Payroll installs nothing. The publisher keeps the pairing and the route, which blocks a corrected request until the publisher's administrator removes it. |
 | A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |

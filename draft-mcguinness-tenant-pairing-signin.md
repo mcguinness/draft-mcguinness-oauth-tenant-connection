@@ -69,10 +69,10 @@ normative:
 
 --- abstract
 
-This profile defines two ways to set up initial sign-in between paired
-tenants. Each requires separate authorization for SAML 2.0 or OpenID
-Connect. Existing accounts and sign-in routes remain under the
-application's control.
+This profile defines two ways to set up initial sign-in for paired
+tenants not yet connected by a sign-in route. Each requires separate
+authorization for SAML 2.0 or OpenID Connect. Existing accounts remain
+under the application's control.
 
 --- middle
 
@@ -82,6 +82,9 @@ Acme has paired Payroll tenant P42 with identity provider tenant A17
 under {{PAIRING}}. Payroll can now request sign-in for those tenants.
 The pairing identifies the parties. An administrator at each party
 must still have authority to approve the chosen sign-in method.
+This profile applies only while no sign-in route connects the two
+tenants. Moving or adding to an existing route, and the continuity of
+existing accounts, are left to a separate migration specification.
 
 {::boilerplate bcp14-tagged}
 
@@ -112,8 +115,29 @@ approved profile change at redemption. Payroll installs only after
 the confirmed read and final re-read in {{PAIRING}}. Treat an
 identical approved retry as the same profile configuration.
 Recheck the active pairing, authority, client metadata and conflicts
-before each commit. Neither operation may replace an existing sign-in
-route or change how an existing account is identified.
+before each commit.
+
+A sign-in route is any SAML or OpenID Connect configuration that a
+party's own records hold between its tenant and the peer's tenant,
+however it was created and whether in use or temporarily suspended.
+Password sign-in is not a route. A party matches routes to the pair by
+the peer tenant or peer entity identifiers it recorded. Each party MUST
+refuse either operation while such a route exists. The only exception
+is a configuration that this profile committed for the same pair,
+client and terms, which a request with identical terms reuses (Section
+7 of {{PAIRING}}). The application checks before PAR. The publisher
+checks at approval, after verifying the tenant, and denies with
+`access_denied`, so that PAR reveals nothing about its routes. Both
+check again before committing, where a route found then invalidates
+the grant (`invalid_grant`). A route of its tenant whose peer a party
+cannot identify counts as one for this pair unless that party's
+administrator confirms otherwise, before PAR at the application and at
+approval at the publisher. A configuration that the publisher committed
+but the application never installed blocks any request with other
+terms until the publisher's administrator removes it. A route
+between either
+tenant and a third tenant does not block the operation. Neither
+operation changes how an existing account is identified.
 
 # Initial Sign-In
 
