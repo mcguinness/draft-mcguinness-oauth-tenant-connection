@@ -271,8 +271,8 @@ tenants, including manual configurations and routes temporarily
 disabled for use. A password login is not a sign-in route.
 
 Each provider MUST reject setup if a route already connects the
-tenants. The sole exception is an identical retry of a route committed
-under this section ({{lifecycle}}). Each provider uses its recorded
+tenants. The sole exception is an identical retry ({{lifecycle}}) of
+a route committed under this section. Each provider uses its recorded
 tenant and entity identifiers to identify the peer. If they are
 inconclusive, the route counts as a match unless the local
 administrator confirms that it belongs to another tenant. A route
