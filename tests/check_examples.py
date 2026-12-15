@@ -35,7 +35,8 @@ class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pair, cls.acceptance = examples(DRAFT)
-        cls.saml, cls.sign_in, cls.oidc, cls.oidc_result = examples(SIGN_IN)
+        (cls.saml, cls.sign_in, cls.combined, cls.combined_result,
+         cls.oidc, cls.oidc_result) = examples(SIGN_IN)
         cls.wag, cls.workload = examples(WORKLOAD)
         (cls.metadata, cls.registration, cls.par, cls.reference, cls.redirect,
          cls.callback, cls.redemption, cls.token) = examples(README)
@@ -65,6 +66,10 @@ class Examples(unittest.TestCase):
                 self.assertEqual(detail["tenant"], tenant)
                 self.assertEqual(set(detail), {"type", "tenant", "aud_tenant"} | request_keys)
                 self.assertEqual(set(result), result_keys)
+
+    def test_combined_first_operation(self):
+        self.assertEqual(self.combined, self.pair + self.saml)
+        self.assertEqual(self.combined_result, [self.acceptance, self.sign_in])
 
     def test_discovery(self):
         m = self.metadata

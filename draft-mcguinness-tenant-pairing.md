@@ -81,8 +81,9 @@ Either party can disable further use locally.
 Acme uses Payroll tenant P42 and identity provider tenant A17.
 After establishing that relationship once, Acme can request SAML
 sign-in and later authorize provisioning on the same pairing.
-Each approval concerns just one operation.
-The administrators who can approve those operations may differ.
+Each approval concerns one operation, except that a new pair and its
+first operation can be approved together ({{combined}}). The
+administrators who approve the pairing and each operation may differ.
 
 Section 7.2 of {{FASTFED}} combines establishing a federation with
 configuring services. This protocol separates three decisions.
@@ -267,8 +268,8 @@ back after a validation failure. For example, the paths for
 In either document require an exact `issuer` match, the authorization,
 token and pushed authorization request endpoints and these values:
 
-* `authorization_details_types_supported` includes the type of the
-  requested operation ({{details}}).
+* `authorization_details_types_supported` includes each requested
+  type ({{details}}).
 * `authorization_response_iss_parameter_supported` is true.
 * `code_challenge_methods_supported` includes `S256`.
 * `dpop_signing_alg_values_supported` includes an algorithm the client
@@ -281,7 +282,7 @@ token and pushed authorization request endpoints and these values:
   userinfo, query or fragment.
 
 Use only endpoints from this verified metadata. Pin them for the
-exchange. The path `/tenant-configuration` below is illustrative. If the
+exchange. The path `/tenant-configuration` below is illustrative. If a
 requested type is unavailable, stop. A generic OAuth grant cannot substitute
 for a pairing approval.
 
@@ -329,7 +330,9 @@ to unauthenticated access.
 
 # Pairing Proposal {#details}
 
-Use a single object in the `authorization_details` array ({{RFC9396}}).
+Use a single object in the `authorization_details` array ({{RFC9396}}),
+except when combining the pairing with a profile operation
+({{combined}}).
 For pairing these are the only members.
 
 ~~~ json
@@ -361,7 +364,8 @@ Apply {{RFC6749}} and {{RFC9700}} with the following restrictions.
 The browser carries the authorization request reference and code.
 Only the servers exchange the result. The example shows establishment.
 A separate profile approval uses the same steps with the operation
-and result defined by the profile.
+and result defined by the profile. A combined request ({{combined}})
+uses them once for both.
 
 ~~~
 Payroll                 Administrator                 Publisher
@@ -421,8 +425,9 @@ qualified tenants, client, redirect URI, verifier and exact terms.
 Protect local actions against cross-site request forgery.
 
 The publisher MUST authenticate the client and, before accepting PAR,
-check under {{client}} the client's permission for the type and its
-authority for `aud_tenant`. If either check fails, reject the request
+check under {{client}} the client's permission for each requested type
+and its authority for `aud_tenant`. If either check fails, reject
+the request
 before approval without disclosing other tenants' data. Validate the
 proposal and profile evidence required at PAR. Pin the verified metadata
 and recheck it before committing. Stop if terms change. Reject invalid details with
@@ -437,10 +442,12 @@ Redirect to the verified authorization endpoint with only
 
 The publisher authenticates the administrator in its own console, afresh
 where {{authentication}} requires it. It MUST match the selected tenant to
-`tenant`, verify authority for the operation and any named connection, and
+`tenant`, verify authority for each requested operation and any named
+connection, and
 establish or verify tenant correspondence under {{evidence}} or {{profiles}}. The
 administrator approves the whole request or denies it, having been shown
-the signed-in account, the verified application, both qualified tenants, the
+the signed-in account, the verified application, both qualified
+tenants, each
 operation, the relevant endpoints and any existing connection. Do not
 substitute another tenant. Use OAuth errors, including `access_denied`
 for refusal, and never redirect to an invalid URI.
@@ -455,8 +462,9 @@ and tenant. If the transaction binding is lost, start again.
 ## Redeem the Code {#redeem}
 
 Before redemption the application MUST recheck its administrator's
-authority and the evidence in {{evidence}} or, for a later operation,
-the active pairing and profile requirements ({{profiles}}).
+authority, the evidence in {{evidence}} if the request proposes a
+pairing or the active pairing if it does not, and any profile
+requirements ({{profiles}}).
 Send `grant_type=authorization_code`, the code, original
 redirect URI, client authentication, PKCE verifier and a DPoP proof for
 the same key (Section 5 of {{RFC9449}}) to the token endpoint. Redeem
@@ -466,19 +474,20 @@ nonce, before the code, so that a `use_dpop_nonce` error (Section 8 of
 resubmit or change the authorization details. The publisher MUST reject
 `authorization_details` in the token request. Before issuing a token the
 publisher MUST recheck authority, dependencies and conflicts and commit
-its local pairing record or the profile's approved change atomically.
+its local pairing record, the profile's approved change or, for a
+combined request, both, atomically.
 Failure MUST leave no partial change. Pairing alone creates no service.
 
 Issue only a DPoP-bound access token with `token_type` `DPoP` (Section 5
-of {{RFC9449}}), restricted to the configuration endpoint and that one
+of {{RFC9449}}), restricted to the configuration endpoint and the
 approved result. The client MUST reject any other `token_type`,
 compared case-insensitively (Section 5.1 of {{RFC6749}}). Require
 integer `expires_in` from 1 to 300 seconds. Do not issue a refresh token
 or grant other access. The token response MUST include the complete
 granted `authorization_details` (Section 7 of {{RFC9396}}). The client
 MUST reject a missing or changed grant before using the token. Require
-the same one-element array by JSON value, including every member. The
-publisher MUST return the result object only at the protected
+the same array by JSON value, in the same order and including every
+member. The publisher MUST return the result only at the protected
 resource. These types permit no omission or enrichment (Section 7.1 of
 {{RFC9396}}). The publisher MUST bind the token to the approved terms,
 client, qualified pair and result. The resource can obtain them from a local grant
@@ -527,9 +536,10 @@ Cache-Control: no-store
 For pairing, return exactly these four members derived from the
 authenticated application origin, exact issuer and accepted proposal.
 The application MUST match all four to the initiating transaction. Each profile
-defines its result. Require a UTF-8 JSON
-object ({{RFC8259}}), HTTP 200, media type `application/json` (ignore
-parameters) and `Cache-Control: no-store`. Fail closed on any mismatch.
+defines its result. Require UTF-8 JSON ({{RFC8259}}), an object except
+for the array of a combined grant ({{combined}}), HTTP 200, media type
+`application/json` (ignore parameters) and `Cache-Control: no-store`.
+Fail closed on any mismatch.
 
 Present the validated result and proposal to the same administrator.
 After local confirmation and immediately before installing, repeat
@@ -553,7 +563,7 @@ assertion. The publisher rejects a reused assertion as a replay.
 | PAR or token | Client authentication fails | `invalid_client` |
 | PAR or token | Invalid DPoP proof | `invalid_dpop_proof` |
 | PAR or token | DPoP nonce required or stale (retry) | `use_dpop_nonce` |
-| PAR | Client cannot request this type or represent `aud_tenant`, invalid terms or evidence, or missing pairing for a profile | `invalid_authorization_details` |
+| PAR | Client lacks permission for a requested type or authority for `aud_tenant`, invalid terms, evidence or combination, or a profile object with no pairing | `invalid_authorization_details` |
 | PAR | Missing S256 challenge, or any scope or resource | `invalid_request` |
 | Authorization | Missing pushed `request_uri` or attempt to override pushed terms | `invalid_request` |
 | Authorization | Denial, tenant mismatch, missing authority, no accepted evidence of correspondence or contradicting evidence | `access_denied` |
@@ -569,7 +579,8 @@ assertion. The publisher rejects a reused assertion as a replay.
 # Using a Pairing {#profiles}
 
 An operation relying on a pairing MUST resolve the exact qualified
-tuple to one active local record at each party. The application checks
+tuple to one active local record at each party, unless the same request
+proposes that pairing ({{combined}}). The application checks
 before sending a request. The publisher checks after authenticating the
 client and before accepting a request. Both recheck at commit. A party
 MUST reject an absent, ambiguous, disabled or contradicted pairing.
@@ -587,20 +598,64 @@ authorization detail type, the same `tenant` and `aud_tenant` members
 and any profile terms. The original authenticated client MUST match
 the pairing's client binding. Require a new pairing decision to change
 that binding. Check client and administrator rights for the operation
-separately. At PAR reject an absent pairing or missing evidence required at that
-step with
-`invalid_authorization_details`. Check the pairing in place of repeating
+separately. At PAR reject with `invalid_authorization_details` a
+profile object that has neither an active pairing nor a pairing
+proposal in the same request, or that lacks evidence required at that
+step. Check the pairing in place of repeating
 first contact. A profile can require stronger evidence. Record and
 validate the profile result under its own rules. When a profile
 requires an operation-specific configuration or credential, issue
-it only under that profile's approval. Never accept a pairing
-token for a profile operation or a profile grant as approval to pair.
+it only under that profile's approval. Never accept a token granted for
+pairing alone as approval of a profile operation, or a grant without the
+pairing object as approval to pair.
 
 For example, after approving sign-in, Acme might authorize a provisioning
 client through a separate API. Both decisions can use the same pairing.
 Removing provisioning leaves sign-in and the pairing in place. A
 workload issuer operated by another provider needs its own pairing.
 Accepting an issuer for one purpose never authorizes another purpose.
+
+## Pairing with the First Operation {#combined}
+
+An application that holds no active pairing for the tuple can propose
+the pairing and its first profile operation in one exchange of
+{{flow}}. The `authorization_details` array then holds exactly two
+objects: the pairing object of {{details}} first, then one profile
+object with the same `tenant` and `aud_tenant`. Reject any other
+combination. A publisher MUST accept this form at PAR for every profile
+type it supports. At a publisher that already holds an active pairing
+for the tuple, the pairing object is an identical proposal
+({{lifecycle}}).
+
+Each party applies the checks for both objects. The pairing object is
+subject to every pairing rule, including those for disabled pairings
+({{lifecycle}}). The proposed pairing
+stands in for an active pairing wherever {{profiles}} or a profile
+requires one, including the rechecks at commit. Each object keeps its
+own evidence rule, so a profile that requires stronger evidence than
+first contact still requires it. At each party the administrator needs
+authority for the pairing and for the operation. One fresh
+authentication ({{authentication}}) per party covers the exchange, and
+one approval page shows both objects. If a check fails for either
+object, the whole request fails with the error for that check
+({{errors}}).
+
+At redemption the publisher commits the pairing record and the
+operation together or not at all. The granted `authorization_details`
+holds both objects in request order. The protected resource returns a
+JSON array holding the pairing result of {{read}} and then the profile
+result. The application validates each under its own rules and, after
+the final re-read, records its pairing and installs the operation
+together. After a lost token response, the application starts a fresh
+transaction with the same `authorization_details`, and each object
+follows the rule for an identical proposal ({{lifecycle}}).
+
+A publisher whose policy requires different administrators for the
+pairing and the operation denies a combined request at authorization
+with `access_denied`. As after any denial, the application does not
+retry automatically. The administrators can then use separate
+exchanges, as they can whenever local policy calls for separate
+approvals.
 
 # Failure and Local Lifecycle {#lifecycle}
 
@@ -617,7 +672,7 @@ records, including ones the peer never installed.
 | Lost token response or server error | Start over with fresh approval. Never replay a redeemed code |
 | Interrupted read | Retry with the same live token and a new DPoP proof |
 | Expired token | Obtain fresh approval before installing |
-| Identical active proposal | Recheck authority and evidence, then reuse the existing record after approval |
+| Identical proposal: the same pair, client, type and terms as an active pairing or a committed operation | Recheck authority and evidence, then reuse the existing record after approval. It is not an overlap |
 
 Evidence can change without creating a second record. A retry MUST NOT
 adopt unrelated configuration, revive disabled records or change terms.

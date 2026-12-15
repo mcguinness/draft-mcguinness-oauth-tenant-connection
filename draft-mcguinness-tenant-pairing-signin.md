@@ -87,7 +87,9 @@ must still have authority to approve the chosen sign-in method.
 
 # Authorization
 
-Use the OAuth exchange and active pairing checks of {{PAIRING}}.
+Use the OAuth exchange of {{PAIRING}} on an active pairing, with its
+checks, or with the pairing proposed in the same request (Section 6.1
+of {{PAIRING}}).
 Payroll is the application and the publisher is the identity provider.
 Both parties MUST authenticate the administrator afresh, verify current
 sign-in administration rights and match the authenticated client,
@@ -172,6 +174,46 @@ tenants, AS issuer and client binding for future use. At sign-in
 validate assertions under {{SAML2-CORE}}. Require a unique tenant
 match on issuer, service provider audience and actual receiving
 location matching the validated recipient.
+
+For a new pair, Payroll can request the pairing and SAML sign-in
+together. The request holds the pairing object and then the `saml`
+object.
+
+~~~ json
+[
+  {
+    "type": "https://mcguinness.github.io/tenant-pairing/pair",
+    "tenant": "A17",
+    "aud_tenant": "P42"
+  },
+  {
+    "type":
+      "https://mcguinness.github.io/tenant-pairing/pair/saml",
+    "tenant": "A17",
+    "aud_tenant": "P42",
+    "sp_entity_id": "https://payroll.example/sp/P42",
+    "sp_metadata_uri": "https://payroll.example/md/P42"
+  }
+]
+~~~
+
+The protected result holds the pairing result and then the `saml`
+result.
+
+~~~ json
+[
+  {
+    "application": "https://payroll.example",
+    "aud_tenant": "P42",
+    "issuer": "https://login.example",
+    "tenant": "A17"
+  },
+  {
+    "idp_entity_id": "https://login.example/saml/A17",
+    "idp_metadata_uri": "https://login.example/md/A17"
+  }
+]
+~~~
 
 ## OpenID Connect {#oidc}
 

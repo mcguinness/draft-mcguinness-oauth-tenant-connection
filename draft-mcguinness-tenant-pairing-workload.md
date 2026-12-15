@@ -57,14 +57,18 @@ authorization policy still apply to every exchange.
 
 Use the OAuth flow in {{PAIRING}} with the application as client and
 the workload provider as publisher. Require one active pairing for the exact
-qualified tenants. The example pairs `https://payroll.example` tenant P42 with
+qualified tenants, or a pairing proposed in the same request (Section
+6.1 of {{PAIRING}}). The example pairs `https://payroll.example`
+tenant P42 with
 `https://build.example` tenant B9. A pairing with a
 different workforce provider cannot authorize this operation.
 Require independently verified onboarding or federation evidence
 covering this assignment at both parties. First-contact evidence
 alone never suffices. Reuse qualifying evidence on file.
 Require specific authority to configure workload trust on both sides.
-At PAR reject a missing pairing. If either party lacks the stronger
+At PAR reject a workload object that has neither an active pairing
+nor a pairing proposal in the same request. If either party lacks the
+stronger
 assignment evidence, the application stops before requesting trust
 or the publisher denies authorization with `access_denied` as applicable.
 

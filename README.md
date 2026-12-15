@@ -16,8 +16,9 @@ a user access or enables an application feature.
 These are experimental, unsubmitted drafts. [Editor's copies](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/)
 are built from this repository. The operation type URIs are provisional.
 This revision changes the wire protocol. A previous service approval
-does not create a pairing. Require explicit pairing before using a
-profile, and never downgrade to an older operation type on rejection.
+does not create a pairing. Require explicit pairing, alone or in the
+same request as the first operation, before using a profile, and never
+downgrade to an older operation type on rejection.
 
 ## Why separate the documents?
 
@@ -196,6 +197,12 @@ to the initiating administrator. Immediately before installation, repeat
 the GET with a fresh DPoP proof and check for the same result. The two
 sides can use unrelated local database keys. Neither key is sent.
 
+A new pair can also carry its first operation. Send the `pair` object
+followed by one profile object in the same PAR. The administrator
+approves both on one page, the token grants both, and the read returns
+an array with the pairing result first. The sign-in profile shows a
+combined SAML request and result.
+
 ## Reuse and isolation tests
 
 1. Pair Payroll P42 with A17 once. With no further approval, attempts
@@ -210,6 +217,11 @@ sides can use unrelated local database keys. Neither key is sent.
 4. Disable either local pairing while an operation is in flight. Verify
    local rejection and the relevant profile's installed-service rules.
    There is no remote disable message or implicit credential revocation.
+5. Pair P42 with A17 and authorize SAML in one exchange. Deny it and
+   verify that neither party commits anything. Approve it and verify one
+   fresh authentication per party, a two-object grant and a two-element
+   result in request order. After a lost token response, repeat the same
+   combined request.
 
 ## Checks
 
@@ -228,7 +240,7 @@ before each profile test. Report unsupported deployments separately.
 | Publisher offers only SAML metadata or workload keys | Stop before PAR. Record which OAuth capabilities are unavailable. |
 | Publisher supports the type but the registered client lacks permission | Expect `invalid_authorization_details` at PAR even when the tenants correspond. |
 | Application administrator lacks publisher approval rights | Expect `access_denied` at authorization. No code or configuration. Do not forward the browser transaction to another administrator. |
-| New customer with no prior relationship | One administrator signs in afresh at both parties and confirms both tenants. Each party confirms the peer tenant through its own verified contact or a trusted directory: Payroll before PAR, the identity provider before approval. Test SAML and OIDC separately. Pairing enables no service. Initial sign-in requires a separate approval and never links old accounts automatically. |
+| New customer with no prior relationship | One administrator signs in afresh at both parties and confirms both tenants. Each party confirms the peer tenant through its own verified contact or a trusted directory: Payroll before PAR, the identity provider before approval. Test SAML and OIDC separately. Pairing enables no service. Initial sign-in requires its own approval, alone or combined with the pairing, and never links old accounts automatically. |
 | New customer; Payroll's contact has not confirmed `A17` | Payroll stops before PAR. The identity provider receives no request. |
 | New customer; the identity provider's contact has not confirmed `P42` | Expect `access_denied` at authorization. No code and nothing committed. |
 | Onboarding record at one party, first contact at the other (test both ways) | Both parties authenticate the administrator afresh. Setup completes once the party using first contact has its confirmation. |
@@ -239,6 +251,9 @@ before each profile test. Report unsupported deployments separately.
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |
 | Workload profile requested on a first-contact pair with no independent workload evidence | Reject before committing. A first-contact pairing cannot establish workload trust alone. |
+| Combined request with the profile object first, two profile objects or differing tenants | Expect `invalid_authorization_details` at PAR. |
+| Combined pairing and workload request relying on first-contact evidence | Reject the whole request. Neither the pairing nor the registration is committed. |
+| Publisher requires different administrators for the pairing and the operation | Expect `access_denied` for a combined request. No automatic retry. Separate exchanges succeed. |
 | Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |
 | Payroll client registered for `P42` only, with no operator-wide designation, requests setup for `P43` | Expect `invalid_authorization_details` at PAR. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
