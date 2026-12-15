@@ -214,7 +214,8 @@ routes in this check.
 A new route MUST NOT by itself authorize linking an existing account.
 An attacker could otherwise claim an account by asserting the same
 email address (Section 5.7 of {{OIDC-CORE}}). Linking requires proof
-of ownership, an authorized account assignment or a previously
+of ownership, an assignment by an application administrator
+authorized to manage that account's identity bindings, or a previously
 verified binding of this provider's subject to that account in the
 tenant. Account creation and privileges require independent policy.
 
