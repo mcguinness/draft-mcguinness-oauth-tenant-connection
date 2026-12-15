@@ -104,6 +104,19 @@ they can use separate transactions.
 Unlike the federation handshake in Section 7.2 of {{FASTFED}}, this
 specification leaves service configuration to individual profiles.
 
+## Applicability
+
+Each party starts from trusted operator information and the exact
+authorization server issuer ({{discovery}}). This protocol does not
+discover a peer from an email address or domain.
+
+A first setup for a new customer assumes that the publisher has
+already authorized the application's client, either for the
+customer's application tenant or, by the application operator's
+designation, for every tenant the operator assigns ({{client}}). A
+publisher can then admit an application once and serve many of its
+customers without configuring each tenant pair in advance.
+
 ## Conventions and Terminology
 
 {::boilerplate bcp14-tagged}
