@@ -324,8 +324,7 @@ application then sends no request, and the publisher denies it with
   pairing for the application origin, `aud_tenant`, issuer and
   `tenant`. The application checks before sending the request.
   The publisher checks at the pushed authorization request endpoint.
-  The authenticated client MUST match the client bound to the
-  pairing ({{lifecycle}}).
+  The client binding in {{lifecycle}} applies.
 * For any operation, including one requested with a pairing, each
   provider MUST also verify the evidence required by the profile.
 
@@ -514,12 +513,17 @@ HTTP 401.
 # Pairing Management {#lifecycle}
 
 The four values in {{read}} identify a pairing. Each party MUST
-maintain at most one active pairing for those values. The client
-binding restricts use of the pairing. A request from a different
-client MUST NOT replace the binding or create a parallel pairing.
-Changing clients requires disabling the old pairing and establishing a
-new one. Local record identifiers are never exchanged. Neither a local
-reference nor knowledge of the four values authenticates a caller.
+maintain at most one active pairing for those values. Each party MUST
+bind the pairing to the OAuth client authenticated in the transaction
+that established it. The client identifier is scoped to the
+authorization server issuer. Subsequent requests under this
+specification that use the pairing MUST authenticate as that client. A
+request from a different client MUST NOT replace the binding or create
+a parallel pairing. Key rotation preserves the binding. Changing the
+client identifier requires disabling the old pairing and establishing
+a new one. Local record identifiers are never exchanged. Neither a
+local reference nor knowledge of the four values authenticates a
+caller.
 
 Each party MUST allow local review and removal of its configuration.
 Either party MAY disable a pairing locally. It MUST then reject new
