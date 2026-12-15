@@ -317,8 +317,9 @@ application then sends no request, and the publisher denies it with
 `access_denied`. The applicable checks depend on the request.
 
 * For a pairing, each provider MUST verify the association using
-  an existing federation within its scope, an independent onboarding
-  record or the first-contact procedure below.
+  an existing verified federation between the two tenants within its
+  original scope, an independent onboarding record or the
+  first-contact procedure below.
 * For an operation alone, each provider MUST find exactly one active
   pairing for the application origin, `aud_tenant`, issuer and
   `tenant`. The application checks before sending the request.
