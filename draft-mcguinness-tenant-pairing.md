@@ -802,16 +802,19 @@ IANA is requested to register the following URNs in the "OAuth URI"
 registry established by {{RFC6755}}. Until IANA registers them, the
 values are provisional.
 
+{: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-pairing`
 * Common Name: OAuth 2.0 Tenant Pairing
 * Change Controller: IETF
 * Specification Document: {{details}} of this document
 
+{: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-pairing:saml`
 * Common Name: Tenant Pairing for SAML Sign-In
 * Change Controller: IETF
 * Specification Document: {{saml}} of this document
 
+{: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-pairing:oidc`
 * Common Name: Tenant Pairing for OpenID Connect Sign-In
 * Change Controller: IETF
@@ -823,6 +826,7 @@ IANA is requested to register the following parameter in the "OAuth
 Authorization Server Metadata" registry established by {{RFC8414}}.
 Until IANA registers it, the parameter name is provisional.
 
+{: spacing="compact"}
 * Metadata Name: `tenant_configuration_endpoint`
 * Metadata Description: URL of the tenant configuration endpoint
 * Change Controller: IESG
