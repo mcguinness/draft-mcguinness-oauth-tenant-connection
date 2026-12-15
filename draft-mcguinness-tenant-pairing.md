@@ -332,8 +332,8 @@ to identify the peer's tenant, or through a previously verified
 contact for its own tenant. The contact checks the operator and tenant
 directly with the peer outside the initiating browser. A confirmation
 is reusable only for the same pair and purpose while local policy
-accepts it. It remains first-contact evidence. Consent alone is
-insufficient.
+accepts it. It remains first-contact evidence. Neither consent nor
+identifiers supplied by the client or the browser suffice.
 
 First contact concerns the requested pair of tenants. A relationship
 that either tenant already has with a third tenant does not preclude a
