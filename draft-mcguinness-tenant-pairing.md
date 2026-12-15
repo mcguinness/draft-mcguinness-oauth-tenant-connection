@@ -298,8 +298,11 @@ transaction in one browser. The two accounts can differ.
 
 Each provider MUST verify that both tenants belong to the same
 customer. The application checks before pushing the request. The
-publisher checks before approval. Both MUST reject contradictory
-evidence. The applicable checks depend on the request.
+publisher checks before approval. Each provider MUST stop if evidence
+it verified independently contradicts the association, such as a
+record that assigns the peer's tenant to another customer. The
+application then sends no request, and the publisher denies it with
+`access_denied`. The applicable checks depend on the request.
 
 * For a pairing, each provider MUST verify the association using
   an existing federation within its scope, an independent onboarding
@@ -475,7 +478,7 @@ profile.
 | PAR | Invalid details, combination, pairing, evidence or client permission | `invalid_authorization_details` |
 | PAR | S256 absent or scope or resource present | `invalid_request` |
 | Authorization | Missing request URI or overridden parameters | `invalid_request` |
-| Authorization | Denial, tenant mismatch, insufficient evidence or authority | `access_denied` |
+| Authorization | Denial, tenant mismatch, insufficient or contradicting evidence, or missing authority | `access_denied` |
 | Token | Authorization details supplied | `invalid_request` |
 | Token | Failed grant recheck | `invalid_grant` |
 | Token | Server failure during recheck or commit | HTTP 5xx |
