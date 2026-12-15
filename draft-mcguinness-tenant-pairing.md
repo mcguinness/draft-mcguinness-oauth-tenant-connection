@@ -248,11 +248,15 @@ verify the origin before retrieval and require the exact document URL
 as `client_id` and same-origin redirect URIs and `jwks_uri`.
 
 The authorization server MUST independently verify which tenants the
-application operator permits the client to represent. The operator can
-designate a client for all its tenants. A client document alone cannot
-establish this permission. Client registration can restrict the
-permitted types using `authorization_details_types` (Section 10 of
-{{RFC9396}}).
+application operator permits the client to represent. A client has
+that permission for a tenant only if its registration or the
+authorization server's client policy names that tenant or records the
+operator's designation of the client for every tenant the operator
+assigns. The authorization server obtains a designation through a
+channel it authenticates independently of the client, such as partner
+onboarding. A client document alone cannot establish this permission.
+Client registration can restrict the permitted types using
+`authorization_details_types` (Section 10 of {{RFC9396}}).
 
 ## Authorization Server Metadata {#discovery}
 
