@@ -261,7 +261,7 @@ authorization details type.
 
 The publisher acts as the identity provider. The application requests
 either SAML 2.0 or OpenID Connect sign-in on an existing pairing or
-as part of a combined request ({{overview}}).
+as part of a combined request ({{details}}).
 
 For either method, both providers MUST authenticate the administrator
 afresh and verify authority to configure sign-in ({{approval}}).
