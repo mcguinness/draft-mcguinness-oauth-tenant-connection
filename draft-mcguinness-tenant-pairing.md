@@ -263,6 +263,13 @@ The publisher acts as the identity provider. The application requests
 either SAML 2.0 or OpenID Connect sign-in on an existing pairing or
 as part of a combined request ({{details}}).
 
+The service provider entity identifier, metadata and assertion
+consumer service locations, and the OAuth client identifier
+({{client}}) MAY each be shared by several application tenants. Each
+validated assertion or ID Token still selects exactly one sign-in
+route ({{accounts}}). {{saml}} and {{oidc}} define the values that
+select a route at sign-in and the effect of sharing them.
+
 For either method, both providers MUST authenticate the administrator
 afresh and verify authority to configure sign-in ({{approval}}).
 See {{accounts}} for account linking and {{signin-lifecycle}} for
@@ -333,12 +340,22 @@ verified mapping. The reference origins are the application origin
 for the service provider and the authorization server issuer's origin
 for the identity provider.
 
-The identity provider registers the exact HTTPS assertion consumer
-service locations. The application records the identity provider and
-signing keys. Both retain the approved tenants and operators. The
+The identity provider registers only the exact HTTPS assertion
+consumer service locations verified for the requested application
+tenant. Shared metadata can list locations for several tenants
+(Section 2.4.4 of {{SAML2-METADATA}}). If no location is verified for
+that tenant, the evidence is insufficient ({{evidence}}). The
+application records the identity provider and signing keys. Both
+retain the approved tenants and operators. The
 application MUST validate assertions under {{SAML2-CORE}} and identify
 exactly one tenant by issuer, service provider audience and receiving
 location matching the validated recipient.
+
+The metadata document URL is not among these values. Sharing is
+possible only while these values together still select one route. For
+example, a publisher tenant with its own issuer that signs in to more
+than one application tenant needs a service provider audience or
+receiving location specific to each.
 
 ### OpenID Connect Sign-In {#oidc}
 
@@ -371,7 +388,19 @@ verified issuer used for setup. Validate discovery and ID Tokens under
 contain the stable `tenant` claim of Section 2.2 of
 {{OIDC-ENTERPRISE}} equal to the `tenant` member. Reject missing,
 generic or mismatched values. Issuer, client ID and tenant MUST
-identify one connection.
+identify one sign-in route. A distinct redirect URI does not separate
+routes, so a publisher tenant that signs in to more than one
+application tenant needs a different client ID for each.
+
+For example, the following routes share one issuer and are set up in
+the order shown.
+
+| Publisher tenant | Application tenant | Client | Allowed |
+| --- | --- | --- | --- |
+| A17 | P42 | `payroll` | Yes |
+| A66 | P99 | `payroll` | Yes |
+| A17 | P99 | `payroll` | No, same issuer, client ID and tenant as row 1 |
+| A17 | P99 | `payroll-P99` | Yes |
 
 # Client Registration and Server Metadata
 
@@ -391,6 +420,14 @@ from a trusted registration. If it supports Client ID Metadata
 Documents ({{I-D.ietf-oauth-client-id-metadata-document}}), it MUST
 verify the origin before retrieval and require the exact document URL
 as `client_id` and same-origin redirect URIs and `jwks_uri`.
+
+A client identifier can be specific to one application tenant or
+shared by several tenants at its origin. For example, an application
+can publish a Client ID Metadata Document for each tenant or one for
+all of them. The permission rules below apply to each client
+identifier, so each tenant-specific client needs its own permission.
+A tenant identifier within a client identifier does not by itself
+grant permission for that tenant.
 
 The authorization server MUST independently verify which tenants the
 application operator permits the client to represent. A client has
@@ -837,10 +874,12 @@ Until IANA registers it, the parameter name is provisional.
 # Example of Pairing and SAML Sign-In {#example}
 
 This non-normative example shows the exchange in {{overview}}.
-The client is registered for Payroll tenant `P42`. Each provider
-has verified Acme's tenant at the other provider through its customer
-onboarding records. Neither has an existing sign-in route for this
-pair.
+The client is registered for Payroll tenant `P42`. The example uses
+a client identifier and service provider values specific to `P42`.
+Shared values are also allowed, subject to {{client}} and {{signin}}.
+Each provider has verified Acme's tenant at the other provider
+through its customer onboarding records. Neither has an existing
+sign-in route for this pair.
 
 Line breaks and indentation in form bodies, request targets and
 the Location header are for display only. Assertions, proofs,

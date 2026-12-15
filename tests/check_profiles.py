@@ -1,9 +1,10 @@
 """Executable decision examples. OAuth and signature validation are assumed."""
 
+import re
 import unittest
 from dataclasses import dataclass, replace
 
-from check_examples import OVERVIEW, WORKLOAD, examples
+from check_examples import OIDC, OVERVIEW, WORKLOAD, examples
 
 
 @dataclass(frozen=True)
@@ -180,6 +181,42 @@ class WorkloadResumption(unittest.TestCase):
         other = dict(self.TERMS, authorization_server="https://as2.example")
         with self.assertRaises(PermissionError):
             self.approve(after, "payroll", other, pairing_active=True)
+
+
+class SharedSignInValues(unittest.TestCase):
+    """Only the values compared at sign-in select a route."""
+
+    @staticmethod
+    def add(routes, key, aud_tenant):
+        # A key that already selects another application tenant is ambiguous.
+        if routes.get(key, aud_tenant) != aud_tenant:
+            return False
+        routes[key] = aud_tenant
+        return True
+
+    def test_oidc_example_table(self):
+        _, result = examples(OIDC)
+        rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| (Yes|No)",
+                          OIDC, re.M)
+        self.assertEqual(len(rows), 4)
+        routes = {}
+        for tenant, aud_tenant, client, allowed in rows:
+            key = (result["issuer"], client, tenant)
+            self.assertEqual(self.add(routes, key, aud_tenant),
+                             allowed == "Yes")
+
+    def test_saml_shared_audience_and_location(self):
+        a17 = "https://login.example/saml/A17"
+        a66 = "https://login.example/saml/A66"
+        audience = "https://payroll.example/sp"
+        acs = "https://payroll.example/acs"
+        routes = {}
+        self.assertTrue(self.add(routes, (a17, audience, acs), "P42"))
+        self.assertTrue(self.add(routes, (a66, audience, acs), "P99"))
+        # A third route with the same issuer, audience and location.
+        self.assertFalse(self.add(routes, (a17, audience, acs), "P77"))
+        self.assertTrue(self.add(routes, (a17, audience, acs + "/P77"),
+                                 "P77"))
 
 
 if __name__ == "__main__":
