@@ -546,9 +546,11 @@ terms. Otherwise the result remains stable for the life of the grant.
 An operation profile defines its type, additional members, result,
 required evidence, administrator permissions and the effect of local
 disablement on installed services, sessions and credentials. A pairing
-alone grants no service access. An independently authenticated
-management API can reuse a pairing if it verifies both providers, both
-tenants and the caller's authority for the specific operation.
+alone grants no service access. Accepting an issuer, key or
+configuration for one operation never authorizes another. An
+independently authenticated management API can reuse a pairing if it
+verifies both providers, both tenants and the caller's authority for
+the specific operation.
 
 # Security Considerations
 
