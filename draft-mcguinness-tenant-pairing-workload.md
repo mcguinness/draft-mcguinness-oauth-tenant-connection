@@ -58,22 +58,21 @@ authorization policy still apply to every exchange.
 # Authorization Request {#registration}
 
 The application acts as the OAuth client and the workload provider as
-the publisher. The client uses an active pairing or requests pairing
-in the same transaction (Section 3 of {{PAIRING}}). A pairing with a
-separate sign-in provider is insufficient.
+the publisher. Each provider MUST verify the administrator's authority
+to configure workload trust and independently verify tenant
+correspondence under Section 5.1 of {{PAIRING}}. An onboarding record
+or verified federation MUST cover the workload assignment within its
+original scope. Neither first contact nor a sign-in route qualifies.
 
-Each provider MUST verify the administrator's authority to configure
-workload trust and require independent onboarding or federation
-evidence for the assignment. First-contact evidence alone is
-insufficient. The application checks before pushing the request. The
-publisher denies authorization with `access_denied` if its check
-fails. Both recheck before committing.
+The application checks before pushing the request. The publisher
+denies authorization with `access_denied` if its check fails. Both
+recheck before committing.
 
 The authorization details type
 `urn:ietf:params:oauth:tenant-pairing:workload` adds one
 REQUIRED string, `authorization_server`. Its value is the exact HTTPS
 issuer identifier of the authorization server that receives the
-grants. The following request uses an existing pairing.
+grants. Payroll requests the following registration for Acme.
 
 ~~~ json
 [
@@ -94,23 +93,24 @@ server with a known customer contact.
 
 # Configuration Response
 
-The publisher derives the result from its own record for `tenant`. The
-application MUST bind the result to the requested pairing and
-receiving authorization server.
+The publisher derives the result from its own records and the approved
+request. The application MUST verify the four identity values in
+Section 7 of {{PAIRING}} and bind the result to the requested
+receiving authorization server. The `issuer` member also identifies
+the workload issuer.
 
 ~~~ json
 {
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
   "issuer": "https://build.example",
+  "tenant": "B9",
   "issuer_tenancy": "shared",
   "selector": {"claim": "org_id", "value": "84729361"}
 }
 ~~~
 
-The following members are defined.
-
-`issuer`
-: REQUIRED. The workload issuer. It MUST equal the verified issuer
-  of the publisher's authorization server.
+This profile defines the following additional members.
 
 `issuer_tenancy`
 : REQUIRED. The string `dedicated` denotes an issuer that signs
@@ -184,14 +184,18 @@ the same source also has a registration for `P99`.
 
 # Registration Management
 
-When a provider disables its pairing, it rejects pending setup. The
-publisher stops issuing grants for the assignment. The application
-suspends dependent registrations and checks their status at
-redemption. The application MUST NOT resume a suspended registration
-automatically, even after the pairing is re-established. Only a fresh
-approval on an active pairing replaces an identical suspended
-registration. Otherwise the application MUST reject a registration if
-a grant could also match another active or suspended registration.
+Disabling a registration suspends that assignment locally (Section 9
+of {{PAIRING}}). The publisher stops issuing grants for a registration
+it disables. The application MUST check registration status at
+redemption and reject grants for a registration it disables. Other
+registrations and sign-in routes are unaffected.
+
+A provider MUST NOT resume a suspended registration automatically.
+It MAY resume an identical registration after explicit local permission
+and fresh authorization under {{registration}}, including a new check
+of the workload evidence. The issuer, selector and receiving server
+MUST be unchanged. The application MUST reject a registration if a
+grant could also match another active or suspended registration.
 
 # Security Considerations
 

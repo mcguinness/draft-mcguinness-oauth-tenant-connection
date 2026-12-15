@@ -8,73 +8,153 @@ from check_examples import OIDC, OVERVIEW, WORKLOAD, examples
 
 
 @dataclass(frozen=True)
-class Pair:
+class Tenants:
     application: str
     aud_tenant: str
     issuer: str
     tenant: str
 
 
-class LocalRecord:
-    """One side's pairing. Pending operations remember this record's identity."""
+@dataclass(frozen=True)
+class Evidence:
+    tenants: Tenants
+    source: str
+    scope: frozenset  # (service type, purpose) entries verified independently
+    current: bool = True
 
-    def __init__(self, pair, client):
-        self.pair = pair
-        self.client = client
-        self.active = True
-        self.services = set()
+    def covers(self, tenants, service, purpose):
+        if not self.current or self.tenants != tenants:
+            return False
+        if self.source == "first contact":
+            return service in ("saml", "oidc") and self.scope == {(service, purpose)}
+        return (self.source in ("onboarding", "federation")
+                and (service, purpose) in self.scope)
 
-    def approve(self, pair, client, operation, permissions):
-        if not (self.active and self.pair == pair and self.client == client
-                and operation in permissions):
+
+class Provider:
+    """Local decisions for fixed service terms, assuming client permission at PAR."""
+
+    def __init__(self, evidence):
+        self.evidence = evidence
+        self.records = {}
+        self.pending = {}
+        self.disabled = set()
+
+    def approve(self, tenants, service, purpose, client, permissions):
+        key = (tenants, service)
+        if (service not in permissions or key in self.disabled
+                or not self.evidence.covers(tenants, service, purpose)):
             raise PermissionError
-        return self, operation
+        handle = object()
+        self.pending[handle] = key, purpose, client
+        return handle
 
-    def commit(self, approval):
-        record, operation = approval
-        if record is not self or not self.active:
+    def commit(self, handle):
+        if handle not in self.pending:
             raise PermissionError
-        self.services.add(operation)
+        key, purpose, client = self.pending.pop(handle)
+        if (key in self.disabled or not self.evidence.covers(*key, purpose)
+                or self.records.get(key, client) != client):
+            raise PermissionError
+        self.records[key] = client
+
+    def disable(self, key):
+        self.disabled.add(key)
+        self.pending = {h: v for h, v in self.pending.items() if v[0] != key}
 
 
-class Reuse(unittest.TestCase):
+class EvidenceReuse(unittest.TestCase):
     def setUp(self):
-        _, results = examples(OVERVIEW)
-        self.pair = Pair(**results[0])
-        self.client = "payroll"
-        self.app = LocalRecord(self.pair, self.client)
-        self.publisher = LocalRecord(self.pair, self.client)
+        _, result = examples(OVERVIEW)
+        self.tenants = Tenants(**{k: result[k] for k in Tenants.__annotations__})
+        self.sign_in = ("saml", "initial sign-in")
+        self.trust = ("workload", "issuer registration")
+        self.scope = frozenset([self.sign_in, self.trust])
+        self.evidence = Evidence(self.tenants, "onboarding", self.scope)
 
-    def test_one_pair_independent_permissions(self):
-        for side in (self.app, self.publisher):
-            self.assertFalse(side.services)
-            side.commit(side.approve(self.pair, self.client, "saml", {"saml"}))
-            for other in ("scim", "oidc", "workload", "xaa"):
-                with self.assertRaises(PermissionError):
-                    side.approve(self.pair, self.client, other, {"saml"})
-            side.commit(side.approve(self.pair, self.client, "scim", {"scim"}))
-            self.assertEqual(side.services, {"scim", "saml"})
+    def test_first_contact_limited_to_tenants_service_and_purpose(self):
+        for service in ("saml", "oidc"):
+            request = (service, "initial sign-in")
+            first = Evidence(self.tenants, "first contact", frozenset([request]))
+            self.assertTrue(first.covers(self.tenants, *request))
+            self.assertFalse(first.covers(self.tenants, service, "migration"))
+            other = "saml" if service == "oidc" else "oidc"
+            self.assertFalse(first.covers(self.tenants, other, request[1]))
+            self.assertFalse(first.covers(replace(self.tenants, tenant="A66"), *request))
+            self.assertFalse(replace(first, current=False).covers(self.tenants, *request))
+        workload = Evidence(self.tenants, "first contact", frozenset([self.trust]))
+        self.assertFalse(workload.covers(self.tenants, *self.trust))
 
-    def test_each_party_checks_all_qualifiers_and_client(self):
-        for side in (self.app, self.publisher):
-            for change in ({"aud_tenant": "P99"}, {"tenant": "A66"},
-                           {"issuer": self.pair.issuer + "/other"},
-                           {"application": "https://other.example"}):
-                with self.subTest(change=change), self.assertRaises(PermissionError):
-                    side.approve(replace(self.pair, **change), self.client, "scim", {"scim"})
-            with self.assertRaises(PermissionError):
-                side.approve(self.pair, "another-client", "scim", {"scim"})
+    def test_independent_scope_and_source(self):
+        for source in ("onboarding", "federation"):
+            scoped = Evidence(self.tenants, source, frozenset([self.sign_in]))
+            self.assertTrue(scoped.covers(self.tenants, *self.sign_in))
+            self.assertFalse(scoped.covers(self.tenants, *self.trust))
+        for source in ("approval", "service record", "configuration result"):
+            evidence = replace(self.evidence, source=source)
+            self.assertFalse(evidence.covers(self.tenants, *self.sign_in))
+            self.assertFalse(evidence.covers(self.tenants, *self.trust))
 
-    def test_local_disable_cancels_pending_work(self):
-        for side in (self.app, self.publisher):
-            approval = side.approve(self.pair, self.client, "scim", {"scim"})
-            side.active = False
-            with self.assertRaises(PermissionError):
-                side.commit(approval)
-            with self.assertRaises(PermissionError):
-                side.approve(self.pair, self.client, "scim", {"scim"})
-            with self.assertRaises(PermissionError):
-                LocalRecord(self.pair, self.client).commit(approval)
+    def test_both_providers_must_have_evidence(self):
+        def setup(application, publisher):
+            if not application.covers(self.tenants, *self.trust):
+                return "stop before PAR"
+            if not publisher.covers(self.tenants, *self.trust):
+                return "access_denied"
+            return "eligible for approval"
+
+        for change in ({"aud_tenant": "P99"}, {"tenant": "A66"},
+                       {"issuer": self.tenants.issuer + "/other"},
+                       {"application": "https://other.example"}):
+            bad = replace(self.evidence, tenants=replace(self.tenants, **change))
+            self.assertEqual(setup(bad, self.evidence), "stop before PAR")
+            self.assertEqual(setup(self.evidence, bad), "access_denied")
+        self.assertEqual(setup(self.evidence, self.evidence), "eligible for approval")
+
+    def test_service_authority_client_binding_and_identical_retry(self):
+        side = Provider(self.evidence)
+        for _ in range(2):
+            side.commit(side.approve(self.tenants, *self.sign_in, "login", {"saml"}))
+        self.assertEqual(len(side.records), 1)
+        with self.assertRaises(PermissionError):
+            side.commit(side.approve(self.tenants, *self.sign_in, "other", {"saml"}))
+        with self.assertRaises(PermissionError):
+            side.approve(self.tenants, *self.trust, "login", {"saml"})
+        side.commit(side.approve(self.tenants, *self.trust, "build", {"workload"}))
+        self.assertEqual(len(side.records), 2)
+
+    def test_lost_response_after_publisher_commit(self):
+        first = Evidence(self.tenants, "first contact", frozenset([self.sign_in]))
+        app, publisher = Provider(first), Provider(first)
+        args = (self.tenants, *self.sign_in, "login", {"saml"})
+        publisher.commit(publisher.approve(*args))
+        self.assertFalse(app.records)
+        for side in (publisher, app):
+            side.commit(side.approve(*args))
+        self.assertEqual(app.records, publisher.records)
+        self.assertEqual(len(publisher.records), 1)
+
+    def test_recheck_before_commit(self):
+        side = Provider(self.evidence)
+        pending = side.approve(self.tenants, *self.trust, "build", {"workload"})
+        side.evidence = replace(self.evidence, current=False)
+        with self.assertRaises(PermissionError):
+            side.commit(pending)
+        self.assertFalse(side.records)
+
+    def test_disable_cancels_only_that_service_even_after_reauthorization(self):
+        side = Provider(self.evidence)
+        old = side.approve(self.tenants, *self.sign_in, "login", {"saml"})
+        other = side.approve(self.tenants, *self.trust, "build", {"workload"})
+        side.disable((self.tenants, "saml"))
+        with self.assertRaises(PermissionError):
+            side.approve(self.tenants, *self.sign_in, "login", {"saml"})
+        side.commit(other)
+        side.disabled.clear()
+        side.commit(side.approve(self.tenants, *self.sign_in, "login", {"saml"}))
+        with self.assertRaises(PermissionError):
+            side.commit(old)
+        self.assertEqual(len(side.records), 2)
 
 
 class InitialSignIn(unittest.TestCase):
@@ -95,6 +175,11 @@ class InitialSignIn(unittest.TestCase):
         self.assertFalse(self.may_set_up([committed], "A17", other))
         self.assertTrue(self.may_set_up([committed], "A66", ("oidc",)))
         self.assertTrue(self.may_set_up([committed], "A17", terms))
+
+    def test_disabled_route_blocks_both_methods(self):
+        disabled = ("A17", ("saml",), "disabled")
+        for method in ("saml", "oidc"):
+            self.assertFalse(self.may_set_up([disabled], "A17", (method,)))
 
     def test_manual_route_is_never_adopted(self):
         manual = ("A17", ("saml", "https://payroll.example/sp/P42"), "manual")
@@ -149,8 +234,8 @@ class WorkloadResumption(unittest.TestCase):
         # A grant from the same source for the same target could match both.
         return (a["tenant"], a["aud_tenant"]) == (b["tenant"], b["aud_tenant"])
 
-    def approve(self, registrations, client, terms, pairing_active):
-        if not pairing_active:
+    def approve(self, registrations, client, terms, *, fresh, verified):
+        if not (fresh and verified):
             raise PermissionError
         identical = [r for r in registrations
                      if r["client"] == client and r["terms"] == terms]
@@ -160,27 +245,20 @@ class WorkloadResumption(unittest.TestCase):
         kept = [r for r in registrations if r not in identical]
         return kept + [{"client": client, "terms": terms, "state": "active"}]
 
-    @staticmethod
-    def reestablish(registrations):
-        # Re-establishing the pairing changes no registration.
-        return [dict(r) for r in registrations]
-
     def test_fresh_approval_replaces_identical_suspended_registration(self):
         suspended = [{"client": "payroll", "terms": self.TERMS,
                       "state": "suspended"}]
-        after = self.reestablish(suspended)
-        self.assertEqual([r["state"] for r in after], ["suspended"])
-        with self.assertRaises(PermissionError):
-            self.approve(after, "payroll", self.TERMS, pairing_active=False)
-        replaced = self.approve(after, "payroll", self.TERMS,
-                                pairing_active=True)
+        for fresh, verified in [(True, False), (False, True)]:
+            with self.assertRaises(PermissionError):
+                self.approve(suspended, "payroll", self.TERMS, fresh=fresh, verified=verified)
+        replaced = self.approve(suspended, "payroll", self.TERMS, fresh=True, verified=True)
         self.assertEqual(replaced, [{"client": "payroll",
                                      "terms": self.TERMS, "state": "active"}])
         with self.assertRaises(PermissionError):
-            self.approve(after, "payroll-2", self.TERMS, pairing_active=True)
+            self.approve(suspended, "payroll-2", self.TERMS, fresh=True, verified=True)
         other = dict(self.TERMS, authorization_server="https://as2.example")
         with self.assertRaises(PermissionError):
-            self.approve(after, "payroll", other, pairing_active=True)
+            self.approve(suspended, "payroll", other, fresh=True, verified=True)
 
 
 class SharedSignInValues(unittest.TestCase):

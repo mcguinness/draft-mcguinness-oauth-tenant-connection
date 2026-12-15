@@ -15,7 +15,7 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
 BUILD = "https://build.example"
-PAIR_TYPE = "urn:ietf:params:oauth:tenant-pairing"
+TYPE_PREFIX = "urn:ietf:params:oauth:tenant-pairing:"
 
 
 def unique(pairs):
@@ -35,7 +35,6 @@ def section(anchor):
 
 
 OVERVIEW = section("overview")
-SAML = section("saml")
 OIDC = section("oidc")
 
 
@@ -66,9 +65,7 @@ def message(block):
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.combined, cls.combined_result = examples(OVERVIEW)
-        cls.pair, cls.acceptance = cls.combined[:1], cls.combined_result[0]
-        cls.saml, cls.sign_in = examples(SAML)
+        cls.saml, cls.sign_in = examples(OVERVIEW)
         cls.oidc, cls.oidc_result = examples(OIDC)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata, cls.registration = examples(README)
@@ -106,40 +103,31 @@ class Examples(unittest.TestCase):
             self.assertEqual(response[1]["Cache-Control"], "no-store")
         self.assertEqual(self.error[2], {"error": "invalid_authorization_details"})
         self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.redeem, self.read)}), 3)
-        self.assertEqual(self.result[2], self.combined_result)
+        self.assertEqual(self.result[2], self.sign_in)
 
-    def test_pairing_detail_and_result(self):
-        self.assertEqual(self.pair, [{"type": PAIR_TYPE, "tenant": "A17", "aud_tenant": "P42"}])
-        self.assertEqual(self.acceptance, {
-            "application": "https://payroll.example", "issuer": DIRECTORY,
-            "tenant": "A17", "aud_tenant": "P42",
-        })
-        self.assertEqual(self.acceptance["issuer"], self.metadata["issuer"])
-        self.assertEqual(urlsplit(CLIENT).netloc, urlsplit(self.acceptance["application"]).netloc)
-
-    def test_one_operation_per_approval(self):
-        for details, result, operation, tenant, request_keys, result_keys in [
-            (self.wag, self.workload, "workload", "B9",
-             {"authorization_server"}, {"issuer", "issuer_tenancy", "selector"}),
-            (self.saml, self.sign_in, "saml", "A17",
+    def test_one_service_and_one_configuration(self):
+        for details, result, service, issuer, tenant, request_keys, result_keys in [
+            (self.wag, self.workload, "workload", BUILD, "B9",
+             {"authorization_server"}, {"issuer_tenancy", "selector"}),
+            (self.saml, self.sign_in, "saml", DIRECTORY, "A17",
              {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri"}),
-            (self.oidc, self.oidc_result, "oidc", "A17", set(), {"issuer"}),
+            (self.oidc, self.oidc_result, "oidc", DIRECTORY, "A17", set(), set()),
         ]:
-            with self.subTest(operation=operation):
+            with self.subTest(service=service):
                 self.assertIsInstance(details, list)
                 detail, = details
-                self.assertEqual(detail["type"], PAIR_TYPE + ":" + operation)
+                self.assertEqual(detail["type"], TYPE_PREFIX + service)
                 self.assertEqual(detail["aud_tenant"], "P42")
                 self.assertEqual(detail["tenant"], tenant)
                 self.assertEqual(set(detail), {"type", "tenant", "aud_tenant"} | request_keys)
-                self.assertEqual(set(result), result_keys)
-
-    def test_combined_first_operation(self):
-        self.assertEqual(self.combined, self.pair + self.saml)
-        self.assertEqual(self.combined_result, [self.acceptance, self.sign_in])
+                identity = {"application": "https://payroll.example", "issuer": issuer,
+                            "tenant": detail["tenant"], "aud_tenant": detail["aud_tenant"]}
+                self.assertIsInstance(result, dict)
+                self.assertEqual(set(result), set(identity) | result_keys)
+                self.assertEqual({key: result[key] for key in identity}, identity)
 
     def test_oauth_uri_registrations(self):
-        for spec, details in [(DRAFT, self.pair + self.saml + self.oidc),
+        for spec, details in [(DRAFT, self.saml + self.oidc),
                               (WORKLOAD, self.wag)]:
             with self.subTest(types=details):
                 proposed = re.findall(r"^\* URN: `([^`]+)`$", spec, re.M)
@@ -148,7 +136,8 @@ class Examples(unittest.TestCase):
     def test_discovery(self):
         m = self.metadata
         self.assertEqual(m["issuer"], DIRECTORY)
-        self.assertIn(self.pair[0]["type"], m["authorization_details_types_supported"])
+        self.assertCountEqual(m["authorization_details_types_supported"],
+                              [self.saml[0]["type"], self.oidc[0]["type"]])
         self.assertIs(m["authorization_response_iss_parameter_supported"], True)
         self.assertIn("private_key_jwt", m["token_endpoint_auth_methods_supported"])
         self.assertIn("S256", m["code_challenge_methods_supported"])
@@ -162,9 +151,8 @@ class Examples(unittest.TestCase):
         client = self.registration
         self.assertEqual(client["client_id"], self.par["client_id"])
         self.assertIn(self.par["redirect_uri"], client["redirect_uris"])
-        for details in (self.pair, self.saml, self.oidc):
-            self.assertIn(details[0]["type"], client["authorization_details_types"])
-            self.assertIn(details[0]["type"], self.metadata["authorization_details_types_supported"])
+        self.assertCountEqual(client["authorization_details_types"],
+                              self.metadata["authorization_details_types_supported"])
         self.assertEqual(client["token_endpoint_auth_method"], "private_key_jwt")
         self.assertIn(client["token_endpoint_auth_method"],
                       self.metadata["token_endpoint_auth_methods_supported"])
@@ -174,7 +162,7 @@ class Examples(unittest.TestCase):
 
     def test_pushed_request_and_callback(self):
         self.assertEqual(self.par["response_type"], "code")
-        self.assertEqual(self.par["authorization_details"], self.combined)
+        self.assertEqual(self.par["authorization_details"], self.saml)
         self.assertEqual(self.par["client_id"], CLIENT)
         self.assertGreater(self.reference["expires_in"], 0)
         self.assertEqual(self.redirect, {"client_id": CLIENT,
@@ -220,10 +208,9 @@ class Examples(unittest.TestCase):
         self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
 
     def test_initial_sign_in(self):
-        for details in (self.saml, self.oidc):
-            for key in ("tenant", "aud_tenant"):
-                self.assertEqual(details[0][key], self.acceptance[key])
-        app, issuer = self.acceptance["application"], self.acceptance["issuer"]
+        app, issuer = self.sign_in["application"], self.sign_in["issuer"]
+        self.assertEqual(issuer, self.metadata["issuer"])
+        self.assertEqual(urlsplit(CLIENT).netloc, urlsplit(app).netloc)
         self.assertEqual(self.saml[0]["sp_entity_id"], app + "/sp/P42")
         self.assertEqual(self.saml[0]["sp_metadata_uri"], app + "/md/P42")
         self.assertEqual(self.sign_in["idp_entity_id"], issuer + "/saml/A17")
