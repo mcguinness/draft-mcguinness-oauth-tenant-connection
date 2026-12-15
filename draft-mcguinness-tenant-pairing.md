@@ -109,7 +109,8 @@ relationship establishment and service configuration. This document
 uses Rich Authorization Requests ({{RFC9396}}) to authorize one
 service at a time. For example, to enable SAML sign-in, each provider
 verifies the tenant correspondence and obtains approval for the
-sign-in route. The route is the only configuration they establish.
+sign-in route ({{signin}}). The route is the only configuration they
+establish.
 
 A subsequent service requires its own authorization. Either provider
 can reuse independent evidence of tenant correspondence within its
@@ -448,7 +449,8 @@ A provider MAY reuse onboarding or federation evidence
 only within its original scope. It MUST verify that the evidence still
 covers the requested purpose independently of any service approval.
 An earlier approval, its configuration result or the service record
-it created MUST NOT serve as evidence of tenant correspondence.
+({{lifecycle}}) it created MUST NOT serve as evidence of tenant
+correspondence.
 Neither consent nor identifiers supplied by the client or the browser
 suffice.
 
