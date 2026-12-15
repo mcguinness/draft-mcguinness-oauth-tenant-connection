@@ -19,12 +19,24 @@ class Tenants:
 class Evidence:
     tenants: Tenants
     source: str
-    scope: frozenset  # (service type, purpose) entries verified independently
+    scope: frozenset  # allowed uses of the ownership evidence
     current: bool = True
     verified_by: str = ""  # basis of a federation's correspondence
+    workload_assignment: bool = False
+
+    @classmethod
+    def from_records(cls, tenants, records, scope):
+        # Keys include the provider and its exact tenant identifier.
+        app = records.get((tenants.application, tenants.aud_tenant))
+        peer = records.get((tenants.issuer, tenants.tenant))
+        if not app or app != peer:
+            raise PermissionError
+        return cls(tenants, "onboarding", scope)
 
     def covers(self, tenants, service, purpose):
         if not self.current or self.tenants != tenants:
+            return False
+        if service == "workload" and not self.workload_assignment:
             return False
         if "first contact" in (self.source, self.verified_by):
             return service in ("saml", "oidc") and self.scope == {(service, purpose)}
@@ -43,27 +55,50 @@ class Provider:
         self.pending = {}
         self.disabled = set()
 
-    def approve(self, tenants, service, purpose, client, permissions):
+    @staticmethod
+    def affected(key):
+        tenants, service = key
+        if service in ("saml", "oidc"):
+            return {(tenants, "saml"), (tenants, "oidc")}
+        return {key}
+
+    def approve(self, tenants, service, purpose, client, permissions, *, lift=False):
         key = (tenants, service)
-        if (service not in permissions or key in self.disabled
+        if (service not in permissions or (key in self.disabled and not lift)
                 or not self.evidence.covers(tenants, service, purpose)):
             raise PermissionError
+        # Both sign-in methods require removal of a disabled route first.
+        affected = self.affected(key)
+        if service in ("saml", "oidc") and affected.intersection(self.records):
+            if key in self.disabled or key not in self.records:
+                raise PermissionError
         handle = object()
-        self.pending[handle] = key, purpose, client
+        self.pending[handle] = key, purpose, client, lift
         return handle
 
     def commit(self, handle):
         if handle not in self.pending:
             raise PermissionError
-        key, purpose, client = self.pending.pop(handle)
-        if (key in self.disabled or not self.evidence.covers(*key, purpose)
-                or self.records.get(key, client) != client):
+        key, purpose, client, lift = self.pending.pop(handle)
+        if ((key in self.disabled and not lift) or not self.evidence.covers(*key, purpose)
+                or self.records.get(key, client) != client
+                or (self.affected(key) - {key}).intersection(self.records)):
             raise PermissionError
+        if lift:
+            self.disabled.difference_update(self.affected(key))
         self.records[key] = client
 
+    def cancel(self, key):
+        affected = self.affected(key)
+        self.pending = {h: v for h, v in self.pending.items() if v[0] not in affected}
+
     def disable(self, key):
-        self.disabled.add(key)
-        self.pending = {h: v for h, v in self.pending.items() if v[0] != key}
+        self.disabled.update(self.affected(key))
+        self.cancel(key)
+
+    def remove(self, key):
+        self.records.pop(key, None)
+        self.cancel(key)
 
 
 class EvidenceReuse(unittest.TestCase):
@@ -73,7 +108,22 @@ class EvidenceReuse(unittest.TestCase):
         self.sign_in = ("saml", "initial sign-in")
         self.trust = ("workload", "workload trust")
         self.scope = frozenset([self.sign_in, self.trust])
-        self.evidence = Evidence(self.tenants, "onboarding", self.scope)
+        self.evidence = Evidence(self.tenants, "onboarding", self.scope,
+                                 workload_assignment=True)
+
+    def test_combine_records_and_check_assignment_separately(self):
+        app = (self.tenants.application, self.tenants.aud_tenant)
+        peer = (self.tenants.issuer, self.tenants.tenant)
+        for records in ({app: "Acme"}, {app: "Acme", peer: "Other"},
+                        {app: "Acme", (peer[0], "A66"): "Acme"}):
+            with self.assertRaises(PermissionError):
+                Evidence.from_records(self.tenants, records, self.scope)
+        ownership = Evidence.from_records(self.tenants, {app: "Acme", peer: "Acme"},
+                                          self.scope)
+        self.assertTrue(ownership.covers(self.tenants, *self.sign_in))
+        self.assertFalse(ownership.covers(self.tenants, *self.trust))
+        verified = replace(ownership, workload_assignment=True)
+        self.assertTrue(verified.covers(self.tenants, *self.trust))
 
     def test_first_contact_limited_to_tenants_service_and_purpose(self):
         for service in ("saml", "oidc"):
@@ -85,11 +135,12 @@ class EvidenceReuse(unittest.TestCase):
             self.assertFalse(first.covers(self.tenants, other, request[1]))
             self.assertFalse(first.covers(replace(self.tenants, tenant="A66"), *request))
             self.assertFalse(replace(first, current=False).covers(self.tenants, *request))
-        workload = Evidence(self.tenants, "first contact", frozenset([self.trust]))
+        workload = Evidence(self.tenants, "first contact", frozenset([self.trust]),
+                            workload_assignment=True)
         self.assertFalse(workload.covers(self.tenants, *self.trust))
 
     def test_independent_scope_and_source(self):
-        onboarding = Evidence(self.tenants, "onboarding", frozenset([self.sign_in]))
+        onboarding = replace(self.evidence, scope=frozenset([self.sign_in]))
         federation = replace(onboarding, source="federation",
                              verified_by="independent")
         for scoped in (onboarding, federation):
@@ -166,11 +217,47 @@ class EvidenceReuse(unittest.TestCase):
         with self.assertRaises(PermissionError):
             side.approve(self.tenants, *self.sign_in, "login", {"saml"})
         side.commit(other)
-        side.disabled.clear()
-        side.commit(side.approve(self.tenants, *self.sign_in, "login", {"saml"}))
+        side.commit(side.approve(self.tenants, *self.sign_in, "login", {"saml"}, lift=True))
         with self.assertRaises(PermissionError):
             side.commit(old)
         self.assertEqual(len(side.records), 2)
+
+    def test_failed_setup_does_not_lift_prohibition(self):
+        side = Provider(self.evidence)
+        args = (self.tenants, *self.trust, "build", {"workload"})
+        side.commit(side.approve(*args))
+        key = (self.tenants, "workload")
+        side.disable(key)
+        attempt = side.approve(*args, lift=True)
+        side.evidence = replace(self.evidence, workload_assignment=False)
+        with self.assertRaises(PermissionError):
+            side.commit(attempt)
+        side.evidence = self.evidence
+        with self.assertRaises(PermissionError):
+            side.approve(*args)
+        self.assertIn(key, side.disabled)
+        side.commit(side.approve(*args, lift=True))
+        self.assertNotIn(key, side.disabled)
+        self.assertEqual(len(side.records), 1)
+
+    def test_sign_in_prohibition_survives_removal_and_change_of_method(self):
+        for old, new in (("saml", "oidc"), ("oidc", "saml")):
+            scope = frozenset([(old, "initial sign-in"), (new, "initial sign-in")])
+            side = Provider(replace(self.evidence, scope=scope))
+            args = (self.tenants, new, "initial sign-in", "login", {new})
+            pending = side.approve(*args)
+            side.commit(side.approve(self.tenants, old, "initial sign-in", "login", {old}))
+            key = (self.tenants, old)
+            side.disable(key)
+            with self.assertRaises(PermissionError):
+                side.approve(*args, lift=True)
+            side.remove(key)
+            with self.assertRaises(PermissionError):
+                side.approve(*args)
+            side.commit(side.approve(*args, lift=True))
+            with self.assertRaises(PermissionError):
+                side.commit(pending)
+            self.assertEqual(side.records, {(self.tenants, new): "login"})
 
 
 class InitialSignIn(unittest.TestCase):
@@ -261,6 +348,14 @@ class WorkloadResumption(unittest.TestCase):
             raise PermissionError
         kept = [r for r in registrations if r not in identical]
         return kept + [{"client": client, "terms": terms, "state": "active"}]
+
+    def test_conflicting_registration_prevents_replacement(self):
+        suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended"}
+        other = dict(suspended, client="another", state="active")
+        with self.assertRaises(PermissionError):
+            self.approve([suspended, other], "payroll", self.TERMS,
+                         fresh=True, verified=True)
+        self.assertEqual(suspended["state"], "suspended")
 
     def test_fresh_approval_replaces_identical_suspended_registration(self):
         suspended = [{"client": "payroll", "terms": self.TERMS,

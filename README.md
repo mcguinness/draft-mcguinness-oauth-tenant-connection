@@ -29,12 +29,13 @@ Each request carries one service object in the `authorization_details`
 array. The protected GET returns one JSON object. Every result includes
 `application`, `aud_tenant`, `issuer` and `tenant`.
 
-Providers can reuse independent onboarding or federation evidence
-within its original scope. A first-contact confirmation stays limited
-to the same tenants, service and purpose. Service approvals never
-supply evidence for another service. When separate administrators
-handle onboarding and service setup, onboarding takes place outside
-the protocol.
+Providers can combine verified records to establish common ownership
+of both tenants. Reuse is limited to the facts and uses the source
+verified. Workload trust additionally requires independent evidence
+of the assignment. First contact is limited to the same tenants,
+service and purpose and cannot establish workload trust. If separate
+administrators handle onboarding and setup, onboarding takes place
+outside this protocol.
 
 ## Why sign-in is in the core and workload is separate
 
@@ -126,7 +127,9 @@ through partner onboarding.
    A sign-in approval, even with a valid first-contact confirmation,
    cannot establish the workload assignment. Test missing evidence
    at each provider separately.
-3. Repeat with independent onboarding evidence covering both services.
+3. Combine two independent records that tie P42 and A17 to Acme.
+   Verify that common ownership alone fails the workload check.
+   Repeat with independent evidence of the workload assignment.
    Require approval for workload trust even if the sign-in administrator
    has already approved SAML. Try substituting P99 at either provider.
 4. Disable one service while its setup is pending. Reject stale work
@@ -183,6 +186,8 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Confirmation outlasts the token | The re-read fails. Obtain fresh approval. The publisher returns the committed configuration. |
 | Publisher withdraws the configuration after the first read | The re-read before installing fails. Install nothing. |
 | Rotate a key or change a redirect URI | Accept verified rotation. Require fresh approval for a changed endpoint. |
+| Disable SAML, remove its route and request OIDC for the same tenants | Require an explicit decision to lift the sign-in prohibition. The administrator can make that decision during setup. Ordinary approval alone fails. |
+| Replace a suspended workload registration | Require fresh approval, explicit permission and unchanged terms. Check that a failed replacement leaves the old registration suspended. |
 | Remove workload trust locally | Reject subsequent grants under that registration. Keep sign-in active. |
 
 ## Contributing

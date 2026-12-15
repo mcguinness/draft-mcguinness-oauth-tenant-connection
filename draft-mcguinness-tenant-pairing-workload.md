@@ -60,10 +60,14 @@ authorization policy still apply to every exchange.
 The application acts as the OAuth client and the workload provider as
 the publisher. Each provider MUST verify the administrator's authority
 to configure workload trust and independently verify tenant
-correspondence under Section 5.1 of {{PAIRING}}. The purpose of this
-type is workload trust. An onboarding record or verified federation
-MUST cover that purpose within its original scope. Neither first
-contact nor a sign-in route qualifies.
+correspondence under Section 5.1 of {{PAIRING}}. First contact is
+not permitted.
+
+Each provider MUST also verify independent evidence that the workload
+tenant is assigned to the specified application tenant for workload
+trust. An onboarding record can establish both facts if it explicitly
+covers that assignment. Common ownership alone is insufficient.
+A sign-in route cannot establish the assignment.
 
 The application checks before pushing the request. The publisher
 denies authorization with `access_denied` if its check fails. Both
@@ -192,13 +196,13 @@ redemption and reject grants for a registration it disables. Other
 registrations and sign-in routes are unaffected.
 
 A provider MUST NOT resume a suspended registration automatically.
-It MAY replace an identical suspended registration with the same
-client through a new setup under {{registration}}, after a local
-administrator's permission (Section 9 of {{PAIRING}}), with fresh
-authorization and a new check of the workload evidence. The issuer,
-selector and receiving server MUST be unchanged. The application MUST
-reject a registration if a grant could also match another active or
-suspended registration, other than the one being replaced.
+Replacement requires an explicit decision to lift the local
+prohibition and a new setup under {{registration}}. For replacement
+at commit, the client, authorization details, issuer, issuer tenancy,
+selector (if any) and receiving server MUST all be unchanged. A change
+requires prior removal of the registration. The application MUST reject a
+registration if a grant could also match any other active or
+suspended registration, excluding only the one being replaced.
 
 # Security Considerations
 
