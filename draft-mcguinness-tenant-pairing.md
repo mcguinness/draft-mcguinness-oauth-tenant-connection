@@ -448,6 +448,14 @@ it created MUST NOT serve as evidence of tenant correspondence.
 Neither consent nor identifiers supplied by the client or the browser
 suffice.
 
+A verified federation is an existing trust configuration between the
+two tenants, such as a sign-in route, whose tenant correspondence was
+verified when it was established, independently of any approval,
+configuration result or service record. That verification, not the
+configuration, is the evidence. If it was a directory or contact
+check, it counts as first-contact evidence if it met the first-contact
+procedure below, and otherwise as none.
+
 At first contact, a provider MUST verify the peer's tenant through
 a trusted directory independent of the peer or through a previously
 verified contact for its own tenant. The contact checks the operator

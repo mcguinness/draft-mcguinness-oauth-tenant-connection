@@ -21,12 +21,15 @@ class Evidence:
     source: str
     scope: frozenset  # (service type, purpose) entries verified independently
     current: bool = True
+    verified_by: str = ""  # basis of a federation's correspondence
 
     def covers(self, tenants, service, purpose):
         if not self.current or self.tenants != tenants:
             return False
-        if self.source == "first contact":
+        if "first contact" in (self.source, self.verified_by):
             return service in ("saml", "oidc") and self.scope == {(service, purpose)}
+        if self.source == "federation" and self.verified_by != "independent":
+            return False
         return (self.source in ("onboarding", "federation")
                 and (service, purpose) in self.scope)
 
@@ -86,10 +89,23 @@ class EvidenceReuse(unittest.TestCase):
         self.assertFalse(workload.covers(self.tenants, *self.trust))
 
     def test_independent_scope_and_source(self):
-        for source in ("onboarding", "federation"):
-            scoped = Evidence(self.tenants, source, frozenset([self.sign_in]))
+        onboarding = Evidence(self.tenants, "onboarding", frozenset([self.sign_in]))
+        federation = replace(onboarding, source="federation",
+                             verified_by="independent")
+        for scoped in (onboarding, federation):
             self.assertTrue(scoped.covers(self.tenants, *self.sign_in))
             self.assertFalse(scoped.covers(self.tenants, *self.trust))
+        for basis in ("", "approval", "configuration result",
+                      "service record"):
+            unverified = replace(federation, verified_by=basis)
+            self.assertFalse(unverified.covers(self.tenants, *self.sign_in))
+        # A route re-verified by a contact check stays first contact.
+        recreated = replace(federation, scope=self.scope,
+                            verified_by="first contact")
+        self.assertFalse(recreated.covers(self.tenants, *self.sign_in))
+        self.assertFalse(recreated.covers(self.tenants, *self.trust))
+        recreated = replace(recreated, scope=frozenset([self.sign_in]))
+        self.assertTrue(recreated.covers(self.tenants, *self.sign_in))
         for source in ("approval", "service record", "configuration result"):
             evidence = replace(self.evidence, source=source)
             self.assertFalse(evidence.covers(self.tenants, *self.sign_in))
