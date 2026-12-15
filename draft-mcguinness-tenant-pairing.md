@@ -634,7 +634,7 @@ specification.
 | PAR | Invalid details, combination, pairing, evidence or client permission | `invalid_authorization_details` |
 | PAR | S256 absent or scope or resource present | `invalid_request` |
 | Authorization | Missing request URI or overridden parameters | `invalid_request` |
-| Authorization | Denial, tenant mismatch, insufficient or contradicting evidence, or missing authority | `access_denied` |
+| Authorization | Denial, tenant mismatch, insufficient or contradicting evidence, missing authority or a blocking sign-in route | `access_denied` |
 | Token | Authorization details supplied | `invalid_request` |
 | Token | Failed grant recheck | `invalid_grant` |
 | Token | Server failure during recheck or commit | HTTP 5xx |
