@@ -187,10 +187,11 @@ the same source also has a registration for `P99`.
 When a provider disables its pairing, it rejects pending setup. The
 publisher stops issuing grants for the assignment. The application
 suspends dependent registrations and checks their status at
-redemption. A fresh approval on an active pairing replaces an
-identical suspended registration. Otherwise the application MUST
-reject a registration if a grant could also match another active or
-suspended registration.
+redemption. The application MUST NOT resume a suspended registration
+automatically, even after the pairing is re-established. Only a fresh
+approval on an active pairing replaces an identical suspended
+registration. Otherwise the application MUST reject a registration if
+a grant could also match another active or suspended registration.
 
 # Security Considerations
 
