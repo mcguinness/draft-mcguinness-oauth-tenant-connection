@@ -392,6 +392,16 @@ identify one sign-in route. A distinct redirect URI does not separate
 routes, so a publisher tenant that signs in to more than one
 application tenant needs a different client ID for each.
 
+For example, the following routes share one issuer and are set up in
+the order shown.
+
+| Publisher tenant | Application tenant | Client | Allowed |
+| --- | --- | --- | --- |
+| A17 | P42 | `payroll` | Yes |
+| A66 | P99 | `payroll` | Yes |
+| A17 | P99 | `payroll` | No, same issuer, client ID and tenant as row 1 |
+| A17 | P99 | `payroll-P99` | Yes |
+
 # Client Registration and Server Metadata
 
 ## Client Identification {#client}
