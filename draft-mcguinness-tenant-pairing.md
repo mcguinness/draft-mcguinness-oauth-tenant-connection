@@ -237,11 +237,13 @@ without regard to member order ({{RFC8259}}).
 ## Client Identification {#client}
 
 The authorization server MUST associate each client identifier with
-one verified application origin. The origin consists of the HTTPS
-scheme, lowercase host and non-default port, if any, without a
-trailing slash. The issuer identifier includes any path. Both
-providers MUST control their tenant identifiers and MUST NOT reassign
-them.
+one verified application origin and one application operator, and
+MUST reject a client that can act for more than one operator. It
+MUST NOT associate one origin with more than one application
+operator. The origin consists of the HTTPS scheme, lowercase host and
+non-default port, if any, without a trailing slash. The issuer
+identifier includes any path. Both providers MUST control their
+tenant identifiers and MUST NOT reassign them.
 
 The authorization server obtains the origin, redirect URIs and keys
 from a trusted registration. If it supports Client ID Metadata
