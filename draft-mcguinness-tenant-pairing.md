@@ -392,6 +392,14 @@ Documents ({{I-D.ietf-oauth-client-id-metadata-document}}), it MUST
 verify the origin before retrieval and require the exact document URL
 as `client_id` and same-origin redirect URIs and `jwks_uri`.
 
+A client identifier can be specific to one application tenant or
+shared by several tenants at its origin. For example, an application
+can publish a Client ID Metadata Document for each tenant or one for
+all of them. The permission rules below apply to each client
+identifier, so each tenant-specific client needs its own permission.
+A tenant identifier within a client identifier does not by itself
+grant permission for that tenant.
+
 The authorization server MUST independently verify which tenants the
 application operator permits the client to represent. A client has
 that permission for a tenant only if its registration or the
