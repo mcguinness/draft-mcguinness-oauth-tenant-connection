@@ -112,18 +112,17 @@ Table of Contents
    customer of the application corresponds to a given customer of the
    identity provider.
 
+   Tenant pairing establishes a service-specific trust relationship
+   between two tenants.  Each service has its own authorization and
+   lifecycle.  For example, to enable SAML sign-in, each provider
+   verifies the tenant correspondence and obtains approval for the sign-
+   in route (Section 3.1).
+
    The federation handshake in Section 7.2 of [FASTFED] combines
    relationship establishment and service configuration.  This document
    uses Rich Authorization Requests ([RFC9396]) to authorize one service
-   at a time.  For example, to enable SAML sign-in, each provider
-   verifies the tenant correspondence and obtains approval for the sign-
-   in route (Section 3.1).  The route is the only configuration they
-   establish.
-
-   A subsequent service requires its own authorization.  Either provider
-   can reuse independent evidence of tenant correspondence within its
-   original scope (Section 5.1).  For example, an onboarding record can
-   cover several services.  A sign-in approval cannot extend that scope.
+   at a time.  A provider can reuse independent evidence of tenant
+   correspondence within its original scope (Section 5.1).
 
 1.1.  Applicability
 
@@ -454,43 +453,45 @@ Table of Contents
 5.1.  Tenant Verification
 
    Each provider MUST independently verify that the two tenants belong
-   to the same customer.  The evidence MUST cover the exact application
-   origin, aud_tenant, issuer and tenant for the requested service.
-   Each provider MUST also verify any evidence required by that service.
+   to the same customer.  The evidence MUST establish the exact
+   application origin, aud_tenant, issuer and tenant.  A provider MAY
+   combine independently verified records to establish these facts.
 
-   Each provider MUST use an independent onboarding record, a verified
-   federation or, where permitted, the first-contact procedure below.
-   The scope of onboarding or federation evidence is the set of
-   combinations of tenants, service type and purpose that its source
-   verified.  A purpose is the use a service type serves, such as
-   initial sign-in or workload trust.  A provider MAY reuse onboarding
-   or federation evidence only within its original scope.  It MUST
-   verify that the evidence still covers the requested purpose
-   independently of any service approval.  An earlier approval, its
-   configuration result or the service record (Section 9) it created
-   MUST NOT serve as evidence of tenant correspondence.  Neither consent
-   nor identifiers supplied by the client or the browser suffice.
+   For example, the publisher's customer records identify Acme as the
+   owner of A17 at https://login.example.  During onboarding, the
+   publisher independently verified that Acme also owns P42 at
+   https://payroll.example.  Together these records establish tenant
+   correspondence.  The publisher separately checks the client's
+   permission to represent P42 (Section 4.1).
 
-   A verified federation is an existing trust configuration between the
-   two tenants, such as a sign-in route, whose tenant correspondence was
-   verified when it was established, independently of any approval,
-   configuration result or service record.  That verification, not the
-   configuration, is the evidence.  If it was a directory or contact
-   check, it counts as first-contact evidence if it met the first-
-   contact procedure below, and otherwise as none.
+   Each provider MUST use independent onboarding evidence, independent
+   evidence obtained when establishing a federation, or the first-
+   contact procedure below where permitted.  A provider MAY reuse
+   evidence only while it remains valid and within its original scope.
+   Any restrictions on the tenants, services or uses covered by the
+   source still apply.  Common ownership alone grants no service
+   authority.  Each provider MUST separately verify any additional
+   evidence required by the service.
 
-   At first contact, a provider MUST verify the peer's tenant through a
-   trusted directory independent of the peer or through a previously
-   verified contact for its own tenant.  The contact checks the operator
-   and tenant directly with the peer outside the initiating browser.
-   Both sign-in methods in Section 3.1 permit first contact.
+   A provider MUST NOT use an earlier approval, its configuration result
+   or the service record (Section 9) it created as evidence of
+   correspondence.  Neither consent nor identifiers supplied by the
+   client or browser suffice.
+
+   Both sign-in methods in Section 3.1 permit first contact.  At first
+   contact, a provider MUST verify the peer's tenant through a trusted
+   directory independent of the peer or through a previously verified
+   contact for its own tenant.  The contact checks the operator and
+   tenant directly with the peer outside the initiating browser.
+
+   A directory or contact check qualifies only as first-contact evidence
+   and only if it met this procedure.  Recording it during onboarding or
+   recreating a federation does not change that limit.
 
    A provider MAY reuse a first-contact confirmation only for the same
-   four identity values, the same service type and purpose, and only
-   while local policy accepts it.  It remains first-contact evidence.
-   For example, a confirmation for SAML sign-in cannot establish tenant
-   correspondence for provisioning.  Without independent evidence, the
-   provider repeats first contact if the new service permits it.
+   four identity values, service type and purpose while local policy
+   accepts it.  For example, a confirmation for SAML sign-in cannot
+   establish tenant correspondence for provisioning.
 
    Insufficient evidence or a contradiction from an independently
    verified source fails verification.  A relationship with a third
@@ -659,9 +660,9 @@ Table of Contents
    |               | contradicting     |                               |
    |               | evidence,         |                               |
    |               | missing           |                               |
-   |               | authority,        |                               |
-   |               | disabled service  |                               |
-   |               | or configuration  |                               |
+   |               | authority, local  |                               |
+   |               | prohibition or    |                               |
+   |               | configuration     |                               |
    |               | conflict          |                               |
    +---------------+-------------------+-------------------------------+
    | Token         | Authorization     | invalid_request               |
@@ -717,12 +718,22 @@ Table of Contents
    Each provider MUST allow local review, disablement and removal of
    each service.  On disablement or removal it MUST cancel pending setup
    for that service and those tenants, invalidate local setup grants and
-   prevent stale responses from completing work.  It MUST reject new
-   setup of that service for those tenants until a local administrator
-   with authority to configure that service (Section 5.2) explicitly
-   permits it.  Restoration then requires a new setup with fresh
-   authorization and never resumes canceled work.  Other services retain
+   prevent stale responses from completing work.  Other services retain
    their own records and grants.
+
+   Disabling a service prohibits new setup locally.  Removing a record
+   preserves any local prohibition.  A provider MUST reject setup while
+   a prohibition applies unless a local administrator with authority to
+   configure the service explicitly lifts it.  The administrator MAY do
+   so during Section 5.2.  Approving setup alone MUST NOT lift the
+   prohibition.  A decision made during setup takes effect only when
+   that provider commits the new configuration.
+
+   Restoration after disablement or removal requires a new setup with
+   fresh authorization.  Canceled work never resumes.  Unless the
+   service requires prior removal, the provider MUST replace any
+   disabled record atomically at commit.  A failed setup leaves the
+   record disabled.
 
    The publisher commits at code redemption and the application commits
    after confirmation.  At commit each provider MUST recheck local
@@ -749,21 +760,25 @@ Table of Contents
 
 9.1.  Sign-In Routes
 
-   Disabling or removing a sign-in route stops new sign-ins through that
-   route locally.  A disabled route still blocks initial setup
-   (Section 3.1).  Remove it before requesting a new route.  After
-   removal, setup by the same method also needs local permission
-   (Section 9).  Existing sessions and credentials retain their own
-   revocation rules.
+   Disabling or removing a route stops new sign-ins through that route
+   locally.  For the same two tenants, cancellation of pending setup and
+   any prohibition on new sign-in setup apply to both SAML and OpenID
+   Connect.  Removing a disabled SAML route, for example, leaves the
+   prohibition in effect for both methods until explicitly lifted.
+
+   A disabled route blocks setup of either method until a local
+   administrator removes it (Section 3.1).  Existing sessions and
+   credentials retain their own revocation rules.
 
 9.2.  Defining Additional Services
 
-   A profile defines a distinct authorization details type and the
-   purpose it serves (Section 5.1), additional request and result
-   members, required evidence, whether first contact is permitted,
-   administrator permissions and the effect of local disablement on the
-   service, sessions and credentials.  Accepting an issuer, key or
-   configuration for one service never authorizes another.
+   A profile defines a distinct authorization details type, additional
+   request and result members, required evidence, whether first contact
+   is permitted, administrator permissions and the effect of local
+   disablement on the service, sessions and credentials.  It specifies
+   any restrictions on replacing a disabled record.  Accepting an
+   issuer, key or configuration for one service never authorizes
+   another.
 
 10.  Security Considerations
 
@@ -1010,9 +1025,9 @@ Appendix A.  Example of SAML Sign-In Setup
    client is registered for Payroll tenant P42.  The example uses a
    client identifier and service provider values specific to P42.
    Shared values are also allowed, subject to Section 4.1 and
-   Section 3.1.  Each provider has verified Acme's tenant at the other
-   provider through its customer onboarding records.  Neither has an
-   existing sign-in route for this pair.
+   Section 3.1.  Each provider has independently verified Acme's
+   ownership of both tenants as in Section 5.1.  Neither has an existing
+   sign-in route for these tenants.
 
    Line breaks and indentation in form bodies, request targets and the
    Location header are for display only.  Assertions, proofs, codes and

@@ -1211,19 +1211,22 @@ appear in all capitals, as shown here.<a href="#section-1-3" class="pilcrow">¶<
 <p id="section-2-1">The application acts as the OAuth client and the workload provider as
 the publisher. Each provider <span class="bcp14">MUST</span> verify the administrator's authority
 to configure workload trust and independently verify tenant
-correspondence under Section 5.1 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. The purpose of this
-type is workload trust. An onboarding record or verified federation
-<span class="bcp14">MUST</span> cover that purpose within its original scope. Neither first
-contact nor a sign-in route qualifies.<a href="#section-2-1" class="pilcrow">¶</a></p>
-<p id="section-2-2">The application checks before pushing the request. The publisher
+correspondence under Section 5.1 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. First contact is
+not permitted.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-2">Each provider <span class="bcp14">MUST</span> also verify independent evidence that the workload
+tenant is assigned to the specified application tenant for workload
+trust. An onboarding record can establish both facts if it explicitly
+covers that assignment. Common ownership alone is insufficient.
+A sign-in route cannot establish the assignment.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-3">The application checks before pushing the request. The publisher
 denies authorization with <code>access_denied</code> if its check fails. Both
-recheck before committing.<a href="#section-2-2" class="pilcrow">¶</a></p>
-<p id="section-2-3">The authorization details type
+recheck before committing.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<p id="section-2-4">The authorization details type
 <code>urn:ietf:params:oauth:tenant-pairing:workload</code> adds one
 <span class="bcp14">REQUIRED</span> string, <code>authorization_server</code>. Its value is the exact HTTPS
 issuer identifier of the authorization server that receives the
-grants. Payroll requests the following registration for Acme.<a href="#section-2-3" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-2-4">
+grants. Payroll requests the following registration for Acme.<a href="#section-2-4" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-2-5">
 <pre>
 [
   {
@@ -1234,12 +1237,12 @@ grants. Payroll requests the following registration for Acme.<a href="#section-2
     "authorization_server": "https://as.payroll.example"
   }
 ]
-</pre><a href="#section-2-4" class="pilcrow">¶</a>
+</pre><a href="#section-2-5" class="pilcrow">¶</a>
 </div>
-<p id="section-2-5">The publisher <span class="bcp14">MUST</span> verify that the application designated this server
+<p id="section-2-6">The publisher <span class="bcp14">MUST</span> verify that the application designated this server
 for the specified tenant. An off-origin server requires a trusted
 mapping or independent confirmation of the application, tenant and
-server with a known customer contact.<a href="#section-2-5" class="pilcrow">¶</a></p>
+server with a known customer contact.<a href="#section-2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="configuration-response">
@@ -1363,13 +1366,13 @@ it disables. The application <span class="bcp14">MUST</span> check registration 
 redemption and reject grants for a registration it disables. Other
 registrations and sign-in routes are unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <p id="section-5-2">A provider <span class="bcp14">MUST NOT</span> resume a suspended registration automatically.
-It <span class="bcp14">MAY</span> replace an identical suspended registration with the same
-client through a new setup under <a href="#registration" class="auto internal xref">Section 2</a>, after a local
-administrator's permission (Section 9 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>), with fresh
-authorization and a new check of the workload evidence. The issuer,
-selector and receiving server <span class="bcp14">MUST</span> be unchanged. The application <span class="bcp14">MUST</span>
-reject a registration if a grant could also match another active or
-suspended registration, other than the one being replaced.<a href="#section-5-2" class="pilcrow">¶</a></p>
+Replacement requires an explicit decision to lift the local
+prohibition and a new setup under <a href="#registration" class="auto internal xref">Section 2</a>. For replacement
+at commit, the client, authorization details, issuer, issuer tenancy,
+selector (if any) and receiving server <span class="bcp14">MUST</span> all be unchanged. A change
+requires prior removal of the registration. The application <span class="bcp14">MUST</span> reject a
+registration if a grant could also match any other active or
+suspended registration, excluding only the one being replaced.<a href="#section-5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-considerations">

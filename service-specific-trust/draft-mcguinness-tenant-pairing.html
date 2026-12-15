@@ -1311,17 +1311,16 @@ customers. Registering the application as an OAuth client identifies
 the application to the identity provider. It does not identify which
 customer of the application corresponds to a given customer of the
 identity provider.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">The federation handshake in Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> combines
+<p id="section-1-2">Tenant pairing establishes a service-specific trust relationship
+between two tenants. Each service has its own authorization and
+lifecycle. For example, to enable SAML sign-in, each provider verifies
+the tenant correspondence and obtains approval for the sign-in route
+(<a href="#signin" class="auto internal xref">Section 3.1</a>).<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">The federation handshake in Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> combines
 relationship establishment and service configuration. This document
 uses Rich Authorization Requests (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>) to authorize one
-service at a time. For example, to enable SAML sign-in, each provider
-verifies the tenant correspondence and obtains approval for the
-sign-in route (<a href="#signin" class="auto internal xref">Section 3.1</a>). The route is the only configuration they
-establish.<a href="#section-1-2" class="pilcrow">¶</a></p>
-<p id="section-1-3">A subsequent service requires its own authorization. Either provider
-can reuse independent evidence of tenant correspondence within its
-original scope (<a href="#evidence" class="auto internal xref">Section 5.1</a>). For example, an onboarding record can
-cover several services. A sign-in approval cannot extend that scope.<a href="#section-1-3" class="pilcrow">¶</a></p>
+service at a time. A provider can reuse independent evidence of tenant
+correspondence within its original scope (<a href="#evidence" class="auto internal xref">Section 5.1</a>).<a href="#section-1-3" class="pilcrow">¶</a></p>
 <div id="applicability">
 <section id="section-1.1">
         <h3 id="name-applicability">
@@ -1773,48 +1772,45 @@ can differ.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-tenant-verification" class="section-name selfRef">Tenant Verification</a>
         </h3>
 <p id="section-5.1-1">Each provider <span class="bcp14">MUST</span> independently verify that the two tenants belong
-to the same customer. The evidence <span class="bcp14">MUST</span> cover the exact application
-origin, <code>aud_tenant</code>, issuer and <code>tenant</code> for the requested service.
-Each provider <span class="bcp14">MUST</span> also verify any evidence required by that service.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
-<p id="section-5.1-2">Each provider <span class="bcp14">MUST</span> use an independent onboarding record, a verified
-federation or, where permitted, the first-contact procedure below.
-The scope of onboarding or federation evidence is the set of
-combinations of tenants, service type and purpose that its source
-verified. A purpose is the use
-a service type serves, such as initial sign-in or workload trust.
-A provider <span class="bcp14">MAY</span> reuse onboarding or federation evidence
-only within its original scope. It <span class="bcp14">MUST</span> verify that the evidence still
-covers the requested purpose independently of any service approval.
-An earlier approval, its configuration result or the service record
-(<a href="#lifecycle" class="auto internal xref">Section 9</a>) it created <span class="bcp14">MUST NOT</span> serve as evidence of tenant
-correspondence.
-Neither consent nor identifiers supplied by the client or the browser
-suffice.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
-<p id="section-5.1-3">A verified federation is an existing trust configuration between the
-two tenants, such as a sign-in route, whose tenant correspondence was
-verified when it was established, independently of any approval,
-configuration result or service record. That verification, not the
-configuration, is the evidence. If it was a directory or contact
-check, it counts as first-contact evidence if it met the first-contact
-procedure below, and otherwise as none.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.1-4">At first contact, a provider <span class="bcp14">MUST</span> verify the peer's tenant through
+to the same customer. The evidence <span class="bcp14">MUST</span> establish the exact
+application origin, <code>aud_tenant</code>, issuer and <code>tenant</code>. A provider
+<span class="bcp14">MAY</span> combine independently verified records to establish these facts.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.1-2">For example, the publisher's customer records identify Acme as the
+owner of <code>A17</code> at <code>https://login.example</code>. During onboarding, the
+publisher independently verified that Acme also owns <code>P42</code> at
+<code>https://payroll.example</code>. Together these records establish tenant
+correspondence. The publisher separately checks the client's
+permission to represent <code>P42</code> (<a href="#client" class="auto internal xref">Section 4.1</a>).<a href="#section-5.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.1-3">Each provider <span class="bcp14">MUST</span> use independent onboarding evidence, independent
+evidence obtained when establishing a federation, or the first-contact
+procedure below where permitted. A provider <span class="bcp14">MAY</span> reuse evidence only
+while it remains valid and within its original scope. Any restrictions
+on the tenants, services or uses covered by the source still apply.
+Common ownership alone grants no service authority. Each provider <span class="bcp14">MUST</span>
+separately verify any additional evidence required by the service.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.1-4">A provider <span class="bcp14">MUST NOT</span> use an earlier approval, its configuration result
+or the service record (<a href="#lifecycle" class="auto internal xref">Section 9</a>) it created as evidence of
+correspondence. Neither consent nor identifiers supplied by the
+client or browser suffice.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.1-5">Both sign-in methods in <a href="#signin" class="auto internal xref">Section 3.1</a> permit first contact. At first
+contact, a provider <span class="bcp14">MUST</span> verify the peer's tenant through
 a trusted directory independent of the peer or through a previously
 verified contact for its own tenant. The contact checks the operator
-and tenant directly with the peer outside the initiating browser.
-Both sign-in methods in <a href="#signin" class="auto internal xref">Section 3.1</a> permit first contact.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
-<p id="section-5.1-5">A provider <span class="bcp14">MAY</span> reuse a first-contact confirmation only for the same
-four identity values, the same service type and purpose, and only
-while local policy accepts it. It remains first-contact evidence.
-For example, a confirmation for SAML sign-in cannot establish tenant
-correspondence for provisioning. Without independent evidence, the
-provider repeats first contact if the new service permits it.<a href="#section-5.1-5" class="pilcrow">¶</a></p>
-<p id="section-5.1-6">Insufficient evidence or a contradiction from an independently
+and tenant directly with the peer outside the initiating browser.<a href="#section-5.1-5" class="pilcrow">¶</a></p>
+<p id="section-5.1-6">A directory or contact check qualifies only as first-contact evidence
+and only if it met this procedure. Recording it during onboarding or
+recreating a federation does not change that limit.<a href="#section-5.1-6" class="pilcrow">¶</a></p>
+<p id="section-5.1-7">A provider <span class="bcp14">MAY</span> reuse a first-contact confirmation only for the same
+four identity values, service type and purpose while local policy
+accepts it. For example, a confirmation for SAML sign-in cannot
+establish tenant correspondence for provisioning.<a href="#section-5.1-7" class="pilcrow">¶</a></p>
+<p id="section-5.1-8">Insufficient evidence or a contradiction from an independently
 verified source fails verification. A relationship with a third tenant
 does not by itself contradict the correspondence. The application
 checks before pushing the request and <span class="bcp14">MUST</span> stop on failure. The
 publisher checks at authorization before approval and <span class="bcp14">MUST</span> deny the
 request with <code>access_denied</code> on failure. Each provider <span class="bcp14">MUST</span> recheck
-its evidence at commit.<a href="#section-5.1-6" class="pilcrow">¶</a></p>
+its evidence at commit.<a href="#section-5.1-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="approval">
@@ -2032,7 +2028,7 @@ specification.<a href="#section-8-1" class="pilcrow">¶</a></p>
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">Authorization</td>
-            <td class="text-left" rowspan="1" colspan="1">Denial, tenant mismatch, insufficient or contradicting evidence, missing authority, disabled service or configuration conflict</td>
+            <td class="text-left" rowspan="1" colspan="1">Denial, tenant mismatch, insufficient or contradicting evidence, missing authority, local prohibition or configuration conflict</td>
             <td class="text-left" rowspan="1" colspan="1">
               <code>access_denied</code>
 </td>
@@ -2107,14 +2103,20 @@ Knowledge of the four identity values authenticates no caller.<a href="#section-
 <p id="section-9-3">Each provider <span class="bcp14">MUST</span> allow local review, disablement and removal of
 each service. On disablement or removal it <span class="bcp14">MUST</span> cancel pending setup
 for that service and those tenants, invalidate local setup grants and
-prevent stale responses from completing work. It <span class="bcp14">MUST</span> reject new
-setup of that service for those tenants until a local administrator
-with authority to configure that service (<a href="#approval" class="auto internal xref">Section 5.2</a>) explicitly
-permits it. Restoration then requires a new setup with
-fresh authorization and never resumes canceled work. Other services
-retain
+prevent stale responses from completing work. Other services retain
 their own records and grants.<a href="#section-9-3" class="pilcrow">¶</a></p>
-<p id="section-9-4">The publisher commits at code redemption and the application commits
+<p id="section-9-4">Disabling a service prohibits new setup locally. Removing a record
+preserves any local prohibition. A provider <span class="bcp14">MUST</span> reject setup while
+a prohibition applies unless a local administrator with authority to
+configure the service explicitly lifts it. The administrator <span class="bcp14">MAY</span> do
+so during <a href="#approval" class="auto internal xref">Section 5.2</a>. Approving setup alone <span class="bcp14">MUST NOT</span> lift the
+prohibition. A decision made during setup takes effect only when
+that provider commits the new configuration.<a href="#section-9-4" class="pilcrow">¶</a></p>
+<p id="section-9-5">Restoration after disablement or removal requires a new setup with
+fresh authorization. Canceled work never resumes. Unless the service
+requires prior removal, the provider <span class="bcp14">MUST</span> replace any disabled record
+atomically at commit. A failed setup leaves the record disabled.<a href="#section-9-5" class="pilcrow">¶</a></p>
+<p id="section-9-6">The publisher commits at code redemption and the application commits
 after confirmation. At commit each provider <span class="bcp14">MUST</span> recheck local status,
 client binding and conflicts atomically with the change. If the token
 response is lost, the client starts a new authorization with the same
@@ -2122,29 +2124,31 @@ details. It <span class="bcp14">MUST NOT</span> replay the code. An interrupted 
 retried with a fresh proof until token expiry. After expiry the client
 needs fresh authorization. A denial <span class="bcp14">MUST NOT</span> trigger an automatic
 retry. Except for a nonce challenge, a failed authorization or token
-request requires a new transaction.<a href="#section-9-4" class="pilcrow">¶</a></p>
-<p id="section-9-5">After renewed approval, each provider <span class="bcp14">MUST</span> reuse an identical active
+request requires a new transaction.<a href="#section-9-6" class="pilcrow">¶</a></p>
+<p id="section-9-7">After renewed approval, each provider <span class="bcp14">MUST</span> reuse an identical active
 record. The retry is identical if the provider established the record
 under this protocol for the same four identity values and client and
 the authorization detail object matches under <a href="#details" class="auto internal xref">Section 3</a>. The
 publisher returns the previously approved configuration. For example,
 after a lost token response, the publisher reuses its route even if
-the application has yet to install one.<a href="#section-9-5" class="pilcrow">¶</a></p>
-<p id="section-9-6">A provider <span class="bcp14">MUST NOT</span> adopt unrelated configuration or automatically
+the application has yet to install one.<a href="#section-9-7" class="pilcrow">¶</a></p>
+<p id="section-9-8">A provider <span class="bcp14">MUST NOT</span> adopt unrelated configuration or automatically
 revive a disabled record. The publisher <span class="bcp14">MUST</span> invalidate outstanding
 reads on disablement, removal or a change to approved terms. Otherwise
-the result remains stable for the life of the grant.<a href="#section-9-6" class="pilcrow">¶</a></p>
+the result remains stable for the life of the grant.<a href="#section-9-8" class="pilcrow">¶</a></p>
 <div id="signin-lifecycle">
 <section id="section-9.1">
         <h3 id="name-sign-in-routes">
 <a href="#section-9.1" class="section-number selfRef">9.1. </a><a href="#name-sign-in-routes" class="section-name selfRef">Sign-In Routes</a>
         </h3>
-<p id="section-9.1-1">Disabling or removing a sign-in route stops new sign-ins through
-that route locally. A disabled route still blocks initial setup
-(<a href="#signin" class="auto internal xref">Section 3.1</a>). Remove it before requesting a new route. After
-removal, setup by the same method also needs local permission
-(<a href="#lifecycle" class="auto internal xref">Section 9</a>). Existing sessions and credentials retain their own
-revocation rules.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.1-1">Disabling or removing a route stops new sign-ins through that route
+locally. For the same two tenants, cancellation of pending setup and
+any prohibition on new sign-in setup apply to both SAML and OpenID
+Connect. Removing a disabled SAML route, for example, leaves the
+prohibition in effect for both methods until explicitly lifted.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.1-2">A disabled route blocks setup of either method until a local
+administrator removes it (<a href="#signin" class="auto internal xref">Section 3.1</a>). Existing sessions and
+credentials retain their own revocation rules.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="profiles">
@@ -2152,11 +2156,11 @@ revocation rules.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
         <h3 id="name-defining-additional-service">
 <a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-defining-additional-service" class="section-name selfRef">Defining Additional Services</a>
         </h3>
-<p id="section-9.2-1">A profile defines a distinct authorization details type and the
-purpose it serves (<a href="#evidence" class="auto internal xref">Section 5.1</a>), additional request and result
-members, required evidence, whether first contact
+<p id="section-9.2-1">A profile defines a distinct authorization details type, additional
+request and result members, required evidence, whether first contact
 is permitted, administrator permissions and the effect of local
-disablement on the service, sessions and credentials. Accepting an
+disablement on the service, sessions and credentials. It specifies any
+restrictions on replacing a disabled record. Accepting an
 issuer, key or configuration for one service never authorizes another.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -2468,9 +2472,9 @@ Until IANA registers it, the parameter name is provisional.<a href="#section-12.
 The client is registered for Payroll tenant <code>P42</code>. The example uses
 a client identifier and service provider values specific to <code>P42</code>.
 Shared values are also allowed, subject to <a href="#client" class="auto internal xref">Section 4.1</a> and <a href="#signin" class="auto internal xref">Section 3.1</a>.
-Each provider has verified Acme's tenant at the other provider
-through its customer onboarding records. Neither has an existing
-sign-in route for this pair.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+Each provider has independently verified Acme's ownership of both
+tenants as in <a href="#evidence" class="auto internal xref">Section 5.1</a>. Neither has an existing sign-in route
+for these tenants.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
 <p id="appendix-A-2">Line breaks and indentation in form bodies, request targets and
 the Location header are for display only. Assertions, proofs,
 codes and access tokens are abbreviated. Content lengths count
