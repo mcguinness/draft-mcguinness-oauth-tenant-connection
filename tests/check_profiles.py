@@ -4,7 +4,7 @@ import re
 import unittest
 from dataclasses import dataclass, replace
 
-from check_examples import OIDC, OVERVIEW, WORKLOAD, examples
+from check_examples import OIDC, OVERVIEW, README, TYPE_PREFIX, WORKLOAD, examples
 
 
 @dataclass(frozen=True)
@@ -258,6 +258,107 @@ class EvidenceReuse(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 side.commit(pending)
             self.assertEqual(side.records, {(self.tenants, new): "login"})
+
+
+class OidcApproval(unittest.TestCase):
+    """Use the registered sign-in callback and a trusted per-tenant mapping."""
+
+    def setUp(self):
+        _, registration = examples(README)
+        self.issuer = "https://login.example/A17"
+        self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}
+        self.route = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
+                          client_id=registration["client_id"],
+                          redirect_uri="https://payroll.example/signin/callback")
+        self.assertIn(self.route["redirect_uri"], registration["redirect_uris"])
+
+    def may_push(self, route, approval):
+        return (self.issuers.get(route["tenant"]) == route["issuer"]
+                and route == approval)
+
+    def test_approval_covers_every_route_value_before_par(self):
+        self.assertTrue(self.may_push(self.route, self.route.copy()))
+        for field in self.route:
+            with self.subTest(field=field):
+                approval = self.route.copy()
+                del approval[field]
+                self.assertFalse(self.may_push(self.route, approval))
+                self.assertFalse(self.may_push(self.route, dict(self.route, **{field: "other"})))
+
+    def test_approval_cannot_establish_issuer_assignment(self):
+        wrong = dict(self.route, issuer=self.issuers["A66"])
+        self.assertFalse(self.may_push(wrong, wrong.copy()))
+
+
+class Installation(unittest.TestCase):
+    """Read the actual draft examples. Assume OAuth and service validation."""
+
+    def setUp(self):
+        self.oidc, self.result = examples(OIDC)
+        self.identity = {name: self.result[name] for name in Tenants.__annotations__}
+        self.assertIn("permits immediate installation", " ".join(OIDC.split()))
+
+    @staticmethod
+    def install(details, expected, read, confirm, *, deferred=False, local_checks=True):
+        result = read()
+        if any(result.get(k) != value for k, value in expected.items()):
+            raise PermissionError
+        oidc = details[0]["type"] == TYPE_PREFIX + "oidc"
+        if oidc and result != expected:
+            raise PermissionError  # Unknown OIDC members fail service validation.
+        immediate = oidc and not deferred
+        if not immediate and (not confirm(result) or read() != result):
+            raise PermissionError
+        if not local_checks:
+            raise PermissionError
+        return result
+
+    def test_immediate_oidc_requires_one_read_and_local_checks(self):
+        reads = iter([self.result])
+        result = self.install(self.oidc, self.identity, lambda: next(reads), self.fail)
+        self.assertEqual(result, self.result)
+        with self.assertRaises(PermissionError):
+            self.install(self.oidc, self.identity, lambda: self.result, self.fail,
+                         local_checks=False)
+        for field in self.identity:
+            with self.subTest(field=field), self.assertRaises(PermissionError):
+                changed = dict(self.result, **{field: "other"})
+                self.install(self.oidc, self.identity, lambda: changed, self.fail)
+
+    def test_deferred_oidc_requires_confirmation_and_fresh_read(self):
+        reads = iter([self.result, None])  # Withdrawn before the second GET.
+        with self.assertRaises(PermissionError):
+            self.install(self.oidc, self.identity, lambda: next(reads),
+                         lambda _: True, deferred=True)
+        with self.assertRaises(PermissionError):
+            self.install(self.oidc, self.identity, lambda: self.result,
+                         lambda _: False, deferred=True)
+
+    def test_identity_only_profile_without_permission_requires_confirmation(self):
+        # An illustrative profile with exactly the same result as OIDC.
+        details = [dict(self.oidc[0], type="https://example.org/other-service")]
+        events = []
+        self.install(details, self.identity, lambda: events.append("GET") or self.result,
+                     lambda _: events.append("confirm") or True)
+        self.assertEqual(events, ["GET", "confirm", "GET"])
+
+    def test_extra_oidc_result_member_fails_before_confirmation(self):
+        with self.assertRaises(PermissionError):
+            self.install(self.oidc, self.identity, lambda: dict(self.result, extra=True),
+                         self.fail)
+
+    def test_new_configuration_requires_confirmation_and_stable_result(self):
+        for example, field in ((OVERVIEW, "idp_entity_id"), (WORKLOAD, "selector")):
+            details, result, *_ = examples(example)
+            expected = {name: result[name] for name in Tenants.__annotations__}
+            with self.subTest(field=field):
+                events = []
+                self.install(details, expected, lambda: events.append("GET") or result,
+                             lambda _: events.append("confirm") or True)
+                self.assertEqual(events, ["GET", "confirm", "GET"])
+                reads = iter([result, dict(result, **{field: "changed"})])
+                with self.assertRaises(PermissionError):
+                    self.install(details, expected, lambda: next(reads), lambda _: True)
 
 
 class InitialSignIn(unittest.TestCase):
