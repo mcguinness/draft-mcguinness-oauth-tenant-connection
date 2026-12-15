@@ -263,6 +263,17 @@ The publisher acts as the identity provider. The application requests
 either SAML 2.0 or OpenID Connect sign-in on an existing pairing or
 as part of a combined request ({{details}}).
 
+Each value that identifies the application to the identity provider
+can be specific to one application tenant or shared by several. These
+values are the service provider entity identifier, audience, metadata
+and assertion consumer service locations, and, for OpenID Connect, the
+client identifier ({{client}}). Sharing does not relax {{saml}},
+{{oidc}} or {{accounts}}: each assertion or ID Token selects exactly
+one route. Shared values cannot tell application tenants apart, so a
+publisher tenant that signs in to more than one application tenant
+needs a value specific to each, such as a service provider entity
+identifier, assertion consumer service location or client identifier.
+
 For either method, both providers MUST authenticate the administrator
 afresh and verify authority to configure sign-in ({{approval}}).
 See {{accounts}} for account linking and {{signin-lifecycle}} for
