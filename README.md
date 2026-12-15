@@ -9,8 +9,7 @@ a user access or enables an application feature.
 
 | Working draft | What to implement |
 | --- | --- |
-| [OAuth 2.0 Tenant Pairing](draft-mcguinness-tenant-pairing.md) | Agree on the two provider-qualified tenants, keep local references and check the pairing on reuse. |
-| [Initial Sign-In](draft-mcguinness-tenant-pairing-signin.md) | Authorize the first SAML or OpenID Connect sign-in route between paired tenants without granting access to existing accounts. |
+| [OAuth 2.0 Tenant Pairing](draft-mcguinness-tenant-pairing.md) | Establish and reuse a pairing. Optionally configure [initial sign-in](draft-mcguinness-tenant-pairing.md#initial-sign-in-signin) with SAML 2.0 or OpenID Connect. |
 | [Workload Issuer Trust](draft-mcguinness-tenant-pairing-workload.md) | Approve an issuer registration and verify both the source and recipient tenants at redemption. |
 
 These are experimental, unsubmitted drafts. [Editor's copies](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/)
@@ -26,21 +25,22 @@ The URNs are proposals and have no IANA assignments yet.
 | OpenID Connect sign-in | `urn:ietf:params:oauth:tenant-pairing:oidc` |
 | Workload issuer trust | `urn:ietf:params:oauth:tenant-pairing:workload` |
 
-This revision changes the wire protocol. A previous service approval
-does not create a pairing. Require explicit pairing, alone or in the
-same request as the first operation, before using a profile, and never
-downgrade to an older operation type on rejection.
+A client can request pairing alone, pairing with one operation, or one
+operation on an active pairing. A combined request uses two objects in
+`authorization_details`. Its result is an array in request order.
+A single requested object still yields one result object.
 
 ## Why separate the documents?
 
 [FastFed Core §7.2](https://openid.net/specs/fastfed-core-1_0.html#section-7.2)
 provides a design precedent. The [OpenID Foundation closed the FastFed working group in 2025](https://openid.net/wg/fastfed/).
-The core establishes which tenants belong together. The sign-in profile
-uses that relationship to configure one sign-in method. Adding provisioning
-later requires its own authorization on the same pair.
+The core includes initial sign-in because the same two providers can
+pair their tenants and configure a first sign-in route in one exchange.
+Each sign-in method is optional and has its own advertised type.
+Migration and account continuity remain out of scope.
 
 The [WIMSE shared-issuer question](https://mailarchive.ietf.org/arch/msg/wimse/BZOqvedlzsc1tWx9kGMT3_TM4nc/)
-motivates the second profile. Registering build tenant `B9` for `P42`
+motivates a separate workload profile. Registering build tenant `B9` for `P42`
 cannot authorize the same workload grant for Payroll tenant `P99`.
 The workload profile requires signed `aud_tenant` for a shared recipient
 issuer, a stricter rule than [WAG §6.3](https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3).
@@ -106,6 +106,11 @@ The identity provider has independently verified that the client
 may represent tenant `P42`. Both providers have verified that `P42`
 and `A17` belong to Acme.
 
+## Interoperability question
+
+Would returning an array for a single result simplify implementations?
+Test the current response formats before considering a wire change.
+
 ## Reuse and isolation tests
 
 1. Pair Payroll P42 with A17 once. With no further approval, attempts
@@ -118,7 +123,7 @@ and `A17` belong to Acme.
    With P42 and P99 sharing an AS issuer, reject missing, conflicting
    or mismatched targets even if the same source serves both tenants.
 4. Disable either local pairing while an operation is in flight. Verify
-   local rejection and the relevant profile's installed-service rules.
+   local rejection and the rules for installed services.
    There is no remote disable message or implicit credential revocation.
 5. Pair P42 with A17 and authorize SAML in one exchange. Deny it and
    verify that neither party commits anything. Approve it and verify one
