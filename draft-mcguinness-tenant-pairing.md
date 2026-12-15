@@ -358,9 +358,11 @@ request includes a pairing or the profile requires it. One such
 authentication covers both objects in a combined request. The
 application authenticates after setup starts and the publisher after
 accepting the pushed request. An existing session alone is
-insufficient. For OpenID Connect, the provider can request
-reauthentication with `max_age` and verify `auth_time` (Section
-3.1.2.1 of {{OIDC-CORE}}).
+insufficient. A provider that authenticates the administrator through
+single sign-on MUST verify that the identity provider reauthenticated
+the administrator after the point given above for that provider, for
+example with `max_age` and the returned `auth_time` (Section 3.1.2.1
+of {{OIDC-CORE}}).
 
 ## Pushed Authorization Request {#par}
 
