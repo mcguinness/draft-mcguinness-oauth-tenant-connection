@@ -93,22 +93,26 @@ Table of Contents
 2.  Authorization Request
 
    The application acts as the OAuth client and the workload provider as
-   the publisher.  The client uses an active pairing or requests pairing
-   in the same transaction (Section 3 of [PAIRING]).  A pairing with a
-   separate sign-in provider is insufficient.
+   the publisher.  Each provider MUST verify the administrator's
+   authority to configure workload trust and independently verify tenant
+   correspondence under Section 5.1 of [PAIRING].  First contact is not
+   permitted.
 
-   Each provider MUST verify the administrator's authority to configure
-   workload trust and require independent onboarding or federation
-   evidence for the assignment.  First-contact evidence alone is
-   insufficient.  The application checks before pushing the request.
-   The publisher denies authorization with access_denied if its check
-   fails.  Both recheck before committing.
+   Each provider MUST also verify independent evidence that the workload
+   tenant is assigned to the specified application tenant for workload
+   trust.  An onboarding record can establish both facts if it
+   explicitly covers that assignment.  Common ownership alone is
+   insufficient.  A sign-in route cannot establish the assignment.
+
+   The application checks before pushing the request.  The publisher
+   denies authorization with access_denied if its check fails.  Both
+   recheck before committing.
 
    The authorization details type urn:ietf:params:oauth:tenant-
    pairing:workload adds one REQUIRED string, authorization_server.  Its
    value is the exact HTTPS issuer identifier of the authorization
-   server that receives the grants.  The following request uses an
-   existing pairing.
+   server that receives the grants.  Payroll requests the following
+   registration for Acme.
 
    [
      {
@@ -127,20 +131,22 @@ Table of Contents
 
 3.  Configuration Response
 
-   The publisher derives the result from its own record for tenant.  The
-   application MUST bind the result to the requested pairing and
-   receiving authorization server.
+   The publisher derives the result from its own records and the
+   approved request.  The application MUST verify the four identity
+   values in Section 7 of [PAIRING] and bind the result to the requested
+   receiving authorization server.  The issuer member also identifies
+   the workload issuer.
 
    {
+     "application": "https://payroll.example",
+     "aud_tenant": "P42",
      "issuer": "https://build.example",
+     "tenant": "B9",
      "issuer_tenancy": "shared",
      "selector": {"claim": "org_id", "value": "84729361"}
    }
 
-   The following members are defined.
-
-   issuer  REQUIRED.  The workload issuer.  It MUST equal the verified
-      issuer of the publisher's authorization server.
+   This profile defines the following additional members.
 
    issuer_tenancy  REQUIRED.  The string dedicated denotes an issuer
       that signs for only this tenant.  The string shared denotes any
@@ -213,14 +219,21 @@ Table of Contents
 
 5.  Registration Management
 
-   When a provider disables its pairing, it rejects pending setup.  The
-   publisher stops issuing grants for the assignment.  The application
-   suspends dependent registrations and checks their status at
-   redemption.  The application MUST NOT resume a suspended registration
-   automatically, even after the pairing is re-established.  Only a
-   fresh approval on an active pairing replaces an identical suspended
-   registration.  Otherwise the application MUST reject a registration
-   if a grant could also match another active or suspended registration.
+   Disabling a registration suspends that assignment locally (Section 9
+   of [PAIRING]).  The publisher stops issuing grants for a registration
+   it disables.  The application MUST check registration status at
+   redemption and reject grants for a registration it disables.  Other
+   registrations and sign-in routes are unaffected.
+
+   A provider MUST NOT resume a suspended registration automatically.
+   Replacement requires an explicit decision to lift the local
+   prohibition and a new setup under Section 2.  For replacement at
+   commit, the client, authorization details, issuer, issuer tenancy,
+   selector (if any) and receiving server MUST all be unchanged.  A
+   change requires prior removal of the registration.  The application
+   MUST reject a registration if a grant could also match any other
+   active or suspended registration, excluding only the one being
+   replaced.
 
 6.  Security Considerations
 

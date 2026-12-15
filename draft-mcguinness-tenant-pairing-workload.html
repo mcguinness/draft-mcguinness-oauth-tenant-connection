@@ -1209,21 +1209,24 @@ appear in all capitals, as shown here.<a href="#section-1-3" class="pilcrow">¶<
 <a href="#section-2" class="section-number selfRef">2. </a><a href="#name-authorization-request" class="section-name selfRef">Authorization Request</a>
       </h2>
 <p id="section-2-1">The application acts as the OAuth client and the workload provider as
-the publisher. The client uses an active pairing or requests pairing
-in the same transaction (Section 3 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>). A pairing with a
-separate sign-in provider is insufficient.<a href="#section-2-1" class="pilcrow">¶</a></p>
-<p id="section-2-2">Each provider <span class="bcp14">MUST</span> verify the administrator's authority to configure
-workload trust and require independent onboarding or federation
-evidence for the assignment. First-contact evidence alone is
-insufficient. The application checks before pushing the request. The
-publisher denies authorization with <code>access_denied</code> if its check
-fails. Both recheck before committing.<a href="#section-2-2" class="pilcrow">¶</a></p>
-<p id="section-2-3">The authorization details type
+the publisher. Each provider <span class="bcp14">MUST</span> verify the administrator's authority
+to configure workload trust and independently verify tenant
+correspondence under Section 5.1 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. First contact is
+not permitted.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-2">Each provider <span class="bcp14">MUST</span> also verify independent evidence that the workload
+tenant is assigned to the specified application tenant for workload
+trust. An onboarding record can establish both facts if it explicitly
+covers that assignment. Common ownership alone is insufficient.
+A sign-in route cannot establish the assignment.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-3">The application checks before pushing the request. The publisher
+denies authorization with <code>access_denied</code> if its check fails. Both
+recheck before committing.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<p id="section-2-4">The authorization details type
 <code>urn:ietf:params:oauth:tenant-pairing:workload</code> adds one
 <span class="bcp14">REQUIRED</span> string, <code>authorization_server</code>. Its value is the exact HTTPS
 issuer identifier of the authorization server that receives the
-grants. The following request uses an existing pairing.<a href="#section-2-3" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-2-4">
+grants. Payroll requests the following registration for Acme.<a href="#section-2-4" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-2-5">
 <pre>
 [
   {
@@ -1234,12 +1237,12 @@ grants. The following request uses an existing pairing.<a href="#section-2-3" cl
     "authorization_server": "https://as.payroll.example"
   }
 ]
-</pre><a href="#section-2-4" class="pilcrow">¶</a>
+</pre><a href="#section-2-5" class="pilcrow">¶</a>
 </div>
-<p id="section-2-5">The publisher <span class="bcp14">MUST</span> verify that the application designated this server
+<p id="section-2-6">The publisher <span class="bcp14">MUST</span> verify that the application designated this server
 for the specified tenant. An off-origin server requires a trusted
 mapping or independent confirmation of the application, tenant and
-server with a known customer contact.<a href="#section-2-5" class="pilcrow">¶</a></p>
+server with a known customer contact.<a href="#section-2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="configuration-response">
@@ -1247,42 +1250,41 @@ server with a known customer contact.<a href="#section-2-5" class="pilcrow">¶</
       <h2 id="name-configuration-response">
 <a href="#section-3" class="section-number selfRef">3. </a><a href="#name-configuration-response" class="section-name selfRef">Configuration Response</a>
       </h2>
-<p id="section-3-1">The publisher derives the result from its own record for <code>tenant</code>. The
-application <span class="bcp14">MUST</span> bind the result to the requested pairing and
-receiving authorization server.<a href="#section-3-1" class="pilcrow">¶</a></p>
+<p id="section-3-1">The publisher derives the result from its own records and the approved
+request. The application <span class="bcp14">MUST</span> verify the four identity values in
+Section 7 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> and bind the result to the requested
+receiving authorization server. The <code>issuer</code> member also identifies
+the workload issuer.<a href="#section-3-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-3-2">
 <pre>
 {
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
   "issuer": "https://build.example",
+  "tenant": "B9",
   "issuer_tenancy": "shared",
   "selector": {"claim": "org_id", "value": "84729361"}
 }
 </pre><a href="#section-3-2" class="pilcrow">¶</a>
 </div>
-<p id="section-3-3">The following members are defined.<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-3">This profile defines the following additional members.<a href="#section-3-3" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3-4">
-        <dt id="section-3-4.1"><code>issuer</code></dt>
+        <dt id="section-3-4.1"><code>issuer_tenancy</code></dt>
         <dd style="margin-left: 1.5em" id="section-3-4.2">
-          <p id="section-3-4.2.1"><span class="bcp14">REQUIRED</span>. The workload issuer. It <span class="bcp14">MUST</span> equal the verified issuer
-of the publisher's authorization server.<a href="#section-3-4.2.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-3-4.3"><code>issuer_tenancy</code></dt>
-        <dd style="margin-left: 1.5em" id="section-3-4.4">
-          <p id="section-3-4.4.1"><span class="bcp14">REQUIRED</span>. The string <code>dedicated</code> denotes an issuer that signs
+          <p id="section-3-4.2.1"><span class="bcp14">REQUIRED</span>. The string <code>dedicated</code> denotes an issuer that signs
 for only this tenant. The string <code>shared</code> denotes any other
-issuer. The client <span class="bcp14">MUST</span> reject other values.<a href="#section-3-4.4.1" class="pilcrow">¶</a></p>
+issuer. The client <span class="bcp14">MUST</span> reject other values.<a href="#section-3-4.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-4.5"><code>selector</code></dt>
-        <dd style="margin-left: 1.5em" id="section-3-4.6">
-          <p id="section-3-4.6.1"><span class="bcp14">REQUIRED</span> for a shared issuer and prohibited for a dedicated
+<dt id="section-3-4.3"><code>selector</code></dt>
+        <dd style="margin-left: 1.5em" id="section-3-4.4">
+          <p id="section-3-4.4.1"><span class="bcp14">REQUIRED</span> for a shared issuer and prohibited for a dedicated
 issuer. This object contains two <span class="bcp14">REQUIRED</span> strings. <code>claim</code>
 names a signed top-level claim whose values the provider assigns,
 such as an immutable organization identifier, and <code>value</code> is its
 exact value for the approved tenant. A mutable organization name
 is unsuitable. The application <span class="bcp14">MUST</span> reject a missing or unexpected
-selector.<a href="#section-3-4.6.1" class="pilcrow">¶</a></p>
+selector.<a href="#section-3-4.4.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -1358,14 +1360,19 @@ the same source also has a registration for <code>P99</code>.<a href="#section-4
       <h2 id="name-registration-management">
 <a href="#section-5" class="section-number selfRef">5. </a><a href="#name-registration-management" class="section-name selfRef">Registration Management</a>
       </h2>
-<p id="section-5-1">When a provider disables its pairing, it rejects pending setup. The
-publisher stops issuing grants for the assignment. The application
-suspends dependent registrations and checks their status at
-redemption. The application <span class="bcp14">MUST NOT</span> resume a suspended registration
-automatically, even after the pairing is re-established. Only a fresh
-approval on an active pairing replaces an identical suspended
-registration. Otherwise the application <span class="bcp14">MUST</span> reject a registration if
-a grant could also match another active or suspended registration.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-1">Disabling a registration suspends that assignment locally (Section 9
+of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>). The publisher stops issuing grants for a registration
+it disables. The application <span class="bcp14">MUST</span> check registration status at
+redemption and reject grants for a registration it disables. Other
+registrations and sign-in routes are unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-2">A provider <span class="bcp14">MUST NOT</span> resume a suspended registration automatically.
+Replacement requires an explicit decision to lift the local
+prohibition and a new setup under <a href="#registration" class="auto internal xref">Section 2</a>. For replacement
+at commit, the client, authorization details, issuer, issuer tenancy,
+selector (if any) and receiving server <span class="bcp14">MUST</span> all be unchanged. A change
+requires prior removal of the registration. The application <span class="bcp14">MUST</span> reject a
+registration if a grant could also match any other active or
+suspended registration, excluding only the one being replaced.<a href="#section-5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-considerations">
