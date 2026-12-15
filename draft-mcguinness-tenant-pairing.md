@@ -655,6 +655,7 @@ create a parallel record. Key rotation preserves the binding. Changing
 the client identifier requires removing the old record and obtaining
 new authorization. Other services can use different clients. Local
 record identifiers are never exchanged and confer no authority.
+Knowledge of the four identity values authenticates no caller.
 
 Each provider MUST allow local review, disablement and removal of
 each service. On disablement or removal it MUST cancel pending setup
