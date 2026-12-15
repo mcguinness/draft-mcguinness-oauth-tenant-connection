@@ -1193,14 +1193,18 @@ appear in all capitals, as shown here.<a href="#section-1-3" class="pilcrow">¶<
       </h2>
 <p id="section-2-1">Use the OAuth flow in <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> with the application as client and
 the workload provider as publisher. Require one active pairing for the exact
-qualified tenants. The example pairs <code>https://payroll.example</code> tenant P42 with
+qualified tenants, or a pairing proposed in the same request (Section
+6.1 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>). The example pairs <code>https://payroll.example</code>
+tenant P42 with
 <code>https://build.example</code> tenant B9. A pairing with a
 different workforce provider cannot authorize this operation.
 Require independently verified onboarding or federation evidence
 covering this assignment at both parties. First-contact evidence
 alone never suffices. Reuse qualifying evidence on file.
 Require specific authority to configure workload trust on both sides.
-At PAR reject a missing pairing. If either party lacks the stronger
+At PAR reject a workload object that has neither an active pairing
+nor a pairing proposal in the same request. If either party lacks the
+stronger
 assignment evidence, the application stops before requesting trust
 or the publisher denies authorization with <code>access_denied</code> as applicable.<a href="#section-2-1" class="pilcrow">¶</a></p>
 <p id="section-2-2">The application requests the following single authorization detail.

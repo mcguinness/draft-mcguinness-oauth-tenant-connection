@@ -75,6 +75,7 @@ Table of Contents
      5.5.  Retrieve and Confirm
      5.6.  Errors
    6.  Using a Pairing
+     6.1.  Pairing with the First Operation
    7.  Failure and Local Lifecycle
    8.  Security Considerations
    9.  Privacy Considerations
@@ -90,8 +91,9 @@ Table of Contents
    Acme uses Payroll tenant P42 and identity provider tenant A17.  After
    establishing that relationship once, Acme can request SAML sign-in
    and later authorize provisioning on the same pairing.  Each approval
-   concerns just one operation.  The administrators who can approve
-   those operations may differ.
+   concerns one operation, except that a new pair and its first
+   operation can be approved together (Section 6.1).  The administrators
+   who approve the pairing and each operation may differ.
 
    Section 7.2 of [FASTFED] combines establishing a federation with
    configuring services.  This protocol separates three decisions.
@@ -302,8 +304,8 @@ Table of Contents
    In either document require an exact issuer match, the authorization,
    token and pushed authorization request endpoints and these values:
 
-   *  authorization_details_types_supported includes the type of the
-      requested operation (Section 4).
+   *  authorization_details_types_supported includes each requested type
+      (Section 4).
 
    *  authorization_response_iss_parameter_supported is true.
 
@@ -322,8 +324,8 @@ Table of Contents
 
    Use only endpoints from this verified metadata.  Pin them for the
    exchange.  The path /tenant-configuration below is illustrative.  If
-   the requested type is unavailable, stop.  A generic OAuth grant
-   cannot substitute for a pairing approval.
+   a requested type is unavailable, stop.  A generic OAuth grant cannot
+   substitute for a pairing approval.
 
 3.5.  Identify the Application
 
@@ -369,8 +371,9 @@ Table of Contents
 
 4.  Pairing Proposal
 
-   Use a single object in the authorization_details array ([RFC9396]).
-   For pairing these are the only members.
+   Use a single object in the authorization_details array ([RFC9396]),
+   except when combining the pairing with a profile operation
+   (Section 6.1).  For pairing these are the only members.
 
    [
      {
@@ -401,7 +404,8 @@ Table of Contents
    browser carries the authorization request reference and code.  Only
    the servers exchange the result.  The example shows establishment.  A
    separate profile approval uses the same steps with the operation and
-   result defined by the profile.
+   result defined by the profile.  A combined request (Section 6.1) uses
+   them once for both.
 
    Payroll                 Administrator                 Publisher
       |<-- Confirm account and tenants -|                    |
@@ -461,12 +465,12 @@ Table of Contents
    Protect local actions against cross-site request forgery.
 
    The publisher MUST authenticate the client and, before accepting PAR,
-   check under Section 3.5 the client's permission for the type and its
-   authority for aud_tenant.  If either check fails, reject the request
-   before approval without disclosing other tenants' data.  Validate the
-   proposal and profile evidence required at PAR.  Pin the verified
-   metadata and recheck it before committing.  Stop if terms change.
-   Reject invalid details with invalid_authorization_details
+   check under Section 3.5 the client's permission for each requested
+   type and its authority for aud_tenant.  If either check fails, reject
+   the request before approval without disclosing other tenants' data.
+   Validate the proposal and profile evidence required at PAR.  Pin the
+   verified metadata and recheck it before committing.  Stop if terms
+   change.  Reject invalid details with invalid_authorization_details
    ([RFC9396]).  The publisher MUST reject authorization requests for
    these types outside PAR and any attempt to override pushed terms.
    Require an S256 code challenge.
@@ -478,11 +482,11 @@ Table of Contents
 
    The publisher authenticates the administrator in its own console,
    afresh where Section 3.3 requires it.  It MUST match the selected
-   tenant to tenant, verify authority for the operation and any named
-   connection, and establish or verify tenant correspondence under
-   Section 3.2 or Section 6.  The administrator approves the whole
+   tenant to tenant, verify authority for each requested operation and
+   any named connection, and establish or verify tenant correspondence
+   under Section 3.2 or Section 6.  The administrator approves the whole
    request or denies it, having been shown the signed-in account, the
-   verified application, both qualified tenants, the operation, the
+   verified application, both qualified tenants, each operation, the
    relevant endpoints and any existing connection.  Do not substitute
    another tenant.  Use OAuth errors, including access_denied for
    refusal, and never redirect to an invalid URI.
@@ -498,31 +502,32 @@ Table of Contents
 5.4.  Redeem the Code
 
    Before redemption the application MUST recheck its administrator's
-   authority and the evidence in Section 3.2 or, for a later operation,
-   the active pairing and profile requirements (Section 6).  Send
-   grant_type=authorization_code, the code, original redirect URI,
-   client authentication, PKCE verifier and a DPoP proof for the same
-   key (Section 5 of [RFC9449]) to the token endpoint.  Redeem the code
-   once.  The publisher MUST check the DPoP proof, including any nonce,
-   before the code, so that a use_dpop_nonce error (Section 8 of
-   [RFC9449]) leaves the code unused for the retry in Section 5.6.  Do
-   not resubmit or change the authorization details.  The publisher MUST
-   reject authorization_details in the token request.  Before issuing a
-   token the publisher MUST recheck authority, dependencies and
-   conflicts and commit its local pairing record or the profile's
-   approved change atomically.  Failure MUST leave no partial change.
-   Pairing alone creates no service.
+   authority, the evidence in Section 3.2 if the request proposes a
+   pairing or the active pairing if it does not, and any profile
+   requirements (Section 6).  Send grant_type=authorization_code, the
+   code, original redirect URI, client authentication, PKCE verifier and
+   a DPoP proof for the same key (Section 5 of [RFC9449]) to the token
+   endpoint.  Redeem the code once.  The publisher MUST check the DPoP
+   proof, including any nonce, before the code, so that a use_dpop_nonce
+   error (Section 8 of [RFC9449]) leaves the code unused for the retry
+   in Section 5.6.  Do not resubmit or change the authorization details.
+   The publisher MUST reject authorization_details in the token request.
+   Before issuing a token the publisher MUST recheck authority,
+   dependencies and conflicts and commit its local pairing record, the
+   profile's approved change or, for a combined request, both,
+   atomically.  Failure MUST leave no partial change.  Pairing alone
+   creates no service.
 
    Issue only a DPoP-bound access token with token_type DPoP (Section 5
-   of [RFC9449]), restricted to the configuration endpoint and that one
+   of [RFC9449]), restricted to the configuration endpoint and the
    approved result.  The client MUST reject any other token_type,
    compared case-insensitively (Section 5.1 of [RFC6749]).  Require
    integer expires_in from 1 to 300 seconds.  Do not issue a refresh
    token or grant other access.  The token response MUST include the
    complete granted authorization_details (Section 7 of [RFC9396]).  The
    client MUST reject a missing or changed grant before using the token.
-   Require the same one-element array by JSON value, including every
-   member.  The publisher MUST return the result object only at the
+   Require the same array by JSON value, in the same order and including
+   every member.  The publisher MUST return the result only at the
    protected resource.  These types permit no omission or enrichment
    (Section 7.1 of [RFC9396]).  The publisher MUST bind the token to the
    approved terms, client, qualified pair and result.  The resource can
@@ -566,10 +571,10 @@ Table of Contents
    For pairing, return exactly these four members derived from the
    authenticated application origin, exact issuer and accepted proposal.
    The application MUST match all four to the initiating transaction.
-   Each profile defines its result.  Require a UTF-8 JSON object
-   ([RFC8259]), HTTP 200, media type application/json (ignore
-   parameters) and Cache-Control: no-store.  Fail closed on any
-   mismatch.
+   Each profile defines its result.  Require UTF-8 JSON ([RFC8259]), an
+   object except for the array of a combined grant (Section 6.1), HTTP
+   200, media type application/json (ignore parameters) and Cache-
+   Control: no-store.  Fail closed on any mismatch.
 
    Present the validated result and proposal to the same administrator.
    After local confirmation and immediately before installing, repeat
@@ -590,83 +595,88 @@ Table of Contents
    and a fresh client assertion.  The publisher rejects a reused
    assertion as a replay.
 
-   +=============+======================+=============================+
-   |Step         |Condition             |Error                        |
-   +=============+======================+=============================+
-   |PAR or token |Client authentication |invalid_client               |
-   |             |fails                 |                             |
-   +-------------+----------------------+-----------------------------+
-   |PAR or token |Invalid DPoP proof    |invalid_dpop_proof           |
-   +-------------+----------------------+-----------------------------+
-   |PAR or token |DPoP nonce required or|use_dpop_nonce               |
-   |             |stale (retry)         |                             |
-   +-------------+----------------------+-----------------------------+
-   |PAR          |Client cannot request |invalid_authorization_details|
-   |             |this type or represent|                             |
-   |             |aud_tenant, invalid   |                             |
-   |             |terms or evidence, or |                             |
-   |             |missing pairing for a |                             |
-   |             |profile               |                             |
-   +-------------+----------------------+-----------------------------+
-   |PAR          |Missing S256          |invalid_request              |
-   |             |challenge, or any     |                             |
-   |             |scope or resource     |                             |
-   +-------------+----------------------+-----------------------------+
-   |Authorization|Missing pushed        |invalid_request              |
-   |             |request_uri or attempt|                             |
-   |             |to override pushed    |                             |
-   |             |terms                 |                             |
-   +-------------+----------------------+-----------------------------+
-   |Authorization|Denial, tenant        |access_denied                |
-   |             |mismatch, missing     |                             |
-   |             |authority, no accepted|                             |
-   |             |evidence of           |                             |
-   |             |correspondence or     |                             |
-   |             |contradicting evidence|                             |
-   +-------------+----------------------+-----------------------------+
-   |Token        |Invalid code,         |invalid_grant                |
-   |             |mismatched redirect   |                             |
-   |             |URI or verifier, or a |                             |
-   |             |recheck invalidates   |                             |
-   |             |the grant             |                             |
-   +-------------+----------------------+-----------------------------+
-   |Token        |Server failure        |HTTP 5xx ([RFC9110])         |
-   |             |prevents rechecking or|                             |
-   |             |committing the        |                             |
-   |             |approved setup        |                             |
-   +-------------+----------------------+-----------------------------+
-   |Token        |authorization_details |invalid_request              |
-   |             |present               |                             |
-   +-------------+----------------------+-----------------------------+
-   |Resource     |Invalid, expired or   |401 invalid_token            |
-   |             |withdrawn token, or   |                             |
-   |             |proof key differing   |                             |
-   |             |from the token's      |                             |
-   |             |binding               |                             |
-   +-------------+----------------------+-----------------------------+
-   |Resource     |Bearer presentation   |401 DPoP challenge without an|
-   |             |                      |error code                   |
-   +-------------+----------------------+-----------------------------+
-   |Resource     |Invalid DPoP proof    |401 invalid_dpop_proof       |
-   +-------------+----------------------+-----------------------------+
-   |Resource     |DPoP nonce required or|401 use_dpop_nonce           |
-   |             |stale (retry)         |                             |
-   +-------------+----------------------+-----------------------------+
-   |Resource     |Caller-supplied       |400 invalid_request          |
-   |             |selector              |                             |
-   +-------------+----------------------+-----------------------------+
+   +=============+=======================+=============================+
+   |Step         | Condition             |Error                        |
+   +=============+=======================+=============================+
+   |PAR or token | Client authentication |invalid_client               |
+   |             | fails                 |                             |
+   +-------------+-----------------------+-----------------------------+
+   |PAR or token | Invalid DPoP proof    |invalid_dpop_proof           |
+   +-------------+-----------------------+-----------------------------+
+   |PAR or token | DPoP nonce required   |use_dpop_nonce               |
+   |             | or stale (retry)      |                             |
+   +-------------+-----------------------+-----------------------------+
+   |PAR          | Client lacks          |invalid_authorization_details|
+   |             | permission for a      |                             |
+   |             | requested type or     |                             |
+   |             | authority for         |                             |
+   |             | aud_tenant, invalid   |                             |
+   |             | terms, evidence or    |                             |
+   |             | combination, or a     |                             |
+   |             | profile object with   |                             |
+   |             | no pairing            |                             |
+   +-------------+-----------------------+-----------------------------+
+   |PAR          | Missing S256          |invalid_request              |
+   |             | challenge, or any     |                             |
+   |             | scope or resource     |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Authorization| Missing pushed        |invalid_request              |
+   |             | request_uri or        |                             |
+   |             | attempt to override   |                             |
+   |             | pushed terms          |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Authorization| Denial, tenant        |access_denied                |
+   |             | mismatch, missing     |                             |
+   |             | authority, no         |                             |
+   |             | accepted evidence of  |                             |
+   |             | correspondence or     |                             |
+   |             | contradicting         |                             |
+   |             | evidence              |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Token        | Invalid code,         |invalid_grant                |
+   |             | mismatched redirect   |                             |
+   |             | URI or verifier, or a |                             |
+   |             | recheck invalidates   |                             |
+   |             | the grant             |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Token        | Server failure        |HTTP 5xx ([RFC9110])         |
+   |             | prevents rechecking   |                             |
+   |             | or committing the     |                             |
+   |             | approved setup        |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Token        | authorization_details |invalid_request              |
+   |             | present               |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Resource     | Invalid, expired or   |401 invalid_token            |
+   |             | withdrawn token, or   |                             |
+   |             | proof key differing   |                             |
+   |             | from the token's      |                             |
+   |             | binding               |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Resource     | Bearer presentation   |401 DPoP challenge without an|
+   |             |                       |error code                   |
+   +-------------+-----------------------+-----------------------------+
+   |Resource     | Invalid DPoP proof    |401 invalid_dpop_proof       |
+   +-------------+-----------------------+-----------------------------+
+   |Resource     | DPoP nonce required   |401 use_dpop_nonce           |
+   |             | or stale (retry)      |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Resource     | Caller-supplied       |400 invalid_request          |
+   |             | selector              |                             |
+   +-------------+-----------------------+-----------------------------+
 
-                                 Table 3
+                                  Table 3
 
 6.  Using a Pairing
 
    An operation relying on a pairing MUST resolve the exact qualified
-   tuple to one active local record at each party.  The application
-   checks before sending a request.  The publisher checks after
-   authenticating the client and before accepting a request.  Both
-   recheck at commit.  A party MUST reject an absent, ambiguous,
-   disabled or contradicted pairing.  Never select another tenant by
-   client, host or issuer alone.
+   tuple to one active local record at each party, unless the same
+   request proposes that pairing (Section 6.1).  The application checks
+   before sending a request.  The publisher checks after authenticating
+   the client and before accepting a request.  Both recheck at commit.
+   A party MUST reject an absent, ambiguous, disabled or contradicted
+   pairing.  Never select another tenant by client, host or issuer
+   alone.
 
    A profile specifies the permitted operation, evidence, administrator
    rights, authenticated request and result, and effects on existing
@@ -680,14 +690,16 @@ Table of Contents
    any profile terms.  The original authenticated client MUST match the
    pairing's client binding.  Require a new pairing decision to change
    that binding.  Check client and administrator rights for the
-   operation separately.  At PAR reject an absent pairing or missing
-   evidence required at that step with invalid_authorization_details.
-   Check the pairing in place of repeating first contact.  A profile can
-   require stronger evidence.  Record and validate the profile result
-   under its own rules.  When a profile requires an operation-specific
-   configuration or credential, issue it only under that profile's
-   approval.  Never accept a pairing token for a profile operation or a
-   profile grant as approval to pair.
+   operation separately.  At PAR reject with
+   invalid_authorization_details a profile object that has neither an
+   active pairing nor a pairing proposal in the same request, or that
+   lacks evidence required at that step.  Check the pairing in place of
+   repeating first contact.  A profile can require stronger evidence.
+   Record and validate the profile result under its own rules.  When a
+   profile requires an operation-specific configuration or credential,
+   issue it only under that profile's approval.  Never accept a token
+   granted for pairing alone as approval of a profile operation, or a
+   grant without the pairing object as approval to pair.
 
    For example, after approving sign-in, Acme might authorize a
    provisioning client through a separate API.  Both decisions can use
@@ -695,6 +707,47 @@ Table of Contents
    pairing in place.  A workload issuer operated by another provider
    needs its own pairing.  Accepting an issuer for one purpose never
    authorizes another purpose.
+
+6.1.  Pairing with the First Operation
+
+   An application that holds no active pairing for the tuple can propose
+   the pairing and its first profile operation in one exchange of
+   Section 5.  The authorization_details array then holds exactly two
+   objects: the pairing object of Section 4 first, then one profile
+   object with the same tenant and aud_tenant.  Reject any other
+   combination.  A publisher MUST accept this form at PAR for every
+   profile type it supports.  At a publisher that already holds an
+   active pairing for the tuple, the pairing object is an identical
+   proposal (Section 7).
+
+   Each party applies the checks for both objects.  The pairing object
+   is subject to every pairing rule, including those for disabled
+   pairings (Section 7).  The proposed pairing stands in for an active
+   pairing wherever Section 6 or a profile requires one, including the
+   rechecks at commit.  Each object keeps its own evidence rule, so a
+   profile that requires stronger evidence than first contact still
+   requires it.  At each party the administrator needs authority for the
+   pairing and for the operation.  One fresh authentication
+   (Section 3.3) per party covers the exchange, and one approval page
+   shows both objects.  If a check fails for either object, the whole
+   request fails with the error for that check (Section 5.6).
+
+   At redemption the publisher commits the pairing record and the
+   operation together or not at all.  The granted authorization_details
+   holds both objects in request order.  The protected resource returns
+   a JSON array holding the pairing result of Section 5.5 and then the
+   profile result.  The application validates each under its own rules
+   and, after the final re-read, records its pairing and installs the
+   operation together.  After a lost token response, the application
+   starts a fresh transaction with the same authorization_details, and
+   each object follows the rule for an identical proposal (Section 7).
+
+   A publisher whose policy requires different administrators for the
+   pairing and the operation denies a combined request at authorization
+   with access_denied.  As after any denial, the application does not
+   retry automatically.  The administrators can then use separate
+   exchanges, as they can whenever local policy calls for separate
+   approvals.
 
 7.  Failure and Local Lifecycle
 
@@ -704,26 +757,28 @@ Table of Contents
    temporarily or permanently differ.  Both must be able to review and
    disable local records, including ones the peer never installed.
 
-    +======================+==========================================+
-    | Event                | Action                                   |
-    +======================+==========================================+
-    | Lost PAR response or | Start a new transaction                  |
-    | expired request URI  |                                          |
-    +----------------------+------------------------------------------+
-    | Denial or callback   | Stop without local installation          |
-    | mismatch             |                                          |
-    +----------------------+------------------------------------------+
-    | Lost token response  | Start over with fresh approval.  Never   |
-    | or server error      | replay a redeemed code                   |
-    +----------------------+------------------------------------------+
-    | Interrupted read     | Retry with the same live token and a new |
-    |                      | DPoP proof                               |
-    +----------------------+------------------------------------------+
-    | Expired token        | Obtain fresh approval before installing  |
-    +----------------------+------------------------------------------+
-    | Identical active     | Recheck authority and evidence, then     |
-    | proposal             | reuse the existing record after approval |
-    +----------------------+------------------------------------------+
+     +=============================+=================================+
+     | Event                       | Action                          |
+     +=============================+=================================+
+     | Lost PAR response or        | Start a new transaction         |
+     | expired request URI         |                                 |
+     +-----------------------------+---------------------------------+
+     | Denial or callback mismatch | Stop without local installation |
+     +-----------------------------+---------------------------------+
+     | Lost token response or      | Start over with fresh approval. |
+     | server error                | Never replay a redeemed code    |
+     +-----------------------------+---------------------------------+
+     | Interrupted read            | Retry with the same live token  |
+     |                             | and a new DPoP proof            |
+     +-----------------------------+---------------------------------+
+     | Expired token               | Obtain fresh approval before    |
+     |                             | installing                      |
+     +-----------------------------+---------------------------------+
+     | Identical proposal: the     | Recheck authority and evidence, |
+     | same pair, client, type and | then reuse the existing record  |
+     | terms as an active pairing  | after approval.  It is not an   |
+     | or a committed operation    | overlap                         |
+     +-----------------------------+---------------------------------+
 
                                   Table 4
 

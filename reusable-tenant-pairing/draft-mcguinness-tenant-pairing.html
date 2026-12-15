@@ -1207,6 +1207,11 @@ Either party can disable further use locally.<a href="#section-abstract-1" class
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
             <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-using-a-pairing" class="internal xref">Using a Pairing</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.1">
+                <p id="section-toc.1-1.6.2.1.1"><a href="#section-6.1" class="auto internal xref">6.1</a>.  <a href="#name-pairing-with-the-first-oper" class="internal xref">Pairing with the First Operation</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
             <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-failure-and-local-lifecycle" class="internal xref">Failure and Local Lifecycle</a></p>
@@ -1249,8 +1254,9 @@ Either party can disable further use locally.<a href="#section-abstract-1" class
 <p id="section-1-1">Acme uses Payroll tenant P42 and identity provider tenant A17.
 After establishing that relationship once, Acme can request SAML
 sign-in and later authorize provisioning on the same pairing.
-Each approval concerns just one operation.
-The administrators who can approve those operations may differ.<a href="#section-1-1" class="pilcrow">¶</a></p>
+Each approval concerns one operation, except that a new pair and its
+first operation can be approved together (<a href="#combined" class="auto internal xref">Section 6.1</a>). The
+administrators who approve the pairing and each operation may differ.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> combines establishing a federation with
 configuring services. This protocol separates three decisions.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
@@ -1517,8 +1523,8 @@ back after a validation failure. For example, the paths for
 token and pushed authorization request endpoints and these values:<a href="#section-3.4-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.4-4.1">
-            <p id="section-3.4-4.1.1"><code>authorization_details_types_supported</code> includes the type of the
-requested operation (<a href="#details" class="auto internal xref">Section 4</a>).<a href="#section-3.4-4.1.1" class="pilcrow">¶</a></p>
+            <p id="section-3.4-4.1.1"><code>authorization_details_types_supported</code> includes each requested
+type (<a href="#details" class="auto internal xref">Section 4</a>).<a href="#section-3.4-4.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.4-4.2">
             <p id="section-3.4-4.2.1"><code>authorization_response_iss_parameter_supported</code> is true.<a href="#section-3.4-4.2.1" class="pilcrow">¶</a></p>
@@ -1542,7 +1548,7 @@ userinfo, query or fragment.<a href="#section-3.4-4.6.1" class="pilcrow">¶</a><
 </li>
         </ul>
 <p id="section-3.4-5">Use only endpoints from this verified metadata. Pin them for the
-exchange. The path <code>/tenant-configuration</code> below is illustrative. If the
+exchange. The path <code>/tenant-configuration</code> below is illustrative. If a
 requested type is unavailable, stop. A generic OAuth grant cannot substitute
 for a pairing approval.<a href="#section-3.4-5" class="pilcrow">¶</a></p>
 </section>
@@ -1596,7 +1602,9 @@ to unauthenticated access.<a href="#section-3.5-5" class="pilcrow">¶</a></p>
       <h2 id="name-pairing-proposal">
 <a href="#section-4" class="section-number selfRef">4. </a><a href="#name-pairing-proposal" class="section-name selfRef">Pairing Proposal</a>
       </h2>
-<p id="section-4-1">Use a single object in the <code>authorization_details</code> array (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>).
+<p id="section-4-1">Use a single object in the <code>authorization_details</code> array (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>),
+except when combining the pairing with a profile operation
+(<a href="#combined" class="auto internal xref">Section 6.1</a>).
 For pairing these are the only members.<a href="#section-4-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-4-2">
 <pre>
@@ -1631,7 +1639,8 @@ envelopes and referenced metadata retain their own extension rules.<a href="#sec
 The browser carries the authorization request reference and code.
 Only the servers exchange the result. The example shows establishment.
 A separate profile approval uses the same steps with the operation
-and result defined by the profile.<a href="#section-5-1" class="pilcrow">¶</a></p>
+and result defined by the profile. A combined request (<a href="#combined" class="auto internal xref">Section 6.1</a>)
+uses them once for both.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5-2">
 <pre>
 Payroll                 Administrator                 Publisher
@@ -1694,8 +1703,9 @@ parameter. Do not request additional permissions, scopes or resources.<a href="#
 qualified tenants, client, redirect URI, verifier and exact terms.
 Protect local actions against cross-site request forgery.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
 <p id="section-5.2-3">The publisher <span class="bcp14">MUST</span> authenticate the client and, before accepting PAR,
-check under <a href="#client" class="auto internal xref">Section 3.5</a> the client's permission for the type and its
-authority for <code>aud_tenant</code>. If either check fails, reject the request
+check under <a href="#client" class="auto internal xref">Section 3.5</a> the client's permission for each requested type
+and its authority for <code>aud_tenant</code>. If either check fails, reject
+the request
 before approval without disclosing other tenants' data. Validate the
 proposal and profile evidence required at PAR. Pin the verified metadata
 and recheck it before committing. Stop if terms change. Reject invalid details with
@@ -1713,10 +1723,12 @@ override pushed terms. Require an S256 code challenge.<a href="#section-5.2-3" c
         </h3>
 <p id="section-5.3-1">The publisher authenticates the administrator in its own console, afresh
 where <a href="#authentication" class="auto internal xref">Section 3.3</a> requires it. It <span class="bcp14">MUST</span> match the selected tenant to
-<code>tenant</code>, verify authority for the operation and any named connection, and
+<code>tenant</code>, verify authority for each requested operation and any named
+connection, and
 establish or verify tenant correspondence under <a href="#evidence" class="auto internal xref">Section 3.2</a> or <a href="#profiles" class="auto internal xref">Section 6</a>. The
 administrator approves the whole request or denies it, having been shown
-the signed-in account, the verified application, both qualified tenants, the
+the signed-in account, the verified application, both qualified
+tenants, each
 operation, the relevant endpoints and any existing connection. Do not
 substitute another tenant. Use OAuth errors, including <code>access_denied</code>
 for refusal, and never redirect to an invalid URI.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
@@ -1734,8 +1746,9 @@ and tenant. If the transaction binding is lost, start again.<a href="#section-5.
 <a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-redeem-the-code" class="section-name selfRef">Redeem the Code</a>
         </h3>
 <p id="section-5.4-1">Before redemption the application <span class="bcp14">MUST</span> recheck its administrator's
-authority and the evidence in <a href="#evidence" class="auto internal xref">Section 3.2</a> or, for a later operation,
-the active pairing and profile requirements (<a href="#profiles" class="auto internal xref">Section 6</a>).
+authority, the evidence in <a href="#evidence" class="auto internal xref">Section 3.2</a> if the request proposes a
+pairing or the active pairing if it does not, and any profile
+requirements (<a href="#profiles" class="auto internal xref">Section 6</a>).
 Send <code>grant_type=authorization_code</code>, the code, original
 redirect URI, client authentication, PKCE verifier and a DPoP proof for
 the same key (Section 5 of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>) to the token endpoint. Redeem
@@ -1745,18 +1758,19 @@ nonce, before the code, so that a <code>use_dpop_nonce</code> error (Section 8 o
 resubmit or change the authorization details. The publisher <span class="bcp14">MUST</span> reject
 <code>authorization_details</code> in the token request. Before issuing a token the
 publisher <span class="bcp14">MUST</span> recheck authority, dependencies and conflicts and commit
-its local pairing record or the profile's approved change atomically.
+its local pairing record, the profile's approved change or, for a
+combined request, both, atomically.
 Failure <span class="bcp14">MUST</span> leave no partial change. Pairing alone creates no service.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
 <p id="section-5.4-2">Issue only a DPoP-bound access token with <code>token_type</code> <code>DPoP</code> (Section 5
-of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), restricted to the configuration endpoint and that one
+of <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), restricted to the configuration endpoint and the
 approved result. The client <span class="bcp14">MUST</span> reject any other <code>token_type</code>,
 compared case-insensitively (Section 5.1 of <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>). Require
 integer <code>expires_in</code> from 1 to 300 seconds. Do not issue a refresh token
 or grant other access. The token response <span class="bcp14">MUST</span> include the complete
 granted <code>authorization_details</code> (Section 7 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The client
 <span class="bcp14">MUST</span> reject a missing or changed grant before using the token. Require
-the same one-element array by JSON value, including every member. The
-publisher <span class="bcp14">MUST</span> return the result object only at the protected
+the same array by JSON value, in the same order and including every
+member. The publisher <span class="bcp14">MUST</span> return the result only at the protected
 resource. These types permit no omission or enrichment (Section 7.1 of
 <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The publisher <span class="bcp14">MUST</span> bind the token to the approved terms,
 client, qualified pair and result. The resource can obtain them from a local grant
@@ -1810,9 +1824,10 @@ Cache-Control: no-store
 <p id="section-5.5-6">For pairing, return exactly these four members derived from the
 authenticated application origin, exact issuer and accepted proposal.
 The application <span class="bcp14">MUST</span> match all four to the initiating transaction. Each profile
-defines its result. Require a UTF-8 JSON
-object (<span>[<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>), HTTP 200, media type <code>application/json</code> (ignore
-parameters) and <code>Cache-Control: no-store</code>. Fail closed on any mismatch.<a href="#section-5.5-6" class="pilcrow">¶</a></p>
+defines its result. Require UTF-8 JSON (<span>[<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>), an object except
+for the array of a combined grant (<a href="#combined" class="auto internal xref">Section 6.1</a>), HTTP 200, media type
+<code>application/json</code> (ignore parameters) and <code>Cache-Control: no-store</code>.
+Fail closed on any mismatch.<a href="#section-5.5-6" class="pilcrow">¶</a></p>
 <p id="section-5.5-7">Present the validated result and proposal to the same administrator.
 After local confirmation and immediately before installing, repeat
 the GET with a new DPoP proof. Require the same result. Check current
@@ -1866,7 +1881,7 @@ assertion. The publisher rejects a reused assertion as a replay.<a href="#sectio
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">PAR</td>
-              <td class="text-left" rowspan="1" colspan="1">Client cannot request this type or represent <code>aud_tenant</code>, invalid terms or evidence, or missing pairing for a profile</td>
+              <td class="text-left" rowspan="1" colspan="1">Client lacks permission for a requested type or authority for <code>aud_tenant</code>, invalid terms, evidence or combination, or a profile object with no pairing</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>invalid_authorization_details</code>
 </td>
@@ -1953,7 +1968,8 @@ assertion. The publisher rejects a reused assertion as a replay.<a href="#sectio
 <a href="#section-6" class="section-number selfRef">6. </a><a href="#name-using-a-pairing" class="section-name selfRef">Using a Pairing</a>
       </h2>
 <p id="section-6-1">An operation relying on a pairing <span class="bcp14">MUST</span> resolve the exact qualified
-tuple to one active local record at each party. The application checks
+tuple to one active local record at each party, unless the same request
+proposes that pairing (<a href="#combined" class="auto internal xref">Section 6.1</a>). The application checks
 before sending a request. The publisher checks after authenticating the
 client and before accepting a request. Both recheck at commit. A party
 <span class="bcp14">MUST</span> reject an absent, ambiguous, disabled or contradicted pairing.
@@ -1969,19 +1985,64 @@ authorization detail type, the same <code>tenant</code> and <code>aud_tenant</co
 and any profile terms. The original authenticated client <span class="bcp14">MUST</span> match
 the pairing's client binding. Require a new pairing decision to change
 that binding. Check client and administrator rights for the operation
-separately. At PAR reject an absent pairing or missing evidence required at that
-step with
-<code>invalid_authorization_details</code>. Check the pairing in place of repeating
+separately. At PAR reject with <code>invalid_authorization_details</code> a
+profile object that has neither an active pairing nor a pairing
+proposal in the same request, or that lacks evidence required at that
+step. Check the pairing in place of repeating
 first contact. A profile can require stronger evidence. Record and
 validate the profile result under its own rules. When a profile
 requires an operation-specific configuration or credential, issue
-it only under that profile's approval. Never accept a pairing
-token for a profile operation or a profile grant as approval to pair.<a href="#section-6-3" class="pilcrow">¶</a></p>
+it only under that profile's approval. Never accept a token granted for
+pairing alone as approval of a profile operation, or a grant without the
+pairing object as approval to pair.<a href="#section-6-3" class="pilcrow">¶</a></p>
 <p id="section-6-4">For example, after approving sign-in, Acme might authorize a provisioning
 client through a separate API. Both decisions can use the same pairing.
 Removing provisioning leaves sign-in and the pairing in place. A
 workload issuer operated by another provider needs its own pairing.
 Accepting an issuer for one purpose never authorizes another purpose.<a href="#section-6-4" class="pilcrow">¶</a></p>
+<div id="combined">
+<section id="section-6.1">
+        <h3 id="name-pairing-with-the-first-oper">
+<a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-pairing-with-the-first-oper" class="section-name selfRef">Pairing with the First Operation</a>
+        </h3>
+<p id="section-6.1-1">An application that holds no active pairing for the tuple can propose
+the pairing and its first profile operation in one exchange of
+<a href="#flow" class="auto internal xref">Section 5</a>. The <code>authorization_details</code> array then holds exactly two
+objects: the pairing object of <a href="#details" class="auto internal xref">Section 4</a> first, then one profile
+object with the same <code>tenant</code> and <code>aud_tenant</code>. Reject any other
+combination. A publisher <span class="bcp14">MUST</span> accept this form at PAR for every profile
+type it supports. At a publisher that already holds an active pairing
+for the tuple, the pairing object is an identical proposal
+(<a href="#lifecycle" class="auto internal xref">Section 7</a>).<a href="#section-6.1-1" class="pilcrow">¶</a></p>
+<p id="section-6.1-2">Each party applies the checks for both objects. The pairing object is
+subject to every pairing rule, including those for disabled pairings
+(<a href="#lifecycle" class="auto internal xref">Section 7</a>). The proposed pairing
+stands in for an active pairing wherever <a href="#profiles" class="auto internal xref">Section 6</a> or a profile
+requires one, including the rechecks at commit. Each object keeps its
+own evidence rule, so a profile that requires stronger evidence than
+first contact still requires it. At each party the administrator needs
+authority for the pairing and for the operation. One fresh
+authentication (<a href="#authentication" class="auto internal xref">Section 3.3</a>) per party covers the exchange, and
+one approval page shows both objects. If a check fails for either
+object, the whole request fails with the error for that check
+(<a href="#errors" class="auto internal xref">Section 5.6</a>).<a href="#section-6.1-2" class="pilcrow">¶</a></p>
+<p id="section-6.1-3">At redemption the publisher commits the pairing record and the
+operation together or not at all. The granted <code>authorization_details</code>
+holds both objects in request order. The protected resource returns a
+JSON array holding the pairing result of <a href="#read" class="auto internal xref">Section 5.5</a> and then the profile
+result. The application validates each under its own rules and, after
+the final re-read, records its pairing and installs the operation
+together. After a lost token response, the application starts a fresh
+transaction with the same <code>authorization_details</code>, and each object
+follows the rule for an identical proposal (<a href="#lifecycle" class="auto internal xref">Section 7</a>).<a href="#section-6.1-3" class="pilcrow">¶</a></p>
+<p id="section-6.1-4">A publisher whose policy requires different administrators for the
+pairing and the operation denies a combined request at authorization
+with <code>access_denied</code>. As after any denial, the application does not
+retry automatically. The administrators can then use separate
+exchanges, as they can whenever local policy calls for separate
+approvals.<a href="#section-6.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 <div id="lifecycle">
@@ -2024,8 +2085,8 @@ records, including ones the peer never installed.<a href="#section-7-1" class="p
             <td class="text-left" rowspan="1" colspan="1">Obtain fresh approval before installing</td>
           </tr>
           <tr>
-            <td class="text-left" rowspan="1" colspan="1">Identical active proposal</td>
-            <td class="text-left" rowspan="1" colspan="1">Recheck authority and evidence, then reuse the existing record after approval</td>
+            <td class="text-left" rowspan="1" colspan="1">Identical proposal: the same pair, client, type and terms as an active pairing or a committed operation</td>
+            <td class="text-left" rowspan="1" colspan="1">Recheck authority and evidence, then reuse the existing record after approval. It is not an overlap</td>
           </tr>
         </tbody>
       </table>

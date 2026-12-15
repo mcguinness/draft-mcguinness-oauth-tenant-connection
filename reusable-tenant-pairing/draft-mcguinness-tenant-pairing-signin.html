@@ -7,10 +7,10 @@
 <title>Initial Sign-In with Tenant Pairing</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       This profile defines two ways to set up initial sign-in between paired
-tenants. Each requires separate authorization for SAML 2.0 or OpenID
-Connect. Existing accounts and sign-in routes remain under the
-application's control. 
+       This profile defines two ways to set up initial sign-in for paired
+tenants not yet connected by a sign-in route. Each requires separate
+authorization for SAML 2.0 or OpenID Connect. Existing accounts remain
+under the application's control. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="federation" name="keyword">
@@ -1083,10 +1083,10 @@ svg {
 <h1 id="title">Initial Sign-In with Tenant Pairing</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">This profile defines two ways to set up initial sign-in between paired
-tenants. Each requires separate authorization for SAML 2.0 or OpenID
-Connect. Existing accounts and sign-in routes remain under the
-application's control.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">This profile defines two ways to set up initial sign-in for paired
+tenants not yet connected by a sign-in route. Each requires separate
+authorization for SAML 2.0 or OpenID Connect. Existing accounts remain
+under the application's control.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-discussion-venues">
@@ -1188,7 +1188,10 @@ application's control.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 <p id="section-1-1">Acme has paired Payroll tenant P42 with identity provider tenant A17
 under <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. Payroll can now request sign-in for those tenants.
 The pairing identifies the parties. An administrator at each party
-must still have authority to approve the chosen sign-in method.<a href="#section-1-1" class="pilcrow">¶</a></p>
+must still have authority to approve the chosen sign-in method.
+This profile applies only while no sign-in route connects the two
+tenants. Moving or adding to an existing route, and the continuity of
+existing accounts, are left to a separate migration specification.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
 "<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
 described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
@@ -1200,7 +1203,9 @@ appear in all capitals, as shown here.<a href="#section-1-2" class="pilcrow">¶<
       <h2 id="name-authorization">
 <a href="#section-2" class="section-number selfRef">2. </a><a href="#name-authorization" class="section-name selfRef">Authorization</a>
       </h2>
-<p id="section-2-1">Use the OAuth exchange and active pairing checks of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>.
+<p id="section-2-1">Use the OAuth exchange of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> on an active pairing, with its
+checks, or with the pairing proposed in the same request (Section 6.1
+of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>).
 Payroll is the application and the publisher is the identity provider.
 Both parties <span class="bcp14">MUST</span> authenticate the administrator afresh, verify current
 sign-in administration rights and match the authenticated client,
@@ -1249,8 +1254,28 @@ approved profile change at redemption. Payroll installs only after
 the confirmed read and final re-read in <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. Treat an
 identical approved retry as the same profile configuration.
 Recheck the active pairing, authority, client metadata and conflicts
-before each commit. Neither operation may replace an existing sign-in
-route or change how an existing account is identified.<a href="#section-2-5" class="pilcrow">¶</a></p>
+before each commit.<a href="#section-2-5" class="pilcrow">¶</a></p>
+<p id="section-2-6">A sign-in route is any SAML or OpenID Connect configuration that a
+party's own records hold between its tenant and the peer's tenant,
+however it was created and whether in use or temporarily suspended.
+Password sign-in is not a route. A party matches routes to the pair by
+the peer tenant or peer entity identifiers it recorded. Each party <span class="bcp14">MUST</span>
+refuse either operation while such a route exists. The only exception
+is a configuration that this profile committed for the same pair,
+client and terms, which a request with identical terms reuses (Section
+7 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>). The application checks before PAR. The publisher
+checks at approval, after verifying the tenant, and denies with
+<code>access_denied</code>, so that PAR reveals nothing about its routes. Both
+check again before committing, where a route found then invalidates
+the grant (<code>invalid_grant</code>). A route of its tenant whose peer a party
+cannot identify counts as one for this pair unless that party's
+administrator confirms otherwise, before PAR at the application and at
+approval at the publisher. A configuration that the publisher committed
+but the application never installed blocks any request with other
+terms until the publisher's administrator removes it. A route
+between either
+tenant and a third tenant does not block the operation. Neither
+operation changes how an existing account is identified.<a href="#section-2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="initial-sign-in">
@@ -1316,6 +1341,46 @@ tenants, AS issuer and client binding for future use. At sign-in
 validate assertions under <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>. Require a unique tenant
 match on issuer, service provider audience and actual receiving
 location matching the validated recipient.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+<p id="section-3.1-6">For a new pair, Payroll can request the pairing and SAML sign-in
+together. The request holds the pairing object and then the <code>saml</code>
+object.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-3.1-7">
+<pre>
+[
+  {
+    "type": "https://mcguinness.github.io/tenant-pairing/pair",
+    "tenant": "A17",
+    "aud_tenant": "P42"
+  },
+  {
+    "type":
+      "https://mcguinness.github.io/tenant-pairing/pair/saml",
+    "tenant": "A17",
+    "aud_tenant": "P42",
+    "sp_entity_id": "https://payroll.example/sp/P42",
+    "sp_metadata_uri": "https://payroll.example/md/P42"
+  }
+]
+</pre><a href="#section-3.1-7" class="pilcrow">¶</a>
+</div>
+<p id="section-3.1-8">The protected result holds the pairing result and then the <code>saml</code>
+result.<a href="#section-3.1-8" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-3.1-9">
+<pre>
+[
+  {
+    "application": "https://payroll.example",
+    "aud_tenant": "P42",
+    "issuer": "https://login.example",
+    "tenant": "A17"
+  },
+  {
+    "idp_entity_id": "https://login.example/saml/A17",
+    "idp_metadata_uri": "https://login.example/md/A17"
+  }
+]
+</pre><a href="#section-3.1-9" class="pilcrow">¶</a>
+</div>
 </section>
 </div>
 <div id="oidc">

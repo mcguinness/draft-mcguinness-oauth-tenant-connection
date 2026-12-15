@@ -13,10 +13,10 @@ Expires: 18 June 2027
 
 Abstract
 
-   This profile defines two ways to set up initial sign-in between
-   paired tenants.  Each requires separate authorization for SAML 2.0 or
-   OpenID Connect.  Existing accounts and sign-in routes remain under
-   the application's control.
+   This profile defines two ways to set up initial sign-in for paired
+   tenants not yet connected by a sign-in route.  Each requires separate
+   authorization for SAML 2.0 or OpenID Connect.  Existing accounts
+   remain under the application's control.
 
 Discussion Venues
 
@@ -72,7 +72,10 @@ Table of Contents
    Acme has paired Payroll tenant P42 with identity provider tenant A17
    under [PAIRING].  Payroll can now request sign-in for those tenants.
    The pairing identifies the parties.  An administrator at each party
-   must still have authority to approve the chosen sign-in method.
+   must still have authority to approve the chosen sign-in method.  This
+   profile applies only while no sign-in route connects the two tenants.
+   Moving or adding to an existing route, and the continuity of existing
+   accounts, are left to a separate migration specification.
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -82,10 +85,11 @@ Table of Contents
 
 2.  Authorization
 
-   Use the OAuth exchange and active pairing checks of [PAIRING].
-   Payroll is the application and the publisher is the identity
-   provider.  Both parties MUST authenticate the administrator afresh,
-   verify current sign-in administration rights and match the
+   Use the OAuth exchange of [PAIRING] on an active pairing, with its
+   checks, or with the pairing proposed in the same request (Section 6.1
+   of [PAIRING]).  Payroll is the application and the publisher is the
+   identity provider.  Both parties MUST authenticate the administrator
+   afresh, verify current sign-in administration rights and match the
    authenticated client, application origin, issuer and both tenant
    identifiers to the pairing.
 
@@ -110,8 +114,29 @@ Table of Contents
    the confirmed read and final re-read in [PAIRING].  Treat an
    identical approved retry as the same profile configuration.  Recheck
    the active pairing, authority, client metadata and conflicts before
-   each commit.  Neither operation may replace an existing sign-in route
-   or change how an existing account is identified.
+   each commit.
+
+   A sign-in route is any SAML or OpenID Connect configuration that a
+   party's own records hold between its tenant and the peer's tenant,
+   however it was created and whether in use or temporarily suspended.
+   Password sign-in is not a route.  A party matches routes to the pair
+   by the peer tenant or peer entity identifiers it recorded.  Each
+   party MUST refuse either operation while such a route exists.  The
+   only exception is a configuration that this profile committed for the
+   same pair, client and terms, which a request with identical terms
+   reuses (Section 7 of [PAIRING]).  The application checks before PAR.
+   The publisher checks at approval, after verifying the tenant, and
+   denies with access_denied, so that PAR reveals nothing about its
+   routes.  Both check again before committing, where a route found then
+   invalidates the grant (invalid_grant).  A route of its tenant whose
+   peer a party cannot identify counts as one for this pair unless that
+   party's administrator confirms otherwise, before PAR at the
+   application and at approval at the publisher.  A configuration that
+   the publisher committed but the application never installed blocks
+   any request with other terms until the publisher's administrator
+   removes it.  A route between either tenant and a third tenant does
+   not block the operation.  Neither operation changes how an existing
+   account is identified.
 
 3.  Initial Sign-In
 
@@ -169,6 +194,42 @@ Table of Contents
    validate assertions under [SAML2-CORE].  Require a unique tenant
    match on issuer, service provider audience and actual receiving
    location matching the validated recipient.
+
+   For a new pair, Payroll can request the pairing and SAML sign-in
+   together.  The request holds the pairing object and then the saml
+   object.
+
+   [
+     {
+       "type": "https://mcguinness.github.io/tenant-pairing/pair",
+       "tenant": "A17",
+       "aud_tenant": "P42"
+     },
+     {
+       "type":
+         "https://mcguinness.github.io/tenant-pairing/pair/saml",
+       "tenant": "A17",
+       "aud_tenant": "P42",
+       "sp_entity_id": "https://payroll.example/sp/P42",
+       "sp_metadata_uri": "https://payroll.example/md/P42"
+     }
+   ]
+
+   The protected result holds the pairing result and then the saml
+   result.
+
+   [
+     {
+       "application": "https://payroll.example",
+       "aud_tenant": "P42",
+       "issuer": "https://login.example",
+       "tenant": "A17"
+     },
+     {
+       "idp_entity_id": "https://login.example/saml/A17",
+       "idp_metadata_uri": "https://login.example/md/A17"
+     }
+   ]
 
 3.2.  OpenID Connect
 
