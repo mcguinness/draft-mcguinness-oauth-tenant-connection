@@ -375,6 +375,18 @@ class AdvanceApproval(unittest.TestCase):
         self.assertFalse(self.may_install(self.approval, self.values, now=10,
                                           immediate=False))
 
+    @staticmethod
+    def may_decide(permissions, decision, approval):
+        # Approval in advance confers no other decision at the application.
+        return decision in ("lift prohibition", "confirm route owner") and \
+            "configure" in permissions
+
+    def test_approval_confers_no_other_decisions(self):
+        for decision in ("lift prohibition", "confirm route owner"):
+            with self.subTest(decision=decision):
+                self.assertFalse(self.may_decide(set(), decision, self.approval))
+                self.assertTrue(self.may_decide({"configure"}, decision, self.approval))
+
     def test_saml_needs_one_administrator(self):
         saml = dict(self.values, type=TYPE_PREFIX + "saml")
         self.assertFalse(self.may_install(dict(self.approval, values=saml), saml, now=10))

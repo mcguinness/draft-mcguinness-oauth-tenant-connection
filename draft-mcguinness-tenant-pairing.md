@@ -346,15 +346,20 @@ change to any approved value invalidates it. When resuming the
 pending setup, the completing administrator authenticates afresh at
 the application ({{approval}}). Local policy decides who can reach
 the pending setup. That administrator needs no authority to configure
-the application tenant. The application pushes the request only when
-that administrator is ready, and the same administrator and browser
-complete the whole transaction ({{authorization}}). The application
-MUST install while processing the GET response ({{read}}), after
-confirming that the approval is still valid and its approver still
-has authority. Otherwise it installs nothing, and a later identical
-retry ({{lifecycle}}) converges with the route the publisher
-committed. Other types, including SAML, require one administrator
-authorized at both providers.
+the application tenant. Approval in advance authorizes only completion
+of the approved setup. A decision that an existing route belongs to
+another tenant ({{signin}}) or that lifts a prohibition on setup
+({{lifecycle}}) MUST be made by an application administrator
+authorized to make that decision. The application pushes the request
+only when the completing administrator is ready, and the same
+administrator and browser complete the whole transaction
+({{authorization}}). The application MUST install while processing
+the GET response ({{read}}), after confirming that the approval is
+still valid and its approver still has authority. Otherwise it
+installs nothing, and a later identical retry ({{lifecycle}})
+converges with the route the publisher committed. Other types,
+including SAML, require one administrator authorized at both
+providers.
 
 The following shows a decoded `authorization_details` parameter and
 the resulting configuration.

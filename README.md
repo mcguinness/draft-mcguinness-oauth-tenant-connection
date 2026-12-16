@@ -205,6 +205,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | A Payroll administrator approves an OIDC route in advance and the identity provider's administrator completes it | The completing administrator authenticates afresh at Payroll without authority to configure it. Payroll installs while handling the GET response or installs nothing. |
 | An advance approval has expired or been revoked, an approved value changed, or its approver lost authority | Stop before PAR, or install nothing if this is found at installation. |
 | Advance approval for SAML or workload setup | Not permitted. One administrator authorized at both providers completes setup. |
+| Under approval in advance, the completing administrator tries to lift a sign-in prohibition or to confirm that an existing route belongs to another tenant | Refuse. Only a Payroll administrator authorized to make that decision can, for example the approver when approving. |
 | A profile returns only the four identity values without permitting immediate installation | Obtain confirmation and repeat the GET. |
 | Queue OIDC installation even briefly after the first GET | Obtain confirmation and repeat the GET with a new proof before installation. |
 | SAML or workload setup returns new values | Obtain confirmation and repeat the GET. Reject a changed result. |
