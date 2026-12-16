@@ -666,15 +666,16 @@ Installation is deferred if the application does not complete it
 during that processing, including when it queues the work.
 
 In all other cases, including deferred installation, the application
-MUST obtain the initiating administrator's confirmation of the
-request and verified result. Immediately before installation it MUST
-repeat the GET with a fresh proof and verify that the result is
+MUST obtain the administrator's confirmation ({{authorization}}) of
+the request and verified result. Immediately before installation it
+MUST repeat the GET with a fresh proof and verify that the result is
 unchanged.
 
 Immediate installation relies on approval given before the pushed
 request. If authorization takes a long time, for example during
 first contact, the application can still require confirmation and
-repeat the GET.
+repeat the GET, unless the approval was given in advance under
+{{oidc}}.
 
 In both cases, the application MUST discard canceled transactions.
 Before installation it MUST recheck authority, evidence and conflicts
