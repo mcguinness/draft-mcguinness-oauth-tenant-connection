@@ -624,8 +624,9 @@ consuming the code. After validating the grant it MUST recheck the
 client, administrator, evidence, metadata and configuration conflicts.
 The authorization server MUST commit all approved changes atomically.
 If any check or change fails, it MUST issue no token and leave the
-configuration unchanged. A code reaching this last check is consumed
-even on failure.
+configuration unchanged. A code that passes grant validation is
+consumed before the recheck, so a failed recheck or commit still
+consumes it.
 
 The token response follows Section 5.1 of {{RFC6749}} and Section 7 of
 {{RFC9396}} with the following requirements.

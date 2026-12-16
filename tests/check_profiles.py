@@ -453,6 +453,30 @@ class AdvanceApproval(unittest.TestCase):
         self.assertFalse(self.may_install(dict(self.approval, values=saml), saml, now=10))
 
 
+class CodeConsumption(unittest.TestCase):
+    """Token endpoint order for a setup code."""
+
+    @staticmethod
+    def redeem(code, *, nonce=True, grant=True, recheck=True):
+        # Validate the proof and any nonce, then the grant, before consuming the code.
+        if code["consumed"] or not grant:
+            return "invalid_grant"
+        if not nonce:
+            return "use_dpop_nonce"
+        code["consumed"] = True
+        return "token" if recheck else "invalid_grant"
+
+    def test_nonce_challenge_leaves_code_usable(self):
+        code = {"consumed": False}
+        self.assertEqual(self.redeem(code, nonce=False), "use_dpop_nonce")
+        self.assertEqual(self.redeem(code), "token")
+
+    def test_failed_recheck_consumes_code(self):
+        code = {"consumed": False}
+        self.assertEqual(self.redeem(code, recheck=False), "invalid_grant")
+        self.assertEqual(self.redeem(code), "invalid_grant")
+
+
 class Installation(unittest.TestCase):
     """Read the actual draft examples. Assume OAuth and service validation."""
 
