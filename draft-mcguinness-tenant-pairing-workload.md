@@ -126,7 +126,7 @@ This profile defines the following additional members.
 
 `selector`
 : REQUIRED for a shared issuer and prohibited for a dedicated
-  issuer. This object contains two REQUIRED strings. `claim`
+  issuer. This object contains two REQUIRED strings: `claim`
   names a signed top-level claim whose values the provider assigns,
   such as an immutable organization identifier, and `value` is its
   exact value for the approved tenant. A mutable organization name
