@@ -598,6 +598,35 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(self.grant, "P42"))
 
 
+class IssuerAssignment(unittest.TestCase):
+    """Selector values and dedicated issuers at the workload provider."""
+
+    def setUp(self):
+        _, provider, _ = examples(WORKLOAD)
+        self.key = (provider["issuer"], provider["selector"]["claim"],
+                    provider["selector"]["value"])
+        self.assigned = {self.key: provider["tenant"]}
+
+    def may_assign(self, key, tenant):
+        # A selector value never moves to another tenant under one issuer and claim.
+        return self.assigned.get(key, tenant) == tenant
+
+    @staticmethod
+    def may_add_tenant(unconfirmed_relying_servers):
+        # A dedicated issuer takes another tenant only after every relying server
+        # confirms removal of the registrations relying on its dedicated status.
+        return not unconfirmed_relying_servers
+
+    def test_selector_value_never_reassigned(self):
+        self.assertTrue(self.may_assign(self.key, "B9"))
+        self.assertFalse(self.may_assign(self.key, "B10"))
+        self.assertTrue(self.may_assign(self.key[:2] + ("other",), "B10"))
+
+    def test_dedicated_issuer_waits_for_relying_servers(self):
+        self.assertFalse(self.may_add_tenant({"https://as.payroll.example"}))
+        self.assertTrue(self.may_add_tenant(set()))
+
+
 class WorkloadResumption(unittest.TestCase):
     """A suspended registration returns only through a permitted, fresh approval."""
 

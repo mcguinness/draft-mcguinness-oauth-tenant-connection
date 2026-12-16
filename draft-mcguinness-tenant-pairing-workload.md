@@ -139,9 +139,10 @@ the `tenant` claim defined in Section 3.1 of
 {{I-D.ietf-oauth-identity-assertion-authz-grant}}.
 
 The provider MUST NOT reassign a selector value to another tenant
-under the same issuer and claim or add another tenant to a dedicated
-issuer while any dedicated registration remains. Unless all relying
-servers confirm removal, the provider needs a distinct issuer.
+under the same issuer and claim. It MUST NOT add another tenant to a
+dedicated issuer while any registration relying on its dedicated
+status remains. Unless all relying servers confirm removal, the
+provider needs a distinct issuer.
 
 # Grant Validation
 
