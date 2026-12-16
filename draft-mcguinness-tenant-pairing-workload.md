@@ -96,7 +96,9 @@ grants. Payroll requests the following registration for Acme.
 The publisher MUST verify that the application designated this server
 for the specified tenant. An off-origin server requires a trusted
 mapping or independent confirmation of the application, tenant and
-server with a known customer contact.
+server with a previously verified customer contact. In the example,
+`https://as.payroll.example` is off-origin. The publisher's trusted
+operator information for Payroll maps tenant `P42` to that server.
 
 # Configuration Response
 
