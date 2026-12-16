@@ -5,8 +5,8 @@
 Acme wants employees from tenant `A17` at its identity provider to sign
 in to Payroll tenant `P42`. Each provider verifies that the tenants
 belong to Acme and obtains approval for one sign-in route. Adding
-workload trust requires separate evidence of the assignment and a
-separate approval.
+workload trust requires a separate approval by administrators
+authorized for that pair of tenants.
 
 | Working draft | What to implement |
 | --- | --- |
@@ -40,8 +40,10 @@ setup always require confirmation and a second GET.
 
 Providers can combine verified records to establish common ownership
 of both tenants. Reuse is limited to the facts and uses the source
-verified. Workload trust additionally requires independent evidence
-of the assignment. First contact is limited to the same tenants,
+verified. Workload trust additionally requires administrators
+authorized for that specific pair of tenants. Common ownership alone
+is not enough, and local policy can require evidence of the
+assignment. First contact is limited to the same tenants,
 service and purpose and cannot establish workload trust. If separate
 administrators handle onboarding and setup, onboarding takes place
 outside this protocol.
@@ -134,11 +136,12 @@ through partner onboarding.
    Verify that the publisher keeps one route.
 2. With the same two providers and tenants, request workload trust.
    A sign-in approval, even with a valid first-contact confirmation,
-   cannot establish the workload assignment. Test missing evidence
-   at each provider separately.
+   cannot establish workload trust. Test missing authority at each
+   provider separately.
 3. Combine two independent records that tie P42 and A17 to Acme.
-   Verify that common ownership alone fails the workload check.
-   Repeat with independent evidence of the workload assignment.
+   Verify that common ownership alone does not authorize workload
+   trust. Repeat with administrators authorized for this pair, and
+   with local policy that requires evidence of the assignment.
    Require approval for workload trust even if the sign-in administrator
    has already approved SAML. Try substituting P99 at either provider.
 4. Disable one service while its setup is pending. Reject stale work
@@ -178,7 +181,8 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |
-| Workload request without independent assignment evidence | Payroll stops before PAR if its evidence is missing. If only the publisher lacks evidence, expect `access_denied` at authorization. |
+| Workload request by an administrator not authorized for this pair of tenants | Payroll stops before PAR. If only the publisher's check fails, expect `access_denied` at authorization. |
+| Publisher policy requires assignment evidence that it lacks | Expect `access_denied` at authorization. |
 | Empty array, multiple objects or the former standalone pairing type | Expect `invalid_authorization_details` at PAR. |
 | The GET response changes any of the four identity values | Reject the result and install nothing. |
 | Unknown client, or a client not permitted for `aud_tenant` | Reject failed client authentication with `invalid_client`. Reject an authenticated client not permitted for `aud_tenant` with `invalid_authorization_details` at PAR. |

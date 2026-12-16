@@ -22,7 +22,7 @@ class Evidence:
     scope: frozenset  # allowed uses of the ownership evidence
     current: bool = True
     verified_by: str = ""  # basis of a federation's correspondence
-    workload_assignment: bool = False
+    workload_assignment: bool = False  # optional evidence under local policy
 
     @classmethod
     def from_records(cls, tenants, records, scope):
@@ -36,8 +36,6 @@ class Evidence:
     def covers(self, tenants, service, purpose):
         if not self.current or self.tenants != tenants:
             return False
-        if service == "workload" and not self.workload_assignment:
-            return False
         if "first contact" in (self.source, self.verified_by):
             return service in ("saml", "oidc") and self.scope == {(service, purpose)}
         if self.source == "federation" and self.verified_by != "independent":
@@ -49,8 +47,9 @@ class Evidence:
 class Provider:
     """Local decisions for fixed service terms, assuming client permission at PAR."""
 
-    def __init__(self, evidence):
+    def __init__(self, evidence, *, require_assignment=False):
         self.evidence = evidence
+        self.require_assignment = require_assignment
         self.records = {}
         self.pending = {}
         self.disabled = set()
@@ -62,10 +61,25 @@ class Provider:
             return {(tenants, "saml"), (tenants, "oidc")}
         return {key}
 
+    @staticmethod
+    def authorized(tenants, service, permissions):
+        # Workload trust needs authority for this exact pair of tenants.
+        if service == "workload":
+            return (service, tenants) in permissions
+        return service in permissions
+
+    def eligible(self, tenants, service, purpose):
+        if not self.evidence.covers(tenants, service, purpose):
+            return False
+        # Local policy can also require evidence of the workload assignment.
+        return not (service == "workload" and self.require_assignment
+                    and not self.evidence.workload_assignment)
+
     def approve(self, tenants, service, purpose, client, permissions, *, lift=False):
         key = (tenants, service)
-        if (service not in permissions or (key in self.disabled and not lift)
-                or not self.evidence.covers(tenants, service, purpose)):
+        if (not self.authorized(tenants, service, permissions)
+                or (key in self.disabled and not lift)
+                or not self.eligible(tenants, service, purpose)):
             raise PermissionError
         # Both sign-in methods require removal of a disabled route first.
         affected = self.affected(key)
@@ -73,14 +87,16 @@ class Provider:
             if key in self.disabled or key not in self.records:
                 raise PermissionError
         handle = object()
-        self.pending[handle] = key, purpose, client, lift
+        # Keep the approving administrator's permissions to recheck at commit.
+        self.pending[handle] = key, purpose, client, lift, permissions
         return handle
 
     def commit(self, handle):
         if handle not in self.pending:
             raise PermissionError
-        key, purpose, client, lift = self.pending.pop(handle)
-        if ((key in self.disabled and not lift) or not self.evidence.covers(*key, purpose)
+        key, purpose, client, lift, permissions = self.pending.pop(handle)
+        if (not self.authorized(*key, permissions)
+                or (key in self.disabled and not lift) or not self.eligible(*key, purpose)
                 or self.records.get(key, client) != client
                 or (self.affected(key) - {key}).intersection(self.records)):
             raise PermissionError
@@ -108,10 +124,10 @@ class EvidenceReuse(unittest.TestCase):
         self.sign_in = ("saml", "initial sign-in")
         self.trust = ("workload", "workload trust")
         self.scope = frozenset([self.sign_in, self.trust])
-        self.evidence = Evidence(self.tenants, "onboarding", self.scope,
-                                 workload_assignment=True)
+        self.evidence = Evidence(self.tenants, "onboarding", self.scope)
+        self.build = {("workload", self.tenants)}  # authority for this pair
 
-    def test_combine_records_and_check_assignment_separately(self):
+    def test_combine_records_and_authorize_workload_separately(self):
         app = (self.tenants.application, self.tenants.aud_tenant)
         peer = (self.tenants.issuer, self.tenants.tenant)
         for records in ({app: "Acme"}, {app: "Acme", peer: "Other"},
@@ -121,9 +137,33 @@ class EvidenceReuse(unittest.TestCase):
         ownership = Evidence.from_records(self.tenants, {app: "Acme", peer: "Acme"},
                                           self.scope)
         self.assertTrue(ownership.covers(self.tenants, *self.sign_in))
-        self.assertFalse(ownership.covers(self.tenants, *self.trust))
-        verified = replace(ownership, workload_assignment=True)
-        self.assertTrue(verified.covers(self.tenants, *self.trust))
+        self.assertTrue(ownership.covers(self.tenants, *self.trust))
+        # Common ownership alone grants no authority for workload trust.
+        side = Provider(ownership)
+        other = {("workload", replace(self.tenants, aud_tenant="P99"))}
+        for permissions in ({"saml"}, {"workload"}, other):
+            with self.subTest(permissions=permissions), self.assertRaises(PermissionError):
+                side.approve(self.tenants, *self.trust, "build", permissions)
+        side.commit(side.approve(self.tenants, *self.trust, "build", self.build))
+
+    def test_local_policy_can_require_assignment_evidence(self):
+        strict = Provider(self.evidence, require_assignment=True)
+        with self.assertRaises(PermissionError):
+            strict.approve(self.tenants, *self.trust, "build", self.build)
+        pending = Provider(self.evidence).approve(self.tenants, *self.trust, "build",
+                                                  self.build)
+        self.assertIsNotNone(pending)
+        strict.evidence = replace(self.evidence, workload_assignment=True)
+        strict.commit(strict.approve(self.tenants, *self.trust, "build", self.build))
+
+    def test_commit_rechecks_administrator_authority(self):
+        side = Provider(self.evidence)
+        permissions = set(self.build)
+        pending = side.approve(self.tenants, *self.trust, "build", permissions)
+        permissions.clear()  # authority for the pair revoked before commit
+        with self.assertRaises(PermissionError):
+            side.commit(pending)
+        self.assertNotIn((self.tenants, "workload"), side.records)
 
     def test_first_contact_limited_to_tenants_service_and_purpose(self):
         for service in ("saml", "oidc"):
@@ -187,7 +227,7 @@ class EvidenceReuse(unittest.TestCase):
             side.commit(side.approve(self.tenants, *self.sign_in, "other", {"saml"}))
         with self.assertRaises(PermissionError):
             side.approve(self.tenants, *self.trust, "login", {"saml"})
-        side.commit(side.approve(self.tenants, *self.trust, "build", {"workload"}))
+        side.commit(side.approve(self.tenants, *self.trust, "build", self.build))
         self.assertEqual(len(side.records), 2)
 
     def test_lost_response_after_publisher_commit(self):
@@ -203,7 +243,7 @@ class EvidenceReuse(unittest.TestCase):
 
     def test_recheck_before_commit(self):
         side = Provider(self.evidence)
-        pending = side.approve(self.tenants, *self.trust, "build", {"workload"})
+        pending = side.approve(self.tenants, *self.trust, "build", self.build)
         side.evidence = replace(self.evidence, current=False)
         with self.assertRaises(PermissionError):
             side.commit(pending)
@@ -212,7 +252,7 @@ class EvidenceReuse(unittest.TestCase):
     def test_disable_cancels_only_that_service_even_after_reauthorization(self):
         side = Provider(self.evidence)
         old = side.approve(self.tenants, *self.sign_in, "login", {"saml"})
-        other = side.approve(self.tenants, *self.trust, "build", {"workload"})
+        other = side.approve(self.tenants, *self.trust, "build", self.build)
         side.disable((self.tenants, "saml"))
         with self.assertRaises(PermissionError):
             side.approve(self.tenants, *self.sign_in, "login", {"saml"})
@@ -224,12 +264,12 @@ class EvidenceReuse(unittest.TestCase):
 
     def test_failed_setup_does_not_lift_prohibition(self):
         side = Provider(self.evidence)
-        args = (self.tenants, *self.trust, "build", {"workload"})
+        args = (self.tenants, *self.trust, "build", self.build)
         side.commit(side.approve(*args))
         key = (self.tenants, "workload")
         side.disable(key)
         attempt = side.approve(*args, lift=True)
-        side.evidence = replace(self.evidence, workload_assignment=False)
+        side.evidence = replace(self.evidence, current=False)
         with self.assertRaises(PermissionError):
             side.commit(attempt)
         side.evidence = self.evidence
