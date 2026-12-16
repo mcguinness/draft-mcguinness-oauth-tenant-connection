@@ -22,7 +22,9 @@ author:
 normative:
   PAIRING:
     title: "OAuth 2.0 Tenant Pairing"
-    target: "https://mcguinness.github.io/draft-mcguinness-tenant-pairing/draft-mcguinness-tenant-pairing.html"
+    target: "https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing/"
+    seriesinfo:
+      Internet-Draft: draft-mcguinness-tenant-pairing-latest
     author:
       - ins: K. McGuinness
     date: false
