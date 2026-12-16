@@ -87,12 +87,19 @@ informative:
 
 --- abstract
 
-This document defines an OAuth 2.0 protocol for configuring a service
-between two tenants. Each provider verifies that the tenants belong to
-the same customer. The client requests authorization for one service
-and uses an access token to retrieve its configuration. This document
-defines authorization details types for initial sign-in using SAML 2.0
-and OpenID Connect.
+Registering an application as an OAuth 2.0 client does not establish
+which tenants at two providers belong to the same customer or who may
+authorize a service between them.
+
+This document defines an OAuth 2.0 protocol for establishing
+service-specific trust relationships between tenants. Each provider
+independently verifies tenant correspondence and authorizes the
+requested service. The protocol uses Rich Authorization Requests and a
+protected configuration resource.
+
+This document defines authorization details types for initial sign-in
+using SAML 2.0 and OpenID Connect. Additional specifications can
+define other services.
 
 --- middle
 
@@ -132,7 +139,7 @@ This protocol does not discover a peer from an email address or
 domain.
 
 A first setup for a new customer assumes that the publisher has
-already authorized the application's client, either for the
+already granted the application's client permission, either for the
 customer's application tenant or, by the application operator's
 designation, for every tenant the operator assigns ({{client}}). A
 publisher can then admit an application once and serve many of its
@@ -235,6 +242,12 @@ without regard to member order ({{RFC8259}}).
 
 ## Initial Sign-In {#signin}
 
+A sign-in route is a SAML or OpenID Connect configuration between two
+tenants, including manual configurations and disabled routes
+({{lifecycle}}). A password login is not a sign-in route. Initial
+sign-in setup establishes a route between two tenants when no other
+route connects them.
+
 Support for initial sign-in is OPTIONAL. A provider can support SAML
 2.0, OpenID Connect, both, or neither. Each method has its own
 authorization details type.
@@ -251,10 +264,6 @@ select a route at sign-in and the effect of sharing them.
 
 See {{accounts}} for account linking and {{signin-lifecycle}} for
 the effect of disabling a route.
-
-A sign-in route is a SAML or OpenID Connect configuration for the two
-tenants, including manual configurations and routes temporarily
-disabled for use. A password login is not a sign-in route.
 
 For either initial sign-in type in this section, each provider MUST
 reject setup if a route already connects the tenants. The sole
@@ -310,8 +319,9 @@ application MUST validate assertions under {{SAML2-CORE}} and identify
 exactly one tenant by issuer, service provider audience and receiving
 location matching the validated recipient.
 
-The metadata document URL is not among these values. Sharing is
-possible only while these values together still select one route. For
+The metadata document URL does not select a route. Sharing is
+possible only while the issuer, service provider audience and
+receiving location together still select one route. For
 example, a publisher tenant with its own issuer that signs in to more
 than one application tenant needs a service provider audience or
 receiving location specific to each.
@@ -747,7 +757,7 @@ After expiry the client needs fresh authorization.
 
 A retry is identical only if the provider established the record
 under this protocol for the same four identity values and the same
-client, and the authorization detail object matches the original
+client, and the authorization details object matches the original
 under {{details}}. After renewed approval of an identical retry,
 each provider MUST reuse its active record if present. The publisher
 returns the committed configuration even if the application never
@@ -766,8 +776,9 @@ Disablement prohibits new setup locally. Removal preserves any
 prohibition. While a prohibition applies, the provider MUST reject
 setup unless a local administrator authorized to configure that
 service explicitly lifts the prohibition. A provider MAY obtain this
-decision during {{approval}}. It takes effect at local commit. The
-provider MUST NOT treat approval alone as lifting the prohibition.
+decision during administrator authorization ({{approval}}). It takes
+effect at local commit. The provider MUST NOT treat approval alone as
+lifting the prohibition.
 
 Restoration requires fresh setup and never resumes canceled work.
 Unless the service requires prior removal, the provider MUST replace
@@ -783,8 +794,9 @@ other profiles. Removing a disabled SAML route leaves the prohibition
 in effect for OpenID Connect until explicitly lifted.
 
 A disabled route blocks both initial sign-in methods until a local
-administrator removes it ({{signin}}). Existing sessions and
-credentials retain their own revocation rules.
+administrator removes it ({{signin}}). Removal alone does not lift
+the prohibition. Existing sessions and credentials retain their own
+revocation rules.
 
 ## Defining Additional Services {#profiles}
 
@@ -868,8 +880,8 @@ consumer service locations or redirect URIs. A SAML certificate
 MUST NOT be used to verify OAuth tokens.
 
 The application MUST reject configurations for which one assertion or
-ID Token could select multiple routes. Include temporarily disabled
-routes in this check.
+ID Token could select multiple routes. Include disabled routes in this
+check.
 
 A new route MUST NOT by itself authorize linking an existing account.
 An attacker could otherwise claim an account by asserting the same
@@ -1090,8 +1102,8 @@ with a fresh proof and installs the route if the result is unchanged.
 ## Error Response
 
 If the client instead requests `aud_tenant` equal to `P99`, the
-authorization server rejects the pushed request. This client is
-authorized to represent only `P42`.
+authorization server rejects the pushed request. This client has
+permission to represent only `P42`.
 
 ~~~
 HTTP/1.1 400 Bad Request

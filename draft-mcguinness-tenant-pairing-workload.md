@@ -22,7 +22,9 @@ author:
 normative:
   PAIRING:
     title: "OAuth 2.0 Tenant Pairing"
-    target: "https://mcguinness.github.io/draft-mcguinness-tenant-pairing/draft-mcguinness-tenant-pairing.html"
+    target: "https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing/"
+    seriesinfo:
+      Internet-Draft: draft-mcguinness-tenant-pairing-latest
     author:
       - ins: K. McGuinness
     date: false
@@ -124,7 +126,7 @@ This profile defines the following additional members.
 
 `selector`
 : REQUIRED for a shared issuer and prohibited for a dedicated
-  issuer. This object contains two REQUIRED strings. `claim`
+  issuer. This object contains two REQUIRED strings: `claim`
   names a signed top-level claim whose values the provider assigns,
   such as an immutable organization identifier, and `value` is its
   exact value for the approved tenant. A mutable organization name
@@ -162,10 +164,11 @@ In addition, the following rules apply.
    tenants. When the provider cannot determine whether the AS is
    dedicated, it includes `aud_tenant`. This tightens Section 6.3
    of {{I-D.carleton-workload-authz-grant}}.
-3. A shared AS MUST reject a missing target even if only one
-   registration matches the source. A dedicated AS can infer its
-   sole tenant. Any signed target MUST match the tenant of the
-   requested resource and any independently selected target.
+3. A receiving AS serving multiple tenants MUST reject a missing
+   target even if only one registration matches the source. A
+   dedicated AS can infer its sole tenant. Any signed target MUST
+   match the tenant of the requested resource and any independently
+   selected target.
 4. The AS MUST find exactly one active registration for the source
    and target. It rejects missing, conflicting or ambiguous matches
    with `invalid_grant`. It evaluates permissions only in that tenant.
