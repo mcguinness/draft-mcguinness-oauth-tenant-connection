@@ -358,8 +358,10 @@ permits immediate installation under {{read}}.
 }
 ~~~
 
-The client MUST have distinct registered callbacks for setup and
-sign-in. Use the authorization code flow with PKCE and client
+The pushed request's `redirect_uri` is the setup callback and
+`sign_in_redirect_uri` is the sign-in callback. The client MUST NOT
+use one registered callback in both roles, even across transactions.
+Use the authorization code flow with PKCE and client
 authentication for sign-in. The returned `issuer` MUST equal the
 verified issuer used for setup. Validate discovery and ID Tokens under
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST

@@ -196,6 +196,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | OIDC approval omits the sign-in redirect URI or names only the setup callback | Stop before PAR. Obtain approval for the complete sign-in route. |
 | OIDC `sign_in_redirect_uri` is unregistered or equals the setup callback | Expect `invalid_authorization_details` at PAR. |
 | Sign in through an approved OIDC route using another route's callback or the setup callback | The publisher issues no code. |
+| Use the sign-in callback of one setup as the setup callback of another | The client never uses one callback in both roles. |
 | Install the approved OIDC route while handling the GET response | One verified GET suffices. Recheck local authority, evidence and conflicts at commit. |
 | A profile returns only the four identity values without permitting immediate installation | Obtain confirmation and repeat the GET. |
 | Queue OIDC installation even briefly after the first GET | Obtain confirmation and repeat the GET with a new proof before installation. |

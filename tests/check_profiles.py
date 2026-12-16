@@ -279,6 +279,14 @@ class OidcApproval(unittest.TestCase):
         return approved is not None and redirect_uri == approved
 
     @staticmethod
+    def assign_roles(roles, setup, sign_in):
+        # The client keeps each registered callback in one role.
+        for uri, role in ((setup, "setup"), (sign_in, "sign-in")):
+            if roles.setdefault(uri, role) != role:
+                return False
+        return True
+
+    @staticmethod
     def publisher_accepts(detail, registration, setup_callback):
         uri = detail["sign_in_redirect_uri"]
         return uri in registration["redirect_uris"] and uri != setup_callback
@@ -308,6 +316,15 @@ class OidcApproval(unittest.TestCase):
         for uri in (routes[client, "A66"], "https://payroll.example/pairing/callback"):
             with self.subTest(uri=uri):
                 self.assertFalse(self.may_issue_code(routes, client, "A17", uri))
+
+    def test_client_keeps_callback_roles(self):
+        setup = "https://payroll.example/pairing/callback"
+        sign_in = self.detail["sign_in_redirect_uri"]
+        roles = {}
+        self.assertTrue(self.assign_roles(roles, setup, sign_in))
+        self.assertTrue(self.assign_roles(roles, setup, sign_in))
+        self.assertFalse(self.assign_roles(dict(roles), sign_in, setup))
+        self.assertFalse(self.assign_roles({}, setup, setup))
 
     def test_publisher_checks_sign_in_redirect_uri(self):
         setup = "https://payroll.example/pairing/callback"
