@@ -621,6 +621,16 @@ class SharedRecipient(unittest.TestCase):
         self.registrations.append(self.grant.copy())
         self.assertFalse(self.eligible(self.grant, "P42"))
 
+    @staticmethod
+    def includes_aud_tenant(serves_one_tenant):
+        # Omit aud_tenant only once the receiving AS is known to serve one tenant.
+        return serves_one_tenant is not True
+
+    def test_provider_includes_aud_tenant_unless_one_tenant_is_established(self):
+        for known, included in ((True, False), (False, True), (None, True)):
+            with self.subTest(known=known):
+                self.assertEqual(self.includes_aud_tenant(known), included)
+
 
 class IssuerAssignment(unittest.TestCase):
     """Selector values and dedicated issuers at the workload provider."""

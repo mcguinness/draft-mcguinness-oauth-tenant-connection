@@ -148,9 +148,9 @@ provider needs a distinct issuer.
 
 Store the verified workload issuer, `jwks_uri` from its AS metadata,
 source tenant and selector if shared, receiving AS issuer and exact
-application tenant. Keep the selector and target bound to this one
-registration. Registration creates no workload client or credential
-and grants no permissions.
+application tenant, the target. Keep the selector and target bound to
+this one registration. Registration creates no workload client or
+credential and grants no permissions.
 
 Apply all validation and replay checks of Section 6 of
 {{I-D.carleton-workload-authz-grant}} before issuing an access token.
@@ -160,16 +160,16 @@ In addition, the following rules apply.
    issuer and, for a shared workload issuer, the exact approved
    selector claim and value. Ignore caller-supplied routing hints
    as evidence of either tenant.
-2. A workload provider MUST include the intended `aud_tenant`
-   in the signed grant when the receiving AS serves multiple
-   tenants. When the provider cannot determine whether the AS is
-   dedicated, it includes `aud_tenant`. This tightens Section 6.3
-   of {{I-D.carleton-workload-authz-grant}}.
-3. A receiving AS serving multiple tenants MUST reject a missing
-   target even if only one registration matches the source. A
-   dedicated AS can infer its sole tenant. Any signed target MUST
-   match the tenant of the requested resource and any independently
-   selected target.
+2. A workload provider MUST include the intended `aud_tenant` claim
+   (Section 3.1 of {{I-D.ietf-oauth-identity-assertion-authz-grant}})
+   in the signed grant unless it has established that the receiving
+   AS serves only one tenant. This tightens Section 6.3 of
+   {{I-D.carleton-workload-authz-grant}}.
+3. A receiving AS serving multiple tenants MUST reject a grant
+   without `aud_tenant`, even if only one registration matches the
+   source. A dedicated AS can infer its sole tenant. Any signed
+   `aud_tenant` MUST match the tenant of the requested resource and
+   any tenant the AS selects independently.
 4. The AS MUST find exactly one active registration for the source
    and target. It rejects missing, conflicting or ambiguous matches
    with `invalid_grant`. It evaluates permissions only in that tenant.
