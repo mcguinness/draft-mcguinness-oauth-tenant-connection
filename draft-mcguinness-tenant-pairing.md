@@ -87,12 +87,19 @@ informative:
 
 --- abstract
 
-This document defines an OAuth 2.0 protocol for configuring a service
-between two tenants. Each provider verifies that the tenants belong to
-the same customer. The client requests authorization for one service
-and uses an access token to retrieve its configuration. This document
-defines authorization details types for initial sign-in using SAML 2.0
-and OpenID Connect.
+Registering an application as an OAuth 2.0 client does not establish
+which tenants at two providers belong to the same customer or who may
+authorize a service between them.
+
+This document defines an OAuth 2.0 protocol for establishing
+service-specific trust relationships between tenants. Each provider
+independently verifies tenant correspondence and authorizes the
+requested service. The protocol uses Rich Authorization Requests and a
+protected configuration resource.
+
+This document defines authorization details types for initial sign-in
+using SAML 2.0 and OpenID Connect. Additional specifications can
+define other services.
 
 --- middle
 
