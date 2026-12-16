@@ -1574,11 +1574,12 @@ permits immediate installation under <a href="#read" class="auto internal xref">
 another administrator to complete the transaction. The application
 <span class="bcp14">MUST</span> bind the approval to the requested type and every value above,
 limit its lifetime and allow its revocation until installation. A
-change to any approved value invalidates it. The completing
-administrator authenticates afresh at the application when resuming
-the pending setup (<a href="#approval" class="auto internal xref">Section 5.2</a>) and reaches it under local policy,
-without needing authority to configure the application tenant. The
-application pushes the request only when that administrator is ready
+change to any approved value invalidates it. When resuming the
+pending setup, the completing administrator authenticates afresh at
+the application (<a href="#approval" class="auto internal xref">Section 5.2</a>). Local policy decides who can reach
+the pending setup. That administrator needs no authority to configure
+the application tenant. The application pushes the request only when
+that administrator is ready
 and keeps one browser for the whole transaction (<a href="#authorization" class="auto internal xref">Section 5</a>).
 It <span class="bcp14">MUST</span> install while processing the GET response (<a href="#read" class="auto internal xref">Section 7</a>), after
 confirming that the approval is still valid and its approver still
@@ -1586,7 +1587,9 @@ has authority. Otherwise it installs nothing, and a later identical
 retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) converges with the route the publisher
 committed. Other types, including SAML, require one administrator
 authorized at both providers.<a href="#section-3.1.2-3" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-3.1.2-4">
+<p id="section-3.1.2-4">The following shows a decoded <code>authorization_details</code> parameter and
+the resulting configuration.<a href="#section-3.1.2-4" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-3.1.2-5">
 <pre>
 [
   {
@@ -1596,9 +1599,9 @@ authorized at both providers.<a href="#section-3.1.2-3" class="pilcrow">¶</a></
     "sign_in_redirect_uri": "https://payroll.example/signin/callback"
   }
 ]
-</pre><a href="#section-3.1.2-4" class="pilcrow">¶</a>
+</pre><a href="#section-3.1.2-5" class="pilcrow">¶</a>
 </div>
-<div class="lang-json sourcecode" id="section-3.1.2-5">
+<div class="lang-json sourcecode" id="section-3.1.2-6">
 <pre>
 {
   "application": "https://payroll.example",
@@ -1606,9 +1609,9 @@ authorized at both providers.<a href="#section-3.1.2-3" class="pilcrow">¶</a></
   "issuer": "https://login.example",
   "tenant": "A17"
 }
-</pre><a href="#section-3.1.2-5" class="pilcrow">¶</a>
+</pre><a href="#section-3.1.2-6" class="pilcrow">¶</a>
 </div>
-<p id="section-3.1.2-6">The pushed request's <code>redirect_uri</code> is the setup callback and
+<p id="section-3.1.2-7">The pushed request's <code>redirect_uri</code> is the setup callback and
 <code>sign_in_redirect_uri</code> is the sign-in callback. The client <span class="bcp14">MUST NOT</span>
 use one registered callback in both roles, even across transactions.
 Use the authorization code flow with PKCE and client
@@ -1620,9 +1623,9 @@ contain the stable <code>tenant</code> claim of Section 2.2 of
 generic or mismatched values. Issuer, client ID and tenant <span class="bcp14">MUST</span>
 identify one sign-in route. A distinct redirect URI does not separate
 routes, so a publisher tenant that signs in to more than one
-application tenant needs a different client ID for each.<a href="#section-3.1.2-6" class="pilcrow">¶</a></p>
-<p id="section-3.1.2-7">For example, the following routes share one issuer and are set up in
-the order shown.<a href="#section-3.1.2-7" class="pilcrow">¶</a></p>
+application tenant needs a different client ID for each.<a href="#section-3.1.2-7" class="pilcrow">¶</a></p>
+<p id="section-3.1.2-8">For example, the following routes share one issuer and are set up in
+the order shown.<a href="#section-3.1.2-8" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
             <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -1817,8 +1820,9 @@ administrator to open the application's known setup page. The
 application always builds the request and acts as the client. An
 invitation carries no authority. One administrator completes the
 transaction in one browser. That administrator is authorized at both
-providers, except where <a href="#oidc" class="auto internal xref">Section 3.1.2</a> permits approval in advance at the
-application. The two accounts can differ.<a href="#section-5-1" class="pilcrow">¶</a></p>
+providers. At the application, an approval given in advance under
+<a href="#oidc" class="auto internal xref">Section 3.1.2</a> can supply that authority. The administrator's accounts at
+the two providers can differ.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <div id="evidence">
 <section id="section-5.1">
         <h3 id="name-tenant-verification">
@@ -2042,14 +2046,15 @@ without further confirmation while processing the GET response.
 Installation is deferred if the application does not complete it
 during that processing, including when it queues the work.<a href="#section-7-5" class="pilcrow">¶</a></p>
 <p id="section-7-6">In all other cases, including deferred installation, the application
-<span class="bcp14">MUST</span> obtain the initiating administrator's confirmation of the
-request and verified result. Immediately before installation it <span class="bcp14">MUST</span>
-repeat the GET with a fresh proof and verify that the result is
+<span class="bcp14">MUST</span> obtain the administrator's confirmation (<a href="#authorization" class="auto internal xref">Section 5</a>) of
+the request and verified result. Immediately before installation it
+<span class="bcp14">MUST</span> repeat the GET with a fresh proof and verify that the result is
 unchanged.<a href="#section-7-6" class="pilcrow">¶</a></p>
 <p id="section-7-7">Immediate installation relies on approval given before the pushed
 request. If authorization takes a long time, for example during
 first contact, the application can still require confirmation and
-repeat the GET.<a href="#section-7-7" class="pilcrow">¶</a></p>
+repeat the GET, unless the approval was given in advance under
+<a href="#oidc" class="auto internal xref">Section 3.1.2</a>.<a href="#section-7-7" class="pilcrow">¶</a></p>
 <p id="section-7-8">In both cases, the application <span class="bcp14">MUST</span> discard canceled transactions.
 Before installation it <span class="bcp14">MUST</span> recheck authority, evidence and conflicts
 and commit atomically. A failed check prevents installation. A GET

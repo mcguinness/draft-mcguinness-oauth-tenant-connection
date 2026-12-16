@@ -341,18 +341,21 @@ Table of Contents
    another administrator to complete the transaction.  The application
    MUST bind the approval to the requested type and every value above,
    limit its lifetime and allow its revocation until installation.  A
-   change to any approved value invalidates it.  The completing
-   administrator authenticates afresh at the application when resuming
-   the pending setup (Section 5.2) and reaches it under local policy,
-   without needing authority to configure the application tenant.  The
-   application pushes the request only when that administrator is ready
-   and keeps one browser for the whole transaction (Section 5).  It MUST
-   install while processing the GET response (Section 7), after
-   confirming that the approval is still valid and its approver still
-   has authority.  Otherwise it installs nothing, and a later identical
-   retry (Section 9) converges with the route the publisher committed.
-   Other types, including SAML, require one administrator authorized at
-   both providers.
+   change to any approved value invalidates it.  When resuming the
+   pending setup, the completing administrator authenticates afresh at
+   the application (Section 5.2).  Local policy decides who can reach
+   the pending setup.  That administrator needs no authority to
+   configure the application tenant.  The application pushes the request
+   only when that administrator is ready and keeps one browser for the
+   whole transaction (Section 5).  It MUST install while processing the
+   GET response (Section 7), after confirming that the approval is still
+   valid and its approver still has authority.  Otherwise it installs
+   nothing, and a later identical retry (Section 9) converges with the
+   route the publisher committed.  Other types, including SAML, require
+   one administrator authorized at both providers.
+
+   The following shows a decoded authorization_details parameter and the
+   resulting configuration.
 
    [
      {
@@ -504,8 +507,9 @@ Table of Contents
    application always builds the request and acts as the client.  An
    invitation carries no authority.  One administrator completes the
    transaction in one browser.  That administrator is authorized at both
-   providers, except where Section 3.1.2 permits approval in advance at
-   the application.  The two accounts can differ.
+   providers.  At the application, an approval given in advance under
+   Section 3.1.2 can supply that authority.  The administrator's
+   accounts at the two providers can differ.
 
 5.1.  Tenant Verification
 
@@ -686,7 +690,7 @@ Table of Contents
    during that processing, including when it queues the work.
 
    In all other cases, including deferred installation, the application
-   MUST obtain the initiating administrator's confirmation of the
+   MUST obtain the administrator's confirmation (Section 5) of the
    request and verified result.  Immediately before installation it MUST
    repeat the GET with a fresh proof and verify that the result is
    unchanged.
@@ -694,7 +698,8 @@ Table of Contents
    Immediate installation relies on approval given before the pushed
    request.  If authorization takes a long time, for example during
    first contact, the application can still require confirmation and
-   repeat the GET.
+   repeat the GET, unless the approval was given in advance under
+   Section 3.1.2.
 
    In both cases, the application MUST discard canceled transactions.
    Before installation it MUST recheck authority, evidence and conflicts
