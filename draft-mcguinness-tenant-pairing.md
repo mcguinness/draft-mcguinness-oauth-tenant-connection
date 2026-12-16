@@ -110,13 +110,18 @@ lifecycle. For example, to enable SAML sign-in, each provider verifies
 the tenant correspondence and obtains approval for the sign-in route
 ({{signin}}).
 
+This document assumes providers that already know each other's
+operators, such as an identity provider and an application in its
+catalog ({{applicability}}). It does not establish trust between
+providers that have no prior relationship.
+
 The federation handshake in Section 7.2 of {{FASTFED}} combines
 relationship establishment and service configuration. This document
 uses Rich Authorization Requests ({{RFC9396}}) to authorize one
 service at a time. A provider can reuse independent evidence of tenant
 correspondence within its original scope ({{evidence}}).
 
-## Applicability
+## Applicability {#applicability}
 
 This document defines two optional sign-in methods ({{signin}}).
 Profiles can define additional services ({{profiles}}). Migration and
@@ -132,6 +137,13 @@ customer's application tenant or, by the application operator's
 designation, for every tenant the operator assigns ({{client}}). A
 publisher can then admit an application once and serve many of its
 customers without configuring each tenant pair in advance.
+
+The publisher needs an authorization server that publishes metadata
+({{discovery}}) and supports pushed authorization requests, Rich
+Authorization Requests, PKCE, `private_key_jwt` client authentication
+and DPoP ({{authorization}}, {{token}}). It also needs the protected
+resource in {{read}}. The application acts as an OAuth client and
+needs no endpoint besides its redirect URIs.
 
 ## Conventions and Terminology
 
