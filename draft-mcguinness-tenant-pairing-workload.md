@@ -197,9 +197,10 @@ the same source also has a registration for `P99`.
 
 Disabling a registration suspends that assignment locally (Section 9
 of {{PAIRING}}). The publisher stops issuing grants for a registration
-it disables. The application MUST check registration status at
-redemption and reject grants for a registration it disables. Other
-registrations and sign-in routes are unaffected.
+it disables. The application's receiving AS MUST check registration
+status when validating each grant and reject grants for a
+registration the application disables. Other registrations and
+sign-in routes are unaffected.
 
 A provider MUST NOT resume a suspended registration automatically.
 Replacement requires an explicit decision to lift the local
