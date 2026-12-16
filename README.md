@@ -32,7 +32,10 @@ array. The protected GET returns one JSON object. Every result includes
 For initial OIDC sign-in, the application administrator approves the
 issuer, client ID, sign-in redirect URI and both tenants before PAR.
 The request names that redirect URI in `sign_in_redirect_uri`, which
-the publisher checks against the client registration.
+the publisher checks against the client registration. A different
+Payroll administrator can give that approval in advance. The identity
+provider's administrator then signs in at Payroll and completes setup
+without authority to configure Payroll.
 The application can install the approved route while processing one
 verified GET response. If it defers installation, it needs confirmation
 and a fresh GET immediately before installation. SAML and workload
@@ -199,6 +202,9 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Use the sign-in callback of one setup as the setup callback of another | The client never uses one callback in both roles. |
 | Retry OIDC setup with only `sign_in_redirect_uri` changed | Not an identical retry. The existing route blocks it. |
 | Install the approved OIDC route while handling the GET response | One verified GET suffices. Recheck local authority, evidence and conflicts at commit. |
+| A Payroll administrator approves an OIDC route in advance and the identity provider's administrator completes it | The completing administrator authenticates afresh at Payroll without authority to configure it. Payroll installs while handling the GET response or installs nothing. |
+| An advance approval has expired or been revoked, an approved value changed, or its approver lost authority | Stop before PAR, or install nothing if this is found at installation. |
+| Advance approval for SAML or workload setup | Not permitted. One administrator authorized at both providers completes setup. |
 | A profile returns only the four identity values without permitting immediate installation | Obtain confirmation and repeat the GET. |
 | Queue OIDC installation even briefly after the first GET | Obtain confirmation and repeat the GET with a new proof before installation. |
 | SAML or workload setup returns new values | Obtain confirmation and repeat the GET. Reject a changed result. |

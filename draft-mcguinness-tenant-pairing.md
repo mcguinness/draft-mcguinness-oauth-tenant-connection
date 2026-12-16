@@ -338,6 +338,23 @@ client identifier, sign-in redirect URI and both tenants. The
 application MUST install only the approved configuration. This method
 permits immediate installation under {{read}}.
 
+An application administrator MAY give this approval in advance for
+another administrator to complete the transaction. The application
+MUST bind the approval to the requested type and every value above,
+limit its lifetime and allow its revocation until installation. A
+change to any approved value invalidates it. The completing
+administrator authenticates afresh at the application when resuming
+the pending setup ({{approval}}) and reaches it under local policy,
+without needing authority to configure the application tenant. The
+application pushes the request only when that administrator is ready
+and keeps one browser for the whole transaction ({{authorization}}).
+It MUST install while processing the GET response ({{read}}), after
+confirming that the approval is still valid and its approver still
+has authority. Otherwise it installs nothing, and a later identical
+retry ({{lifecycle}}) converges with the route the publisher
+committed. Other types, including SAML, require one administrator
+authorized at both providers.
+
 ~~~ json
 [
   {
@@ -468,9 +485,10 @@ The client uses the authorization code grant (Section 4.1 of
 party can initiate setup. The publisher initiates by inviting the
 administrator to open the application's known setup page. The
 application always builds the request and acts as the client. An
-invitation carries no authority. One administrator authorized at both
-providers completes the transaction in one browser. The two accounts
-can differ.
+invitation carries no authority. One administrator completes the
+transaction in one browser. That administrator is authorized at both
+providers, except where {{oidc}} permits approval in advance at the
+application. The two accounts can differ.
 
 ## Tenant Verification {#evidence}
 
@@ -522,6 +540,9 @@ authority to configure the requested service and obtain approval
 for that service. The approval identifies the signed-in account,
 both providers and tenants, the service and the endpoints and
 connections affected. Reusing evidence never dispenses with approval.
+At the application, an approval given in advance under {{oidc}}
+satisfies the authority and approval requirements for the completing
+administrator.
 
 The application authenticates after setup starts and the publisher after
 accepting the pushed request. An existing session alone is

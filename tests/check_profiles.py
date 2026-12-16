@@ -336,6 +336,50 @@ class OidcApproval(unittest.TestCase):
                 self.assertFalse(self.publisher_accepts(detail, self.registration, setup))
 
 
+class AdvanceApproval(unittest.TestCase):
+    """Another application administrator approves an OIDC route in advance."""
+
+    def setUp(self):
+        (detail,), _ = examples(OIDC)
+        self.values = dict(detail, issuer="https://login.example",
+                           client_id="https://payroll.example/clients/P42")
+        self.approval = dict(values=dict(self.values), expires=100,
+                             revoked=False, approver_authorized=True)
+
+    @staticmethod
+    def may_install(approval, values, now, *, fresh=True, immediate=True):
+        # The completing administrator needs fresh authentication, not authority.
+        return (values["type"] == TYPE_PREFIX + "oidc"
+                and approval["values"] == values and now < approval["expires"]
+                and not approval["revoked"] and approval["approver_authorized"]
+                and fresh and immediate)
+
+    def test_valid_advance_approval(self):
+        self.assertTrue(self.may_install(self.approval, self.values, now=10))
+
+    def test_changed_value_invalidates_approval(self):
+        for field in self.values:
+            with self.subTest(field=field):
+                changed = dict(self.values, **{field: "other"})
+                self.assertFalse(self.may_install(self.approval, changed, now=10))
+
+    def test_lifetime_revocation_and_approver_authority(self):
+        self.assertFalse(self.may_install(self.approval, self.values, now=100))
+        for change in ({"revoked": True}, {"approver_authorized": False}):
+            with self.subTest(change=change):
+                approval = dict(self.approval, **change)
+                self.assertFalse(self.may_install(approval, self.values, now=10))
+
+    def test_fresh_authentication_and_immediate_installation(self):
+        self.assertFalse(self.may_install(self.approval, self.values, now=10, fresh=False))
+        self.assertFalse(self.may_install(self.approval, self.values, now=10,
+                                          immediate=False))
+
+    def test_saml_needs_one_administrator(self):
+        saml = dict(self.values, type=TYPE_PREFIX + "saml")
+        self.assertFalse(self.may_install(dict(self.approval, values=saml), saml, now=10))
+
+
 class Installation(unittest.TestCase):
     """Read the actual draft examples. Assume OAuth and service validation."""
 
