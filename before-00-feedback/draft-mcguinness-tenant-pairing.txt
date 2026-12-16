@@ -149,8 +149,8 @@ Table of Contents
    (Section 4.2) and supports pushed authorization requests, Rich
    Authorization Requests, PKCE, private_key_jwt client authentication
    and DPoP (Section 5, Section 6).  It also needs the protected
-   resource in Section 7.  The application acts as an OAuth client and
-   needs no endpoint besides its redirect URIs.
+   resource in Section 7.  The application acts as an OAuth client.
+   This document defines no other endpoint at the application.
 
 1.2.  Conventions and Terminology
 
@@ -324,9 +324,12 @@ Table of Contents
    authorization server MUST verify that sign_in_redirect_uri exactly
    matches a redirect URI in the client's trusted registration
    (Section 4.1) and differs from the pushed request's redirect_uri.
-   The type enables sign-in for the authenticated client.  The publisher
-   returns sign-in responses for this route only to that redirect URI.
-   The result contains only the four members defined in Section 7.
+   The type enables sign-in for the authenticated client.  Before
+   issuing an authorization code for sign-in, the publisher MUST verify
+   that the Authentication Request's redirect_uri exactly matches the
+   sign_in_redirect_uri approved for the selected route.  Otherwise it
+   MUST NOT issue a code.  The result contains only the four members
+   defined in Section 7.
 
    Before pushing the request, the application MUST obtain the
    administrator's explicit approval (Section 5.2) of the exact issuer,
@@ -350,17 +353,19 @@ Table of Contents
      "tenant": "A17"
    }
 
-   The client MUST have distinct registered callbacks for setup and
-   sign-in.  Use the authorization code flow with PKCE and client
-   authentication for sign-in.  The returned issuer MUST equal the
-   verified issuer used for setup.  Validate discovery and ID Tokens
-   under [OIDC-DISCOVERY] and [OIDC-CORE].  Every sign-in ID Token MUST
-   contain the stable tenant claim of Section 2.2 of [OIDC-ENTERPRISE]
-   equal to the tenant member.  Reject missing, generic or mismatched
-   values.  Issuer, client ID and tenant MUST identify one sign-in
-   route.  A distinct redirect URI does not separate routes, so a
-   publisher tenant that signs in to more than one application tenant
-   needs a different client ID for each.
+   The pushed request's redirect_uri is the setup callback and
+   sign_in_redirect_uri is the sign-in callback.  The client MUST NOT
+   use one registered callback in both roles, even across transactions.
+   Use the authorization code flow with PKCE and client authentication
+   for sign-in.  The returned issuer MUST equal the verified issuer used
+   for setup.  Validate discovery and ID Tokens under [OIDC-DISCOVERY]
+   and [OIDC-CORE].  Every sign-in ID Token MUST contain the stable
+   tenant claim of Section 2.2 of [OIDC-ENTERPRISE] equal to the tenant
+   member.  Reject missing, generic or mismatched values.  Issuer,
+   client ID and tenant MUST identify one sign-in route.  A distinct
+   redirect URI does not separate routes, so a publisher tenant that
+   signs in to more than one application tenant needs a different client
+   ID for each.
 
    For example, the following routes share one issuer and are set up in
    the order shown.
@@ -824,11 +829,6 @@ Table of Contents
    permitted.  Authors of profiles that install sign-in routes MUST
    specify how those profiles handle existing routes and apply the
    prohibitions in Section 9.1.
-
-   Profile authors MAY define an activation step after installation, for
-   example to test a sign-in route before users rely on it.  A record
-   awaiting activation is active under Section 9, not disabled, and
-   creates no prohibition.
 
    Profile authors MAY permit immediate installation (Section 7) only if
    the result adds no members to the four identity values.  Without

@@ -1346,8 +1346,8 @@ customers without configuring each tenant pair in advance.<a href="#section-1.1-
 (<a href="#discovery" class="auto internal xref">Section 4.2</a>) and supports pushed authorization requests, Rich
 Authorization Requests, PKCE, <code>private_key_jwt</code> client authentication
 and DPoP (<a href="#authorization" class="auto internal xref">Section 5</a>, <a href="#token" class="auto internal xref">Section 6</a>). It also needs the protected
-resource in <a href="#read" class="auto internal xref">Section 7</a>. The application acts as an OAuth client and
-needs no endpoint besides its redirect URIs.<a href="#section-1.1-4" class="pilcrow">¶</a></p>
+resource in <a href="#read" class="auto internal xref">Section 7</a>. The application acts as an OAuth client. This
+document defines no other endpoint at the application.<a href="#section-1.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="conventions-and-terminology">
@@ -1559,8 +1559,11 @@ sign-in through this route. The authorization server <span class="bcp14">MUST</s
 <code>sign_in_redirect_uri</code> exactly matches a redirect URI in the client's
 trusted registration (<a href="#client" class="auto internal xref">Section 4.1</a>) and differs from the pushed
 request's <code>redirect_uri</code>.
-The type enables sign-in for the authenticated client. The publisher
-returns sign-in responses for this route only to that redirect URI.
+The type enables sign-in for the authenticated client. Before issuing
+an authorization code for sign-in, the publisher <span class="bcp14">MUST</span> verify that the
+Authentication Request's <code>redirect_uri</code> exactly matches the
+<code>sign_in_redirect_uri</code> approved for the selected route. Otherwise it
+<span class="bcp14">MUST NOT</span> issue a code.
 The result contains only the four members defined in <a href="#read" class="auto internal xref">Section 7</a>.<a href="#section-3.1.2-1" class="pilcrow">¶</a></p>
 <p id="section-3.1.2-2">Before pushing the request, the application <span class="bcp14">MUST</span> obtain the
 administrator's explicit approval (<a href="#approval" class="auto internal xref">Section 5.2</a>) of the exact issuer,
@@ -1589,8 +1592,10 @@ permits immediate installation under <a href="#read" class="auto internal xref">
 }
 </pre><a href="#section-3.1.2-4" class="pilcrow">¶</a>
 </div>
-<p id="section-3.1.2-5">The client <span class="bcp14">MUST</span> have distinct registered callbacks for setup and
-sign-in. Use the authorization code flow with PKCE and client
+<p id="section-3.1.2-5">The pushed request's <code>redirect_uri</code> is the setup callback and
+<code>sign_in_redirect_uri</code> is the sign-in callback. The client <span class="bcp14">MUST NOT</span>
+use one registered callback in both roles, even across transactions.
+Use the authorization code flow with PKCE and client
 authentication for sign-in. The returned <code>issuer</code> <span class="bcp14">MUST</span> equal the
 verified issuer used for setup. Validate discovery and ID Tokens under
 <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> and <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>. Every sign-in ID Token <span class="bcp14">MUST</span>
@@ -2215,20 +2220,16 @@ any restrictions on restoration and whether first contact is
 permitted. Authors of profiles that install sign-in routes <span class="bcp14">MUST</span>
 specify how those profiles handle existing routes and apply the
 prohibitions in <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a>.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
-<p id="section-9.2-2">Profile authors <span class="bcp14">MAY</span> define an activation step after installation, for
-example to test a sign-in route before users rely on it. A record
-awaiting activation is active under <a href="#lifecycle" class="auto internal xref">Section 9</a>, not disabled, and
-creates no prohibition.<a href="#section-9.2-2" class="pilcrow">¶</a></p>
-<p id="section-9.2-3">Profile authors <span class="bcp14">MAY</span> permit immediate installation (<a href="#read" class="auto internal xref">Section 7</a>) only
+<p id="section-9.2-2">Profile authors <span class="bcp14">MAY</span> permit immediate installation (<a href="#read" class="auto internal xref">Section 7</a>) only
 if the result adds no members to the four identity values. Without
 explicit permission, the application follows the confirmation
-procedure in <a href="#read" class="auto internal xref">Section 7</a>.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
-<p id="section-9.2-4">A profile <span class="bcp14">MAY</span> require an existing service. It then specifies how to
+procedure in <a href="#read" class="auto internal xref">Section 7</a>.<a href="#section-9.2-2" class="pilcrow">¶</a></p>
+<p id="section-9.2-3">A profile <span class="bcp14">MAY</span> require an existing service. It then specifies how to
 identify that record, when to check it and what happens if it is
 disabled, removed or replaced. Neither a dependency nor control of
 a record establishes tenant correspondence (<a href="#evidence" class="auto internal xref">Section 5.1</a>). Accepting
 an issuer, key or configuration for one service never authorizes
-another.<a href="#section-9.2-4" class="pilcrow">¶</a></p>
+another.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
