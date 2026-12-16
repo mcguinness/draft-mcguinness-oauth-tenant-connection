@@ -7,12 +7,17 @@
 <title>OAuth 2.0 Tenant Pairing</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       This document defines an OAuth 2.0 protocol for configuring a service
-between two tenants. Each provider verifies that the tenants belong to
-the same customer. The client requests authorization for one service
-and uses an access token to retrieve its configuration. This document
-defines authorization details types for initial sign-in using SAML 2.0
-and OpenID Connect. 
+       Registering an application as an OAuth 2.0 client does not establish
+which tenants at two providers belong to the same customer or who may
+authorize a service between them. 
+       This document defines an OAuth 2.0 protocol for establishing
+service-specific trust relationships between tenants. Each provider
+independently verifies tenant correspondence and authorizes the
+requested service. The protocol uses Rich Authorization Requests and a
+protected configuration resource. 
+       This document defines authorization details types for initial sign-in
+using SAML 2.0 and OpenID Connect. Additional specifications can
+define other services. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="federation" name="keyword">
@@ -1085,12 +1090,17 @@ svg {
 <h1 id="title">OAuth 2.0 Tenant Pairing</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">This document defines an OAuth 2.0 protocol for configuring a service
-between two tenants. Each provider verifies that the tenants belong to
-the same customer. The client requests authorization for one service
-and uses an access token to retrieve its configuration. This document
-defines authorization details types for initial sign-in using SAML 2.0
-and OpenID Connect.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">Registering an application as an OAuth 2.0 client does not establish
+which tenants at two providers belong to the same customer or who may
+authorize a service between them.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">This document defines an OAuth 2.0 protocol for establishing
+service-specific trust relationships between tenants. Each provider
+independently verifies tenant correspondence and authorizes the
+requested service. The protocol uses Rich Authorization Requests and a
+protected configuration resource.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">This document defines authorization details types for initial sign-in
+using SAML 2.0 and OpenID Connect. Additional specifications can
+define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-discussion-venues">
@@ -1337,7 +1347,7 @@ account continuity are outside the scope of this document.<a href="#section-1.1-
 This protocol does not discover a peer from an email address or
 domain.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
 <p id="section-1.1-3">A first setup for a new customer assumes that the publisher has
-already authorized the application's client, either for the
+already granted the application's client permission, either for the
 customer's application tenant or, by the application operator's
 designation, for every tenant the operator assigns (<a href="#client" class="auto internal xref">Section 4.1</a>). A
 publisher can then admit an application once and serve many of its
@@ -1473,22 +1483,24 @@ without regard to member order (<span>[<a href="#RFC8259" class="cite xref">RFC8
         <h3 id="name-initial-sign-in">
 <a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-initial-sign-in" class="section-name selfRef">Initial Sign-In</a>
         </h3>
-<p id="section-3.1-1">Support for initial sign-in is <span class="bcp14">OPTIONAL</span>. A provider can support SAML
+<p id="section-3.1-1">A sign-in route is a SAML or OpenID Connect configuration between two
+tenants, including manual configurations and disabled routes
+(<a href="#lifecycle" class="auto internal xref">Section 9</a>). A password login is not a sign-in route. Initial
+sign-in setup establishes a route between two tenants when no other
+route connects them.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.1-2">Support for initial sign-in is <span class="bcp14">OPTIONAL</span>. A provider can support SAML
 2.0, OpenID Connect, both, or neither. Each method has its own
-authorization details type.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
-<p id="section-3.1-2">The publisher acts as the identity provider. The application requests
-one sign-in method for the two tenants.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
-<p id="section-3.1-3">The service provider entity identifier, metadata and assertion
+authorization details type.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
+<p id="section-3.1-3">The publisher acts as the identity provider. The application requests
+one sign-in method for the two tenants.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+<p id="section-3.1-4">The service provider entity identifier, metadata and assertion
 consumer service locations, and the OAuth client identifier
 (<a href="#client" class="auto internal xref">Section 4.1</a>) <span class="bcp14">MAY</span> each be shared by several application tenants. Each
 validated assertion or ID Token still selects exactly one sign-in
 route (<a href="#accounts" class="auto internal xref">Section 10.5</a>). <a href="#saml" class="auto internal xref">Section 3.1.1</a> and <a href="#oidc" class="auto internal xref">Section 3.1.2</a> define the values that
-select a route at sign-in and the effect of sharing them.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
-<p id="section-3.1-4">See <a href="#accounts" class="auto internal xref">Section 10.5</a> for account linking and <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a> for
-the effect of disabling a route.<a href="#section-3.1-4" class="pilcrow">¶</a></p>
-<p id="section-3.1-5">A sign-in route is a SAML or OpenID Connect configuration for the two
-tenants, including manual configurations and routes temporarily
-disabled for use. A password login is not a sign-in route.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+select a route at sign-in and the effect of sharing them.<a href="#section-3.1-4" class="pilcrow">¶</a></p>
+<p id="section-3.1-5">See <a href="#accounts" class="auto internal xref">Section 10.5</a> for account linking and <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a> for
+the effect of disabling a route.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
 <p id="section-3.1-6">For either initial sign-in type in this section, each provider <span class="bcp14">MUST</span>
 reject setup if a route already connects the tenants. The sole
 exception is an identical retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) of an active route
@@ -1540,8 +1552,9 @@ retain the approved tenants and operators. The
 application <span class="bcp14">MUST</span> validate assertions under <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span> and identify
 exactly one tenant by issuer, service provider audience and receiving
 location matching the validated recipient.<a href="#section-3.1.1-3" class="pilcrow">¶</a></p>
-<p id="section-3.1.1-4">The metadata document URL is not among these values. Sharing is
-possible only while these values together still select one route. For
+<p id="section-3.1.1-4">The metadata document URL does not select a route. Sharing is
+possible only while the issuer, service provider audience and
+receiving location together still select one route. For
 example, a publisher tenant with its own issuer that signs in to more
 than one application tenant needs a service provider audience or
 receiving location specific to each.<a href="#section-3.1.1-4" class="pilcrow">¶</a></p>
@@ -2202,7 +2215,7 @@ can retry an interrupted GET with a fresh proof until token expiry.
 After expiry the client needs fresh authorization.<a href="#section-9-3" class="pilcrow">¶</a></p>
 <p id="section-9-4">A retry is identical only if the provider established the record
 under this protocol for the same four identity values and the same
-client, and the authorization detail object matches the original
+client, and the authorization details object matches the original
 under <a href="#details" class="auto internal xref">Section 3</a>. After renewed approval of an identical retry,
 each provider <span class="bcp14">MUST</span> reuse its active record if present. The publisher
 returns the committed configuration even if the application never
@@ -2219,8 +2232,9 @@ terms. Otherwise the result remains stable for the life of the grant.<a href="#s
 prohibition. While a prohibition applies, the provider <span class="bcp14">MUST</span> reject
 setup unless a local administrator authorized to configure that
 service explicitly lifts the prohibition. A provider <span class="bcp14">MAY</span> obtain this
-decision during <a href="#approval" class="auto internal xref">Section 5.2</a>. It takes effect at local commit. The
-provider <span class="bcp14">MUST NOT</span> treat approval alone as lifting the prohibition.<a href="#section-9-6" class="pilcrow">¶</a></p>
+decision during administrator authorization (<a href="#approval" class="auto internal xref">Section 5.2</a>). It takes
+effect at local commit. The provider <span class="bcp14">MUST NOT</span> treat approval alone as
+lifting the prohibition.<a href="#section-9-6" class="pilcrow">¶</a></p>
 <p id="section-9-7">Restoration requires fresh setup and never resumes canceled work.
 Unless the service requires prior removal, the provider <span class="bcp14">MUST</span> replace
 the disabled record atomically at commit. Failure leaves it disabled.<a href="#section-9-7" class="pilcrow">¶</a></p>
@@ -2236,8 +2250,9 @@ sign-in setup across all methods, including routes installed by
 other profiles. Removing a disabled SAML route leaves the prohibition
 in effect for OpenID Connect until explicitly lifted.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
 <p id="section-9.1-2">A disabled route blocks both initial sign-in methods until a local
-administrator removes it (<a href="#signin" class="auto internal xref">Section 3.1</a>). Existing sessions and
-credentials retain their own revocation rules.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
+administrator removes it (<a href="#signin" class="auto internal xref">Section 3.1</a>). Removal alone does not lift
+the prohibition. Existing sessions and credentials retain their own
+revocation rules.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="profiles">
@@ -2345,8 +2360,8 @@ should coordinate removal directly when this matters.<a href="#section-10.4-1" c
 consumer service locations or redirect URIs. A SAML certificate
 <span class="bcp14">MUST NOT</span> be used to verify OAuth tokens.<a href="#section-10.5-1" class="pilcrow">¶</a></p>
 <p id="section-10.5-2">The application <span class="bcp14">MUST</span> reject configurations for which one assertion or
-ID Token could select multiple routes. Include temporarily disabled
-routes in this check.<a href="#section-10.5-2" class="pilcrow">¶</a></p>
+ID Token could select multiple routes. Include disabled routes in this
+check.<a href="#section-10.5-2" class="pilcrow">¶</a></p>
 <p id="section-10.5-3">A new route <span class="bcp14">MUST NOT</span> by itself authorize linking an existing account.
 An attacker could otherwise claim an account by asserting the same
 email address (Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). Linking requires proof
@@ -2752,8 +2767,8 @@ with a fresh proof and installs the route if the result is unchanged.<a href="#a
 <a href="#appendix-A.5" class="section-number selfRef">A.5. </a><a href="#name-error-response" class="section-name selfRef">Error Response</a>
         </h3>
 <p id="appendix-A.5-1">If the client instead requests <code>aud_tenant</code> equal to <code>P99</code>, the
-authorization server rejects the pushed request. This client is
-authorized to represent only <code>P42</code>.<a href="#appendix-A.5-1" class="pilcrow">¶</a></p>
+authorization server rejects the pushed request. This client has
+permission to represent only <code>P42</code>.<a href="#appendix-A.5-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-A.5-2">
 <pre>
 HTTP/1.1 400 Bad Request

@@ -153,7 +153,7 @@ Table of Contents
       other issuer.  The client MUST reject other values.
 
    selector  REQUIRED for a shared issuer and prohibited for a dedicated
-      issuer.  This object contains two REQUIRED strings. claim names a
+      issuer.  This object contains two REQUIRED strings: claim names a
       signed top-level claim whose values the provider assigns, such as
       an immutable organization identifier, and value is its exact value
       for the approved tenant.  A mutable organization name is
@@ -193,10 +193,11 @@ Table of Contents
        includes aud_tenant.  This tightens Section 6.3 of
        [I-D.carleton-workload-authz-grant].
 
-   3.  A shared AS MUST reject a missing target even if only one
-       registration matches the source.  A dedicated AS can infer its
-       sole tenant.  Any signed target MUST match the tenant of the
-       requested resource and any independently selected target.
+   3.  A receiving AS serving multiple tenants MUST reject a missing
+       target even if only one registration matches the source.  A
+       dedicated AS can infer its sole tenant.  Any signed target MUST
+       match the tenant of the requested resource and any independently
+       selected target.
 
    4.  The AS MUST find exactly one active registration for the source
        and target.  It rejects missing, conflicting or ambiguous matches
@@ -300,9 +301,10 @@ Table of Contents
               <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
               identity-assertion-authz-grant-06>.
 
-   [PAIRING]  McGuinness, K., "OAuth 2.0 Tenant Pairing",
-              <https://mcguinness.github.io/draft-mcguinness-tenant-
-              pairing/draft-mcguinness-tenant-pairing.html>.
+   [PAIRING]  McGuinness, K., "OAuth 2.0 Tenant Pairing", Work in
+              Progress, Internet-Draft, draft-mcguinness-tenant-pairing,
+              <https://datatracker.ietf.org/doc/draft-mcguinness-tenant-
+              pairing/>.
 
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,

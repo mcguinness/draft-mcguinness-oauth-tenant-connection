@@ -1279,7 +1279,7 @@ issuer. The client <span class="bcp14">MUST</span> reject other values.<a href="
 <dt id="section-3-4.3"><code>selector</code></dt>
         <dd style="margin-left: 1.5em" id="section-3-4.4">
           <p id="section-3-4.4.1"><span class="bcp14">REQUIRED</span> for a shared issuer and prohibited for a dedicated
-issuer. This object contains two <span class="bcp14">REQUIRED</span> strings. <code>claim</code>
+issuer. This object contains two <span class="bcp14">REQUIRED</span> strings: <code>claim</code>
 names a signed top-level claim whose values the provider assigns,
 such as an immutable organization identifier, and <code>value</code> is its
 exact value for the approved tenant. A mutable organization name
@@ -1326,10 +1326,11 @@ dedicated, it includes <code>aud_tenant</code>. This tightens Section 6.3
 of <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>.<a href="#section-4-3.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-4-3.3">
-          <p id="section-4-3.3.1">A shared AS <span class="bcp14">MUST</span> reject a missing target even if only one
-registration matches the source. A dedicated AS can infer its
-sole tenant. Any signed target <span class="bcp14">MUST</span> match the tenant of the
-requested resource and any independently selected target.<a href="#section-4-3.3.1" class="pilcrow">¶</a></p>
+          <p id="section-4-3.3.1">A receiving AS serving multiple tenants <span class="bcp14">MUST</span> reject a missing
+target even if only one registration matches the source. A
+dedicated AS can infer its sole tenant. Any signed target <span class="bcp14">MUST</span>
+match the tenant of the requested resource and any independently
+selected target.<a href="#section-4-3.3.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-4-3.4">
           <p id="section-4-3.4.1">The AS <span class="bcp14">MUST</span> find exactly one active registration for the source
@@ -1456,7 +1457,7 @@ value is provisional.<a href="#section-8-1" class="pilcrow">¶</a></p>
 <dd class="break"></dd>
 <dt id="PAIRING">[PAIRING]</dt>
         <dd>
-<span class="refAuthor">McGuinness, K.</span>, <span class="refTitle">"OAuth 2.0 Tenant Pairing"</span>, <span>&lt;<a href="https://mcguinness.github.io/draft-mcguinness-tenant-pairing/draft-mcguinness-tenant-pairing.html">https://mcguinness.github.io/draft-mcguinness-tenant-pairing/draft-mcguinness-tenant-pairing.html</a>&gt;</span>. </dd>
+<span class="refAuthor">McGuinness, K.</span>, <span class="refTitle">"OAuth 2.0 Tenant Pairing"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-mcguinness-tenant-pairing</span>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing/">https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing/</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC2119">[RFC2119]</dt>
         <dd>
