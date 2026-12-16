@@ -142,8 +142,8 @@ The publisher needs an authorization server that publishes metadata
 ({{discovery}}) and supports pushed authorization requests, Rich
 Authorization Requests, PKCE, `private_key_jwt` client authentication
 and DPoP ({{authorization}}, {{token}}). It also needs the protected
-resource in {{read}}. The application acts as an OAuth client and
-needs no endpoint besides its redirect URIs.
+resource in {{read}}. The application acts as an OAuth client. This
+document defines no other endpoint at the application.
 
 ## Conventions and Terminology
 
