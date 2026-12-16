@@ -206,6 +206,19 @@ suspended registration, excluding only the one being replaced.
 
 # Security Considerations
 
+Tenant verification shows only that both tenants belong to one
+customer. A customer can contain several security boundaries, such as
+development and production environments, subsidiaries or separately
+administered units. Workload trust lets the receiving AS accept grants
+from agents in the workload tenant without user interaction, subject
+to its authorization policy. Connecting the wrong boundary can
+therefore expose resources without any user noticing. Each provider
+authorizes the specific pair of tenants ({{registration}}) and can
+require evidence of the permitted assignment. Section 10 of
+{{I-D.carleton-workload-authz-grant}} notes the related risk of a
+registration created by the wrong organization, which tenant
+verification addresses.
+
 The peer can continue to accept outstanding grants until expiry.
 Access tokens, sessions and credentials retain their own expiry and
 revocation rules. Coordinate emergency removal directly with the peer.
