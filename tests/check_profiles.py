@@ -264,13 +264,32 @@ class OidcApproval(unittest.TestCase):
     """Use the registered sign-in callback and a trusted per-tenant mapping."""
 
     def setUp(self):
-        _, registration = examples(README)
+        _, self.registration = examples(README)
+        (self.detail,), _ = examples(OIDC)
         self.issuer = "https://login.example/A17"
         self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}
         self.route = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
-                          client_id=registration["client_id"],
-                          redirect_uri="https://payroll.example/signin/callback")
-        self.assertIn(self.route["redirect_uri"], registration["redirect_uris"])
+                          client_id=self.registration["client_id"],
+                          sign_in_redirect_uri=self.detail["sign_in_redirect_uri"])
+
+    @staticmethod
+    def may_issue_code(routes, client_id, tenant, redirect_uri):
+        # Select the route by client and tenant, then compare the callback.
+        approved = routes.get((client_id, tenant))
+        return approved is not None and redirect_uri == approved
+
+    @staticmethod
+    def assign_roles(roles, setup, sign_in):
+        # The client keeps each registered callback in one role.
+        for uri, role in ((setup, "setup"), (sign_in, "sign-in")):
+            if roles.setdefault(uri, role) != role:
+                return False
+        return True
+
+    @staticmethod
+    def publisher_accepts(detail, registration, setup_callback):
+        uri = detail["sign_in_redirect_uri"]
+        return uri in registration["redirect_uris"] and uri != setup_callback
 
     def may_push(self, route, approval):
         return (self.issuers.get(route["tenant"]) == route["issuer"]
@@ -288,6 +307,33 @@ class OidcApproval(unittest.TestCase):
     def test_approval_cannot_establish_issuer_assignment(self):
         wrong = dict(self.route, issuer=self.issuers["A66"])
         self.assertFalse(self.may_push(wrong, wrong.copy()))
+
+    def test_sign_in_uses_the_route_callback(self):
+        client = "https://payroll.example/clients/shared"
+        routes = {(client, "A17"): "https://payroll.example/P42/callback",
+                  (client, "A66"): "https://payroll.example/P99/callback"}
+        self.assertTrue(self.may_issue_code(routes, client, "A17", routes[client, "A17"]))
+        for uri in (routes[client, "A66"], "https://payroll.example/pairing/callback"):
+            with self.subTest(uri=uri):
+                self.assertFalse(self.may_issue_code(routes, client, "A17", uri))
+
+    def test_client_keeps_callback_roles(self):
+        setup = "https://payroll.example/pairing/callback"
+        sign_in = self.detail["sign_in_redirect_uri"]
+        roles = {}
+        self.assertTrue(self.assign_roles(roles, setup, sign_in))
+        self.assertTrue(self.assign_roles(roles, setup, sign_in))
+        self.assertFalse(self.assign_roles(dict(roles), sign_in, setup))
+        self.assertFalse(self.assign_roles({}, setup, setup))
+
+    def test_publisher_checks_sign_in_redirect_uri(self):
+        setup = "https://payroll.example/pairing/callback"
+        self.assertIn(setup, self.registration["redirect_uris"])
+        self.assertTrue(self.publisher_accepts(self.detail, self.registration, setup))
+        for uri in (setup, "https://payroll.example/other/callback"):
+            with self.subTest(uri=uri):
+                detail = dict(self.detail, sign_in_redirect_uri=uri)
+                self.assertFalse(self.publisher_accepts(detail, self.registration, setup))
 
 
 class Installation(unittest.TestCase):
@@ -379,6 +425,14 @@ class InitialSignIn(unittest.TestCase):
         self.assertFalse(self.may_set_up([committed], "A17", other))
         self.assertTrue(self.may_set_up([committed], "A66", ("oidc",)))
         self.assertTrue(self.may_set_up([committed], "A17", terms))
+
+    def test_retry_repeats_the_sign_in_callback(self):
+        (detail,), _ = examples(OIDC)
+        terms = ("oidc", detail["sign_in_redirect_uri"])
+        committed = ("A17", terms, "profile")
+        self.assertTrue(self.may_set_up([committed], "A17", terms))
+        changed = ("oidc", "https://payroll.example/other/callback")
+        self.assertFalse(self.may_set_up([committed], "A17", changed))
 
     def test_disabled_route_blocks_both_methods(self):
         disabled = ("A17", ("saml",), "disabled")

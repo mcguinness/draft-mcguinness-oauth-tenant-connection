@@ -110,13 +110,18 @@ lifecycle. For example, to enable SAML sign-in, each provider verifies
 the tenant correspondence and obtains approval for the sign-in route
 ({{signin}}).
 
+This document assumes providers that already know each other's
+operators, such as an identity provider and an application in its
+catalog ({{applicability}}). It does not establish trust between
+providers that have no prior relationship.
+
 The federation handshake in Section 7.2 of {{FASTFED}} combines
 relationship establishment and service configuration. This document
 uses Rich Authorization Requests ({{RFC9396}}) to authorize one
 service at a time. A provider can reuse independent evidence of tenant
 correspondence within its original scope ({{evidence}}).
 
-## Applicability
+## Applicability {#applicability}
 
 This document defines two optional sign-in methods ({{signin}}).
 Profiles can define additional services ({{profiles}}). Migration and
@@ -132,6 +137,13 @@ customer's application tenant or, by the application operator's
 designation, for every tenant the operator assigns ({{client}}). A
 publisher can then admit an application once and serve many of its
 customers without configuring each tenant pair in advance.
+
+The publisher needs an authorization server that publishes metadata
+({{discovery}}) and supports pushed authorization requests, Rich
+Authorization Requests, PKCE, `private_key_jwt` client authentication
+and DPoP ({{authorization}}, {{token}}). It also needs the protected
+resource in {{read}}. The application acts as an OAuth client. This
+document defines no other endpoint at the application.
 
 ## Conventions and Terminology
 
@@ -307,8 +319,17 @@ receiving location specific to each.
 ### OpenID Connect Sign-In {#oidc}
 
 The authorization details type
-`urn:ietf:params:oauth:tenant-pairing:oidc` has no
-additional members. It enables sign-in for the authenticated client.
+`urn:ietf:params:oauth:tenant-pairing:oidc` requires one additional
+string, `sign_in_redirect_uri`, the redirect URI the client uses for
+sign-in through this route. The authorization server MUST verify that
+`sign_in_redirect_uri` exactly matches a redirect URI in the client's
+trusted registration ({{client}}) and differs from the pushed
+request's `redirect_uri`.
+The type enables sign-in for the authenticated client. Before issuing
+an authorization code for sign-in, the publisher MUST verify that the
+Authentication Request's `redirect_uri` exactly matches the
+`sign_in_redirect_uri` approved for the selected route. Otherwise it
+MUST NOT issue a code.
 The result contains only the four members defined in {{read}}.
 
 Before pushing the request, the application MUST obtain the
@@ -322,7 +343,8 @@ permits immediate installation under {{read}}.
   {
     "type": "urn:ietf:params:oauth:tenant-pairing:oidc",
     "tenant": "A17",
-    "aud_tenant": "P42"
+    "aud_tenant": "P42",
+    "sign_in_redirect_uri": "https://payroll.example/signin/callback"
   }
 ]
 ~~~
@@ -336,8 +358,10 @@ permits immediate installation under {{read}}.
 }
 ~~~
 
-The client MUST have distinct registered callbacks for setup and
-sign-in. Use the authorization code flow with PKCE and client
+The pushed request's `redirect_uri` is the setup callback and
+`sign_in_redirect_uri` is the sign-in callback. The client MUST NOT
+use one registered callback in both roles, even across transactions.
+Use the authorization code flow with PKCE and client
 authentication for sign-in. The returned `issuer` MUST equal the
 verified issuer used for setup. Validate discovery and ID Tokens under
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Every sign-in ID Token MUST

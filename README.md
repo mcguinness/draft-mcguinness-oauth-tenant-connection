@@ -31,6 +31,8 @@ array. The protected GET returns one JSON object. Every result includes
 
 For initial OIDC sign-in, the application administrator approves the
 issuer, client ID, sign-in redirect URI and both tenants before PAR.
+The request names that redirect URI in `sign_in_redirect_uri`, which
+the publisher checks against the client registration.
 The application can install the approved route while processing one
 verified GET response. If it defers installation, it needs confirmation
 and a fresh GET immediately before installation. SAML and workload
@@ -192,6 +194,10 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | DPoP nonce challenge at PAR or the token endpoint | Retry with a new proof for the same key carrying the nonce and a fresh client assertion. The code stays usable. A reused client assertion is rejected as a replay. |
 | Present the setup token with the Bearer scheme | 401 with a DPoP challenge and no error code. |
 | OIDC approval omits the sign-in redirect URI or names only the setup callback | Stop before PAR. Obtain approval for the complete sign-in route. |
+| OIDC `sign_in_redirect_uri` is unregistered or equals the setup callback | Expect `invalid_authorization_details` at PAR. |
+| Sign in through an approved OIDC route using another route's callback or the setup callback | The publisher issues no code. |
+| Use the sign-in callback of one setup as the setup callback of another | The client never uses one callback in both roles. |
+| Retry OIDC setup with only `sign_in_redirect_uri` changed | Not an identical retry. The existing route blocks it. |
 | Install the approved OIDC route while handling the GET response | One verified GET suffices. Recheck local authority, evidence and conflicts at commit. |
 | A profile returns only the four identity values without permitting immediate installation | Obtain confirmation and repeat the GET. |
 | Queue OIDC installation even briefly after the first GET | Obtain confirmation and repeat the GET with a new proof before installation. |
