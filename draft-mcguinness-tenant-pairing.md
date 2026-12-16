@@ -759,8 +759,10 @@ sign-in setup across all methods, including routes installed by
 other profiles. Removing a disabled SAML route leaves the prohibition
 in effect for OpenID Connect until explicitly lifted.
 
-A disabled route blocks both initial sign-in methods ({{signin}}).
-Existing sessions and credentials retain their own revocation rules.
+A disabled route blocks both initial sign-in methods until a local
+administrator removes it ({{signin}}). Removal alone does not lift
+the prohibition. Existing sessions and credentials retain their own
+revocation rules.
 
 ## Defining Additional Services {#profiles}
 
