@@ -376,6 +376,83 @@ class OidcApproval(unittest.TestCase):
                 self.assertFalse(self.publisher_accepts(detail, self.registration, setup))
 
 
+class AdvanceApproval(unittest.TestCase):
+    """Another application administrator approves an OIDC route in advance."""
+
+    def setUp(self):
+        (detail,), _ = examples(OIDC)
+        self.values = dict(detail, issuer="https://login.example",
+                           client_id="https://payroll.example/clients/P42")
+        self.approval = dict(values=dict(self.values), expires=100,
+                             revoked=False, approver_authorized=True)
+
+    @staticmethod
+    def valid(approval, values, now):
+        return (values["type"] == TYPE_PREFIX + "oidc"
+                and approval["values"] == values and now < approval["expires"]
+                and not approval["revoked"] and approval["approver_authorized"])
+
+    @classmethod
+    def may_install(cls, approval, values, now, *, fresh=True, immediate=True):
+        # The completing administrator needs fresh authentication, not authority.
+        return cls.valid(approval, values, now) and fresh and immediate
+
+    def steps(self, revoke_before):
+        # The application rechecks the approval before each step.
+        approval, reached = self.approval, []
+        for step in ("par", "redeem", "install"):
+            if step == revoke_before:
+                approval = dict(approval, revoked=True)
+            if not self.valid(approval, self.values, now=10):
+                break
+            reached.append(step)
+        return reached
+
+    def test_approval_checked_before_par_redemption_and_installation(self):
+        self.assertEqual(self.steps(None), ["par", "redeem", "install"])
+        self.assertEqual(self.steps("par"), [])
+        # No redemption, so the publisher commits no route.
+        self.assertEqual(self.steps("redeem"), ["par"])
+        self.assertEqual(self.steps("install"), ["par", "redeem"])
+
+    def test_valid_advance_approval(self):
+        self.assertTrue(self.may_install(self.approval, self.values, now=10))
+
+    def test_changed_value_invalidates_approval(self):
+        for field in self.values:
+            with self.subTest(field=field):
+                changed = dict(self.values, **{field: "other"})
+                self.assertFalse(self.may_install(self.approval, changed, now=10))
+
+    def test_lifetime_revocation_and_approver_authority(self):
+        self.assertFalse(self.may_install(self.approval, self.values, now=100))
+        for change in ({"revoked": True}, {"approver_authorized": False}):
+            with self.subTest(change=change):
+                approval = dict(self.approval, **change)
+                self.assertFalse(self.may_install(approval, self.values, now=10))
+
+    def test_fresh_authentication_and_immediate_installation(self):
+        self.assertFalse(self.may_install(self.approval, self.values, now=10, fresh=False))
+        self.assertFalse(self.may_install(self.approval, self.values, now=10,
+                                          immediate=False))
+
+    @staticmethod
+    def may_decide(permissions, decision, approval):
+        # Approval in advance confers no other decision at the application.
+        return decision in ("lift prohibition", "confirm route owner") and \
+            "configure" in permissions
+
+    def test_approval_confers_no_other_decisions(self):
+        for decision in ("lift prohibition", "confirm route owner"):
+            with self.subTest(decision=decision):
+                self.assertFalse(self.may_decide(set(), decision, self.approval))
+                self.assertTrue(self.may_decide({"configure"}, decision, self.approval))
+
+    def test_saml_needs_one_administrator(self):
+        saml = dict(self.values, type=TYPE_PREFIX + "saml")
+        self.assertFalse(self.may_install(dict(self.approval, values=saml), saml, now=10))
+
+
 class Installation(unittest.TestCase):
     """Read the actual draft examples. Assume OAuth and service validation."""
 

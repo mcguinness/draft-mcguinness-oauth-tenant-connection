@@ -338,6 +338,33 @@ client identifier, sign-in redirect URI and both tenants. The
 application MUST install only the approved configuration. This method
 permits immediate installation under {{read}}.
 
+An application administrator MAY give this approval in advance for
+another administrator to complete the transaction. The application
+MUST bind the approval to the requested type and every value above,
+limit its lifetime and allow its revocation until installation. A
+change to any approved value invalidates it. When resuming the
+pending setup, the completing administrator authenticates afresh at
+the application ({{approval}}). Local policy decides who can reach
+the pending setup. That administrator needs no authority to configure
+the application tenant. Approval in advance authorizes only completion
+of the approved setup. A decision that an existing route belongs to
+another tenant ({{signin}}) or that lifts a prohibition on setup
+({{lifecycle}}) MUST be made by an application administrator
+authorized to make that decision. The application pushes the request
+only when the completing administrator is ready, and the same
+administrator and browser complete the whole transaction
+({{authorization}}). The application MUST confirm that the approval
+is still valid and its approver still has authority before pushing
+the request, before redeeming the code and before installing. It MUST
+install while processing the GET response ({{read}}). Otherwise it
+installs nothing, and a later identical retry ({{lifecycle}})
+converges with the route the publisher committed. Other types,
+including SAML, require one administrator authorized at both
+providers.
+
+The following shows a decoded `authorization_details` parameter and
+the resulting configuration.
+
 ~~~ json
 [
   {
@@ -468,9 +495,11 @@ The client uses the authorization code grant (Section 4.1 of
 party can initiate setup. The publisher initiates by inviting the
 administrator to open the application's known setup page. The
 application always builds the request and acts as the client. An
-invitation carries no authority. One administrator authorized at both
-providers completes the transaction in one browser. The two accounts
-can differ.
+invitation carries no authority. One administrator completes the
+transaction in one browser. That administrator is authorized at both
+providers. At the application, an approval given in advance under
+{{oidc}} can supply that authority. The administrator's accounts at
+the two providers can differ.
 
 ## Tenant Verification {#evidence}
 
@@ -522,6 +551,9 @@ authority to configure the requested service and obtain approval
 for that service. The approval identifies the signed-in account,
 both providers and tenants, the service and the endpoints and
 connections affected. Reusing evidence never dispenses with approval.
+At the application, an approval given in advance under {{oidc}}
+satisfies the authority and approval requirements for the completing
+administrator.
 
 The application authenticates after setup starts and the publisher after
 accepting the pushed request. An existing session alone is
@@ -643,15 +675,17 @@ Installation is deferred if the application does not complete it
 during that processing, including when it queues the work.
 
 In all other cases, including deferred installation, the application
-MUST obtain the initiating administrator's confirmation of the
-request and verified result. Immediately before installation it MUST
-repeat the GET with a fresh proof and verify that the result is
-unchanged.
+MUST obtain the administrator's confirmation ({{authorization}}) of
+the request and verified result. Immediately before installation it
+MUST repeat the GET with a fresh proof and verify that the result is
+unchanged. Approval given in advance under {{oidc}} permits no
+deferred installation.
 
 Immediate installation relies on approval given before the pushed
 request. If authorization takes a long time, for example during
 first contact, the application can still require confirmation and
-repeat the GET.
+repeat the GET, unless the approval was given in advance under
+{{oidc}}.
 
 In both cases, the application MUST discard canceled transactions.
 Before installation it MUST recheck authority, evidence and conflicts
