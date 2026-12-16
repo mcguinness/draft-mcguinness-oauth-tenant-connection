@@ -356,6 +356,9 @@ retry ({{lifecycle}}) converges with the route the publisher
 committed. Other types, including SAML, require one administrator
 authorized at both providers.
 
+The following shows a decoded `authorization_details` parameter and
+the resulting configuration.
+
 ~~~ json
 [
   {
