@@ -242,6 +242,12 @@ without regard to member order ({{RFC8259}}).
 
 ## Initial Sign-In {#signin}
 
+A sign-in route is a SAML or OpenID Connect configuration between two
+tenants, including manual configurations and disabled routes
+({{lifecycle}}). A password login is not a sign-in route. Initial
+sign-in setup establishes a route between two tenants when no route
+connects them.
+
 Support for initial sign-in is OPTIONAL. A provider can support SAML
 2.0, OpenID Connect, both, or neither. Each method has its own
 authorization details type.
@@ -258,10 +264,6 @@ select a route at sign-in and the effect of sharing them.
 
 See {{accounts}} for account linking and {{signin-lifecycle}} for
 the effect of disabling a route.
-
-A sign-in route is a SAML or OpenID Connect configuration for the two
-tenants, including manual configurations and routes temporarily
-disabled for use. A password login is not a sign-in route.
 
 For either initial sign-in type in this section, each provider MUST
 reject setup if a route already connects the tenants. The sole
@@ -841,8 +843,8 @@ consumer service locations or redirect URIs. A SAML certificate
 MUST NOT be used to verify OAuth tokens.
 
 The application MUST reject configurations for which one assertion or
-ID Token could select multiple routes. Include temporarily disabled
-routes in this check.
+ID Token could select multiple routes. Include disabled routes in this
+check.
 
 A new route MUST NOT by itself authorize linking an existing account.
 An attacker could otherwise claim an account by asserting the same
