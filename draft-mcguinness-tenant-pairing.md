@@ -487,8 +487,9 @@ administrator to open the application's known setup page. The
 application always builds the request and acts as the client. An
 invitation carries no authority. One administrator completes the
 transaction in one browser. That administrator is authorized at both
-providers, except where {{oidc}} permits approval in advance at the
-application. The two accounts can differ.
+providers. At the application, an approval given in advance under
+{{oidc}} can supply that authority. The administrator's accounts at
+the two providers can differ.
 
 ## Tenant Verification {#evidence}
 
