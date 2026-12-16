@@ -342,11 +342,12 @@ An application administrator MAY give this approval in advance for
 another administrator to complete the transaction. The application
 MUST bind the approval to the requested type and every value above,
 limit its lifetime and allow its revocation until installation. A
-change to any approved value invalidates it. The completing
-administrator authenticates afresh at the application when resuming
-the pending setup ({{approval}}) and reaches it under local policy,
-without needing authority to configure the application tenant. The
-application pushes the request only when that administrator is ready
+change to any approved value invalidates it. When resuming the
+pending setup, the completing administrator authenticates afresh at
+the application ({{approval}}). Local policy decides who can reach
+the pending setup. That administrator needs no authority to configure
+the application tenant. The application pushes the request only when
+that administrator is ready
 and keeps one browser for the whole transaction ({{authorization}}).
 It MUST install while processing the GET response ({{read}}), after
 confirming that the approval is still valid and its approver still
