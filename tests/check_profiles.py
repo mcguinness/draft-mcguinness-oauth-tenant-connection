@@ -273,6 +273,12 @@ class OidcApproval(unittest.TestCase):
                           sign_in_redirect_uri=self.detail["sign_in_redirect_uri"])
 
     @staticmethod
+    def may_issue_code(routes, client_id, tenant, redirect_uri):
+        # Select the route by client and tenant, then compare the callback.
+        approved = routes.get((client_id, tenant))
+        return approved is not None and redirect_uri == approved
+
+    @staticmethod
     def publisher_accepts(detail, registration, setup_callback):
         uri = detail["sign_in_redirect_uri"]
         return uri in registration["redirect_uris"] and uri != setup_callback
@@ -293,6 +299,15 @@ class OidcApproval(unittest.TestCase):
     def test_approval_cannot_establish_issuer_assignment(self):
         wrong = dict(self.route, issuer=self.issuers["A66"])
         self.assertFalse(self.may_push(wrong, wrong.copy()))
+
+    def test_sign_in_uses_the_route_callback(self):
+        client = "https://payroll.example/clients/shared"
+        routes = {(client, "A17"): "https://payroll.example/P42/callback",
+                  (client, "A66"): "https://payroll.example/P99/callback"}
+        self.assertTrue(self.may_issue_code(routes, client, "A17", routes[client, "A17"]))
+        for uri in (routes[client, "A66"], "https://payroll.example/pairing/callback"):
+            with self.subTest(uri=uri):
+                self.assertFalse(self.may_issue_code(routes, client, "A17", uri))
 
     def test_publisher_checks_sign_in_redirect_uri(self):
         setup = "https://payroll.example/pairing/callback"

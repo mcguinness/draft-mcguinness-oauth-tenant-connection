@@ -325,8 +325,11 @@ sign-in through this route. The authorization server MUST verify that
 `sign_in_redirect_uri` exactly matches a redirect URI in the client's
 trusted registration ({{client}}) and differs from the pushed
 request's `redirect_uri`.
-The type enables sign-in for the authenticated client. The publisher
-returns sign-in responses for this route only to that redirect URI.
+The type enables sign-in for the authenticated client. Before issuing
+an authorization code for sign-in, the publisher MUST verify that the
+Authentication Request's `redirect_uri` exactly matches the
+`sign_in_redirect_uri` approved for the selected route. Otherwise it
+MUST NOT issue a code.
 The result contains only the four members defined in {{read}}.
 
 Before pushing the request, the application MUST obtain the
