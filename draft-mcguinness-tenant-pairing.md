@@ -684,7 +684,8 @@ deferred installation.
 Immediate installation relies on approval given before the pushed
 request. If authorization takes a long time, for example during
 first contact, the application can still require confirmation and
-repeat the GET.
+repeat the GET, unless the approval was given in advance under
+{{oidc}}.
 
 In both cases, the application MUST discard canceled transactions.
 Before installation it MUST recheck authority, evidence and conflicts

@@ -38,7 +38,8 @@ provider's administrator then signs in at Payroll and completes setup
 without authority to configure Payroll.
 The application can install the approved route while processing one
 verified GET response. If it defers installation, it needs confirmation
-and a fresh GET immediately before installation. SAML and workload
+and a fresh GET immediately before installation. Under approval given
+in advance, it cannot defer and installs nothing instead. SAML and workload
 setup always require confirmation and a second GET.
 
 Providers can combine verified records to establish common ownership
@@ -207,7 +208,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Advance approval for SAML or workload setup | Not permitted. One administrator authorized at both providers completes setup. |
 | Under approval in advance, the completing administrator tries to lift a sign-in prohibition or to confirm that an existing route belongs to another tenant | Refuse. Only a Payroll administrator authorized to make that decision can, for example the approver when approving. |
 | A profile returns only the four identity values without permitting immediate installation | Obtain confirmation and repeat the GET. |
-| Queue OIDC installation even briefly after the first GET | Obtain confirmation and repeat the GET with a new proof before installation. |
+| Queue OIDC installation even briefly after the first GET | Obtain confirmation and repeat the GET with a new proof before installation. Under approval given in advance, install nothing. |
 | SAML or workload setup returns new values | Obtain confirmation and repeat the GET. Reject a changed result. |
 | Confirmation outlasts the token | The re-read fails. Obtain fresh approval. The publisher returns the committed configuration. |
 | Publisher withdraws the configuration while confirmation is pending | The re-read before installing fails. Install nothing. |
