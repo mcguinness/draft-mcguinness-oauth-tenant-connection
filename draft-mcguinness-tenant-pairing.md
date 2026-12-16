@@ -723,7 +723,7 @@ After expiry the client needs fresh authorization.
 
 A retry is identical only if the provider established the record
 under this protocol for the same four identity values and the same
-client, and the authorization detail object matches the original
+client, and the authorization details object matches the original
 under {{details}}. After renewed approval of an identical retry,
 each provider MUST reuse its active record if present. The publisher
 returns the committed configuration even if the application never
@@ -742,8 +742,9 @@ Disablement prohibits new setup locally. Removal preserves any
 prohibition. While a prohibition applies, the provider MUST reject
 setup unless a local administrator authorized to configure that
 service explicitly lifts the prohibition. A provider MAY obtain this
-decision during {{approval}}. It takes effect at local commit. The
-provider MUST NOT treat approval alone as lifting the prohibition.
+decision during administrator authorization ({{approval}}). It takes
+effect at local commit. The provider MUST NOT treat approval alone as
+lifting the prohibition.
 
 Restoration requires fresh setup and never resumes canceled work.
 Unless the service requires prior removal, the provider MUST replace
