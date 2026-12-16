@@ -346,13 +346,14 @@ Table of Contents
    the application (Section 5.2).  Local policy decides who can reach
    the pending setup.  That administrator needs no authority to
    configure the application tenant.  The application pushes the request
-   only when that administrator is ready and keeps one browser for the
-   whole transaction (Section 5).  It MUST install while processing the
-   GET response (Section 7), after confirming that the approval is still
-   valid and its approver still has authority.  Otherwise it installs
-   nothing, and a later identical retry (Section 9) converges with the
-   route the publisher committed.  Other types, including SAML, require
-   one administrator authorized at both providers.
+   only when that administrator is ready, and the same administrator and
+   browser complete the whole transaction (Section 5).  The application
+   MUST install while processing the GET response (Section 7), after
+   confirming that the approval is still valid and its approver still
+   has authority.  Otherwise it installs nothing, and a later identical
+   retry (Section 9) converges with the route the publisher committed.
+   Other types, including SAML, require one administrator authorized at
+   both providers.
 
    The following shows a decoded authorization_details parameter and the
    resulting configuration.
@@ -693,13 +694,13 @@ Table of Contents
    MUST obtain the administrator's confirmation (Section 5) of the
    request and verified result.  Immediately before installation it MUST
    repeat the GET with a fresh proof and verify that the result is
-   unchanged.
+   unchanged.  Approval given in advance under Section 3.1.2 permits no
+   deferred installation.
 
    Immediate installation relies on approval given before the pushed
    request.  If authorization takes a long time, for example during
    first contact, the application can still require confirmation and
-   repeat the GET, unless the approval was given in advance under
-   Section 3.1.2.
+   repeat the GET.
 
    In both cases, the application MUST discard canceled transactions.
    Before installation it MUST recheck authority, evidence and conflicts

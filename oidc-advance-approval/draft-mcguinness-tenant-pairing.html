@@ -1579,9 +1579,9 @@ pending setup, the completing administrator authenticates afresh at
 the application (<a href="#approval" class="auto internal xref">Section 5.2</a>). Local policy decides who can reach
 the pending setup. That administrator needs no authority to configure
 the application tenant. The application pushes the request only when
-that administrator is ready
-and keeps one browser for the whole transaction (<a href="#authorization" class="auto internal xref">Section 5</a>).
-It <span class="bcp14">MUST</span> install while processing the GET response (<a href="#read" class="auto internal xref">Section 7</a>), after
+that administrator is ready, and the same administrator and browser
+complete the whole transaction (<a href="#authorization" class="auto internal xref">Section 5</a>). The application
+<span class="bcp14">MUST</span> install while processing the GET response (<a href="#read" class="auto internal xref">Section 7</a>), after
 confirming that the approval is still valid and its approver still
 has authority. Otherwise it installs nothing, and a later identical
 retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) converges with the route the publisher
@@ -2049,12 +2049,12 @@ during that processing, including when it queues the work.<a href="#section-7-5"
 <span class="bcp14">MUST</span> obtain the administrator's confirmation (<a href="#authorization" class="auto internal xref">Section 5</a>) of
 the request and verified result. Immediately before installation it
 <span class="bcp14">MUST</span> repeat the GET with a fresh proof and verify that the result is
-unchanged.<a href="#section-7-6" class="pilcrow">¶</a></p>
+unchanged. Approval given in advance under <a href="#oidc" class="auto internal xref">Section 3.1.2</a> permits no
+deferred installation.<a href="#section-7-6" class="pilcrow">¶</a></p>
 <p id="section-7-7">Immediate installation relies on approval given before the pushed
 request. If authorization takes a long time, for example during
 first contact, the application can still require confirmation and
-repeat the GET, unless the approval was given in advance under
-<a href="#oidc" class="auto internal xref">Section 3.1.2</a>.<a href="#section-7-7" class="pilcrow">¶</a></p>
+repeat the GET.<a href="#section-7-7" class="pilcrow">¶</a></p>
 <p id="section-7-8">In both cases, the application <span class="bcp14">MUST</span> discard canceled transactions.
 Before installation it <span class="bcp14">MUST</span> recheck authority, evidence and conflicts
 and commit atomically. A failed check prevents installation. A GET
