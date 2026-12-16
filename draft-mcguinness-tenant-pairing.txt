@@ -4,8 +4,8 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        15 December 2026
-Expires: 18 June 2027
+Intended status: Standards Track                        16 December 2026
+Expires: 19 June 2027
 
 
                         OAuth 2.0 Tenant Pairing
@@ -42,7 +42,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 18 June 2027.
+   This Internet-Draft will expire on 19 June 2027.
 
 Copyright Notice
 
@@ -118,6 +118,11 @@ Table of Contents
    verifies the tenant correspondence and obtains approval for the sign-
    in route (Section 3.1).
 
+   This document assumes providers that already know each other's
+   operators, such as an identity provider and an application in its
+   catalog (Section 1.1).  It does not establish trust between providers
+   that have no prior relationship.
+
    The federation handshake in Section 7.2 of [FASTFED] combines
    relationship establishment and service configuration.  This document
    uses Rich Authorization Requests ([RFC9396]) to authorize one service
@@ -139,6 +144,13 @@ Table of Contents
    designation, for every tenant the operator assigns (Section 4.1).  A
    publisher can then admit an application once and serve many of its
    customers without configuring each tenant pair in advance.
+
+   The publisher needs an authorization server that publishes metadata
+   (Section 4.2) and supports pushed authorization requests, Rich
+   Authorization Requests, PKCE, private_key_jwt client authentication
+   and DPoP (Section 5, Section 6).  It also needs the protected
+   resource in Section 7.  The application acts as an OAuth client.
+   This document defines no other endpoint at the application.
 
 1.2.  Conventions and Terminology
 
@@ -307,8 +319,16 @@ Table of Contents
 3.1.2.  OpenID Connect Sign-In
 
    The authorization details type urn:ietf:params:oauth:tenant-
-   pairing:oidc has no additional members.  It enables sign-in for the
-   authenticated client.  The result contains only the four members
+   pairing:oidc requires one additional string, sign_in_redirect_uri,
+   the redirect URI the client uses for sign-in through this route.  The
+   authorization server MUST verify that sign_in_redirect_uri exactly
+   matches a redirect URI in the client's trusted registration
+   (Section 4.1) and differs from the pushed request's redirect_uri.
+   The type enables sign-in for the authenticated client.  Before
+   issuing an authorization code for sign-in, the publisher MUST verify
+   that the Authentication Request's redirect_uri exactly matches the
+   sign_in_redirect_uri approved for the selected route.  Otherwise it
+   MUST NOT issue a code.  The result contains only the four members
    defined in Section 7.
 
    Before pushing the request, the application MUST obtain the
@@ -321,7 +341,8 @@ Table of Contents
      {
        "type": "urn:ietf:params:oauth:tenant-pairing:oidc",
        "tenant": "A17",
-       "aud_tenant": "P42"
+       "aud_tenant": "P42",
+       "sign_in_redirect_uri": "https://payroll.example/signin/callback"
      }
    ]
 
@@ -332,17 +353,19 @@ Table of Contents
      "tenant": "A17"
    }
 
-   The client MUST have distinct registered callbacks for setup and
-   sign-in.  Use the authorization code flow with PKCE and client
-   authentication for sign-in.  The returned issuer MUST equal the
-   verified issuer used for setup.  Validate discovery and ID Tokens
-   under [OIDC-DISCOVERY] and [OIDC-CORE].  Every sign-in ID Token MUST
-   contain the stable tenant claim of Section 2.2 of [OIDC-ENTERPRISE]
-   equal to the tenant member.  Reject missing, generic or mismatched
-   values.  Issuer, client ID and tenant MUST identify one sign-in
-   route.  A distinct redirect URI does not separate routes, so a
-   publisher tenant that signs in to more than one application tenant
-   needs a different client ID for each.
+   The pushed request's redirect_uri is the setup callback and
+   sign_in_redirect_uri is the sign-in callback.  The client MUST NOT
+   use one registered callback in both roles, even across transactions.
+   Use the authorization code flow with PKCE and client authentication
+   for sign-in.  The returned issuer MUST equal the verified issuer used
+   for setup.  Validate discovery and ID Tokens under [OIDC-DISCOVERY]
+   and [OIDC-CORE].  Every sign-in ID Token MUST contain the stable
+   tenant claim of Section 2.2 of [OIDC-ENTERPRISE] equal to the tenant
+   member.  Reject missing, generic or mismatched values.  Issuer,
+   client ID and tenant MUST identify one sign-in route.  A distinct
+   redirect URI does not separate routes, so a publisher tenant that
+   signs in to more than one application tenant needs a different client
+   ID for each.
 
    For example, the following routes share one issuer and are set up in
    the order shown.
