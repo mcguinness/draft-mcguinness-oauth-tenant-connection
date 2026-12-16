@@ -1578,15 +1578,21 @@ change to any approved value invalidates it. When resuming the
 pending setup, the completing administrator authenticates afresh at
 the application (<a href="#approval" class="auto internal xref">Section 5.2</a>). Local policy decides who can reach
 the pending setup. That administrator needs no authority to configure
-the application tenant. The application pushes the request only when
-that administrator is ready, and the same administrator and browser
-complete the whole transaction (<a href="#authorization" class="auto internal xref">Section 5</a>). The application
-<span class="bcp14">MUST</span> install while processing the GET response (<a href="#read" class="auto internal xref">Section 7</a>), after
-confirming that the approval is still valid and its approver still
-has authority. Otherwise it installs nothing, and a later identical
-retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) converges with the route the publisher
-committed. Other types, including SAML, require one administrator
-authorized at both providers.<a href="#section-3.1.2-3" class="pilcrow">¶</a></p>
+the application tenant. Approval in advance authorizes only completion
+of the approved setup. A decision that an existing route belongs to
+another tenant (<a href="#signin" class="auto internal xref">Section 3.1</a>) or that lifts a prohibition on setup
+(<a href="#lifecycle" class="auto internal xref">Section 9</a>) <span class="bcp14">MUST</span> be made by an application administrator
+authorized to make that decision. The application pushes the request
+only when the completing administrator is ready, and the same
+administrator and browser complete the whole transaction
+(<a href="#authorization" class="auto internal xref">Section 5</a>). The application <span class="bcp14">MUST</span> confirm that the approval
+is still valid and its approver still has authority before pushing
+the request, before redeeming the code and before installing. It <span class="bcp14">MUST</span>
+install while processing the GET response (<a href="#read" class="auto internal xref">Section 7</a>). Otherwise it
+installs nothing, and a later identical retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>)
+converges with the route the publisher committed. Other types,
+including SAML, require one administrator authorized at both
+providers.<a href="#section-3.1.2-3" class="pilcrow">¶</a></p>
 <p id="section-3.1.2-4">The following shows a decoded <code>authorization_details</code> parameter and
 the resulting configuration.<a href="#section-3.1.2-4" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-3.1.2-5">
@@ -2054,7 +2060,8 @@ deferred installation.<a href="#section-7-6" class="pilcrow">¶</a></p>
 <p id="section-7-7">Immediate installation relies on approval given before the pushed
 request. If authorization takes a long time, for example during
 first contact, the application can still require confirmation and
-repeat the GET.<a href="#section-7-7" class="pilcrow">¶</a></p>
+repeat the GET, unless the approval was given in advance under
+<a href="#oidc" class="auto internal xref">Section 3.1.2</a>.<a href="#section-7-7" class="pilcrow">¶</a></p>
 <p id="section-7-8">In both cases, the application <span class="bcp14">MUST</span> discard canceled transactions.
 Before installation it <span class="bcp14">MUST</span> recheck authority, evidence and conflicts
 and commit atomically. A failed check prevents installation. A GET
