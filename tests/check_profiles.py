@@ -87,14 +87,16 @@ class Provider:
             if key in self.disabled or key not in self.records:
                 raise PermissionError
         handle = object()
-        self.pending[handle] = key, purpose, client, lift
+        # Keep the approving administrator's permissions to recheck at commit.
+        self.pending[handle] = key, purpose, client, lift, permissions
         return handle
 
     def commit(self, handle):
         if handle not in self.pending:
             raise PermissionError
-        key, purpose, client, lift = self.pending.pop(handle)
-        if ((key in self.disabled and not lift) or not self.eligible(*key, purpose)
+        key, purpose, client, lift, permissions = self.pending.pop(handle)
+        if (not self.authorized(*key, permissions)
+                or (key in self.disabled and not lift) or not self.eligible(*key, purpose)
                 or self.records.get(key, client) != client
                 or (self.affected(key) - {key}).intersection(self.records)):
             raise PermissionError
@@ -153,6 +155,15 @@ class EvidenceReuse(unittest.TestCase):
         self.assertIsNotNone(pending)
         strict.evidence = replace(self.evidence, workload_assignment=True)
         strict.commit(strict.approve(self.tenants, *self.trust, "build", self.build))
+
+    def test_commit_rechecks_administrator_authority(self):
+        side = Provider(self.evidence)
+        permissions = set(self.build)
+        pending = side.approve(self.tenants, *self.trust, "build", permissions)
+        permissions.clear()  # authority for the pair revoked before commit
+        with self.assertRaises(PermissionError):
+            side.commit(pending)
+        self.assertNotIn((self.tenants, "workload"), side.records)
 
     def test_first_contact_limited_to_tenants_service_and_purpose(self):
         for service in ("saml", "oidc"):
