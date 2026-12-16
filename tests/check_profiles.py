@@ -347,12 +347,33 @@ class AdvanceApproval(unittest.TestCase):
                              revoked=False, approver_authorized=True)
 
     @staticmethod
-    def may_install(approval, values, now, *, fresh=True, immediate=True):
-        # The completing administrator needs fresh authentication, not authority.
+    def valid(approval, values, now):
         return (values["type"] == TYPE_PREFIX + "oidc"
                 and approval["values"] == values and now < approval["expires"]
-                and not approval["revoked"] and approval["approver_authorized"]
-                and fresh and immediate)
+                and not approval["revoked"] and approval["approver_authorized"])
+
+    @classmethod
+    def may_install(cls, approval, values, now, *, fresh=True, immediate=True):
+        # The completing administrator needs fresh authentication, not authority.
+        return cls.valid(approval, values, now) and fresh and immediate
+
+    def steps(self, revoke_before):
+        # The application rechecks the approval before each step.
+        approval, reached = self.approval, []
+        for step in ("par", "redeem", "install"):
+            if step == revoke_before:
+                approval = dict(approval, revoked=True)
+            if not self.valid(approval, self.values, now=10):
+                break
+            reached.append(step)
+        return reached
+
+    def test_approval_checked_before_par_redemption_and_installation(self):
+        self.assertEqual(self.steps(None), ["par", "redeem", "install"])
+        self.assertEqual(self.steps("par"), [])
+        # No redemption, so the publisher commits no route.
+        self.assertEqual(self.steps("redeem"), ["par"])
+        self.assertEqual(self.steps("install"), ["par", "redeem"])
 
     def test_valid_advance_approval(self):
         self.assertTrue(self.may_install(self.approval, self.values, now=10))

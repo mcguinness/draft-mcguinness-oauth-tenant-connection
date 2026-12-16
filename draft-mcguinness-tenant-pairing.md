@@ -353,9 +353,10 @@ another tenant ({{signin}}) or that lifts a prohibition on setup
 authorized to make that decision. The application pushes the request
 only when the completing administrator is ready, and the same
 administrator and browser complete the whole transaction
-({{authorization}}). The application MUST install while processing
-the GET response ({{read}}), after confirming that the approval is
-still valid and its approver still has authority. Otherwise it
+({{authorization}}). The application MUST confirm that the approval
+is still valid and its approver still has authority before pushing
+the request, before redeeming the code and before installing. It MUST
+install while processing the GET response ({{read}}). Otherwise it
 installs nothing, and a later identical retry ({{lifecycle}})
 converges with the route the publisher committed. Other types,
 including SAML, require one administrator authorized at both
