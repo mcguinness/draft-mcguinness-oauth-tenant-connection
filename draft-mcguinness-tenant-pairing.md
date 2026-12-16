@@ -319,8 +319,9 @@ application MUST validate assertions under {{SAML2-CORE}} and identify
 exactly one tenant by issuer, service provider audience and receiving
 location matching the validated recipient.
 
-The metadata document URL is not among these values. Sharing is
-possible only while these values together still select one route. For
+The metadata document URL does not select a route. Sharing is
+possible only while the issuer, service provider audience and
+receiving location together still select one route. For
 example, a publisher tenant with its own issuer that signs in to more
 than one application tenant needs a service provider audience or
 receiving location specific to each.
