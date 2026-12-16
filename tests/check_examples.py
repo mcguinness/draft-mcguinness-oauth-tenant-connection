@@ -111,7 +111,8 @@ class Examples(unittest.TestCase):
              {"authorization_server"}, {"issuer_tenancy", "selector"}),
             (self.saml, self.sign_in, "saml", DIRECTORY, "A17",
              {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri"}),
-            (self.oidc, self.oidc_result, "oidc", DIRECTORY, "A17", set(), set()),
+            (self.oidc, self.oidc_result, "oidc", DIRECTORY, "A17",
+             {"sign_in_redirect_uri"}, set()),
         ]:
             with self.subTest(service=service):
                 self.assertIsInstance(details, list)
@@ -216,7 +217,8 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.sign_in["idp_entity_id"], issuer + "/saml/A17")
         self.assertEqual(self.sign_in["idp_metadata_uri"], issuer + "/md/A17")
         self.assertEqual(self.oidc_result["issuer"], issuer)
-        callback = app + "/signin/callback"
+        callback = self.oidc[0]["sign_in_redirect_uri"]
+        self.assertEqual(callback, app + "/signin/callback")
         self.assertIn(callback, self.registration["redirect_uris"])
         self.assertNotEqual(callback, self.par["redirect_uri"])
 

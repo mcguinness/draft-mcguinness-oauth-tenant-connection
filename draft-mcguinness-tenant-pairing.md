@@ -307,8 +307,14 @@ receiving location specific to each.
 ### OpenID Connect Sign-In {#oidc}
 
 The authorization details type
-`urn:ietf:params:oauth:tenant-pairing:oidc` has no
-additional members. It enables sign-in for the authenticated client.
+`urn:ietf:params:oauth:tenant-pairing:oidc` requires one additional
+string, `sign_in_redirect_uri`, the redirect URI the client uses for
+sign-in through this route. The authorization server MUST verify that
+`sign_in_redirect_uri` exactly matches a redirect URI in the client's
+trusted registration ({{client}}) and differs from the pushed
+request's `redirect_uri`.
+The type enables sign-in for the authenticated client. The publisher
+returns sign-in responses for this route only to that redirect URI.
 The result contains only the four members defined in {{read}}.
 
 Before pushing the request, the application MUST obtain the
@@ -322,7 +328,8 @@ permits immediate installation under {{read}}.
   {
     "type": "urn:ietf:params:oauth:tenant-pairing:oidc",
     "tenant": "A17",
-    "aud_tenant": "P42"
+    "aud_tenant": "P42",
+    "sign_in_redirect_uri": "https://payroll.example/signin/callback"
   }
 ]
 ~~~

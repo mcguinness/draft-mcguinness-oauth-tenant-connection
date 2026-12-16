@@ -264,13 +264,18 @@ class OidcApproval(unittest.TestCase):
     """Use the registered sign-in callback and a trusted per-tenant mapping."""
 
     def setUp(self):
-        _, registration = examples(README)
+        _, self.registration = examples(README)
+        (self.detail,), _ = examples(OIDC)
         self.issuer = "https://login.example/A17"
         self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}
         self.route = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
-                          client_id=registration["client_id"],
-                          redirect_uri="https://payroll.example/signin/callback")
-        self.assertIn(self.route["redirect_uri"], registration["redirect_uris"])
+                          client_id=self.registration["client_id"],
+                          sign_in_redirect_uri=self.detail["sign_in_redirect_uri"])
+
+    @staticmethod
+    def publisher_accepts(detail, registration, setup_callback):
+        uri = detail["sign_in_redirect_uri"]
+        return uri in registration["redirect_uris"] and uri != setup_callback
 
     def may_push(self, route, approval):
         return (self.issuers.get(route["tenant"]) == route["issuer"]
@@ -288,6 +293,15 @@ class OidcApproval(unittest.TestCase):
     def test_approval_cannot_establish_issuer_assignment(self):
         wrong = dict(self.route, issuer=self.issuers["A66"])
         self.assertFalse(self.may_push(wrong, wrong.copy()))
+
+    def test_publisher_checks_sign_in_redirect_uri(self):
+        setup = "https://payroll.example/pairing/callback"
+        self.assertIn(setup, self.registration["redirect_uris"])
+        self.assertTrue(self.publisher_accepts(self.detail, self.registration, setup))
+        for uri in (setup, "https://payroll.example/other/callback"):
+            with self.subTest(uri=uri):
+                detail = dict(self.detail, sign_in_redirect_uri=uri)
+                self.assertFalse(self.publisher_accepts(detail, self.registration, setup))
 
 
 class Installation(unittest.TestCase):
