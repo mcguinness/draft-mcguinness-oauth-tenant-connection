@@ -672,13 +672,13 @@ In all other cases, including deferred installation, the application
 MUST obtain the administrator's confirmation ({{authorization}}) of
 the request and verified result. Immediately before installation it
 MUST repeat the GET with a fresh proof and verify that the result is
-unchanged.
+unchanged. Approval given in advance under {{oidc}} permits no
+deferred installation.
 
 Immediate installation relies on approval given before the pushed
 request. If authorization takes a long time, for example during
 first contact, the application can still require confirmation and
-repeat the GET, unless the approval was given in advance under
-{{oidc}}.
+repeat the GET.
 
 In both cases, the application MUST discard canceled transactions.
 Before installation it MUST recheck authority, evidence and conflicts
