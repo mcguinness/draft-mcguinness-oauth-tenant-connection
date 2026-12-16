@@ -139,7 +139,7 @@ This protocol does not discover a peer from an email address or
 domain.
 
 A first setup for a new customer assumes that the publisher has
-already authorized the application's client, either for the
+already granted the application's client permission, either for the
 customer's application tenant or, by the application operator's
 designation, for every tenant the operator assigns ({{client}}). A
 publisher can then admit an application once and serve many of its
@@ -1066,8 +1066,8 @@ with a fresh proof and installs the route if the result is unchanged.
 ## Error Response
 
 If the client instead requests `aud_tenant` equal to `P99`, the
-authorization server rejects the pushed request. This client is
-authorized to represent only `P42`.
+authorization server rejects the pushed request. This client has
+permission to represent only `P42`.
 
 ~~~
 HTTP/1.1 400 Bad Request
