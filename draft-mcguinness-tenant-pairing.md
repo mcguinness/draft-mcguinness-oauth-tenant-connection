@@ -757,6 +757,11 @@ permitted. Authors of profiles that install sign-in routes MUST
 specify how those profiles handle existing routes and apply the
 prohibitions in {{signin-lifecycle}}.
 
+Profile authors MAY define an activation step after installation, for
+example to test a sign-in route before users rely on it. A record
+awaiting activation is active under {{lifecycle}}, not disabled, and
+creates no prohibition.
+
 Profile authors MAY permit immediate installation ({{read}}) only
 if the result adds no members to the four identity values. Without
 explicit permission, the application follows the confirmation
