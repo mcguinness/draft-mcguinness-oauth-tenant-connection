@@ -1486,8 +1486,8 @@ without regard to member order (<span>[<a href="#RFC8259" class="cite xref">RFC8
 <p id="section-3.1-1">A sign-in route is a SAML or OpenID Connect configuration between two
 tenants, including manual configurations and disabled routes
 (<a href="#lifecycle" class="auto internal xref">Section 9</a>). A password login is not a sign-in route. Initial
-sign-in setup establishes a route between two tenants when no route
-connects them.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+sign-in setup establishes a route between two tenants when no other
+route connects them.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
 <p id="section-3.1-2">Support for initial sign-in is <span class="bcp14">OPTIONAL</span>. A provider can support SAML
 2.0, OpenID Connect, both, or neither. Each method has its own
 authorization details type.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
@@ -2217,8 +2217,10 @@ apply cancellation of pending setup and any prohibition on new
 sign-in setup across all methods, including routes installed by
 other profiles. Removing a disabled SAML route leaves the prohibition
 in effect for OpenID Connect until explicitly lifted.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
-<p id="section-9.1-2">A disabled route blocks both initial sign-in methods (<a href="#signin" class="auto internal xref">Section 3.1</a>).
-Existing sessions and credentials retain their own revocation rules.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.1-2">A disabled route blocks both initial sign-in methods until a local
+administrator removes it (<a href="#signin" class="auto internal xref">Section 3.1</a>). Removal alone does not lift
+the prohibition. Existing sessions and credentials retain their own
+revocation rules.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="profiles">

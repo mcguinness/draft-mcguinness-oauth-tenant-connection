@@ -246,7 +246,7 @@ Table of Contents
    A sign-in route is a SAML or OpenID Connect configuration between two
    tenants, including manual configurations and disabled routes
    (Section 9).  A password login is not a sign-in route.  Initial sign-
-   in setup establishes a route between two tenants when no route
+   in setup establishes a route between two tenants when no other route
    connects them.
 
    Support for initial sign-in is OPTIONAL.  A provider can support SAML
@@ -827,8 +827,10 @@ Table of Contents
    profiles.  Removing a disabled SAML route leaves the prohibition in
    effect for OpenID Connect until explicitly lifted.
 
-   A disabled route blocks both initial sign-in methods (Section 3.1).
-   Existing sessions and credentials retain their own revocation rules.
+   A disabled route blocks both initial sign-in methods until a local
+   administrator removes it (Section 3.1).  Removal alone does not lift
+   the prohibition.  Existing sessions and credentials retain their own
+   revocation rules.
 
 9.2.  Defining Additional Services
 
