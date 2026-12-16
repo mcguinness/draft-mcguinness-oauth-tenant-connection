@@ -426,6 +426,14 @@ class InitialSignIn(unittest.TestCase):
         self.assertTrue(self.may_set_up([committed], "A66", ("oidc",)))
         self.assertTrue(self.may_set_up([committed], "A17", terms))
 
+    def test_retry_repeats_the_sign_in_callback(self):
+        (detail,), _ = examples(OIDC)
+        terms = ("oidc", detail["sign_in_redirect_uri"])
+        committed = ("A17", terms, "profile")
+        self.assertTrue(self.may_set_up([committed], "A17", terms))
+        changed = ("oidc", "https://payroll.example/other/callback")
+        self.assertFalse(self.may_set_up([committed], "A17", changed))
+
     def test_disabled_route_blocks_both_methods(self):
         disabled = ("A17", ("saml",), "disabled")
         for method in ("saml", "oidc"):
