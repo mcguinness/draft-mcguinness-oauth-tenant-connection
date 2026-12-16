@@ -164,10 +164,11 @@ In addition, the following rules apply.
    tenants. When the provider cannot determine whether the AS is
    dedicated, it includes `aud_tenant`. This tightens Section 6.3
    of {{I-D.carleton-workload-authz-grant}}.
-3. A shared AS MUST reject a missing target even if only one
-   registration matches the source. A dedicated AS can infer its
-   sole tenant. Any signed target MUST match the tenant of the
-   requested resource and any independently selected target.
+3. A receiving AS serving multiple tenants MUST reject a missing
+   target even if only one registration matches the source. A
+   dedicated AS can infer its sole tenant. Any signed target MUST
+   match the tenant of the requested resource and any independently
+   selected target.
 4. The AS MUST find exactly one active registration for the source
    and target. It rejects missing, conflicting or ambiguous matches
    with `invalid_grant`. It evaluates permissions only in that tenant.
