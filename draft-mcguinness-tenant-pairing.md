@@ -245,8 +245,8 @@ without regard to member order ({{RFC8259}}).
 A sign-in route is a SAML or OpenID Connect configuration between two
 tenants, including manual configurations and disabled routes
 ({{lifecycle}}). A password login is not a sign-in route. Initial
-sign-in setup establishes a route between two tenants when no route
-connects them.
+sign-in setup establishes a route between two tenants when no other
+route connects them.
 
 Support for initial sign-in is OPTIONAL. A provider can support SAML
 2.0, OpenID Connect, both, or neither. Each method has its own
