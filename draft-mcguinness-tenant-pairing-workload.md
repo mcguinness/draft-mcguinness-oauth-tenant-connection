@@ -58,16 +58,16 @@ authorization policy still apply to every exchange.
 # Authorization Request {#registration}
 
 The application acts as the OAuth client and the workload provider as
-the publisher. Each provider MUST verify the administrator's authority
-to configure workload trust and independently verify tenant
+the publisher. Each provider MUST independently verify tenant
 correspondence under Section 5.1 of {{PAIRING}}. First contact is
 not permitted.
 
-Each provider MUST also verify independent evidence that the workload
-tenant is assigned to the specified application tenant for workload
-trust. An onboarding record can establish both facts if it explicitly
-covers that assignment. Common ownership alone is insufficient.
-A sign-in route cannot establish the assignment.
+Each provider MUST verify that the administrator is authorized to
+establish workload trust between the specified workload tenant and
+application tenant. Common ownership alone is insufficient. A provider
+MAY require additional evidence of the permitted assignment under
+local policy. A sign-in route never establishes workload trust or the
+authority to approve it.
 
 The application checks before pushing the request. The publisher
 denies authorization with `access_denied` if its check fails. Both
