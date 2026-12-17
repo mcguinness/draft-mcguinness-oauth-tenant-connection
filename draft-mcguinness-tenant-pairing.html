@@ -2385,10 +2385,10 @@ check.<a href="#section-10.5-2" class="pilcrow">¶</a></p>
 <p id="section-10.5-3">A new route <span class="bcp14">MUST NOT</span> by itself authorize linking an existing account.
 An attacker could otherwise claim an account by asserting the same
 email address (Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). Linking requires proof
-of ownership, an assignment by an application administrator
-authorized to manage that account's identity bindings, or a binding
-of the asserted subject to that account previously verified for this
-route. An account binding established through one sign-in route <span class="bcp14">MUST NOT</span> authorize sign-in through another route unless the application
+of account ownership or an assignment by an application administrator
+authorized to manage that account's identity bindings. An account
+binding established through one sign-in route <span class="bcp14">MUST NOT</span> authorize
+sign-in through another route unless the application
 independently establishes the binding for that route. An identical
 retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) or verified key rotation (<a href="#tenant-substitution" class="auto internal xref">Section 10.1</a>)
 keeps the same route. A route set up after the removal of another,
