@@ -631,6 +631,7 @@ class RouteBindings(unittest.TestCase):
         self.routes = {1: {"tenant": "A17", "keys": {"k1"}},
                        2: {"tenant": "A66", "keys": {"k9"}}}
         self.bindings = {(1, "alice"): "account-7"}
+        self.next_route_id = 3
 
     def sign_in(self, route_id, subject, key):
         route = self.routes.get(route_id)
@@ -645,7 +646,9 @@ class RouteBindings(unittest.TestCase):
 
     def set_up(self, tenant, keys):
         # A new setup is a new route, even between the same tenants.
-        route_id = max(self.routes, default=0) + 1
+        # Identifiers are never reused, even after removal.
+        route_id = self.next_route_id
+        self.next_route_id += 1
         self.routes[route_id] = {"tenant": tenant, "keys": set(keys)}
         return route_id
 
@@ -661,6 +664,18 @@ class RouteBindings(unittest.TestCase):
         del self.routes[1]
         route_id = self.set_up("A17", {"k1"})
         self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+
+    def test_recreated_only_route_inherits_no_bindings(self):
+        self.routes.clear()
+        route_id = self.set_up("A17", {"k1"})
+        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+
+    def test_recreated_latest_route_inherits_no_bindings(self):
+        self.bindings[(2, "bob")] = "account-9"
+        self.assertEqual(self.sign_in(2, "bob", "k9"), "account-9")
+        del self.routes[2]
+        route_id = self.set_up("A66", {"k9"})
+        self.assertIsNone(self.sign_in(route_id, "bob", "k9"))
 
 
 class AcsAttribution(unittest.TestCase):
