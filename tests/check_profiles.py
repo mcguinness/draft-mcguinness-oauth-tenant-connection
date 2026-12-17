@@ -622,14 +622,22 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(self.grant, "P42"))
 
     @staticmethod
-    def includes_aud_tenant(serves_one_tenant):
-        # Omit aud_tenant only once the receiving AS is known to serve one tenant.
-        return serves_one_tenant is not True
+    def sign(registration, *, serves_one_tenant):
+        # Sign the approved target whatever the receiving AS serves.
+        return dict(registration)
 
-    def test_provider_includes_aud_tenant_unless_one_tenant_is_established(self):
-        for known, included in ((True, False), (False, True), (None, True)):
-            with self.subTest(known=known):
-                self.assertEqual(self.includes_aud_tenant(known), included)
+    def test_every_grant_carries_signed_target(self):
+        for one in (True, False):
+            with self.subTest(serves_one_tenant=one):
+                grant = self.sign(self.grant, serves_one_tenant=one)
+                self.assertEqual(grant.get("aud_tenant"), "P42")
+
+    def test_reassigned_server_rejects_grant_without_target(self):
+        # The AS served only P42 when the grant was signed. Now it serves only P99.
+        self.registrations = [dict(self.grant, aud_tenant="P99")]
+        unsigned = {k: v for k, v in self.grant.items() if k != "aud_tenant"}
+        self.assertFalse(self.eligible(unsigned, "P99"))
+        self.assertFalse(self.eligible(self.grant, "P99"))
 
 
 class IssuerAssignment(unittest.TestCase):

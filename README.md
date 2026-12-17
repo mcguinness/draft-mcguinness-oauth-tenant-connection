@@ -64,9 +64,8 @@ Migration and account continuity remain out of scope.
 The [WIMSE shared-issuer question](https://mailarchive.ietf.org/arch/msg/wimse/BZOqvedlzsc1tWx9kGMT3_TM4nc/)
 motivates a separate workload profile. Registering build tenant `B9` for `P42`
 cannot authorize the same workload grant for Payroll tenant `P99`.
-The workload profile requires a signed `aud_tenant` unless the workload
-provider has established that the receiving authorization server serves
-one tenant, a stricter rule than [WAG §6.3](https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3).
+The workload profile requires a signed `aud_tenant` in every grant,
+a stricter rule than [WAG §6.3](https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3).
 
 ## Example
 
@@ -152,9 +151,10 @@ through partner onboarding.
 4. Disable one service while its setup is pending. Reject stale work
    for that service and verify that the other service remains usable.
    There is no remote disable message or implicit credential revocation.
-5. Register build tenant B9 for P42. With P42 and P99 sharing an AS
-   issuer, reject missing, conflicting or mismatched signed targets
-   even if the same source serves both tenants.
+5. Register build tenant B9 for P42. Reject a grant without a signed
+   target even while the AS serves only P42. With P42 and P99 sharing
+   an AS issuer, reject conflicting or mismatched signed targets even
+   if the same source serves both tenants.
 
 ## Checks
 
