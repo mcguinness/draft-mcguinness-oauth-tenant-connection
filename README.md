@@ -183,6 +183,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | `P42` already has a SAML connection with `A17`, configured manually; Payroll requests `oidc` or `saml` for that pair | Payroll stops before PAR. If it cannot tell the connection's peer tenant, it asks the administrator and stops unless they confirm it belongs to another tenant. The identity provider denies at approval with `access_denied` if its records tie the connection to `P42`, or if it cannot tell and its administrator does not confirm otherwise. A request with identical terms does not adopt the manual connection. Moving the connection and keeping accounts are out of scope. |
 | `P42` has a sign-in route with `A66` only; Payroll requests `saml` with `A17` | Proceed. A route to another tenant does not block. |
 | Lose the token response after the publisher committed a `saml` route | Retry with identical terms. The publisher reuses the route it committed. |
+| After that loss, Payroll changes the ACS locations behind the same metadata URL and retries | Not an identical retry, although the request is unchanged. The existing route blocks it. A verified key rotation alone keeps the retry identical. |
 | Payroll rejects the `saml` result after the publisher commits | Payroll installs nothing. The publisher keeps its route, which blocks a corrected request until removed. |
 | A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
@@ -218,7 +219,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | SAML or workload setup returns new values | Obtain confirmation and repeat the GET. Reject a changed result. |
 | Confirmation outlasts the token | The re-read fails. Obtain fresh approval. The publisher returns the committed configuration. |
 | Publisher withdraws the configuration while confirmation is pending | The re-read before installing fails. Install nothing. |
-| Rotate a key or change a redirect URI | Accept verified rotation. Require fresh approval for a changed endpoint. |
+| Rotate a key or change a redirect URI | Accept verified rotation. A changed endpoint needs removal and a new setup. |
 | Disable SAML, remove its route and request OIDC for the same tenants | Require an explicit decision to lift the sign-in prohibition. The administrator can make that decision during setup. Ordinary approval alone fails. |
 | Replace a suspended workload registration | Require fresh approval, explicit permission and unchanged terms. Check that a failed replacement leaves the old registration suspended. |
 | Remove workload trust locally | Reject subsequent grants under that registration. Keep sign-in active. |

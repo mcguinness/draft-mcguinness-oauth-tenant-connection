@@ -4,7 +4,7 @@ import re
 import unittest
 from dataclasses import dataclass, replace
 
-from check_examples import OIDC, OVERVIEW, README, TYPE_PREFIX, WORKLOAD, examples
+from check_examples import CLIENT, OIDC, OVERVIEW, README, TYPE_PREFIX, WORKLOAD, examples
 
 
 @dataclass(frozen=True)
@@ -606,6 +606,30 @@ class AcsAttribution(unittest.TestCase):
         self.assertEqual(self.attributed({p42}, "P42", tenant_metadata="P42"), {p42})
         self.assertEqual(self.attributed({p42, p99}, "P42", operator_map={p42: "P42"}),
                          {p42})
+
+
+class IdenticalRetry(unittest.TestCase):
+    """A retry matches on verified identifiers and endpoints, not only the request."""
+
+    def setUp(self):
+        (detail,), _ = examples(OVERVIEW)
+        self.record = {"details": detail, "client": CLIENT,
+                       "entity_id": detail["sp_entity_id"],
+                       "acs": ("https://payroll.example/acs/old",), "keys": ("k1",)}
+
+    @staticmethod
+    def identical(record, retry):
+        # Verified keys may rotate. Identifiers and endpoints may not change.
+        return all(record[k] == retry[k] for k in record if k != "keys")
+
+    def test_changed_acs_behind_unchanged_metadata_url(self):
+        retry = dict(self.record, acs=("https://payroll.example/acs/new",))
+        self.assertEqual(retry["details"], self.record["details"])
+        self.assertFalse(self.identical(self.record, retry))
+
+    def test_verified_key_rotation_keeps_retry_identical(self):
+        self.assertTrue(self.identical(self.record, dict(self.record)))
+        self.assertTrue(self.identical(self.record, dict(self.record, keys=("k2",))))
 
 
 class SharedRecipient(unittest.TestCase):

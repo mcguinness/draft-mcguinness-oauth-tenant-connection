@@ -282,8 +282,8 @@ checks at authorization (`access_denied`). The publisher checks
 again at code redemption and returns `invalid_grant` if it finds a
 blocking route. The application checks again before installation.
 The identical-retry exception applies at each of these checks. A route
-committed only at the publisher still blocks a request with different
-terms.
+committed only at the publisher still blocks any request that is not
+an identical retry.
 
 ### SAML 2.0 Sign-In {#saml}
 
@@ -761,9 +761,14 @@ After expiry the client needs fresh authorization.
 
 A retry is identical only if the provider established the record
 under this protocol for the same four identity values and the same
-client, and the authorization details object matches the original
-under {{details}}. After renewed approval of an identical retry,
-each provider MUST reuse its active record if present. The publisher
+client, the authorization details object matches the original under
+{{details}}, and the identifiers and endpoints the provider verifies
+for the retry, including those from referenced metadata, match its
+record. Verified key rotation ({{tenant-substitution}}) does not
+prevent a match. If the identifiers or endpoints differ, the retry is
+a configuration conflict even though its authorization details object
+is unchanged. After renewed approval of an identical retry, each
+provider MUST reuse its active record if present. The publisher
 returns the committed configuration even if the application never
 installed it. A provider MUST NOT adopt unrelated configuration or
 automatically revive a disabled record.
