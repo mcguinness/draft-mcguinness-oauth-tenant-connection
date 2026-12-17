@@ -658,19 +658,26 @@ class IssuerAssignment(unittest.TestCase):
         return self.assigned.get(key, tenant) == tenant
 
     @staticmethod
-    def may_add_tenant(unconfirmed_relying_servers):
-        # A dedicated issuer takes another tenant only after every relying server
-        # confirms removal of the registrations relying on its dedicated status.
-        return not unconfirmed_relying_servers
+    def may_use_issuer(dedicated, relying, issuer, tenant):
+        # An issuer once dedicated to one tenant never signs for another, even
+        # after every registration relying on it is removed.
+        return dedicated.get(issuer, tenant) == tenant
 
     def test_selector_value_never_reassigned(self):
         self.assertTrue(self.may_assign(self.key, "B9"))
         self.assertFalse(self.may_assign(self.key, "B10"))
         self.assertTrue(self.may_assign(self.key[:2] + ("other",), "B10"))
 
-    def test_dedicated_issuer_waits_for_relying_servers(self):
-        self.assertFalse(self.may_add_tenant({"https://as.payroll.example"}))
-        self.assertTrue(self.may_add_tenant(set()))
+    def test_dedicated_issuer_never_reused(self):
+        issuer = "https://build.example"
+        dedicated, relying = {issuer: "B9"}, {"https://as.payroll.example"}
+        self.assertTrue(self.may_use_issuer(dedicated, relying, issuer, "B9"))
+        for remaining in (relying, set()):
+            with self.subTest(remaining=remaining):
+                self.assertFalse(
+                    self.may_use_issuer(dedicated, remaining, issuer, "B10"))
+        self.assertTrue(
+            self.may_use_issuer(dedicated, set(), issuer + "/B10", "B10"))
 
 
 class WorkloadResumption(unittest.TestCase):
