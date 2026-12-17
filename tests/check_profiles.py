@@ -806,6 +806,30 @@ class SharedSignInValues(unittest.TestCase):
         self.assertTrue(self.add(routes, (a17, audience, acs + "/P77"),
                                  "P77"))
 
+    @staticmethod
+    def sign_in(routes, key, intended=None):
+        # Select the route, then compare it with the tenant sign-in started for.
+        selected = routes.get(key)
+        if selected is None or intended not in (None, selected):
+            return None
+        return selected
+
+    def test_sign_in_through_another_tenants_route(self):
+        _, result = examples(OIDC)
+        rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| Yes", OIDC, re.M)
+        oidc = {(result["issuer"], client, tenant): aud_tenant
+                for tenant, aud_tenant, client in rows}
+        audience, acs = "https://payroll.example/sp", "https://payroll.example/acs"
+        a66 = "https://login.example/saml/A66"
+        saml = {("https://login.example/saml/A17", audience, acs): "P42",
+                (a66, audience, acs): "P99"}
+        for name, routes, key in (("oidc", oidc, (result["issuer"], "payroll", "A66")),
+                                  ("saml", saml, (a66, audience, acs))):
+            with self.subTest(protocol=name):
+                self.assertIsNone(self.sign_in(routes, key, intended="P42"))
+                self.assertEqual(self.sign_in(routes, key, intended="P99"), "P99")
+                self.assertEqual(self.sign_in(routes, key), "P99")
+
 
 if __name__ == "__main__":
     unittest.main()

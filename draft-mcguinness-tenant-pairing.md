@@ -262,6 +262,10 @@ validated assertion or ID Token still selects exactly one sign-in
 route ({{accounts}}). {{saml}} and {{oidc}} define the values that
 select a route at sign-in and the effect of sharing them.
 
+When the application initiates sign-in for a specific application
+tenant, it MUST reject an assertion or ID Token that selects a route
+for a different application tenant.
+
 See {{accounts}} for account linking and {{signin-lifecycle}} for
 the effect of disabling a route.
 
