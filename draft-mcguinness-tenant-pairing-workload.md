@@ -126,8 +126,9 @@ This profile defines the following additional members.
 
 `issuer_tenancy`
 : REQUIRED. The string `dedicated` denotes an issuer that signs
-  for only this tenant. The string `shared` denotes any other
-  issuer. The client MUST reject other values.
+  grants only for this tenant and has never signed them for another
+  tenant. The string `shared` denotes any other issuer. The client
+  MUST reject other values.
 
 `selector`
 : REQUIRED for a shared issuer and prohibited for a dedicated

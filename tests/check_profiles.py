@@ -705,6 +705,24 @@ class IssuerAssignment(unittest.TestCase):
         # after every registration relying on it is removed.
         return dedicated.get(issuer, tenant) == tenant
 
+    @staticmethod
+    def may_report_dedicated(signed_for, current, issuer, tenant):
+        # Dedicated depends on every tenant the issuer has ever signed for,
+        # not on the tenants it serves now.
+        return signed_for.get(issuer, set()) <= {tenant}
+
+    def test_formerly_shared_issuer_is_never_dedicated(self):
+        issuer = "https://build.example"
+        signed_for = {issuer: {"B9", "B10"}}
+        # Every B9 registration is gone, so the issuer now serves only B10.
+        current = {issuer: {"B10"}}
+        self.assertFalse(
+            self.may_report_dedicated(signed_for, current, issuer, "B10"))
+        self.assertTrue(self.may_report_dedicated(
+            {issuer: {"B10"}}, current, issuer, "B10"))
+        self.assertTrue(self.may_report_dedicated(
+            signed_for, {}, issuer + "/B10", "B10"))
+
     def test_selector_value_never_reassigned(self):
         self.assertTrue(self.may_assign(self.key, "B9"))
         self.assertFalse(self.may_assign(self.key, "B10"))
