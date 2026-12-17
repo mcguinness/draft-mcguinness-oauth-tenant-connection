@@ -1242,9 +1242,12 @@ grants. Payroll requests the following registration for Acme.<a href="#section-2
 <p id="section-2-6">The publisher <span class="bcp14">MUST</span> verify that the application designated this server
 for the specified tenant. An off-origin server requires a trusted
 mapping or independent confirmation of the application, tenant and
-server with a previously verified customer contact. In the example,
-<code>https://as.payroll.example</code> is off-origin. The publisher's trusted
-operator information for Payroll maps tenant <code>P42</code> to that server.<a href="#section-2-6" class="pilcrow">¶</a></p>
+server with a previously verified customer contact. That confirmation
+establishes only the server designation, not tenant correspondence,
+which still requires independent verification under Section 5.1 of
+<span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. In the example, <code>https://as.payroll.example</code> is
+off-origin. The publisher's trusted operator information for Payroll
+maps tenant <code>P42</code> to that server.<a href="#section-2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="configuration-response">
@@ -1295,10 +1298,9 @@ selector.<a href="#section-3-4.4.1" class="pilcrow">¶</a></p>
 the <code>tenant</code> claim defined in Section 3.1 of
 <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>.<a href="#section-3-5" class="pilcrow">¶</a></p>
 <p id="section-3-6">The provider <span class="bcp14">MUST NOT</span> reassign a selector value to another tenant
-under the same issuer and claim. It <span class="bcp14">MUST NOT</span> add another tenant to a
-dedicated issuer while any registration relying on its dedicated
-status remains. Unless all relying servers confirm removal, the
-provider needs a distinct issuer.<a href="#section-3-6" class="pilcrow">¶</a></p>
+under the same issuer and claim. It <span class="bcp14">MUST NOT</span> use an issuer dedicated
+to one tenant for any other tenant, even after every registration
+relying on it is removed.<a href="#section-3-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="grant-validation">
@@ -1311,7 +1313,7 @@ source tenant and selector if shared, receiving AS issuer and exact
 application tenant, the target. Keep the selector and target bound to
 this one registration. Registration creates no workload client or
 credential and grants no permissions.<a href="#section-4-1" class="pilcrow">¶</a></p>
-<p id="section-4-2">Apply all validation and replay checks of Section 6 of
+<p id="section-4-2">Apply all validation checks of Section 6 of
 <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> before issuing an access token.
 In addition, the following rules apply.<a href="#section-4-2" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-4-3">
