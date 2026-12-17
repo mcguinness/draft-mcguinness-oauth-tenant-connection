@@ -154,7 +154,7 @@ application tenant, the target. Keep the selector and target bound to
 this one registration. Registration creates no workload client or
 credential and grants no permissions.
 
-Apply all validation and replay checks of Section 6 of
+Apply all validation checks of Section 6 of
 {{I-D.carleton-workload-authz-grant}} before issuing an access token.
 In addition, the following rules apply.
 
