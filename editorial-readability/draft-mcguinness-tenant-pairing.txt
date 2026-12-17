@@ -13,19 +13,19 @@ Expires: 20 June 2027
 
 Abstract
 
-   Registering an OAuth 2.0 client does not establish which tenants at
-   two providers belong to the same customer or who may connect them.
+   Registering an application as an OAuth 2.0 client does not establish
+   which tenants at two providers belong to the same customer or who may
+   authorize a service between them.
 
-   This document defines an OAuth 2.0 protocol for configuring one
-   service between two tenants.  Each provider independently verifies
-   that the tenants belong to the same customer and authorizes the
-   service.  The client requests the service using Rich Authorization
-   Requests and retrieves the approved configuration from a protected
-   resource.
+   This document defines an OAuth 2.0 protocol for establishing service-
+   specific trust relationships between tenants.  Each provider
+   independently verifies tenant correspondence and authorizes the
+   requested service.  The protocol uses Rich Authorization Requests and
+   a protected configuration resource.
 
    This document defines authorization details types for initial sign-in
-   using SAML 2.0 and OpenID Connect.  Other specifications can define
-   additional services.
+   using SAML 2.0 and OpenID Connect.  Additional specifications can
+   define other services.
 
 Discussion Venues
 
@@ -247,13 +247,13 @@ Table of Contents
 
 3.1.  Initial Sign-In
 
-   A sign-in route connects two tenants using SAML 2.0 or OpenID
-   Connect.  The publisher acts as the identity provider.  Support for
-   each method is OPTIONAL.
+   A sign-in route is a SAML 2.0 or OpenID Connect configuration between
+   two tenants, including manual configurations and disabled routes
+   (Section 9).  A password login is not a sign-in route.  The publisher
+   acts as the identity provider.  Support for each method is OPTIONAL.
 
    For either method, each provider MUST reject setup if a sign-in route
-   already connects the two tenants.  Count manual and disabled routes,
-   but exclude password logins.  The sole exception is an identical
+   already connects the two tenants.  The sole exception is an identical
    retry (Section 9) of an active route established under this section.
    The exception applies at every check, even if only the publisher has
    committed the route.
@@ -275,8 +275,8 @@ Table of Contents
    an OAuth client identifier (Section 4.1).  Each validated assertion
    or ID Token still selects exactly one route (Section 3.1.1,
    Section 3.1.2).  When the application initiates sign-in for a
-   specific tenant, it MUST reject an assertion or ID Token that selects
-   a route for another application tenant.
+   specific application tenant, it MUST reject an assertion or ID Token
+   that selects a route for another application tenant.
 
    See Section 10.5 for account linking and Section 9.1 for disablement.
    Other profiles that install sign-in routes are subject to Section 9.1
@@ -315,10 +315,11 @@ Table of Contents
    The identity provider registers only exact HTTPS ACS locations
    verified for the requested application tenant.  It MUST attribute
    each location to that tenant using tenant-specific metadata or
-   trusted operator information.  A listing in shared metadata alone
-   cannot establish this association (Section 2.4.4 of
-   [SAML2-METADATA]).  If no location qualifies, setup fails for
-   insufficient evidence (Section 5.1).
+   trusted operator information.  Service provider metadata can list
+   several ACS locations (Section 2.4.4 of [SAML2-METADATA]).  When
+   shared metadata lists locations for several tenants, the listing
+   alone cannot establish this association.  If no location qualifies,
+   setup fails for insufficient evidence (Section 5.1).
 
    Both providers retain the approved tenants and operators.  The
    application also records the identity provider and its signing keys.
@@ -326,16 +327,19 @@ Table of Contents
    At sign-in, the application MUST validate the assertion under
    [SAML2-CORE] and identify exactly one tenant using the issuer,
    service provider audience, and receiving location matching the
-   validated recipient.  The metadata URL does not select a route.  If
-   an issuer serves two application tenants, the audience or receiving
-   location distinguishes them.
+   validated recipient.  The metadata URL does not select a route.
+   Sharing is possible only while the issuer, service provider audience,
+   and receiving location together still select one route.  An issuer
+   that serves two application tenants needs a distinct audience or
+   receiving location for each.
 
-   The identity provider MUST ensure that only the authorized publisher
-   tenant can cause it to issue assertions that the application would
-   accept for the route.  This applies even to configurations
-   established outside this protocol.  If tenants sharing an issuer and
-   signing key cannot be isolated this way, each needs a distinct
-   issuer, signing key, or other independently verified routing value.
+   The identity provider MUST ensure that only the publisher tenant
+   authorized for a sign-in route can cause it to issue assertions that
+   the application would accept for that route.  This applies even to
+   configurations established outside this protocol.  If tenants sharing
+   an issuer and signing key cannot be isolated this way, each needs a
+   distinct issuer, signing key, or other independently verified routing
+   value.
 
 3.1.2.  OpenID Connect Sign-In
 
@@ -479,7 +483,7 @@ Table of Contents
    the client MUST verify the exact issuer, including any path, against
    trusted operator information independent of the browser.  For a per-
    tenant issuer, the client MUST also verify that the operator assigned
-   that issuer to the requested tenant.  Browser input, a matching
+   that exact issuer to the requested tenant.  Browser input, a matching
    hostname, and the candidate's own metadata cannot establish either
    binding, even in combination.
 
@@ -543,20 +547,21 @@ Table of Contents
    following sources.  Each provider MUST respect the scope and validity
    of each source.
 
-    +================================+===============================+
-    | Source                         | What the provider can reuse   |
-    +================================+===============================+
-    | Independent onboarding records | Ownership of the named        |
-    |                                | tenants for the uses verified |
-    +--------------------------------+-------------------------------+
-    | Independent checks during      | The correspondence and uses   |
-    | federation setup               | verified at setup             |
-    +--------------------------------+-------------------------------+
-    | First contact, where permitted | Confirmation for the same     |
-    |                                | tenants, service, and purpose |
-    +--------------------------------+-------------------------------+
+     +====================+==========================================+
+     | Source             | What the provider can reuse              |
+     +====================+==========================================+
+     | Independent        | Customer ownership of the named tenants, |
+     | onboarding records | limited to the facts and uses verified   |
+     +--------------------+------------------------------------------+
+     | Independent checks | The correspondence and uses verified at  |
+     | during federation  | setup                                    |
+     | setup              |                                          |
+     +--------------------+------------------------------------------+
+     | First contact,     | Confirmation for the same tenants,       |
+     | where permitted    | service, and purpose                     |
+     +--------------------+------------------------------------------+
 
-                                 Table 3
+                                  Table 3
 
    *First contact.* Both initial sign-in methods permit first contact.
    For example, the publisher knows Acme owns A17 but may have no record
@@ -761,38 +766,39 @@ Table of Contents
    At the PAR and token endpoints, invalid client authentication yields
    invalid_client and an invalid DPoP proof yields invalid_dpop_proof.
 
-   +=============+======================+=============================+
-   |Endpoint     |Condition             |Error                        |
-   +=============+======================+=============================+
-   |PAR          |Invalid details,      |invalid_authorization_details|
-   |             |unsupported type, or  |                             |
-   |             |missing client        |                             |
-   |             |permission            |                             |
-   +-------------+----------------------+-----------------------------+
-   |PAR          |Missing S256, or scope|invalid_request              |
-   |             |or resource present   |                             |
-   +-------------+----------------------+-----------------------------+
-   |Authorization|Missing request_uri or|invalid_request              |
-   |             |overridden parameters |                             |
-   +-------------+----------------------+-----------------------------+
-   |Authorization|Approval denied,      |access_denied                |
-   |             |tenant mismatch,      |                             |
-   |             |insufficient or       |                             |
-   |             |conflicting evidence, |                             |
-   |             |missing authority,    |                             |
-   |             |local prohibition, or |                             |
-   |             |configuration conflict|                             |
-   +-------------+----------------------+-----------------------------+
-   |Token        |authorization_details |invalid_request              |
-   |             |present               |                             |
-   +-------------+----------------------+-----------------------------+
-   |Token        |Grant recheck failed  |invalid_grant                |
-   +-------------+----------------------+-----------------------------+
-   |Token        |Server failure during |HTTP 5xx                     |
-   |             |recheck or commit     |                             |
-   +-------------+----------------------+-----------------------------+
+   +=============+=======================+=============================+
+   |Endpoint     |Condition              |Error                        |
+   +=============+=======================+=============================+
+   |PAR          |Invalid details,       |invalid_authorization_details|
+   |             |unsupported type, or   |                             |
+   |             |missing client         |                             |
+   |             |permission             |                             |
+   +-------------+-----------------------+-----------------------------+
+   |PAR          |Missing S256, or scope |invalid_request              |
+   |             |or resource present    |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Authorization|Missing request_uri or |invalid_request              |
+   |             |overridden parameters  |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Authorization|Approval denied,       |access_denied                |
+   |             |tenant mismatch,       |                             |
+   |             |insufficient or        |                             |
+   |             |contradicting          |                             |
+   |             |evidence, missing      |                             |
+   |             |authority, local       |                             |
+   |             |prohibition, or        |                             |
+   |             |configuration conflict |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Token        |authorization_details  |invalid_request              |
+   |             |present                |                             |
+   +-------------+-----------------------+-----------------------------+
+   |Token        |Grant recheck failed   |invalid_grant                |
+   +-------------+-----------------------+-----------------------------+
+   |Token        |Server failure during  |HTTP 5xx                     |
+   |             |recheck or commit      |                             |
+   +-------------+-----------------------+-----------------------------+
 
-                                 Table 4
+                                  Table 4
 
    The tenant configuration endpoint returns the following errors.
 
@@ -873,7 +879,7 @@ Table of Contents
    *Disablement and removal.* Each provider MUST allow local review,
    disablement, and removal.  When it disables or removes a service, it
    MUST cancel pending setup, invalidate local setup grants, and prevent
-   stale responses from completing setup for that service and those
+   stale responses from completing work for that service and those
    tenants.  Unrelated services retain their records and grants.
 
    The publisher MUST invalidate outstanding reads on disablement,

@@ -7,17 +7,17 @@
 <title>OAuth 2.0 Tenant Pairing</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       Registering an OAuth 2.0 client does not establish which tenants at
-two providers belong to the same customer or who may connect them. 
-       This document defines an OAuth 2.0 protocol for configuring one
-service between two tenants. Each provider independently verifies
-that the tenants belong to the same customer and authorizes the
-service. The client requests the service using Rich Authorization
-Requests and retrieves the approved configuration from a protected
-resource. 
-       This document defines authorization details types for initial
-sign-in using SAML 2.0 and OpenID Connect. Other specifications can
-define additional services. 
+       Registering an application as an OAuth 2.0 client does not establish
+which tenants at two providers belong to the same customer or who may
+authorize a service between them. 
+       This document defines an OAuth 2.0 protocol for establishing
+service-specific trust relationships between tenants. Each provider
+independently verifies tenant correspondence and authorizes the
+requested service. The protocol uses Rich Authorization Requests and a
+protected configuration resource. 
+       This document defines authorization details types for initial sign-in
+using SAML 2.0 and OpenID Connect. Additional specifications can
+define other services. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="federation" name="keyword">
@@ -1090,17 +1090,17 @@ svg {
 <h1 id="title">OAuth 2.0 Tenant Pairing</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">Registering an OAuth 2.0 client does not establish which tenants at
-two providers belong to the same customer or who may connect them.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
-<p id="section-abstract-2">This document defines an OAuth 2.0 protocol for configuring one
-service between two tenants. Each provider independently verifies
-that the tenants belong to the same customer and authorizes the
-service. The client requests the service using Rich Authorization
-Requests and retrieves the approved configuration from a protected
-resource.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
-<p id="section-abstract-3">This document defines authorization details types for initial
-sign-in using SAML 2.0 and OpenID Connect. Other specifications can
-define additional services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">Registering an application as an OAuth 2.0 client does not establish
+which tenants at two providers belong to the same customer or who may
+authorize a service between them.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">This document defines an OAuth 2.0 protocol for establishing
+service-specific trust relationships between tenants. Each provider
+independently verifies tenant correspondence and authorizes the
+requested service. The protocol uses Rich Authorization Requests and a
+protected configuration resource.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">This document defines authorization details types for initial sign-in
+using SAML 2.0 and OpenID Connect. Additional specifications can
+define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-discussion-venues">
@@ -1491,12 +1491,13 @@ regard to member order (<span>[<a href="#RFC8259" class="cite xref">RFC8259</a>]
         <h3 id="name-initial-sign-in">
 <a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-initial-sign-in" class="section-name selfRef">Initial Sign-In</a>
         </h3>
-<p id="section-3.1-1">A sign-in route connects two tenants using SAML 2.0 or OpenID
-Connect. The publisher acts as the identity provider. Support for
-each method is <span class="bcp14">OPTIONAL</span>.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.1-1">A sign-in route is a SAML 2.0 or OpenID Connect configuration
+between two tenants, including manual configurations and disabled
+routes (<a href="#lifecycle" class="auto internal xref">Section 9</a>). A password login is not a sign-in route. The
+publisher acts as the identity provider. Support for each method is
+<span class="bcp14">OPTIONAL</span>.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
 <p id="section-3.1-2">For either method, each provider <span class="bcp14">MUST</span> reject setup if a sign-in
-route already connects the two tenants. Count manual and disabled
-routes, but exclude password logins. The sole exception is an
+route already connects the two tenants. The sole exception is an
 identical retry (<a href="#lifecycle" class="auto internal xref">Section 9</a>) of an active route established under
 this section. The exception applies at every check, even if only
 the publisher has committed the route.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
@@ -1519,9 +1520,9 @@ or <code>invalid_grant</code> at the token endpoint.<a href="#section-3.1-4.2.1"
 identifier, metadata, assertion consumer service (ACS) locations, or
 an OAuth client identifier (<a href="#client" class="auto internal xref">Section 4.1</a>). Each validated assertion or
 ID Token still selects exactly one route (<a href="#saml" class="auto internal xref">Section 3.1.1</a>, <a href="#oidc" class="auto internal xref">Section 3.1.2</a>).
-When the application initiates sign-in for a specific tenant, it <span class="bcp14">MUST</span>
-reject an assertion or ID Token that selects a route for another
-application tenant.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+When the application initiates sign-in for a specific application
+tenant, it <span class="bcp14">MUST</span> reject an assertion or ID Token that selects a route
+for another application tenant.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
 <p id="section-3.1-6">See <a href="#accounts" class="auto internal xref">Section 10.5</a> for account linking and <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a> for
 disablement. Other profiles that install sign-in routes are subject
 to <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a> and <a href="#profiles" class="auto internal xref">Section 9.2</a>.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
@@ -1571,24 +1572,28 @@ and the authorization server issuer's origin for the identity provider.<a href="
 <p id="section-3.1.1-7">The identity provider registers only exact HTTPS ACS locations
 verified for the requested application tenant. It <span class="bcp14">MUST</span> attribute
 each location to that tenant using tenant-specific metadata or
-trusted operator information. A listing in shared metadata alone
-cannot establish this association (Section 2.4.4 of
-<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). If no location qualifies, setup fails for
-insufficient evidence (<a href="#evidence" class="auto internal xref">Section 5.1</a>).<a href="#section-3.1.1-7" class="pilcrow">¶</a></p>
+trusted operator information. Service provider metadata can list
+several ACS locations (Section 2.4.4 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). When
+shared metadata lists locations for several tenants, the listing
+alone cannot establish this association. If no location qualifies,
+setup fails for insufficient evidence (<a href="#evidence" class="auto internal xref">Section 5.1</a>).<a href="#section-3.1.1-7" class="pilcrow">¶</a></p>
 <p id="section-3.1.1-8">Both providers retain the approved tenants and operators. The
 application also records the identity provider and its signing keys.<a href="#section-3.1.1-8" class="pilcrow">¶</a></p>
 <p id="section-3.1.1-9">At sign-in, the application <span class="bcp14">MUST</span> validate the assertion under
 <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span> and identify exactly one tenant using the issuer,
 service provider audience, and receiving location matching the
-validated recipient. The metadata URL does not select a route. If an
-issuer serves two application tenants, the audience or receiving
-location distinguishes them.<a href="#section-3.1.1-9" class="pilcrow">¶</a></p>
-<p id="section-3.1.1-10">The identity provider <span class="bcp14">MUST</span> ensure that only the authorized publisher
-tenant can cause it to issue assertions that the application would
-accept for the route. This applies even to configurations established
-outside this protocol. If tenants sharing an issuer and signing key
-cannot be isolated this way, each needs a distinct issuer, signing
-key, or other independently verified routing value.<a href="#section-3.1.1-10" class="pilcrow">¶</a></p>
+validated recipient. The metadata URL does not select a route.
+Sharing is possible only while the issuer, service provider audience,
+and receiving location together still select one route. An issuer
+that serves two application tenants needs a distinct audience or
+receiving location for each.<a href="#section-3.1.1-9" class="pilcrow">¶</a></p>
+<p id="section-3.1.1-10">The identity provider <span class="bcp14">MUST</span> ensure that only the publisher tenant
+authorized for a sign-in route can cause it to issue assertions that
+the application would accept for that route. This applies even to
+configurations established outside this protocol. If tenants sharing
+an issuer and signing key cannot be isolated this way, each needs a
+distinct issuer, signing key, or other independently verified routing
+value.<a href="#section-3.1.1-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="oidc">
@@ -1781,7 +1786,7 @@ types using <code>authorization_details_types</code> (Section 10 of <span>[<a hr
 the client <span class="bcp14">MUST</span> verify the exact issuer, including any path, against
 trusted operator information independent of the browser. For a
 per-tenant issuer, the client <span class="bcp14">MUST</span> also verify that the operator
-assigned that issuer to the requested <code>tenant</code>. Browser input, a
+assigned that exact issuer to the requested <code>tenant</code>. Browser input, a
 matching hostname, and the candidate's own metadata cannot establish
 either binding, even in combination.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
 <p id="section-4.2-2">The client <span class="bcp14">MUST</span> obtain metadata using <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>. If an OpenID
@@ -1892,7 +1897,7 @@ of each source.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
           <tbody>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Independent onboarding records</td>
-              <td class="text-left" rowspan="1" colspan="1">Ownership of the named tenants for the uses verified</td>
+              <td class="text-left" rowspan="1" colspan="1">Customer ownership of the named tenants, limited to the facts and uses verified</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Independent checks during federation setup</td>
@@ -2180,7 +2185,7 @@ installation.<a href="#section-7-9" class="pilcrow">¶</a></p>
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">Authorization</td>
-            <td class="text-left" rowspan="1" colspan="1">Approval denied, tenant mismatch, insufficient or conflicting evidence, missing authority, local prohibition, or configuration conflict</td>
+            <td class="text-left" rowspan="1" colspan="1">Approval denied, tenant mismatch, insufficient or contradicting evidence, missing authority, local prohibition, or configuration conflict</td>
             <td class="text-left" rowspan="1" colspan="1">
               <code>access_denied</code>
 </td>
@@ -2301,7 +2306,7 @@ revive a disabled record.<a href="#section-9-9" class="pilcrow">¶</a></p>
 <p id="section-9-10"><strong>Disablement and removal.</strong> Each provider <span class="bcp14">MUST</span> allow local review,
 disablement, and removal. When it disables or removes a service, it
 <span class="bcp14">MUST</span> cancel pending setup, invalidate local setup grants, and prevent
-stale responses from completing setup for that service and those
+stale responses from completing work for that service and those
 tenants. Unrelated services retain their records and grants.<a href="#section-9-10" class="pilcrow">¶</a></p>
 <p id="section-9-11">The publisher <span class="bcp14">MUST</span> invalidate outstanding reads on disablement,
 removal, or a change to approved terms. Otherwise the configuration
