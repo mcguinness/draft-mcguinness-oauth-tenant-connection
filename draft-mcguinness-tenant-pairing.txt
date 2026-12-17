@@ -4,8 +4,8 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        16 December 2026
-Expires: 19 June 2027
+Intended status: Standards Track                        17 December 2026
+Expires: 20 June 2027
 
 
                         OAuth 2.0 Tenant Pairing
@@ -49,7 +49,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 19 June 2027.
+   This Internet-Draft will expire on 20 June 2027.
 
 Copyright Notice
 
@@ -651,8 +651,9 @@ Table of Contents
    client, administrator, evidence, metadata and configuration
    conflicts.  The authorization server MUST commit all approved changes
    atomically.  If any check or change fails, it MUST issue no token and
-   leave the configuration unchanged.  A code reaching this last check
-   is consumed even on failure.
+   leave the configuration unchanged.  A code that passes grant
+   validation is consumed before the recheck, so a failed recheck or
+   commit still consumes it.
 
    The token response follows Section 5.1 of [RFC6749] and Section 7 of
    [RFC9396] with the following requirements.
