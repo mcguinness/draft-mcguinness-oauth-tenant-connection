@@ -179,6 +179,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Onboarding record at one party, first contact at the other (test both ways) | Both parties authenticate the administrator afresh. Setup completes once the party using first contact has its confirmation. |
 | Shared service provider metadata lists ACS locations for several tenants, and no tenant-specific metadata or operator information attributes one to `P42` | Expect `access_denied` at authorization. Register no location. |
 | A SAML assertion matches more than one tenant on issuer, audience and receiving location | Refuse sign-in. |
+| `A66` shares `A17`'s SAML issuer and signing key, and its administrator manually configures an application with the audience and ACS location of `A17`'s route to `P42` | The identity provider rejects the configuration or never issues those assertions. |
 | An OpenID Connect ID Token omits `tenant` or names another tenant at the same issuer | Refuse sign-in. |
 | Sign-in that Payroll started for `P42` returns through `A66`'s valid route to `P99`, over SAML or OIDC | Refuse sign-in. |
 | `P42` has a route with `A17` and requests sign-in with `A66` | Verify the new correspondence independently. Refuse if evidence assigns `A66` to another customer. |

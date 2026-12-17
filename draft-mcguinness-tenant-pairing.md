@@ -333,6 +333,15 @@ example, a publisher tenant with its own issuer that signs in to more
 than one application tenant needs a service provider audience or
 receiving location specific to each.
 
+The identity provider MUST ensure that only the publisher tenant
+authorized for a sign-in route can cause it to issue assertions that
+the application would accept for that route. This requirement applies
+across all configurations, including those established outside this
+protocol. An identity provider that cannot enforce this for tenants
+sharing an issuer and signing key needs a distinct issuer, signing key
+or other independently verified routing value for each publisher
+tenant.
+
 ### OpenID Connect Sign-In {#oidc}
 
 The authorization details type

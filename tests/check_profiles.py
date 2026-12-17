@@ -590,6 +590,40 @@ class InitialSignIn(unittest.TestCase):
         self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
 
 
+class PublisherSamlIsolation(unittest.TestCase):
+    """Only the route's publisher tenant can yield assertions accepted for it."""
+
+    ISSUER = "https://login.example/saml"  # shared by A17 and A66
+    AUDIENCE = "https://payroll.example/sp"
+    ACS = "https://payroll.example/acs"
+
+    @staticmethod
+    def accepted_for(routes, issuer, audience, acs, key):
+        # The routes whose checks an assertion from this configuration passes.
+        return [r for r in routes
+                if (r["issuer"], r["audience"], r["acs"]) == (issuer, audience, acs)
+                and key in r["keys"]]
+
+    def may_configure(self, routes, tenant, issuer, audience, acs, key):
+        # Applies to every configuration, including a manual one.
+        return all(r["tenant"] == tenant for r in
+                   self.accepted_for(routes, issuer, audience, acs, key))
+
+    def test_manual_configuration_cannot_mimic_another_tenants_route(self):
+        routes = [{"tenant": "A17", "issuer": self.ISSUER,
+                   "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
+        values = (self.AUDIENCE, self.ACS)
+        self.assertFalse(
+            self.may_configure(routes, "A66", self.ISSUER, *values, "k1"))
+        self.assertTrue(
+            self.may_configure(routes, "A17", self.ISSUER, *values, "k1"))
+        # A distinct issuer or signing key yields assertions the route rejects.
+        self.assertTrue(self.may_configure(
+            routes, "A66", self.ISSUER + "/A66", *values, "k1"))
+        self.assertTrue(
+            self.may_configure(routes, "A66", self.ISSUER, *values, "k2"))
+
+
 class AcsAttribution(unittest.TestCase):
     """The identity provider registers only locations attributed to the tenant."""
 
