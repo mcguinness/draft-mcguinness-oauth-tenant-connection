@@ -453,6 +453,34 @@ class AdvanceApproval(unittest.TestCase):
         self.assertFalse(self.may_install(dict(self.approval, values=saml), saml, now=10))
 
 
+class CodeConsumption(unittest.TestCase):
+    """Token endpoint order for a setup code."""
+
+    @staticmethod
+    def redeem(code, *, nonce=True, grant=True, recheck=True, commit=True):
+        # Validate the proof and any nonce, then the grant, before consuming the code.
+        if not nonce:
+            return "use_dpop_nonce"
+        if code["consumed"] or not grant:
+            return "invalid_grant"
+        code["consumed"] = True
+        if not recheck:
+            return "invalid_grant"
+        return "token" if commit else "HTTP 5xx"
+
+    def test_nonce_challenge_leaves_code_usable(self):
+        code = {"consumed": False}
+        self.assertEqual(self.redeem(code, nonce=False), "use_dpop_nonce")
+        self.assertEqual(self.redeem(code), "token")
+
+    def test_failed_recheck_or_commit_consumes_code(self):
+        for failure, error in (("recheck", "invalid_grant"), ("commit", "HTTP 5xx")):
+            with self.subTest(failure=failure):
+                code = {"consumed": False}
+                self.assertEqual(self.redeem(code, **{failure: False}), error)
+                self.assertEqual(self.redeem(code), "invalid_grant")
+
+
 class Installation(unittest.TestCase):
     """Read the actual draft examples. Assume OAuth and service validation."""
 
@@ -596,6 +624,53 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(other, "P42"))
         self.registrations.append(self.grant.copy())
         self.assertFalse(self.eligible(self.grant, "P42"))
+
+    @staticmethod
+    def sign(registration, *, serves_one_tenant):
+        # Sign the approved target whatever the receiving AS serves.
+        return dict(registration)
+
+    def test_every_grant_carries_signed_target(self):
+        for one in (True, False):
+            with self.subTest(serves_one_tenant=one):
+                grant = self.sign(self.grant, serves_one_tenant=one)
+                self.assertEqual(grant.get("aud_tenant"), "P42")
+
+    def test_reassigned_server_rejects_grant_without_target(self):
+        # The AS served only P42 when the grant was signed. Now it serves only P99.
+        self.registrations = [dict(self.grant, aud_tenant="P99")]
+        unsigned = {k: v for k, v in self.grant.items() if k != "aud_tenant"}
+        self.assertFalse(self.eligible(unsigned, "P99"))
+        self.assertFalse(self.eligible(self.grant, "P99"))
+
+
+class IssuerAssignment(unittest.TestCase):
+    """Selector values and dedicated issuers at the workload provider."""
+
+    def setUp(self):
+        _, provider, _ = examples(WORKLOAD)
+        self.key = (provider["issuer"], provider["selector"]["claim"],
+                    provider["selector"]["value"])
+        self.assigned = {self.key: provider["tenant"]}
+
+    def may_assign(self, key, tenant):
+        # A selector value never moves to another tenant under one issuer and claim.
+        return self.assigned.get(key, tenant) == tenant
+
+    @staticmethod
+    def may_add_tenant(unconfirmed_relying_servers):
+        # A dedicated issuer takes another tenant only after every relying server
+        # confirms removal of the registrations relying on its dedicated status.
+        return not unconfirmed_relying_servers
+
+    def test_selector_value_never_reassigned(self):
+        self.assertTrue(self.may_assign(self.key, "B9"))
+        self.assertFalse(self.may_assign(self.key, "B10"))
+        self.assertTrue(self.may_assign(self.key[:2] + ("other",), "B10"))
+
+    def test_dedicated_issuer_waits_for_relying_servers(self):
+        self.assertFalse(self.may_add_tenant({"https://as.payroll.example"}))
+        self.assertTrue(self.may_add_tenant(set()))
 
 
 class WorkloadResumption(unittest.TestCase):

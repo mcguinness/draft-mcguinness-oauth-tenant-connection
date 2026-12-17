@@ -37,8 +37,8 @@ informative:
 --- abstract
 
 This profile authorizes one workload issuer registration for one
-recipient tenant. It describes how an authorization server serving
-multiple tenants checks the intended recipient before issuing a token.
+recipient tenant. It describes how the receiving authorization server
+checks the intended recipient before issuing a token.
 
 --- middle
 
@@ -51,9 +51,9 @@ the grant represents. It cannot say whether the grant is intended for
 P42 or P99.
 
 This profile supplies the registration described in Section 6 of
-{{I-D.carleton-workload-authz-grant}}. It adds recipient verification
-for deployments sharing an AS issuer. Workload grant validation and
-authorization policy still apply to every exchange.
+{{I-D.carleton-workload-authz-grant}}. It requires a signed recipient
+tenant in every grant, which the receiving AS verifies. Workload grant
+validation and authorization policy still apply to every exchange.
 
 {::boilerplate bcp14-tagged}
 
@@ -96,7 +96,9 @@ grants. Payroll requests the following registration for Acme.
 The publisher MUST verify that the application designated this server
 for the specified tenant. An off-origin server requires a trusted
 mapping or independent confirmation of the application, tenant and
-server with a known customer contact.
+server with a previously verified customer contact. In the example,
+`https://as.payroll.example` is off-origin. The publisher's trusted
+operator information for Payroll maps tenant `P42` to that server.
 
 # Configuration Response
 
@@ -139,17 +141,18 @@ the `tenant` claim defined in Section 3.1 of
 {{I-D.ietf-oauth-identity-assertion-authz-grant}}.
 
 The provider MUST NOT reassign a selector value to another tenant
-under the same issuer and claim or add another tenant to a dedicated
-issuer while any dedicated registration remains. Unless all relying
-servers confirm removal, the provider needs a distinct issuer.
+under the same issuer and claim. It MUST NOT add another tenant to a
+dedicated issuer while any registration relying on its dedicated
+status remains. Unless all relying servers confirm removal, the
+provider needs a distinct issuer.
 
 # Grant Validation
 
 Store the verified workload issuer, `jwks_uri` from its AS metadata,
 source tenant and selector if shared, receiving AS issuer and exact
-application tenant. Keep the selector and target bound to this one
-registration. Registration creates no workload client or credential
-and grants no permissions.
+application tenant, the target. Keep the selector and target bound to
+this one registration. Registration creates no workload client or
+credential and grants no permissions.
 
 Apply all validation and replay checks of Section 6 of
 {{I-D.carleton-workload-authz-grant}} before issuing an access token.
@@ -159,16 +162,19 @@ In addition, the following rules apply.
    issuer and, for a shared workload issuer, the exact approved
    selector claim and value. Ignore caller-supplied routing hints
    as evidence of either tenant.
-2. A workload provider MUST include the intended `aud_tenant`
-   in the signed grant when the receiving AS serves multiple
-   tenants. When the provider cannot determine whether the AS is
-   dedicated, it includes `aud_tenant`. This tightens Section 6.3
-   of {{I-D.carleton-workload-authz-grant}}.
-3. A receiving AS serving multiple tenants MUST reject a missing
-   target even if only one registration matches the source. A
-   dedicated AS can infer its sole tenant. Any signed target MUST
-   match the tenant of the requested resource and any independently
-   selected target.
+2. The workload provider MUST include the approved application tenant
+   as the `aud_tenant` claim (Section 3.1 of
+   {{I-D.ietf-oauth-identity-assertion-authz-grant}}) in every signed
+   grant for this registration, even when the receiving AS serves one
+   tenant. This tightens Section 6.3 of
+   {{I-D.carleton-workload-authz-grant}}, which does not require the
+   claim, and departs from Section 3.1 of
+   {{I-D.ietf-oauth-identity-assertion-authz-grant}}, which includes
+   it only for a multi-tenant recipient.
+3. The receiving AS MUST reject a grant without `aud_tenant`, even if
+   only one registration matches the source. The signed `aud_tenant`
+   is the target. It MUST match the tenant of the requested resource
+   and any tenant the AS selects independently.
 4. The AS MUST find exactly one active registration for the source
    and target. It rejects missing, conflicting or ambiguous matches
    with `invalid_grant`. It evaluates permissions only in that tenant.
@@ -194,9 +200,10 @@ the same source also has a registration for `P99`.
 
 Disabling a registration suspends that assignment locally (Section 9
 of {{PAIRING}}). The publisher stops issuing grants for a registration
-it disables. The application MUST check registration status at
-redemption and reject grants for a registration it disables. Other
-registrations and sign-in routes are unaffected.
+it disables. The application's receiving AS MUST check registration
+status when validating each grant and reject grants for a
+registration the application disables. Other registrations and
+sign-in routes are unaffected.
 
 A provider MUST NOT resume a suspended registration automatically.
 Replacement requires an explicit decision to lift the local
