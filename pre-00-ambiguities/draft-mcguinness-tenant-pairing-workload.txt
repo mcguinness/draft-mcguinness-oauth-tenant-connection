@@ -4,8 +4,8 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        16 December 2026
-Expires: 19 June 2027
+Intended status: Standards Track                        17 December 2026
+Expires: 20 June 2027
 
 
                Workload Issuer Trust with Tenant Pairing
@@ -14,9 +14,8 @@ Expires: 19 June 2027
 Abstract
 
    This profile authorizes one workload issuer registration for one
-   recipient tenant.  It describes how an authorization server serving
-   multiple tenants checks the intended recipient before issuing a
-   token.
+   recipient tenant.  It describes how the receiving authorization
+   server checks the intended recipient before issuing a token.
 
 Discussion Venues
 
@@ -40,7 +39,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 19 June 2027.
+   This Internet-Draft will expire on 20 June 2027.
 
 Copyright Notice
 
@@ -80,9 +79,10 @@ Table of Contents
    grant is intended for P42 or P99.
 
    This profile supplies the registration described in Section 6 of
-   [I-D.carleton-workload-authz-grant].  It adds recipient verification
-   for deployments sharing an AS issuer.  Workload grant validation and
-   authorization policy still apply to every exchange.
+   [I-D.carleton-workload-authz-grant].  It requires a signed recipient
+   tenant in every grant, which the receiving AS verifies.  Workload
+   grant validation and authorization policy still apply to every
+   exchange.
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -190,17 +190,20 @@ Table of Contents
        selector claim and value.  Ignore caller-supplied routing hints
        as evidence of either tenant.
 
-   2.  A workload provider MUST include the intended aud_tenant claim
-       (Section 3.1 of [I-D.ietf-oauth-identity-assertion-authz-grant])
-       in the signed grant unless it has established that the receiving
-       AS serves only one tenant.  This tightens Section 6.3 of
-       [I-D.carleton-workload-authz-grant].
+   2.  The workload provider MUST include the approved application
+       tenant as the aud_tenant claim (Section 3.1 of
+       [I-D.ietf-oauth-identity-assertion-authz-grant]) in every signed
+       grant for this registration, even when the receiving AS serves
+       one tenant.  This tightens Section 6.3 of
+       [I-D.carleton-workload-authz-grant], which does not require the
+       claim, and departs from Section 3.1 of
+       [I-D.ietf-oauth-identity-assertion-authz-grant], which includes
+       it only for a multi-tenant recipient.
 
-   3.  A receiving AS serving multiple tenants MUST reject a grant
-       without aud_tenant, even if only one registration matches the
-       source.  A dedicated AS can infer its sole tenant.  Any signed
-       aud_tenant MUST match the tenant of the requested resource and
-       any tenant the AS selects independently.
+   3.  The receiving AS MUST reject a grant without aud_tenant, even if
+       only one registration matches the source.  The signed aud_tenant
+       is the target.  It MUST match the tenant of the requested
+       resource and any tenant the AS selects independently.
 
    4.  The AS MUST find exactly one active registration for the source
        and target.  It rejects missing, conflicting or ambiguous matches
