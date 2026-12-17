@@ -624,6 +624,45 @@ class PublisherSamlIsolation(unittest.TestCase):
             self.may_configure(routes, "A66", self.ISSUER, *values, "k2"))
 
 
+class RouteBindings(unittest.TestCase):
+    """An account binding authorizes sign-in only through its own route."""
+
+    def setUp(self):
+        self.routes = {1: {"tenant": "A17", "keys": {"k1"}},
+                       2: {"tenant": "A66", "keys": {"k9"}}}
+        self.bindings = {(1, "alice"): "account-7"}
+
+    def sign_in(self, route_id, subject, key):
+        route = self.routes.get(route_id)
+        if route is None or key not in route["keys"]:
+            return None
+        # Bindings are keyed by route; the subject keeps its own meaning.
+        return self.bindings.get((route_id, subject))
+
+    def rotate(self, route_id, key):
+        # A verified key rotation keeps the same route.
+        self.routes[route_id]["keys"] = {key}
+
+    def set_up(self, tenant, keys):
+        # A new setup is a new route, even between the same tenants.
+        route_id = max(self.routes, default=0) + 1
+        self.routes[route_id] = {"tenant": tenant, "keys": set(keys)}
+        return route_id
+
+    def test_same_name_id_through_another_route(self):
+        self.assertEqual(self.sign_in(1, "alice", "k1"), "account-7")
+        self.assertIsNone(self.sign_in(2, "alice", "k9"))
+
+    def test_verified_key_rotation_keeps_bindings(self):
+        self.rotate(1, "k2")
+        self.assertEqual(self.sign_in(1, "alice", "k2"), "account-7")
+
+    def test_recreated_route_inherits_no_bindings(self):
+        del self.routes[1]
+        route_id = self.set_up("A17", {"k1"})
+        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+
+
 class AcsAttribution(unittest.TestCase):
     """The identity provider registers only locations attributed to the tenant."""
 

@@ -190,6 +190,9 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Payroll rejects the `saml` result after the publisher commits | Payroll installs nothing. The publisher keeps its route, which blocks a corrected request until removed. |
 | A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
+| `A17` and `A66` have approved routes to `P42` and assert the same NameID | A binding verified through `A17`'s route does not apply to `A66`'s. Link through `A66`'s route only by proof of ownership or an authorized administrator. |
+| The identity provider rotates a verified signing key | The route is unchanged and its account bindings remain valid. |
+| A route is removed and set up again between the same tenants | The new route inherits no account bindings. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |
 | Workload request by an administrator not authorized for this pair of tenants | Payroll stops before PAR. If only the publisher's check fails, expect `access_denied` at authorization. |
 | Publisher policy requires assignment evidence that it lacks | Expect `access_denied` at authorization. |
