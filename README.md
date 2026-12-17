@@ -198,6 +198,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Payroll client registered for `P42` only, with no operator-wide designation, requests setup for `P43` | Expect `invalid_authorization_details` at PAR. |
 | An administrator suggests a per-tenant issuer | Verify the operator and the exact issuer assigned to the requested tenant independently of the browser before discovery. Reject another tenant path even when the host and returned metadata match the suggestion. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
+| Payroll and another application share a receiving AS, and both have a tenant `P42` | Give each application tenant its own `aud_tenant` value at that AS. Never reassign a value to another application tenant, even after removal. |
 | Test a dedicated workload issuer | Require `issuer_tenancy=dedicated` with no selector. Reject unknown values and shared issuers without a selector. An issuer that has signed for another tenant is shared. The provider never reuses a dedicated issuer for another tenant, even after removal. |
 | Withdraw authority before code redemption | Return `invalid_grant` and invalidate the code. A server outage during the check or commit returns 5xx. Restart either way. |
 | Change a pushed parameter in the browser or swap callback issuers | Reject without sending a code to the wrong endpoint. |

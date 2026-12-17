@@ -686,6 +686,41 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(self.grant, "P99"))
 
 
+class ReceivingNamespace(unittest.TestCase):
+    """An aud_tenant value names one application tenant under one receiving AS."""
+
+    AS = "https://as.saas.example"
+    PAYROLL = ("https://payroll.example", "P42")
+    EXPENSES = ("https://expenses.example", "P42")
+
+    @staticmethod
+    def assign(assigned, server, aud_tenant, application_tenant):
+        # The namespace is the receiving AS issuer, across application
+        # origins, and it keeps every value it has ever assigned.
+        key = (server, aud_tenant)
+        if assigned.get(key, application_tenant) != application_tenant:
+            return False
+        assigned[key] = application_tenant
+        return True
+
+    @staticmethod
+    def remove(assigned, registrations, server, aud_tenant):
+        # Removing a registration does not free the value in assigned.
+        registrations.discard((server, aud_tenant))
+
+    def test_two_origins_cannot_share_a_value(self):
+        assigned, registrations = {}, set()
+        self.assertTrue(self.assign(assigned, self.AS, "P42", self.PAYROLL))
+        registrations.add((self.AS, "P42"))
+        self.assertFalse(self.assign(assigned, self.AS, "P42", self.EXPENSES))
+        self.remove(assigned, registrations, self.AS, "P42")
+        self.assertFalse(self.assign(assigned, self.AS, "P42", self.EXPENSES))
+        self.assertTrue(self.assign(assigned, self.AS, "P42", self.PAYROLL))
+        self.assertTrue(self.assign(assigned, self.AS, "E42", self.EXPENSES))
+        self.assertTrue(self.assign(assigned, "https://as.expenses.example",
+                                    "P42", self.EXPENSES))
+
+
 class IssuerAssignment(unittest.TestCase):
     """Selector values and dedicated issuers at the workload provider."""
 

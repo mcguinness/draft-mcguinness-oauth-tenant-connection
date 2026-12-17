@@ -199,6 +199,15 @@ registration above. Other grant claims are omitted.
 The receiving AS rejects this grant for a resource in `P99`, even if
 the same source also has a registration for `P99`.
 
+A grant carries the receiving AS as audience and `aud_tenant`, but
+not the application origin. Under one receiving AS issuer identifier,
+an `aud_tenant` value MUST therefore identify exactly one application
+tenant, even when the AS serves several application origins. It MUST
+NOT be reassigned to another application tenant, even after every
+registration using it is removed. Applications that share a receiving
+AS can meet this with distinct tenant identifiers or with a separate
+issuer identifier for each application.
+
 # Registration Management
 
 Disabling a registration suspends that assignment locally (Section 9
