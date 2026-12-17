@@ -179,6 +179,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Onboarding record at one party, first contact at the other (test both ways) | Both parties authenticate the administrator afresh. Setup completes once the party using first contact has its confirmation. |
 | Shared service provider metadata lists ACS locations for several tenants, and no tenant-specific metadata or operator information attributes one to `P42` | Expect `access_denied` at authorization. Register no location. |
 | A SAML assertion matches more than one tenant on issuer, audience and receiving location | Refuse sign-in. |
+| `A66` shares `A17`'s SAML issuer and signing key, and its administrator manually configures an application with the audience and ACS location of `A17`'s route to `P42` | The identity provider rejects the configuration or never issues those assertions. |
 | An OpenID Connect ID Token omits `tenant` or names another tenant at the same issuer | Refuse sign-in. |
 | Sign-in that Payroll started for `P42` returns through `A66`'s valid route to `P99`, over SAML or OIDC | Refuse sign-in. |
 | `P42` has a route with `A17` and requests sign-in with `A66` | Verify the new correspondence independently. Refuse if evidence assigns `A66` to another customer. |
@@ -189,6 +190,9 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Payroll rejects the `saml` result after the publisher commits | Payroll installs nothing. The publisher keeps its route, which blocks a corrected request until removed. |
 | A new sign-in relationship asserts an email that matches an existing Payroll account | Link nothing. The user proves ownership of the account, or an administrator authorized to manage its identity bindings assigns it. |
 | Unknown user signs in over a new relationship | Create an account only if application policy separately allows it. Assign no privileges from the relationship alone. |
+| `A17` and `A66` have approved routes to `P42` and assert the same NameID | A binding verified through `A17`'s route does not apply to `A66`'s. Link through `A66`'s route only by proof of ownership or an authorized administrator. |
+| The identity provider rotates a verified signing key | The route is unchanged and its account bindings remain valid. |
+| A route is removed and set up again between the same tenants | The new route inherits no account bindings. |
 | Add the build platform with no workforce connection | Only the provider for B9 can confirm the selector. Reject a P42 grant presented for P99. |
 | Workload request by an administrator not authorized for this pair of tenants | Payroll stops before PAR. If only the publisher's check fails, expect `access_denied` at authorization. |
 | Publisher policy requires assignment evidence that it lacks | Expect `access_denied` at authorization. |
@@ -198,7 +202,8 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | Payroll client registered for `P42` only, with no operator-wide designation, requests setup for `P43` | Expect `invalid_authorization_details` at PAR. |
 | An administrator suggests a per-tenant issuer | Verify the operator and the exact issuer assigned to the requested tenant independently of the browser before discovery. Reject another tenant path even when the host and returned metadata match the suggestion. |
 | Discover an OpenID Provider with an issuer path | Try OIDC Discovery only after a 404. Stop on an issuer mismatch or missing capabilities. |
-| Test a dedicated workload issuer | Require `issuer_tenancy=dedicated` with no selector. Reject unknown values and shared issuers without a selector. The provider never reuses the issuer for another tenant, even after removal. |
+| Payroll and another application share a receiving AS, and both have a tenant `P42` | Give each application tenant its own `aud_tenant` value at that AS. Never reassign a value to another application tenant, even after removal. |
+| Test a dedicated workload issuer | Require `issuer_tenancy=dedicated` with no selector. Reject unknown values and shared issuers without a selector. An issuer that has signed for another tenant is shared. The provider never reuses a dedicated issuer for another tenant, even after removal. |
 | Withdraw authority before code redemption | Return `invalid_grant` and invalidate the code. A server outage during the check or commit returns 5xx. Restart either way. |
 | Change a pushed parameter in the browser or swap callback issuers | Reject without sending a code to the wrong endpoint. |
 | Deny approval or cancel at Payroll | No local installation at Payroll. Review any configuration already committed at the publisher. |

@@ -333,6 +333,15 @@ example, a publisher tenant with its own issuer that signs in to more
 than one application tenant needs a service provider audience or
 receiving location specific to each.
 
+The identity provider MUST ensure that only the publisher tenant
+authorized for a sign-in route can cause it to issue assertions that
+the application would accept for that route. This requirement applies
+across all configurations, including those established outside this
+protocol. An identity provider that cannot enforce this for tenants
+sharing an issuer and signing key needs a distinct issuer, signing key
+or other independently verified routing value for each publisher
+tenant.
+
 ### OpenID Connect Sign-In {#oidc}
 
 The authorization details type
@@ -900,9 +909,15 @@ A new route MUST NOT by itself authorize linking an existing account.
 An attacker could otherwise claim an account by asserting the same
 email address (Section 5.7 of {{OIDC-CORE}}). Linking requires proof
 of ownership, an assignment by an application administrator
-authorized to manage that account's identity bindings, or a previously
-verified binding of this provider's subject to that account in the
-tenant. Account creation and privileges require independent policy.
+authorized to manage that account's identity bindings, or a binding
+of the asserted subject to that account previously verified for this
+route. An account binding established through one sign-in route MUST
+NOT authorize sign-in through another route unless the application
+independently establishes the binding for that route. An identical
+retry ({{lifecycle}}) or verified key rotation ({{tenant-substitution}})
+keeps the same route. A route set up after the removal of another,
+even between the same tenants, is a different route. Account creation
+and privileges require independent policy.
 Setting up a route never changes how an existing account is
 identified. Only linking under the rules above adds a binding.
 

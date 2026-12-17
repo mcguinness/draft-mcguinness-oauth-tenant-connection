@@ -590,6 +590,79 @@ class InitialSignIn(unittest.TestCase):
         self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
 
 
+class PublisherSamlIsolation(unittest.TestCase):
+    """Only the route's publisher tenant can yield assertions accepted for it."""
+
+    ISSUER = "https://login.example/saml"  # shared by A17 and A66
+    AUDIENCE = "https://payroll.example/sp"
+    ACS = "https://payroll.example/acs"
+
+    @staticmethod
+    def accepted_for(routes, issuer, audience, acs, key):
+        # The routes whose checks an assertion from this configuration passes.
+        return [r for r in routes
+                if (r["issuer"], r["audience"], r["acs"]) == (issuer, audience, acs)
+                and key in r["keys"]]
+
+    def may_configure(self, routes, tenant, issuer, audience, acs, key):
+        # Applies to every configuration, including a manual one.
+        return all(r["tenant"] == tenant for r in
+                   self.accepted_for(routes, issuer, audience, acs, key))
+
+    def test_manual_configuration_cannot_mimic_another_tenants_route(self):
+        routes = [{"tenant": "A17", "issuer": self.ISSUER,
+                   "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
+        values = (self.AUDIENCE, self.ACS)
+        self.assertFalse(
+            self.may_configure(routes, "A66", self.ISSUER, *values, "k1"))
+        self.assertTrue(
+            self.may_configure(routes, "A17", self.ISSUER, *values, "k1"))
+        # A distinct issuer or signing key yields assertions the route rejects.
+        self.assertTrue(self.may_configure(
+            routes, "A66", self.ISSUER + "/A66", *values, "k1"))
+        self.assertTrue(
+            self.may_configure(routes, "A66", self.ISSUER, *values, "k2"))
+
+
+class RouteBindings(unittest.TestCase):
+    """An account binding authorizes sign-in only through its own route."""
+
+    def setUp(self):
+        self.routes = {1: {"tenant": "A17", "keys": {"k1"}},
+                       2: {"tenant": "A66", "keys": {"k9"}}}
+        self.bindings = {(1, "alice"): "account-7"}
+
+    def sign_in(self, route_id, subject, key):
+        route = self.routes.get(route_id)
+        if route is None or key not in route["keys"]:
+            return None
+        # Bindings are keyed by route; the subject keeps its own meaning.
+        return self.bindings.get((route_id, subject))
+
+    def rotate(self, route_id, key):
+        # A verified key rotation keeps the same route.
+        self.routes[route_id]["keys"] = {key}
+
+    def set_up(self, tenant, keys):
+        # A new setup is a new route, even between the same tenants.
+        route_id = max(self.routes, default=0) + 1
+        self.routes[route_id] = {"tenant": tenant, "keys": set(keys)}
+        return route_id
+
+    def test_same_name_id_through_another_route(self):
+        self.assertEqual(self.sign_in(1, "alice", "k1"), "account-7")
+        self.assertIsNone(self.sign_in(2, "alice", "k9"))
+
+    def test_verified_key_rotation_keeps_bindings(self):
+        self.rotate(1, "k2")
+        self.assertEqual(self.sign_in(1, "alice", "k2"), "account-7")
+
+    def test_recreated_route_inherits_no_bindings(self):
+        del self.routes[1]
+        route_id = self.set_up("A17", {"k1"})
+        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+
+
 class AcsAttribution(unittest.TestCase):
     """The identity provider registers only locations attributed to the tenant."""
 
@@ -686,6 +759,41 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(self.grant, "P99"))
 
 
+class ReceivingNamespace(unittest.TestCase):
+    """An aud_tenant value names one application tenant under one receiving AS."""
+
+    AS = "https://as.saas.example"
+    PAYROLL = ("https://payroll.example", "P42")
+    EXPENSES = ("https://expenses.example", "P42")
+
+    @staticmethod
+    def assign(assigned, server, aud_tenant, application_tenant):
+        # The namespace is the receiving AS issuer, across application
+        # origins, and it keeps every value it has ever assigned.
+        key = (server, aud_tenant)
+        if assigned.get(key, application_tenant) != application_tenant:
+            return False
+        assigned[key] = application_tenant
+        return True
+
+    @staticmethod
+    def remove(assigned, registrations, server, aud_tenant):
+        # Removing a registration does not free the value in assigned.
+        registrations.discard((server, aud_tenant))
+
+    def test_two_origins_cannot_share_a_value(self):
+        assigned, registrations = {}, set()
+        self.assertTrue(self.assign(assigned, self.AS, "P42", self.PAYROLL))
+        registrations.add((self.AS, "P42"))
+        self.assertFalse(self.assign(assigned, self.AS, "P42", self.EXPENSES))
+        self.remove(assigned, registrations, self.AS, "P42")
+        self.assertFalse(self.assign(assigned, self.AS, "P42", self.EXPENSES))
+        self.assertTrue(self.assign(assigned, self.AS, "P42", self.PAYROLL))
+        self.assertTrue(self.assign(assigned, self.AS, "E42", self.EXPENSES))
+        self.assertTrue(self.assign(assigned, "https://as.expenses.example",
+                                    "P42", self.EXPENSES))
+
+
 class IssuerAssignment(unittest.TestCase):
     """Selector values and dedicated issuers at the workload provider."""
 
@@ -704,6 +812,24 @@ class IssuerAssignment(unittest.TestCase):
         # An issuer once dedicated to one tenant never signs for another, even
         # after every registration relying on it is removed.
         return dedicated.get(issuer, tenant) == tenant
+
+    @staticmethod
+    def may_report_dedicated(signed_for, current, issuer, tenant):
+        # Dedicated depends on every tenant the issuer has ever signed for,
+        # not on the tenants it serves now.
+        return signed_for.get(issuer, set()) <= {tenant}
+
+    def test_formerly_shared_issuer_is_never_dedicated(self):
+        issuer = "https://build.example"
+        signed_for = {issuer: {"B9", "B10"}}
+        # Every B9 registration is gone, so the issuer now serves only B10.
+        current = {issuer: {"B10"}}
+        self.assertFalse(
+            self.may_report_dedicated(signed_for, current, issuer, "B10"))
+        self.assertTrue(self.may_report_dedicated(
+            {issuer: {"B10"}}, current, issuer, "B10"))
+        self.assertTrue(self.may_report_dedicated(
+            signed_for, {}, issuer + "/B10", "B10"))
 
     def test_selector_value_never_reassigned(self):
         self.assertTrue(self.may_assign(self.key, "B9"))
