@@ -176,6 +176,7 @@ Run these with fresh credentials. Report unsupported deployments separately.
 | New customer; Payroll's contact has not confirmed `A17` | Payroll stops before PAR. The identity provider receives no request. |
 | New customer; the identity provider's contact has not confirmed `P42` | Expect `access_denied` at authorization. No code and nothing committed. |
 | Onboarding record at one party, first contact at the other (test both ways) | Both parties authenticate the administrator afresh. Setup completes once the party using first contact has its confirmation. |
+| Shared service provider metadata lists ACS locations for several tenants, and no tenant-specific metadata or operator information attributes one to `P42` | Expect `access_denied` at authorization. Register no location. |
 | A SAML assertion matches more than one tenant on issuer, audience and receiving location | Refuse sign-in. |
 | An OpenID Connect ID Token omits `tenant` or names another tenant at the same issuer | Refuse sign-in. |
 | `P42` has a route with `A17` and requests sign-in with `A66` | Verify the new correspondence independently. Refuse if evidence assigns `A66` to another customer. |

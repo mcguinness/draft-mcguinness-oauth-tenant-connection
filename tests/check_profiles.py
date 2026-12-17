@@ -590,6 +590,24 @@ class InitialSignIn(unittest.TestCase):
         self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
 
 
+class AcsAttribution(unittest.TestCase):
+    """The identity provider registers only locations attributed to the tenant."""
+
+    @staticmethod
+    def attributed(listed, tenant, *, tenant_metadata=None, operator_map=None):
+        # A listing in shared metadata attributes nothing by itself.
+        if tenant_metadata == tenant:
+            return set(listed)
+        return {loc for loc in listed if (operator_map or {}).get(loc) == tenant}
+
+    def test_shared_listing_alone_attributes_nothing(self):
+        p42, p99 = "https://payroll.example/acs/P42", "https://payroll.example/acs/P99"
+        self.assertEqual(self.attributed({p42, p99}, "P42"), set())
+        self.assertEqual(self.attributed({p42}, "P42", tenant_metadata="P42"), {p42})
+        self.assertEqual(self.attributed({p42, p99}, "P42", operator_map={p42: "P42"}),
+                         {p42})
+
+
 class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider, self.grant = examples(WORKLOAD)
