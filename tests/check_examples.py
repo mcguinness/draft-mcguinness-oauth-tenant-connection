@@ -137,6 +137,7 @@ class Examples(unittest.TestCase):
     def test_discovery(self):
         m = self.metadata
         self.assertEqual(m["issuer"], DIRECTORY)
+        self.assertEqual(m["response_types_supported"], ["code"])
         self.assertCountEqual(m["authorization_details_types_supported"],
                               [self.saml[0]["type"], self.oidc[0]["type"]])
         self.assertIs(m["authorization_response_iss_parameter_supported"], True)

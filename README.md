@@ -85,6 +85,7 @@ client permissions for that exchange.
   "pushed_authorization_request_endpoint": "https://login.example/par",
   "token_endpoint": "https://login.example/token",
   "jwks_uri": "https://login.example/jwks",
+  "response_types_supported": ["code"],
   "token_endpoint_auth_methods_supported": ["private_key_jwt"],
   "token_endpoint_auth_signing_alg_values_supported": ["ES256"],
   "code_challenge_methods_supported": ["S256"],
