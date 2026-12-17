@@ -1188,15 +1188,16 @@ checks the intended recipient before issuing a token.<a href="#section-abstract-
       <h2 id="name-introduction">
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-1-1">Acme's workloads run in build tenant B9. Acme wants to authorize them
-at Payroll tenant P42. Payroll tenant P99 uses the same authorization
-server (AS). The source selector tells Payroll which workload tenant
-the grant represents. It cannot say whether the grant is intended for
-P42 or P99.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">This profile supplies the registration described in Section 6 of
-<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>. It requires a signed recipient
-tenant in every grant, which the receiving AS verifies. Workload grant
-validation and authorization policy still apply to every exchange.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-1">Acme's workloads run in build tenant <code>B9</code>. They need access to
+Payroll tenant <code>P42</code>. Payroll tenant <code>P99</code> uses the same authorization
+server (AS). Identifying <code>B9</code> alone cannot tell the AS which Payroll
+tenant the grant is for.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">This profile uses <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> for the registration described in
+Section 6 of <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>. The workload
+provider signs the recipient tenant identifier in every grant.
+The receiving AS checks both tenants and applies its authorization
+policy on each exchange. Registration grants no permissions and
+creates no workload client or credential.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <p id="section-1-3">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
 "<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
 described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
@@ -1208,25 +1209,32 @@ appear in all capitals, as shown here.<a href="#section-1-3" class="pilcrow">¶<
       <h2 id="name-authorization-request">
 <a href="#section-2" class="section-number selfRef">2. </a><a href="#name-authorization-request" class="section-name selfRef">Authorization Request</a>
       </h2>
-<p id="section-2-1">The application acts as the OAuth client and the workload provider as
-the publisher. Each provider <span class="bcp14">MUST</span> independently verify tenant
-correspondence under Section 5.1 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. First contact is
-not permitted.<a href="#section-2-1" class="pilcrow">¶</a></p>
-<p id="section-2-2">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
-establish workload trust between the specified workload tenant and
-application tenant. Common ownership alone is insufficient. A provider
-<span class="bcp14">MAY</span> require additional evidence of the permitted assignment under
-local policy. A sign-in route never establishes workload trust or the
-authority to approve it.<a href="#section-2-2" class="pilcrow">¶</a></p>
-<p id="section-2-3">The application checks before pushing the request. The publisher
-denies authorization with <code>access_denied</code> if its check fails. Both
-recheck before committing.<a href="#section-2-3" class="pilcrow">¶</a></p>
-<p id="section-2-4">The authorization details type
-<code>urn:ietf:params:oauth:tenant-pairing:workload</code> adds one
-<span class="bcp14">REQUIRED</span> string, <code>authorization_server</code>. Its value is the exact HTTPS
-issuer identifier of the authorization server that receives the
-grants. Payroll requests the following registration for Acme.<a href="#section-2-4" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-2-5">
+<p id="section-2-1">The application operates the OAuth client. The workload provider
+acts as the publisher. The receiving AS is the authorization server
+to which workloads present grants.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-2">Each provider <span class="bcp14">MUST</span> independently verify tenant correspondence under
+Section 5.1 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. First contact is prohibited.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-3">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
+establish workload trust between the specified workload and
+application tenants. Common ownership alone is insufficient. A
+provider <span class="bcp14">MAY</span> require additional evidence of the assignment under
+local policy.
+A sign-in route establishes neither workload trust nor authority
+to approve it.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<p id="section-2-4">The application checks before pushing the request. The publisher
+returns <code>access_denied</code> at authorization if its check fails. Both
+providers recheck before committing.<a href="#section-2-4" class="pilcrow">¶</a></p>
+<p id="section-2-5">For <code>type</code> <code>urn:ietf:params:oauth:tenant-pairing:workload</code>, the
+authorization details object adds one <span class="bcp14">REQUIRED</span> string.<a href="#section-2-5" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-2-6">
+        <dt id="section-2-6.1"><code>authorization_server</code></dt>
+        <dd style="margin-left: 1.5em" id="section-2-6.2">
+          <p id="section-2-6.2.1">The exact HTTPS issuer identifier of the receiving AS.<a href="#section-2-6.2.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<p id="section-2-7">Payroll requests the following registration for Acme.<a href="#section-2-7" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-2-8">
 <pre>
 [
   {
@@ -1237,17 +1245,16 @@ grants. Payroll requests the following registration for Acme.<a href="#section-2
     "authorization_server": "https://as.payroll.example"
   }
 ]
-</pre><a href="#section-2-5" class="pilcrow">¶</a>
+</pre><a href="#section-2-8" class="pilcrow">¶</a>
 </div>
-<p id="section-2-6">The publisher <span class="bcp14">MUST</span> verify that the application designated this server
-for the specified tenant. An off-origin server requires a trusted
-mapping or independent confirmation of the application, tenant and
-server with a previously verified customer contact. That confirmation
-establishes only the server designation, not tenant correspondence,
-which still requires independent verification under Section 5.1 of
-<span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. In the example, <code>https://as.payroll.example</code> is
-off-origin. The publisher's trusted operator information for Payroll
-maps tenant <code>P42</code> to that server.<a href="#section-2-6" class="pilcrow">¶</a></p>
+<p id="section-2-9">The publisher <span class="bcp14">MUST</span> verify that the application designated the
+receiving AS for this tenant. For an off-origin AS, use a trusted
+mapping or independently confirm the application, tenant, and AS
+with a previously verified customer contact. This confirms only the
+designation. Tenant correspondence still requires independent
+verification.<a href="#section-2-9" class="pilcrow">¶</a></p>
+<p id="section-2-10">In the example, the publisher's trusted operator information for
+Payroll maps <code>P42</code> to the off-origin AS <code>https://as.payroll.example</code>.<a href="#section-2-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="configuration-response">
@@ -1255,10 +1262,10 @@ maps tenant <code>P42</code> to that server.<a href="#section-2-6" class="pilcro
       <h2 id="name-configuration-response">
 <a href="#section-3" class="section-number selfRef">3. </a><a href="#name-configuration-response" class="section-name selfRef">Configuration Response</a>
       </h2>
-<p id="section-3-1">The publisher derives the result from its own records and the approved
-request. The application <span class="bcp14">MUST</span> verify the four identity values in
-Section 7 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> and bind the result to the requested
-receiving authorization server. The <code>issuer</code> member also identifies
+<p id="section-3-1">The publisher derives the configuration from its records and the
+approved request. The application <span class="bcp14">MUST</span> verify the four identity
+values in Section 7 of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> and bind the configuration to
+the requested receiving AS. The publisher's <code>issuer</code> also identifies
 the workload issuer.<a href="#section-3-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-3-2">
 <pre>
@@ -1272,36 +1279,35 @@ the workload issuer.<a href="#section-3-1" class="pilcrow">¶</a></p>
 }
 </pre><a href="#section-3-2" class="pilcrow">¶</a>
 </div>
-<p id="section-3-3">This profile defines the following additional members.<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-3">The response includes the following additional members.<a href="#section-3-3" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3-4">
         <dt id="section-3-4.1"><code>issuer_tenancy</code></dt>
         <dd style="margin-left: 1.5em" id="section-3-4.2">
-          <p id="section-3-4.2.1"><span class="bcp14">REQUIRED</span>. The string <code>dedicated</code> denotes an issuer that signs
-grants only for this tenant and has never signed them for another
-tenant. The string <code>shared</code> denotes any other issuer. The client
-<span class="bcp14">MUST</span> reject other values.<a href="#section-3-4.2.1" class="pilcrow">¶</a></p>
+          <p id="section-3-4.2.1"><span class="bcp14">REQUIRED</span>. The string <code>dedicated</code> identifies an issuer that signs
+grants only for this tenant and has never signed grants for another
+tenant. All other issuers use <code>shared</code>. The client <span class="bcp14">MUST</span> reject
+other values.<a href="#section-3-4.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 <dt id="section-3-4.3"><code>selector</code></dt>
         <dd style="margin-left: 1.5em" id="section-3-4.4">
-          <p id="section-3-4.4.1"><span class="bcp14">REQUIRED</span> for a shared issuer and prohibited for a dedicated
-issuer. This object contains two <span class="bcp14">REQUIRED</span> strings: <code>claim</code>
-names a signed top-level claim whose values the provider assigns,
-such as an immutable organization identifier, and <code>value</code> is its
-exact value for the approved tenant. A mutable organization name
-is unsuitable. The application <span class="bcp14">MUST</span> reject a missing or unexpected
-selector.<a href="#section-3-4.4.1" class="pilcrow">¶</a></p>
+          <p id="section-3-4.4.1"><span class="bcp14">REQUIRED</span> for a shared issuer and prohibited for a dedicated issuer.
+The application <span class="bcp14">MUST</span> reject a missing or unexpected selector.
+This object has two <span class="bcp14">REQUIRED</span> string members. <code>claim</code> names a signed
+top-level claim whose values the workload provider assigns. <code>value</code>
+is the exact claim value for the approved tenant.<a href="#section-3-4.4.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
-<p id="section-3-5">In the example, <code>org_id</code> identifies build tenant <code>B9</code>. Section 6.3 of
-<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> recommends a dedicated issuer or
-the <code>tenant</code> claim defined in Section 3.1 of
+<p id="section-3-5">In the example, <code>org_id</code> has the immutable value <code>84729361</code> for
+<code>B9</code>. A mutable organization name is unsuitable. Section 6.3 of
+<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> recommends a dedicated issuer
+or the <code>tenant</code> claim defined in Section 3.1 of
 <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>.<a href="#section-3-5" class="pilcrow">¶</a></p>
-<p id="section-3-6">The provider <span class="bcp14">MUST NOT</span> reassign a selector value to another tenant
-under the same issuer and claim. It <span class="bcp14">MUST NOT</span> use an issuer dedicated
-to one tenant for any other tenant, even after every registration
-relying on it is removed.<a href="#section-3-6" class="pilcrow">¶</a></p>
+<p id="section-3-6">The workload provider <span class="bcp14">MUST NOT</span> reassign a selector value to another
+tenant under the same issuer and claim. It <span class="bcp14">MUST NOT</span> use a dedicated
+issuer for another tenant, even after removal of all registrations
+that rely on it.<a href="#section-3-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="grant-validation">
@@ -1309,49 +1315,51 @@ relying on it is removed.<a href="#section-3-6" class="pilcrow">¶</a></p>
       <h2 id="name-grant-validation">
 <a href="#section-4" class="section-number selfRef">4. </a><a href="#name-grant-validation" class="section-name selfRef">Grant Validation</a>
       </h2>
-<p id="section-4-1">Store the verified workload issuer, <code>jwks_uri</code> from its AS metadata,
-source tenant and selector if shared, receiving AS issuer and exact
-application tenant, the target. Keep the selector and target bound to
-this one registration. Registration creates no workload client or
-credential and grants no permissions.<a href="#section-4-1" class="pilcrow">¶</a></p>
-<p id="section-4-2">Apply all validation checks of Section 6 of
-<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> before issuing an access token.
-In addition, the following rules apply.<a href="#section-4-2" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-4-3">
-<li id="section-4-3.1">
-          <p id="section-4-3.1.1">Require the intended receiving AS as audience. Check the signed
-issuer and, for a shared workload issuer, the exact approved
-selector claim and value. Ignore caller-supplied routing hints
-as evidence of either tenant.<a href="#section-4-3.1.1" class="pilcrow">¶</a></p>
+<p id="section-4-1">Each registration binds a source to a target. Store these values
+together.<a href="#section-4-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-4-2.1">
+          <p id="section-4-2.1.1">For the source, store the verified workload issuer, <code>jwks_uri</code>
+from its AS metadata, workload tenant, and selector if shared.<a href="#section-4-2.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li id="section-4-3.2">
-          <p id="section-4-3.2.1">The workload provider <span class="bcp14">MUST</span> include the approved application tenant
-as the <code>aud_tenant</code> claim (Section 3.1 of
-<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>) in every signed
-grant for this registration, even when the receiving AS serves one
-tenant. This tightens Section 6.3 of
-<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>, which does not require the
-claim, and departs from Section 3.1 of
-<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>, which includes
-it only for a multi-tenant recipient.<a href="#section-4-3.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-4-2.2">
+          <p id="section-4-2.2.1">For the target, store the receiving AS issuer and the exact
+application tenant.<a href="#section-4-2.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li id="section-4-3.3">
-          <p id="section-4-3.3.1">The receiving AS <span class="bcp14">MUST</span> reject a grant without <code>aud_tenant</code>, even if
-only one registration matches the source. The signed <code>aud_tenant</code>
-is the target. It <span class="bcp14">MUST</span> match the tenant of the requested resource
-and any tenant the AS selects independently.<a href="#section-4-3.3.1" class="pilcrow">¶</a></p>
+      </ul>
+<p id="section-4-3">The workload provider <span class="bcp14">MUST</span> include the approved application tenant
+as <code>aud_tenant</code> in every signed grant for the registration, even for
+a single-tenant receiving AS. Section 6.3 of
+<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> permits omitting this claim.
+Section 3.1 of <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>
+uses it only for multi-tenant recipients.<a href="#section-4-3" class="pilcrow">¶</a></p>
+<p id="section-4-4">Before issuing an access token, the receiving AS applies all checks
+in Section 6 of <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> and the
+following rules. Ignore caller-supplied routing hints as evidence
+of either tenant.<a href="#section-4-4" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-4-5">
+<li id="section-4-5.1">
+          <p id="section-4-5.1.1"><strong>Audience and source.</strong> Require the intended receiving AS as
+audience. Check the signed issuer and, for a shared issuer, the
+exact registered selector claim and value.<a href="#section-4-5.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li id="section-4-3.4">
-          <p id="section-4-3.4.1">The AS <span class="bcp14">MUST</span> find exactly one active registration for the source
-and target. It rejects missing, conflicting or ambiguous matches
-with <code>invalid_grant</code>. It evaluates permissions only in that tenant.
-It <span class="bcp14">MUST NOT</span> retry a failed grant against another tenant's
-registration.<a href="#section-4-3.4.1" class="pilcrow">¶</a></p>
+        <li id="section-4-5.2">
+          <p id="section-4-5.2.1"><strong>Target.</strong> The receiving AS <span class="bcp14">MUST</span> reject a grant without
+<code>aud_tenant</code>, even if only one registration matches the source.
+The signed <code>aud_tenant</code> <span class="bcp14">MUST</span> match the tenant of the requested
+resource and any tenant the AS selects independently.<a href="#section-4-5.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-4-5.3">
+          <p id="section-4-5.3.1"><strong>Registration.</strong> The receiving AS <span class="bcp14">MUST</span> find exactly one active
+registration for the source and target. It rejects missing,
+conflicting, or ambiguous matches with <code>invalid_grant</code>. It evaluates
+permissions only in that tenant and <span class="bcp14">MUST NOT</span> retry a failed grant
+against another tenant's registration.<a href="#section-4-5.3.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
-<p id="section-4-4">For example, the following excerpt shows the claims used to select the
-registration above. Other grant claims are omitted.<a href="#section-4-4" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-4-5">
+<p id="section-4-6">The following excerpt shows the claims that select the example
+registration. Other grant claims are omitted.<a href="#section-4-6" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-4-7">
 <pre>
 {
   "iss": "https://build.example",
@@ -1359,18 +1367,17 @@ registration above. Other grant claims are omitted.<a href="#section-4-4" class=
   "aud": "https://as.payroll.example",
   "aud_tenant": "P42"
 }
-</pre><a href="#section-4-5" class="pilcrow">¶</a>
+</pre><a href="#section-4-7" class="pilcrow">¶</a>
 </div>
-<p id="section-4-6">The receiving AS rejects this grant for a resource in <code>P99</code>, even if
-the same source also has a registration for <code>P99</code>.<a href="#section-4-6" class="pilcrow">¶</a></p>
-<p id="section-4-7">A grant carries the receiving AS as audience and <code>aud_tenant</code>, but
-not the application origin. The receiving AS <span class="bcp14">MUST</span> therefore ensure
-that each <code>aud_tenant</code> value identifies exactly one application tenant
-under its issuer identifier, even when it serves several application
-origins. It <span class="bcp14">MUST NOT</span> reassign that value to another application
-tenant, even after every registration using it is removed. A receiving
-AS shared by several applications can meet this with distinct tenant
-identifiers or with a separate issuer identifier for each application.<a href="#section-4-7" class="pilcrow">¶</a></p>
+<p id="section-4-8">The receiving AS rejects this grant for a resource in <code>P99</code>, even
+if <code>B9</code> also has a registration for <code>P99</code>.<a href="#section-4-8" class="pilcrow">¶</a></p>
+<p id="section-4-9">A grant identifies the recipient by audience and <code>aud_tenant</code>. It
+omits the application origin. The receiving AS <span class="bcp14">MUST</span> ensure that each
+<code>aud_tenant</code> value identifies exactly one application tenant under
+its issuer identifier across all application origins. It <span class="bcp14">MUST NOT</span>
+reassign that value to another tenant, even after removal of every
+registration that uses it. Applications sharing an AS can use
+distinct tenant identifiers or separate AS issuer identifiers.<a href="#section-4-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="registration-management">
@@ -1378,20 +1385,21 @@ identifiers or with a separate issuer identifier for each application.<a href="#
       <h2 id="name-registration-management">
 <a href="#section-5" class="section-number selfRef">5. </a><a href="#name-registration-management" class="section-name selfRef">Registration Management</a>
       </h2>
-<p id="section-5-1">Disabling a registration suspends that assignment locally (Section 9
-of <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>). The publisher stops issuing grants for a registration
+<p id="section-5-1">Disabling a registration suspends it locally (Section 9 of
+<span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>). The publisher stops issuing grants for a registration
 it disables. The application's receiving AS <span class="bcp14">MUST</span> check registration
-status when validating each grant and reject grants for a
-registration the application disables. Other registrations and
-sign-in routes are unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
+status on every grant and reject grants for registrations the
+application disables. Other registrations and sign-in routes are
+unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <p id="section-5-2">A provider <span class="bcp14">MUST NOT</span> resume a suspended registration automatically.
 Replacement requires an explicit decision to lift the local
-prohibition and a new setup under <a href="#registration" class="auto internal xref">Section 2</a>. For replacement
-at commit, the client, authorization details, issuer, issuer tenancy,
-selector (if any) and receiving server <span class="bcp14">MUST</span> all be unchanged. A change
-requires prior removal of the registration. The application <span class="bcp14">MUST</span> reject a
-registration if a grant could also match any other active or
-suspended registration, excluding only the one being replaced.<a href="#section-5-2" class="pilcrow">¶</a></p>
+prohibition and a new setup under <a href="#registration" class="auto internal xref">Section 2</a>.<a href="#section-5-2" class="pilcrow">¶</a></p>
+<p id="section-5-3">To replace the registration at commit, the client, authorization
+details, issuer, issuer tenancy, selector (if any), and receiving AS
+<span class="bcp14">MUST</span> all remain unchanged. Otherwise, remove the registration first.
+The application <span class="bcp14">MUST</span> reject a registration if a grant could also
+match another active or suspended registration. Exclude only the
+registration being replaced.<a href="#section-5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-considerations">
@@ -1399,25 +1407,26 @@ suspended registration, excluding only the one being replaced.<a href="#section-
       <h2 id="name-security-considerations">
 <a href="#section-6" class="section-number selfRef">6. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
       </h2>
-<p id="section-6-1">Tenant verification shows only that both tenants belong to one
+<p id="section-6-1">Section 10 of <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> notes the risk
+of a registration created by the wrong organization. Independent
+tenant verification addresses that risk.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">Tenant verification shows only that both tenants belong to one
 customer. A customer can contain several security boundaries, such as
-development and production environments, subsidiaries or separately
+development and production environments, subsidiaries, or separately
 administered units. Workload trust lets the receiving AS accept grants
 from agents in the workload tenant without user interaction, subject
 to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. Each provider
 authorizes the specific pair of tenants (<a href="#registration" class="auto internal xref">Section 2</a>) and can
-require evidence of the permitted assignment. Section 10 of
-<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> notes the related risk of a
-registration created by the wrong organization, which tenant
-verification addresses.<a href="#section-6-1" class="pilcrow">¶</a></p>
-<p id="section-6-2">The peer can continue to accept outstanding grants until expiry.
-Access tokens, sessions and credentials retain their own expiry and
-revocation rules. Coordinate emergency removal directly with the peer.<a href="#section-6-2" class="pilcrow">¶</a></p>
-<p id="section-6-3">Pin the issuer, selector and key source. Apply Section 10 of
-<span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> to metadata retrieval and key rotation. Never forward the
-setup access token to the receiving AS. A workload registration grants
-no authority to issue user grants.<a href="#section-6-3" class="pilcrow">¶</a></p>
+require evidence of the permitted assignment.<a href="#section-6-2" class="pilcrow">¶</a></p>
+<p id="section-6-3">Pin the issuer, selector, and key source. Apply Section 10 of
+<span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> to metadata retrieval and key rotation. Never forward
+the setup access token to the receiving AS. A workload registration
+grants no authority to issue user grants.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<p id="section-6-4">The peer can continue to accept outstanding grants until expiration.
+Access tokens, sessions, and credentials retain their own expiration
+and revocation rules. Coordinate emergency removal directly with
+the peer.<a href="#section-6-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="privacy-considerations">
