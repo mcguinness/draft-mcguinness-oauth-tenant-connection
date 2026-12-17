@@ -96,9 +96,12 @@ grants. Payroll requests the following registration for Acme.
 The publisher MUST verify that the application designated this server
 for the specified tenant. An off-origin server requires a trusted
 mapping or independent confirmation of the application, tenant and
-server with a previously verified customer contact. In the example,
-`https://as.payroll.example` is off-origin. The publisher's trusted
-operator information for Payroll maps tenant `P42` to that server.
+server with a previously verified customer contact. That confirmation
+establishes only the server designation, not tenant correspondence,
+which still requires independent verification under Section 5.1 of
+{{PAIRING}}. In the example, `https://as.payroll.example` is
+off-origin. The publisher's trusted operator information for Payroll
+maps tenant `P42` to that server.
 
 # Configuration Response
 
@@ -141,10 +144,9 @@ the `tenant` claim defined in Section 3.1 of
 {{I-D.ietf-oauth-identity-assertion-authz-grant}}.
 
 The provider MUST NOT reassign a selector value to another tenant
-under the same issuer and claim. It MUST NOT add another tenant to a
-dedicated issuer while any registration relying on its dedicated
-status remains. Unless all relying servers confirm removal, the
-provider needs a distinct issuer.
+under the same issuer and claim. It MUST NOT use an issuer dedicated
+to one tenant for any other tenant, even after every registration
+relying on it is removed.
 
 # Grant Validation
 
@@ -154,7 +156,7 @@ application tenant, the target. Keep the selector and target bound to
 this one registration. Registration creates no workload client or
 credential and grants no permissions.
 
-Apply all validation and replay checks of Section 6 of
+Apply all validation checks of Section 6 of
 {{I-D.carleton-workload-authz-grant}} before issuing an access token.
 In addition, the following rules apply.
 

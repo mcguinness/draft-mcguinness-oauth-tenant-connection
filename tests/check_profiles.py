@@ -4,7 +4,7 @@ import re
 import unittest
 from dataclasses import dataclass, replace
 
-from check_examples import OIDC, OVERVIEW, README, TYPE_PREFIX, WORKLOAD, examples
+from check_examples import CLIENT, OIDC, OVERVIEW, README, TYPE_PREFIX, WORKLOAD, examples
 
 
 @dataclass(frozen=True)
@@ -590,6 +590,48 @@ class InitialSignIn(unittest.TestCase):
         self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
 
 
+class AcsAttribution(unittest.TestCase):
+    """The identity provider registers only locations attributed to the tenant."""
+
+    @staticmethod
+    def attributed(listed, tenant, *, tenant_metadata=None, operator_map=None):
+        # A listing in shared metadata attributes nothing by itself.
+        if tenant_metadata == tenant:
+            return set(listed)
+        return {loc for loc in listed if (operator_map or {}).get(loc) == tenant}
+
+    def test_shared_listing_alone_attributes_nothing(self):
+        p42, p99 = "https://payroll.example/acs/P42", "https://payroll.example/acs/P99"
+        self.assertEqual(self.attributed({p42, p99}, "P42"), set())
+        self.assertEqual(self.attributed({p42}, "P42", tenant_metadata="P42"), {p42})
+        self.assertEqual(self.attributed({p42, p99}, "P42", operator_map={p42: "P42"}),
+                         {p42})
+
+
+class IdenticalRetry(unittest.TestCase):
+    """A retry matches on verified identifiers and endpoints, not only the request."""
+
+    def setUp(self):
+        (detail,), _ = examples(OVERVIEW)
+        self.record = {"details": detail, "client": CLIENT,
+                       "entity_id": detail["sp_entity_id"],
+                       "acs": ("https://payroll.example/acs/old",), "keys": ("k1",)}
+
+    @staticmethod
+    def identical(record, retry):
+        # Verified keys may rotate. Identifiers and endpoints may not change.
+        return all(record[k] == retry[k] for k in record if k != "keys")
+
+    def test_changed_acs_behind_unchanged_metadata_url(self):
+        retry = dict(self.record, acs=("https://payroll.example/acs/new",))
+        self.assertEqual(retry["details"], self.record["details"])
+        self.assertFalse(self.identical(self.record, retry))
+
+    def test_verified_key_rotation_keeps_retry_identical(self):
+        self.assertTrue(self.identical(self.record, dict(self.record)))
+        self.assertTrue(self.identical(self.record, dict(self.record, keys=("k2",))))
+
+
 class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider, self.grant = examples(WORKLOAD)
@@ -658,19 +700,26 @@ class IssuerAssignment(unittest.TestCase):
         return self.assigned.get(key, tenant) == tenant
 
     @staticmethod
-    def may_add_tenant(unconfirmed_relying_servers):
-        # A dedicated issuer takes another tenant only after every relying server
-        # confirms removal of the registrations relying on its dedicated status.
-        return not unconfirmed_relying_servers
+    def may_use_issuer(dedicated, relying, issuer, tenant):
+        # An issuer once dedicated to one tenant never signs for another, even
+        # after every registration relying on it is removed.
+        return dedicated.get(issuer, tenant) == tenant
 
     def test_selector_value_never_reassigned(self):
         self.assertTrue(self.may_assign(self.key, "B9"))
         self.assertFalse(self.may_assign(self.key, "B10"))
         self.assertTrue(self.may_assign(self.key[:2] + ("other",), "B10"))
 
-    def test_dedicated_issuer_waits_for_relying_servers(self):
-        self.assertFalse(self.may_add_tenant({"https://as.payroll.example"}))
-        self.assertTrue(self.may_add_tenant(set()))
+    def test_dedicated_issuer_never_reused(self):
+        issuer = "https://build.example"
+        dedicated, relying = {issuer: "B9"}, {"https://as.payroll.example"}
+        self.assertTrue(self.may_use_issuer(dedicated, relying, issuer, "B9"))
+        for remaining in (relying, set()):
+            with self.subTest(remaining=remaining):
+                self.assertFalse(
+                    self.may_use_issuer(dedicated, remaining, issuer, "B10"))
+        self.assertTrue(
+            self.may_use_issuer(dedicated, set(), issuer + "/B10", "B10"))
 
 
 class WorkloadResumption(unittest.TestCase):
@@ -756,6 +805,30 @@ class SharedSignInValues(unittest.TestCase):
         self.assertFalse(self.add(routes, (a17, audience, acs), "P77"))
         self.assertTrue(self.add(routes, (a17, audience, acs + "/P77"),
                                  "P77"))
+
+    @staticmethod
+    def sign_in(routes, key, intended=None):
+        # Select the route, then compare it with the tenant sign-in started for.
+        selected = routes.get(key)
+        if selected is None or intended not in (None, selected):
+            return None
+        return selected
+
+    def test_sign_in_through_another_tenants_route(self):
+        _, result = examples(OIDC)
+        rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| Yes", OIDC, re.M)
+        oidc = {(result["issuer"], client, tenant): aud_tenant
+                for tenant, aud_tenant, client in rows}
+        audience, acs = "https://payroll.example/sp", "https://payroll.example/acs"
+        a66 = "https://login.example/saml/A66"
+        saml = {("https://login.example/saml/A17", audience, acs): "P42",
+                (a66, audience, acs): "P99"}
+        for name, routes, key in (("oidc", oidc, (result["issuer"], "payroll", "A66")),
+                                  ("saml", saml, (a66, audience, acs))):
+            with self.subTest(protocol=name):
+                self.assertIsNone(self.sign_in(routes, key, intended="P42"))
+                self.assertEqual(self.sign_in(routes, key, intended="P99"), "P99")
+                self.assertEqual(self.sign_in(routes, key), "P99")
 
 
 if __name__ == "__main__":

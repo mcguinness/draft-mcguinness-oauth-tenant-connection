@@ -262,6 +262,10 @@ validated assertion or ID Token still selects exactly one sign-in
 route ({{accounts}}). {{saml}} and {{oidc}} define the values that
 select a route at sign-in and the effect of sharing them.
 
+When the application initiates sign-in for a specific application
+tenant, it MUST reject an assertion or ID Token that selects a route
+for a different application tenant.
+
 See {{accounts}} for account linking and {{signin-lifecycle}} for
 the effect of disabling a route.
 
@@ -282,8 +286,8 @@ checks at authorization (`access_denied`). The publisher checks
 again at code redemption and returns `invalid_grant` if it finds a
 blocking route. The application checks again before installation.
 The identical-retry exception applies at each of these checks. A route
-committed only at the publisher still blocks a request with different
-terms.
+committed only at the publisher still blocks any request that is not
+an identical retry.
 
 ### SAML 2.0 Sign-In {#saml}
 
@@ -310,10 +314,13 @@ for the identity provider.
 
 The identity provider registers only the exact HTTPS assertion
 consumer service locations verified for the requested application
-tenant. Shared metadata can list locations for several tenants
-(Section 2.4.4 of {{SAML2-METADATA}}). If no location is verified for
-that tenant, the evidence is insufficient ({{evidence}}). The
-application records the identity provider and signing keys. Both
+tenant. It MUST attribute each location to that tenant using metadata
+specific to the tenant or trusted operator information. Shared
+metadata can list locations for several tenants (Section 2.4.4 of
+{{SAML2-METADATA}}), but a listing alone attributes no location to a
+tenant. If no location can be attributed to that tenant, the evidence
+is insufficient and setup fails ({{evidence}}). The application
+records the identity provider and signing keys. Both
 retain the approved tenants and operators. The
 application MUST validate assertions under {{SAML2-CORE}} and identify
 exactly one tenant by issuer, service provider audience and receiving
@@ -758,9 +765,14 @@ After expiry the client needs fresh authorization.
 
 A retry is identical only if the provider established the record
 under this protocol for the same four identity values and the same
-client, and the authorization details object matches the original
-under {{details}}. After renewed approval of an identical retry,
-each provider MUST reuse its active record if present. The publisher
+client, the authorization details object matches the original under
+{{details}}, and the identifiers and endpoints the provider verifies
+for the retry, including those from referenced metadata, match its
+record. Verified key rotation ({{tenant-substitution}}) does not
+prevent a match. If the identifiers or endpoints differ, the retry is
+a configuration conflict even though its authorization details object
+is unchanged. After renewed approval of an identical retry, each
+provider MUST reuse its active record if present. The publisher
 returns the committed configuration even if the application never
 installed it. A provider MUST NOT adopt unrelated configuration or
 automatically revive a disabled record.
