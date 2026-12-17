@@ -87,19 +87,19 @@ informative:
 
 --- abstract
 
-Registering an OAuth 2.0 client does not establish which tenants at
-two providers belong to the same customer or who may connect them.
+Registering an application as an OAuth 2.0 client does not establish
+which tenants at two providers belong to the same customer or who may
+authorize a service between them.
 
-This document defines an OAuth 2.0 protocol for configuring one
-service between two tenants. Each provider independently verifies
-that the tenants belong to the same customer and authorizes the
-service. The client requests the service using Rich Authorization
-Requests and retrieves the approved configuration from a protected
-resource.
+This document defines an OAuth 2.0 protocol for establishing
+service-specific trust relationships between tenants. Each provider
+independently verifies tenant correspondence and authorizes the
+requested service. The protocol uses Rich Authorization Requests and a
+protected configuration resource.
 
-This document defines authorization details types for initial
-sign-in using SAML 2.0 and OpenID Connect. Other specifications can
-define additional services.
+This document defines authorization details types for initial sign-in
+using SAML 2.0 and OpenID Connect. Additional specifications can
+define other services.
 
 --- middle
 
@@ -269,9 +269,9 @@ Application tenants MAY share a SAML service provider entity
 identifier, metadata, assertion consumer service (ACS) locations, or
 an OAuth client identifier ({{client}}). Each validated assertion or
 ID Token still selects exactly one route ({{saml}}, {{oidc}}).
-When the application initiates sign-in for a specific tenant, it MUST
-reject an assertion or ID Token that selects a route for another
-application tenant.
+When the application initiates sign-in for a specific application
+tenant, it MUST reject an assertion or ID Token that selects a route
+for another application tenant.
 
 See {{accounts}} for account linking and {{signin-lifecycle}} for
 disablement. Other profiles that install sign-in routes are subject
@@ -324,9 +324,11 @@ application also records the identity provider and its signing keys.
 At sign-in, the application MUST validate the assertion under
 {{SAML2-CORE}} and identify exactly one tenant using the issuer,
 service provider audience, and receiving location matching the
-validated recipient. The metadata URL does not select a route. If an
-issuer serves two application tenants, the audience or receiving
-location distinguishes them.
+validated recipient. The metadata URL does not select a route.
+Sharing is possible only while the issuer, service provider audience,
+and receiving location together still select one route. An issuer
+that serves two application tenants needs a distinct audience or
+receiving location for each.
 
 The identity provider MUST ensure that only the publisher tenant
 authorized for a sign-in route can cause it to issue assertions that
@@ -468,7 +470,7 @@ An administrator can suggest an issuer. Before fetching metadata,
 the client MUST verify the exact issuer, including any path, against
 trusted operator information independent of the browser. For a
 per-tenant issuer, the client MUST also verify that the operator
-assigned that issuer to the requested `tenant`. Browser input, a
+assigned that exact issuer to the requested `tenant`. Browser input, a
 matching hostname, and the candidate's own metadata cannot establish
 either binding, even in combination.
 
@@ -521,7 +523,7 @@ of each source.
 
 | Source | What the provider can reuse |
 | --- | --- |
-| Independent onboarding records | Ownership of the named tenants for the uses verified |
+| Independent onboarding records | Customer ownership of the named tenants, limited to the facts and uses verified |
 | Independent checks during federation setup | The correspondence and uses verified at setup |
 | First contact, where permitted | Confirmation for the same tenants, service, and purpose |
 
@@ -735,7 +737,7 @@ At the PAR and token endpoints, invalid client authentication yields
 | PAR | Invalid details, unsupported type, or missing client permission | `invalid_authorization_details` |
 | PAR | Missing `S256`, or `scope` or `resource` present | `invalid_request` |
 | Authorization | Missing `request_uri` or overridden parameters | `invalid_request` |
-| Authorization | Approval denied, tenant mismatch, insufficient or conflicting evidence, missing authority, local prohibition, or configuration conflict | `access_denied` |
+| Authorization | Approval denied, tenant mismatch, insufficient or contradicting evidence, missing authority, local prohibition, or configuration conflict | `access_denied` |
 | Token | `authorization_details` present | `invalid_request` |
 | Token | Grant recheck failed | `invalid_grant` |
 | Token | Server failure during recheck or commit | HTTP 5xx |
@@ -807,7 +809,7 @@ revive a disabled record.
 **Disablement and removal.** Each provider MUST allow local review,
 disablement, and removal. When it disables or removes a service, it
 MUST cancel pending setup, invalidate local setup grants, and prevent
-stale responses from completing setup for that service and those
+stale responses from completing work for that service and those
 tenants. Unrelated services retain their records and grants.
 
 The publisher MUST invalidate outstanding reads on disablement,

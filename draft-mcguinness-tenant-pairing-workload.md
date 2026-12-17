@@ -36,11 +36,9 @@ informative:
 
 --- abstract
 
-This document defines an OAuth 2.0 Tenant Pairing profile for
-registering a workload issuer with an authorization server. Each
-registration identifies a source tenant and a recipient tenant.
-The authorization server verifies both before issuing an access
-token.
+This profile authorizes one workload issuer registration for one
+recipient tenant. It describes how the receiving authorization server
+checks the intended recipient before issuing a token.
 
 --- middle
 
@@ -69,10 +67,11 @@ to which workloads present grants.
 Each provider MUST independently verify tenant correspondence under
 Section 5.1 of {{PAIRING}}. First contact is prohibited.
 
-Each provider MUST verify that the administrator can authorize
-workload trust between the specified workload and application
-tenants. Common ownership alone is insufficient. A provider MAY
-require additional evidence of the assignment under local policy.
+Each provider MUST verify that the administrator is authorized to
+establish workload trust between the specified workload and
+application tenants. Common ownership alone is insufficient. A
+provider MAY require additional evidence of the assignment under
+local policy.
 A sign-in route establishes neither workload trust nor authority
 to approve it.
 
@@ -237,10 +236,17 @@ registration being replaced.
 
 Section 10 of {{I-D.carleton-workload-authz-grant}} notes the risk
 of a registration created by the wrong organization. Independent
-tenant verification addresses that risk. Even within one organization,
-a development tenant could gain access to production resources
-without user interaction. Each provider therefore checks authority
-for the specific pair of tenants ({{registration}}).
+tenant verification addresses that risk.
+
+Tenant verification shows only that both tenants belong to one
+customer. A customer can contain several security boundaries, such as
+development and production environments, subsidiaries, or separately
+administered units. Workload trust lets the receiving AS accept grants
+from agents in the workload tenant without user interaction, subject
+to its authorization policy. Connecting the wrong boundary can
+therefore expose resources without any user noticing. Each provider
+authorizes the specific pair of tenants ({{registration}}) and can
+require evidence of the permitted assignment.
 
 Pin the issuer, selector, and key source. Apply Section 10 of
 {{PAIRING}} to metadata retrieval and key rotation. Never forward
