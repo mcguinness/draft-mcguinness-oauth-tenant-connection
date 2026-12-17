@@ -457,24 +457,28 @@ class CodeConsumption(unittest.TestCase):
     """Token endpoint order for a setup code."""
 
     @staticmethod
-    def redeem(code, *, nonce=True, grant=True, recheck=True):
+    def redeem(code, *, nonce=True, grant=True, recheck=True, commit=True):
         # Validate the proof and any nonce, then the grant, before consuming the code.
-        if code["consumed"] or not grant:
-            return "invalid_grant"
         if not nonce:
             return "use_dpop_nonce"
+        if code["consumed"] or not grant:
+            return "invalid_grant"
         code["consumed"] = True
-        return "token" if recheck else "invalid_grant"
+        if not recheck:
+            return "invalid_grant"
+        return "token" if commit else "HTTP 5xx"
 
     def test_nonce_challenge_leaves_code_usable(self):
         code = {"consumed": False}
         self.assertEqual(self.redeem(code, nonce=False), "use_dpop_nonce")
         self.assertEqual(self.redeem(code), "token")
 
-    def test_failed_recheck_consumes_code(self):
-        code = {"consumed": False}
-        self.assertEqual(self.redeem(code, recheck=False), "invalid_grant")
-        self.assertEqual(self.redeem(code), "invalid_grant")
+    def test_failed_recheck_or_commit_consumes_code(self):
+        for failure, error in (("recheck", "invalid_grant"), ("commit", "HTTP 5xx")):
+            with self.subTest(failure=failure):
+                code = {"consumed": False}
+                self.assertEqual(self.redeem(code, **{failure: False}), error)
+                self.assertEqual(self.redeem(code), "invalid_grant")
 
 
 class Installation(unittest.TestCase):
