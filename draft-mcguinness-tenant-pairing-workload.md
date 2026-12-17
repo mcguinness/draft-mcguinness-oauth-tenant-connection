@@ -235,9 +235,9 @@ registration being replaced.
 
 # Security Considerations
 
-Independent tenant verification addresses the risk of registration
-by the wrong organization (Section 10 of
-{{I-D.carleton-workload-authz-grant}}). Even within one organization,
+Section 10 of {{I-D.carleton-workload-authz-grant}} notes the risk
+of a registration created by the wrong organization. Independent
+tenant verification addresses that risk. Even within one organization,
 a development tenant could gain access to production resources
 without user interaction. Each provider therefore checks authority
 for the specific pair of tenants ({{registration}}).

@@ -242,13 +242,14 @@ regard to member order ({{RFC8259}}).
 
 ## Initial Sign-In {#signin}
 
-A sign-in route connects two tenants using SAML 2.0 or OpenID
-Connect. The publisher acts as the identity provider. Support for
-each method is OPTIONAL.
+A sign-in route is a SAML 2.0 or OpenID Connect configuration
+between two tenants, including manual configurations and disabled
+routes ({{lifecycle}}). A password login is not a sign-in route. The
+publisher acts as the identity provider. Support for each method is
+OPTIONAL.
 
 For either method, each provider MUST reject setup if a sign-in
-route already connects the two tenants. Count manual and disabled
-routes, but exclude password logins. The sole exception is an
+route already connects the two tenants. The sole exception is an
 identical retry ({{lifecycle}}) of an active route established under
 this section. The exception applies at every check, even if only
 the publisher has committed the route.
@@ -311,10 +312,11 @@ and the authorization server issuer's origin for the identity provider.
 The identity provider registers only exact HTTPS ACS locations
 verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or
-trusted operator information. A listing in shared metadata alone
-cannot establish this association (Section 2.4.4 of
-{{SAML2-METADATA}}). If no location qualifies, setup fails for
-insufficient evidence ({{evidence}}).
+trusted operator information. Service provider metadata can list
+several ACS locations (Section 2.4.4 of {{SAML2-METADATA}}). When
+shared metadata lists locations for several tenants, the listing
+alone cannot establish this association. If no location qualifies,
+setup fails for insufficient evidence ({{evidence}}).
 
 Both providers retain the approved tenants and operators. The
 application also records the identity provider and its signing keys.
@@ -326,12 +328,13 @@ validated recipient. The metadata URL does not select a route. If an
 issuer serves two application tenants, the audience or receiving
 location distinguishes them.
 
-The identity provider MUST ensure that only the authorized publisher
-tenant can cause it to issue assertions that the application would
-accept for the route. This applies even to configurations established
-outside this protocol. If tenants sharing an issuer and signing key
-cannot be isolated this way, each needs a distinct issuer, signing
-key, or other independently verified routing value.
+The identity provider MUST ensure that only the publisher tenant
+authorized for a sign-in route can cause it to issue assertions that
+the application would accept for that route. This applies even to
+configurations established outside this protocol. If tenants sharing
+an issuer and signing key cannot be isolated this way, each needs a
+distinct issuer, signing key, or other independently verified routing
+value.
 
 ### OpenID Connect Sign-In {#oidc}
 
