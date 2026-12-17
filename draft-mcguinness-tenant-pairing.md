@@ -908,11 +908,10 @@ check.
 A new route MUST NOT by itself authorize linking an existing account.
 An attacker could otherwise claim an account by asserting the same
 email address (Section 5.7 of {{OIDC-CORE}}). Linking requires proof
-of ownership, an assignment by an application administrator
-authorized to manage that account's identity bindings, or a binding
-of the asserted subject to that account previously verified for this
-route. An account binding established through one sign-in route MUST
-NOT authorize sign-in through another route unless the application
+of account ownership or an assignment by an application administrator
+authorized to manage that account's identity bindings. An account
+binding established through one sign-in route MUST NOT authorize
+sign-in through another route unless the application
 independently establishes the binding for that route. An identical
 retry ({{lifecycle}}) or verified key rotation ({{tenant-substitution}})
 keeps the same route. A route set up after the removal of another,
