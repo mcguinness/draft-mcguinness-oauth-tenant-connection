@@ -1364,12 +1364,13 @@ registration above. Other grant claims are omitted.<a href="#section-4-4" class=
 <p id="section-4-6">The receiving AS rejects this grant for a resource in <code>P99</code>, even if
 the same source also has a registration for <code>P99</code>.<a href="#section-4-6" class="pilcrow">¶</a></p>
 <p id="section-4-7">A grant carries the receiving AS as audience and <code>aud_tenant</code>, but
-not the application origin. Under one receiving AS issuer identifier,
-an <code>aud_tenant</code> value <span class="bcp14">MUST</span> therefore identify exactly one application
-tenant, even when the AS serves several application origins. It <span class="bcp14">MUST NOT</span> be reassigned to another application tenant, even after every
-registration using it is removed. Applications that share a receiving
-AS can meet this with distinct tenant identifiers or with a separate
-issuer identifier for each application.<a href="#section-4-7" class="pilcrow">¶</a></p>
+not the application origin. The receiving AS <span class="bcp14">MUST</span> therefore ensure
+that each <code>aud_tenant</code> value identifies exactly one application tenant
+under its issuer identifier, even when it serves several application
+origins. It <span class="bcp14">MUST NOT</span> reassign that value to another application
+tenant, even after every registration using it is removed. A receiving
+AS shared by several applications can meet this with distinct tenant
+identifiers or with a separate issuer identifier for each application.<a href="#section-4-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="registration-management">
