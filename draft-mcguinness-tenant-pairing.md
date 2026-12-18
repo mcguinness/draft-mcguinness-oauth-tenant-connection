@@ -678,11 +678,13 @@ select the token endpoint from the response.
 # Token Request and Response {#token}
 
 Before redeeming the code, the client MUST recheck local authority,
-tenant verification, and service requirements. It sends `code`, the
-original `redirect_uri`, and the PKCE `code_verifier`. It
-authenticates as in {{par}} and sends a DPoP proof using the same key
-as at the PAR endpoint. The authorization server MUST reject
-`authorization_details` in the token request.
+tenant verification, and service requirements. Its token request
+({{Section 4.1.3 of RFC6749}}) contains `grant_type` set to
+`authorization_code`, `code`, the original `redirect_uri`, and the
+PKCE `code_verifier`. The client authenticates as in {{par}} and sends
+a DPoP proof using the same key as at the PAR endpoint. The
+authorization server MUST reject `authorization_details` in the token
+request.
 
 The authorization server processes the request in this order.
 
