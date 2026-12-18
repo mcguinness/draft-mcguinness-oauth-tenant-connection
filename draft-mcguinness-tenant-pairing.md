@@ -639,7 +639,7 @@ request ({{RFC9126}}) with the following parameters.
   `S256` ({{RFC7636}})
 * `authorization_details` ({{details}}) as one form parameter
 
-The client MUST NOT request additional scopes or resources.
+The client MUST NOT include the `scope` or `resource` parameters.
 
 At both the PAR and token endpoints, the client MUST authenticate
 using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}}, {{RFC10070}}).
@@ -663,12 +663,13 @@ The client redirects the browser to the authorization endpoint with
 only `client_id` and the `request_uri` returned by the PAR endpoint.
 The client uses the `request_uri` once, before it expires.
 
-The authorization server MUST require PAR for tenant pairing requests
-and reject any attempt to override pushed values. Before issuing a
-code, it MUST verify that the administrator selected the requested
-`tenant` and complete the checks in {{approval}}. It MUST bind the
-code to the approved request and defer all configuration changes
-until code redemption.
+The authorization server MUST require PAR for authorization requests
+containing an authorization details type defined by this specification
+or its profiles. For these requests, it MUST reject any attempt to
+override pushed values. Before issuing a code, it MUST verify that the
+administrator selected the requested `tenant` and complete the checks
+in {{approval}}. It MUST bind the code to the approved request and
+defer all configuration changes until code redemption.
 
 On both success and error, the client MUST verify `state` and `iss`
 ({{RFC9207}}) against the initiating transaction. It MUST reject a
