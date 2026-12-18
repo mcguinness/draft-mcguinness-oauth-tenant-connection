@@ -180,14 +180,51 @@ Identity values
 
 # Protocol Overview {#overview}
 
-The application requests one service using the OAuth authorization
-code grant. The publisher commits at code redemption. The application
-commits when it installs the verified configuration ({{lifecycle}}).
+After verifying tenant correspondence ({{evidence}}) and obtaining
+the administrator's approval ({{approval}}), the application requests
+one service using the OAuth authorization code grant ({{fig-flow}}).
 
-Payroll uses its onboarding records to verify that `P42` and `A17`
-belong to Acme. After local approval for SAML sign-in, Payroll sends
-a pushed authorization request ({{par}}) with the following decoded
-`authorization_details` parameter.
+~~~ ascii-art
++-------------+                                    +-------------+
+|             |                                    |             |
+|             |--(A)- Pushed authorization ------->|             |
+|             |       request                      |             |
+|             |<----- request_uri -----------------|             |
+|             |                                    |             |
+|             |--(B)- Authorization request ------>|             |
+|             |       (through browser)            |             |
+| Application |<-(C)- Authorization code ----------|  Publisher  |
+|  (client)   |       (through browser)            |             |
+|             |                                    |             |
+|             |--(D)- Token request -------------->|             |
+|             |<----- Access token ----------------|             |
+|             |                                    |             |
+|             |--(E)- Configuration request ------>|             |
+|             |<----- Configuration ---------------|             |
+|             |                                    |             |
++-------------+                                    +-------------+
+~~~
+{: #fig-flow title="Tenant Pairing Flow"}
+
+{: type="(%C)"}
+1. The client sends a pushed authorization request ({{par}}) and
+   receives a `request_uri`.
+2. The client redirects the administrator's browser to the
+   authorization endpoint. The publisher verifies tenant
+   correspondence and obtains the administrator's approval.
+3. The publisher returns an authorization code through the browser.
+4. The client redeems the code ({{token}}). The publisher commits the
+   configuration and issues a DPoP-bound access token.
+5. The client uses the access token to retrieve the configuration
+   from the tenant configuration endpoint ({{read}}). The application
+   verifies it and commits by installing it ({{lifecycle}}). Where the
+   service permits, it can install immediately. Otherwise the
+   administrator first confirms the result and the client repeats the
+   request.
+
+In the Acme example, Payroll uses its onboarding records to verify
+that `P42` and `A17` belong to Acme. For SAML sign-in, the decoded
+`authorization_details` parameter in step (A) is as follows.
 
 ~~~ json
 [
@@ -201,11 +238,8 @@ a pushed authorization request ({{par}}) with the following decoded
 ]
 ~~~
 
-Payroll redirects the administrator to the authorization endpoint.
-The publisher verifies the tenants using its own records, obtains
-approval, and returns an authorization code. Payroll exchanges the
-code for an access token ({{token}}) and uses the token to retrieve
-the configuration ({{read}}).
+The publisher verifies the tenants using its own records. In step
+(E), Payroll receives the following configuration.
 
 ~~~ json
 {
