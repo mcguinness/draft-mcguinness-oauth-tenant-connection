@@ -678,24 +678,24 @@ select the token endpoint from the response.
 # Token Request and Response {#token}
 
 Before redeeming the code, the client MUST recheck local authority,
-tenant verification, and service requirements. It sends the code,
-the original redirect URI, and the PKCE verifier. It authenticates as
-in {{par}} and sends a DPoP proof using the same key as at the PAR
-endpoint. The authorization server MUST reject `authorization_details`
-in the token request.
+tenant verification, and service requirements. It sends `code`, the
+original `redirect_uri`, and the PKCE `code_verifier`. It
+authenticates as in {{par}} and sends a DPoP proof using the same key
+as at the PAR endpoint. The authorization server MUST reject
+`authorization_details` in the token request.
 
 The authorization server processes the request in this order.
 
 1. It MUST validate the DPoP proof and any nonce before consuming the
    code. A nonce challenge leaves the code usable ({{errors}}).
-2. Once the grant passes validation, the server consumes the code.
-   It MUST then recheck the client, administrator, evidence, metadata,
-   and configuration conflicts.
+2. Once the grant passes validation, the authorization server
+   consumes the code. It MUST then recheck the client, administrator,
+   evidence, metadata, and configuration conflicts.
 3. It MUST commit all approved changes atomically.
 
-If any check or change fails, the server MUST issue no token and
-leave the configuration unchanged. A failed recheck or commit does
-not restore the code.
+If any check or change fails, the authorization server MUST issue no
+token and leave the configuration unchanged. A failed recheck or
+commit does not restore the code.
 
 The token response follows {{Section 5.1 of RFC6749}} and
 {{Section 7 of RFC9396}} with the following requirements.
