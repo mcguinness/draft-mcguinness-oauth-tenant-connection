@@ -216,11 +216,10 @@ one service using the OAuth authorization code grant ({{fig-flow}}).
 4. The client redeems the code ({{token}}). The publisher commits the
    configuration and issues a DPoP-bound access token.
 5. The client uses the access token to retrieve the configuration
-   from the tenant configuration endpoint ({{read}}). The application
-   verifies it and commits by installing it ({{lifecycle}}). Where the
-   service permits, it can install immediately. Otherwise the
-   administrator first confirms the result and the client repeats the
-   request.
+   from the tenant configuration endpoint ({{read}}) and verifies it.
+   When confirmation is required, the administrator confirms the
+   result and the client retrieves it again. The application commits
+   by installing the verified configuration ({{lifecycle}}).
 
 In the Acme example, Payroll uses its onboarding records to verify
 that `P42` and `A17` belong to Acme. For SAML sign-in, the decoded
