@@ -1,0 +1,364 @@
+
+
+
+
+Network Working Group                                      K. McGuinness
+Internet-Draft                                               Independent
+Intended status: Standards Track                        18 December 2026
+Expires: 21 June 2027
+
+
+               Workload Issuer Trust with Tenant Pairing
+            draft-mcguinness-tenant-pairing-workload-latest
+
+Abstract
+
+   This profile authorizes one workload issuer registration for one
+   recipient tenant.  It describes how the receiving authorization
+   server checks the intended recipient before issuing a token.
+
+Discussion Venues
+
+   This note is to be removed before publishing as an RFC.
+
+   Source for this draft and an issue tracker can be found at
+   https://github.com/mcguinness/draft-mcguinness-tenant-pairing.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 21 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction
+   2.  Authorization Request
+   3.  Configuration Response
+   4.  Grant Validation
+   5.  Registration Management
+   6.  Security Considerations
+   7.  Privacy Considerations
+   8.  IANA Considerations
+   9.  References
+     9.1.  Normative References
+     9.2.  Informative References
+   Author's Address
+
+1.  Introduction
+
+   Acme's workloads run in build tenant B9.  They need access to Payroll
+   tenant P42.  Payroll tenant P99 uses the same Payroll authorization
+   server.  Identifying B9 alone cannot tell that authorization server
+   which Payroll tenant the grant is for.
+
+   This profile uses [PAIRING] for the registration described in
+   Section 6 of [I-D.carleton-workload-authz-grant].  The workload
+   identity provider signs the recipient tenant identifier in every
+   grant.  The receiving authorization server checks both tenants and
+   applies its authorization policy on each exchange.  Registration
+   grants no permissions and creates no workload client or credential.
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in
+   BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+   This document uses the terms defined in Section 1.2 of [PAIRING] and
+   the term "workload identity provider" defined in Section 2 of
+   [I-D.carleton-workload-authz-grant].
+
+2.  Authorization Request
+
+   The application operates the OAuth client.  The publisher operates
+   the workload identity provider for its tenant.  The receiving
+   authorization server is the authorization server to which workloads
+   present grants.
+
+   For type urn:ietf:params:oauth:tenant-pairing:workload, the
+   authorization details object adds one string member.
+
+   authorization_server  REQUIRED.  The exact HTTPS issuer identifier of
+      the receiving authorization server.
+
+   Payroll requests the following registration for Acme.
+
+   [
+     {
+       "type":
+         "urn:ietf:params:oauth:tenant-pairing:workload",
+       "tenant": "B9",
+       "aud_tenant": "P42",
+       "authorization_server": "https://as.payroll.example"
+     }
+   ]
+
+   Each provider MUST independently verify tenant correspondence under
+   Section 5.1 of [PAIRING].  First contact is prohibited.
+
+   Each provider MUST verify that the administrator is authorized to
+   establish workload trust between the specified workload and
+   application tenants.  Common ownership alone is insufficient.  A
+   provider MAY require additional evidence of the assignment under
+   local policy.  A sign-in route establishes neither workload trust nor
+   authority to approve it.
+
+   The application checks before pushing the request.  The publisher
+   returns access_denied at authorization if its check fails.  Both
+   providers recheck before committing.
+
+   The publisher MUST verify that the application designated the
+   receiving authorization server for this tenant.  For an off-origin
+   authorization server, the publisher uses a trusted mapping or
+   independently confirms the application, tenant, and authorization
+   server with a previously verified customer contact.  This confirms
+   only the designation.  Tenant correspondence still requires
+   independent verification.
+
+   In the example, the publisher's trusted operator information for
+   Payroll maps P42 to the off-origin authorization server
+   https://as.payroll.example.
+
+3.  Configuration Response
+
+   The publisher derives the configuration from its records and the
+   approved request.  The application MUST verify the four identity
+   values in Section 7 of [PAIRING] and bind the configuration to the
+   requested receiving authorization server.  The publisher's issuer
+   also identifies the workload issuer.
+
+   {
+     "application": "https://payroll.example",
+     "aud_tenant": "P42",
+     "issuer": "https://build.example",
+     "tenant": "B9",
+     "issuer_tenancy": "shared",
+     "selector": {"claim": "org_id", "value": "84729361"}
+   }
+
+   The response includes the following additional members.
+
+   issuer_tenancy  REQUIRED.  The string dedicated identifies an issuer
+      that signs grants only for this tenant and has never signed grants
+      for another tenant.  All other issuers use shared.  The client
+      MUST reject other values.
+
+   selector  REQUIRED for a shared issuer and prohibited for a dedicated
+      issuer.  The application MUST reject a missing or unexpected
+      selector.  This object has two REQUIRED string members. claim
+      names a signed top-level claim whose values the publisher assigns.
+      value is the exact claim value for the approved tenant.
+
+   In the example, org_id has the immutable value 84729361 for B9.  A
+   mutable organization name is unsuitable.  Section 6.3 of
+   [I-D.carleton-workload-authz-grant] recommends a dedicated issuer or
+   the tenant claim defined in Section 3.1 of
+   [I-D.ietf-oauth-identity-assertion-authz-grant].
+
+   The publisher MUST NOT reassign a selector value to another tenant
+   under the same issuer and claim.  It MUST NOT use a dedicated issuer
+   for another tenant, even after removal of all registrations that rely
+   on it.
+
+4.  Grant Validation
+
+   Each registration binds a source to a target.  Store these values
+   together.
+
+   *  For the source, store the verified workload issuer, jwks_uri from
+      its authorization server metadata, workload tenant, and selector
+      if shared.
+
+   *  For the target, store the receiving authorization server issuer
+      and the exact application tenant.
+
+   The workload identity provider MUST include the approved application
+   tenant as aud_tenant in every signed grant for the registration, even
+   for a single-tenant receiving authorization server.  Section 6.3 of
+   [I-D.carleton-workload-authz-grant] permits omitting this claim.
+   Section 3.1 of [I-D.ietf-oauth-identity-assertion-authz-grant] uses
+   it only for multi-tenant recipients.
+
+   Before issuing an access token, the receiving authorization server
+   applies all checks in Section 6 of
+   [I-D.carleton-workload-authz-grant] and the following rules.  It
+   ignores caller-supplied routing hints as evidence of either tenant.
+
+   1.  *Audience and source.* Require the intended receiving
+       authorization server as audience.  Check the signed issuer and,
+       for a shared issuer, the exact registered selector claim and
+       value.
+
+   2.  *Target.* The receiving authorization server MUST reject a grant
+       without aud_tenant, even if only one registration matches the
+       source.  The signed aud_tenant MUST match the tenant of the
+       requested resource and any tenant the receiving authorization
+       server selects independently.
+
+   3.  *Registration.* The receiving authorization server MUST find
+       exactly one active registration for the source and target.  It
+       rejects missing, conflicting, or ambiguous matches with
+       invalid_grant.  It evaluates permissions only in that tenant and
+       MUST NOT retry a failed grant against another tenant's
+       registration.
+
+   The following excerpt shows the claims that select the example
+   registration.  Other grant claims are omitted.
+
+   {
+     "iss": "https://build.example",
+     "org_id": "84729361",
+     "aud": "https://as.payroll.example",
+     "aud_tenant": "P42"
+   }
+
+   The receiving authorization server rejects this grant for a resource
+   in P99, even if B9 also has a registration for P99.
+
+   A grant identifies the recipient by audience and aud_tenant.  It
+   omits the application origin.  The receiving authorization server
+   MUST ensure that each aud_tenant value identifies exactly one
+   application tenant under its issuer identifier across all application
+   origins.  It MUST NOT reassign that value to another tenant, even
+   after removal of every registration that uses it.  Applications
+   sharing an authorization server can use distinct tenant identifiers
+   or separate authorization server issuer identifiers.
+
+5.  Registration Management
+
+   Disabling a registration suspends it locally (Section 9 of
+   [PAIRING]).  The publisher stops issuing grants for a registration it
+   disables.  The application's receiving authorization server MUST
+   check registration status on every grant and reject grants for
+   registrations the application disables.  Other registrations and
+   sign-in routes are unaffected.
+
+   A provider MUST NOT resume a suspended registration automatically.
+   Replacement requires an explicit decision to lift the local
+   prohibition and a new setup under Section 2.
+
+   To replace the registration at commit, the client, authorization
+   details, issuer, issuer tenancy, selector (if any), and receiving
+   authorization server MUST all remain unchanged.  Otherwise, remove
+   the registration first.  The application MUST reject a registration
+   if a grant could also match another active or suspended registration.
+   Exclude only the registration being replaced.
+
+6.  Security Considerations
+
+   Section 10 of [I-D.carleton-workload-authz-grant] notes the risk of a
+   registration created by the wrong organization.  Independent tenant
+   verification addresses that risk.
+
+   Tenant verification shows only that both tenants belong to one
+   customer.  A customer can contain several security boundaries, such
+   as development and production environments, subsidiaries, or
+   separately administered units.  Workload trust lets the receiving
+   authorization server accept grants from agents in the workload tenant
+   without user interaction, subject to its authorization policy.
+   Connecting the wrong boundary can therefore expose resources without
+   any user noticing.  Each provider authorizes the specific pair of
+   tenants (Section 2) and can require evidence of the permitted
+   assignment.
+
+   Pin the issuer, selector, and key source.  Apply Section 10 of
+   [PAIRING] to metadata retrieval and key rotation.  Never forward the
+   setup access token to the receiving authorization server.  A workload
+   registration grants no authority to issue user grants.
+
+   The peer can continue to accept outstanding grants until expiration.
+   Access tokens, sessions, and credentials retain their own expiration
+   and revocation rules.  Coordinate emergency removal directly with the
+   peer.
+
+7.  Privacy Considerations
+
+   Tenant identifiers can correlate organizations across systems.  Use
+   opaque identifiers and store only the assignment needed for matching.
+   Do not send workload lists or user identities during registration.
+
+8.  IANA Considerations
+
+   IANA is requested to register the following URN in the "OAuth URI"
+   registry established by [RFC6755].  Until IANA registers it, the
+   value is provisional.
+
+   *  URN: urn:ietf:params:oauth:tenant-pairing:workload
+
+   *  Common Name: Tenant Pairing for Workload Issuer Trust
+
+   *  Change Controller: IETF
+
+   *  Specification Document: Section 2 of this document
+
+9.  References
+
+9.1.  Normative References
+
+   [I-D.carleton-workload-authz-grant]
+              Carleton, P., Steele, N., Parecki, A., Schwenkschuster,
+              A., and B. Campbell, "Workload Authorization Grant", Work
+              in Progress, Internet-Draft, draft-carleton-workload-
+              authz-grant-02, 2 November 2026,
+              <https://datatracker.ietf.org/doc/html/draft-carleton-
+              workload-authz-grant-02>.
+
+   [I-D.ietf-oauth-identity-assertion-authz-grant]
+              Parecki, A., McGuinness, K., and B. Campbell, "Identity
+              Assertion JWT Authorization Grant", Work in Progress,
+              Internet-Draft, draft-ietf-oauth-identity-assertion-authz-
+              grant-06, 30 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
+              identity-assertion-authz-grant-06>.
+
+   [PAIRING]  McGuinness, K., "OAuth 2.0 Tenant Pairing", Work in
+              Progress, Internet-Draft, draft-mcguinness-tenant-pairing,
+              <https://datatracker.ietf.org/doc/draft-mcguinness-tenant-
+              pairing/>.
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/rfc/rfc2119>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
+
+9.2.  Informative References
+
+   [RFC6755]  Campbell, B. and H. Tschofenig, "An IETF URN Sub-Namespace
+              for OAuth", RFC 6755, DOI 10.17487/RFC6755, October 2012,
+              <https://www.rfc-editor.org/rfc/rfc6755>.
+
+Author's Address
+
+   Karl McGuinness
+   Independent
+   Email: public@karlmcguinness.com
