@@ -1755,8 +1755,8 @@ and client authentication. Before issuing a sign-in code, the
 publisher <span class="bcp14">MUST</span> verify that the <code>redirect_uri</code> in the Authentication
 Request exactly matches the approved <code>sign_in_redirect_uri</code> for the
 selected route. Otherwise it <span class="bcp14">MUST NOT</span> issue a code.<a href="#section-3.1.2-12" class="pilcrow">¶</a></p>
-<p id="section-3.1.2-13">The client <span class="bcp14">MUST</span> use the issuer verified during setup as the OpenID
-Provider Issuer Identifier for this route. The client validates
+<p id="section-3.1.2-13">The client <span class="bcp14">MUST</span> use the issuer verified during setup as the Issuer
+Identifier for the OpenID Provider on this route. The client validates
 discovery and ID Tokens under <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> and <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>.
 Each sign-in ID Token <span class="bcp14">MUST</span> contain a stable <code>tenant</code> claim (Section
 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>) equal to the approved <code>tenant</code>. The client
@@ -2135,8 +2135,9 @@ code. A nonce challenge leaves the code usable (<a href="#errors" class="auto in
 </li>
         <li id="section-6-3.2">
           <p id="section-6-3.2.1">Once the grant passes validation, the authorization server
-consumes the code. It <span class="bcp14">MUST</span> then recheck the client, administrator,
-evidence, metadata, and configuration conflicts.<a href="#section-6-3.2.1" class="pilcrow">¶</a></p>
+consumes the code. It <span class="bcp14">MUST</span> then recheck the client, the
+administrator's authority, evidence, metadata, and configuration
+conflicts.<a href="#section-6-3.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-3.3">
           <p id="section-6-3.3.1">It <span class="bcp14">MUST</span> commit all approved changes atomically.<a href="#section-6-3.3.1" class="pilcrow">¶</a></p>
