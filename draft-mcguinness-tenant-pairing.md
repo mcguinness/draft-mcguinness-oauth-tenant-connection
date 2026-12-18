@@ -137,12 +137,13 @@ specific application tenant or, at the application operator's
 direction, all tenants that operator assigns ({{client}}). A publisher
 can thus admit an application once without preconfiguring tenant pairs.
 
-The publisher supports pushed authorization requests (PAR), Rich
-Authorization Requests, Proof Key for Code Exchange (PKCE),
-`private_key_jwt` client authentication, and Demonstrating Proof of
-Possession (DPoP). It publishes server metadata ({{discovery}}) and
-exposes a protected resource ({{read}}). This protocol defines
-no additional endpoint at the application.
+The publisher supports Pushed Authorization Requests (PAR)
+{{RFC9126}}, Rich Authorization Requests, Proof Key for Code Exchange
+(PKCE) {{RFC7636}}, `private_key_jwt` client authentication, and
+Demonstrating Proof of Possession (DPoP) {{RFC9449}}. It publishes
+authorization server metadata ({{discovery}}) and exposes the tenant
+configuration endpoint ({{read}}). This protocol defines no
+additional endpoint at the application.
 
 This document covers initial SAML 2.0 and OpenID Connect sign-in.
 Profiles can define other services ({{profiles}}). Migration and
