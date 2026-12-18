@@ -50,7 +50,7 @@ server (AS). Identifying `B9` alone cannot tell the AS which Payroll
 tenant the grant is for.
 
 This profile uses {{PAIRING}} for the registration described in
-Section 6 of {{I-D.carleton-workload-authz-grant}}. The workload
+{{Section 6 of I-D.carleton-workload-authz-grant}}. The workload
 provider signs the recipient tenant identifier in every grant.
 The receiving AS checks both tenants and applies its authorization
 policy on each exchange. Registration grants no permissions and
@@ -65,7 +65,7 @@ acts as the publisher. The receiving AS is the authorization server
 to which workloads present grants.
 
 Each provider MUST independently verify tenant correspondence under
-Section 5.1 of {{PAIRING}}. First contact is prohibited.
+{{Section 5.1 of PAIRING}}. First contact is prohibited.
 
 Each provider MUST verify that the administrator is authorized to
 establish workload trust between the specified workload and
@@ -113,7 +113,7 @@ Payroll maps `P42` to the off-origin AS `https://as.payroll.example`.
 
 The publisher derives the configuration from its records and the
 approved request. The application MUST verify the four identity
-values in Section 7 of {{PAIRING}} and bind the configuration to
+values in {{Section 7 of PAIRING}} and bind the configuration to
 the requested receiving AS. The publisher's `issuer` also identifies
 the workload issuer.
 
@@ -143,11 +143,11 @@ The response includes the following additional members.
   top-level claim whose values the workload provider assigns. `value`
   is the exact claim value for the approved tenant.
 
-In the example, `org_id` has the immutable value `84729361` for
-`B9`. A mutable organization name is unsuitable. Section 6.3 of
-{{I-D.carleton-workload-authz-grant}} recommends a dedicated issuer
-or the `tenant` claim defined in Section 3.1 of
-{{I-D.ietf-oauth-identity-assertion-authz-grant}}.
+In the example, `org_id` has the immutable value `84729361` for `B9`. A
+mutable organization name is unsuitable.
+{{Section 6.3 of I-D.carleton-workload-authz-grant}} recommends a
+dedicated issuer or the `tenant` claim defined in
+{{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}.
 
 The workload provider MUST NOT reassign a selector value to another
 tenant under the same issuer and claim. It MUST NOT use a dedicated
@@ -164,15 +164,16 @@ together.
 * For the target, store the receiving AS issuer and the exact
   application tenant.
 
-The workload provider MUST include the approved application tenant
-as `aud_tenant` in every signed grant for the registration, even for
-a single-tenant receiving AS. Section 6.3 of
-{{I-D.carleton-workload-authz-grant}} permits omitting this claim.
-Section 3.1 of {{I-D.ietf-oauth-identity-assertion-authz-grant}}
-uses it only for multi-tenant recipients.
+The workload provider MUST include the approved application tenant as
+`aud_tenant` in every signed grant for the registration, even for a
+single-tenant receiving AS.
+{{Section 6.3 of I-D.carleton-workload-authz-grant}} permits omitting
+this claim.
+{{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}} uses it
+only for multi-tenant recipients.
 
 Before issuing an access token, the receiving AS applies all checks
-in Section 6 of {{I-D.carleton-workload-authz-grant}} and the
+in {{Section 6 of I-D.carleton-workload-authz-grant}} and the
 following rules. Ignore caller-supplied routing hints as evidence
 of either tenant.
 
@@ -214,12 +215,11 @@ distinct tenant identifiers or separate AS issuer identifiers.
 
 # Registration Management
 
-Disabling a registration suspends it locally (Section 9 of
-{{PAIRING}}). The publisher stops issuing grants for a registration
-it disables. The application's receiving AS MUST check registration
-status on every grant and reject grants for registrations the
-application disables. Other registrations and sign-in routes are
-unaffected.
+Disabling a registration suspends it locally ({{Section 9 of PAIRING}}).
+The publisher stops issuing grants for a registration it disables. The
+application's receiving AS MUST check registration status on every grant
+and reject grants for registrations the application disables. Other
+registrations and sign-in routes are unaffected.
 
 A provider MUST NOT resume a suspended registration automatically.
 Replacement requires an explicit decision to lift the local
@@ -234,7 +234,7 @@ registration being replaced.
 
 # Security Considerations
 
-Section 10 of {{I-D.carleton-workload-authz-grant}} notes the risk
+{{Section 10 of I-D.carleton-workload-authz-grant}} notes the risk
 of a registration created by the wrong organization. Independent
 tenant verification addresses that risk.
 
@@ -248,10 +248,10 @@ therefore expose resources without any user noticing. Each provider
 authorizes the specific pair of tenants ({{registration}}) and can
 require evidence of the permitted assignment.
 
-Pin the issuer, selector, and key source. Apply Section 10 of
-{{PAIRING}} to metadata retrieval and key rotation. Never forward
-the setup access token to the receiving AS. A workload registration
-grants no authority to issue user grants.
+Pin the issuer, selector, and key source. Apply
+{{Section 10 of PAIRING}} to metadata retrieval and key rotation. Never
+forward the setup access token to the receiving AS. A workload
+registration grants no authority to issue user grants.
 
 The peer can continue to accept outstanding grants until expiration.
 Access tokens, sessions, and credentials retain their own expiration

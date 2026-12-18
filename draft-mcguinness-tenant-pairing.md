@@ -233,12 +233,11 @@ members, plus any members defined for the service.
 `aud_tenant`
 : The application's identifier for its tenant, e.g., `P42`.
 
-Clients and servers MUST reject duplicate member names, unknown
-members, missing required members, and invalid values in both the
-authorization details object and the configuration response.
-Compare strings exactly, including URIs (Section 6.2.1 of
-{{RFC3986}}). Compare arrays in order and JSON objects without
-regard to member order ({{RFC8259}}).
+Clients and servers MUST reject duplicate member names, unknown members,
+missing required members, and invalid values in both the authorization
+details object and the configuration response. Compare strings exactly,
+including URIs ({{Section 6.2.1 of RFC3986}}). Compare arrays in order
+and JSON objects without regard to member order ({{RFC8259}}).
 
 ## Initial Sign-In {#signin}
 
@@ -462,7 +461,7 @@ The server authenticates the channel for this designation
 independently of the client, for example during partner onboarding.
 Neither a tenant identifier in `client_id` nor a client document alone
 grants permission. Registration can restrict the client to specific
-types using `authorization_details_types` (Section 10 of {{RFC9396}}).
+types using `authorization_details_types` ({{Section 10 of RFC9396}}).
 
 ## Authorization Server Metadata {#discovery}
 
@@ -506,11 +505,11 @@ from the verified document for this transaction.
 
 # Authorization Request {#authorization}
 
-The client uses the authorization code grant (Section 4.1 of
-{{RFC6749}}) with the security requirements of {{RFC9700}}.
-Either provider can initiate setup. The publisher does so by inviting
-the administrator to open the application's known setup page. The
-invitation carries no authority ({{browser}}). The application
+The client uses the authorization code grant
+({{Section 4.1 of RFC6749}}) with the security requirements of
+{{RFC9700}}. Either provider can initiate setup. The publisher does so
+by inviting the administrator to open the application's known setup
+page. The invitation carries no authority ({{browser}}). The application
 always constructs the authorization request.
 
 ## Tenant Verification {#evidence}
@@ -602,7 +601,7 @@ audience. The authorization server MUST reject replays.
 
 The client MUST send a DPoP proof in the `DPoP` header using a key
 generated for this transaction. This binds the authorization code to
-that key (Section 10.1 of {{RFC9449}}).
+that key ({{Section 10.1 of RFC9449}}).
 
 Before accepting the pushed request, the authorization server MUST
 authenticate the client, validate the proof and authorization
@@ -650,8 +649,8 @@ If any check or change fails, the server MUST issue no token and
 leave the configuration unchanged. A failed recheck or commit does
 not restore the code.
 
-The token response follows Section 5.1 of {{RFC6749}} and Section 7
-of {{RFC9396}} with the following requirements.
+The token response follows {{Section 5.1 of RFC6749}} and
+{{Section 7 of RFC9396}} with the following requirements.
 
 `access_token`
 : REQUIRED. A DPoP-bound access token valid only at the tenant
@@ -678,7 +677,7 @@ Only the tenant configuration endpoint returns the configuration.
 
 The client sends an HTTPS GET request ({{RFC9110}}) to
 `tenant_configuration_endpoint` using the DPoP authentication scheme
-and a fresh proof containing `ath` (Section 7 of {{RFC9449}}).
+and a fresh proof containing `ath` ({{Section 7 of RFC9449}}).
 
 The resource server MUST validate the access token, audience,
 expiration, grant, and proof. It MUST select the configuration
@@ -753,7 +752,7 @@ The tenant configuration endpoint returns the following errors.
 The resource server MUST include a `WWW-Authenticate: DPoP` challenge
 in a 401 response. If the client used the Bearer scheme, the response
 MUST omit the error code because the client supplied no supported
-authentication (Section 3.1 of {{RFC6750}}).
+authentication ({{Section 3.1 of RFC6750}}).
 
 On `use_dpop_nonce`, the client can retry with the supplied nonce, a
 new proof for the same key, and a fresh client assertion if applicable.
