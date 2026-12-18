@@ -435,10 +435,11 @@ Only initial OpenID Connect sign-in supports this option.
 1. The application MUST bind the approval to the requested type and
    all the values above, limit its lifetime, and allow revocation
    until installation. Changing any approved value invalidates it.
-2. Local policy determines who can resume setup. The completing
+2. Local policy determines who can complete setup. The completing
    administrator authenticates afresh at the application ({{approval}})
-   and needs no authority to configure that tenant. The application
-   waits until that administrator is ready before pushing the request.
+   and needs no authority to configure the application tenant. The
+   application waits until that administrator is ready before pushing
+   the request.
 3. The application MUST verify that the approval remains valid and
    the approver still has authority before pushing the request,
    before redeeming the code, and before installation.
@@ -451,17 +452,18 @@ An application administrator with the necessary authority MUST make
 any decision to attribute an existing route to another tenant
 ({{signin}}) or lift a prohibition on setup ({{lifecycle}}).
 
-**Sign-in.** Use the authorization code flow with PKCE and client
-authentication. Before issuing a sign-in code, the publisher MUST
-verify that the `redirect_uri` in the Authentication Request exactly
-matches the approved `sign_in_redirect_uri` for the selected route.
-Otherwise it MUST NOT issue a code.
+**Sign-in.** Each sign-in uses the authorization code flow with PKCE
+and client authentication. Before issuing a sign-in code, the
+publisher MUST verify that the `redirect_uri` in the Authentication
+Request exactly matches the approved `sign_in_redirect_uri` for the
+selected route. Otherwise it MUST NOT issue a code.
 
 The returned `issuer` MUST equal the verified issuer used for setup.
-Validate discovery and ID Tokens under {{OIDC-DISCOVERY}} and
-{{OIDC-CORE}}. Each sign-in ID Token MUST contain a stable `tenant`
-claim (Section 2.2 of {{OIDC-ENTERPRISE}}) equal to the approved
-`tenant`. Reject missing, generic, or mismatched values.
+The client validates discovery and ID Tokens under
+{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Each sign-in ID Token MUST
+contain a stable `tenant` claim (Section 2.2 of {{OIDC-ENTERPRISE}})
+equal to the approved `tenant`. The client rejects missing, generic,
+or mismatched values.
 
 Issuer, client identifier, and publisher tenant MUST identify one
 route. A publisher tenant needs a different client identifier for
