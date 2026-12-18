@@ -458,12 +458,12 @@ publisher MUST verify that the `redirect_uri` in the Authentication
 Request exactly matches the approved `sign_in_redirect_uri` for the
 selected route. Otherwise it MUST NOT issue a code.
 
-The returned `issuer` MUST equal the verified issuer used for setup.
-The client validates discovery and ID Tokens under
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Each sign-in ID Token MUST
-contain a stable `tenant` claim (Section 2.2 of {{OIDC-ENTERPRISE}})
-equal to the approved `tenant`. The client rejects missing, generic,
-or mismatched values.
+The client MUST use the issuer verified during setup as the OpenID
+Provider Issuer Identifier for this route. The client validates
+discovery and ID Tokens under {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
+Each sign-in ID Token MUST contain a stable `tenant` claim (Section
+2.2 of {{OIDC-ENTERPRISE}}) equal to the approved `tenant`. The client
+rejects missing, generic, or mismatched values.
 
 Issuer, client identifier, and publisher tenant MUST identify one
 route. A publisher tenant needs a different client identifier for
