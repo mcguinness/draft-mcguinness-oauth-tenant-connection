@@ -766,10 +766,10 @@ Deferring installation, even by queuing it, requires confirmation.
 The application can also choose confirmation after a lengthy
 authorization. Advance approval permits no deferral.
 
-**Local commit.** In either case, the application MUST discard
-canceled transactions. Before installation, it MUST recheck authority,
-evidence, and conflicts and commit atomically. A failed check prevents
-installation.
+**Local commit.** Whether the application installs immediately or
+after confirmation, it MUST discard canceled transactions. Before
+installation, it MUST recheck authority, evidence, and conflicts and
+commit atomically. A failed check prevents installation.
 
 # Error Responses {#errors}
 
