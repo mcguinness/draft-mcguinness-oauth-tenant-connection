@@ -274,6 +274,9 @@ members, plus any members defined for the service.
 `aud_tenant`
 : REQUIRED. The application's identifier for its tenant, e.g., `P42`.
 
+Both providers MUST control their tenant identifiers and MUST NOT
+reassign them.
+
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response. Compare strings exactly,
@@ -486,8 +489,7 @@ reject a client that can act for multiple operators and MUST NOT
 associate one origin with multiple operators.
 
 The origin consists of the HTTPS scheme, lowercase host, and
-non-default port, if any, with no trailing slash. Both providers
-MUST control their tenant identifiers and MUST NOT reassign them.
+non-default port, if any, with no trailing slash.
 
 The authorization server obtains the origin, redirect URIs, and keys
 from a trusted registration. If it supports Client ID Metadata
