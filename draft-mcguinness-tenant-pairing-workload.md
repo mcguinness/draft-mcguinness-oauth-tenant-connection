@@ -44,25 +44,25 @@ checks the intended recipient before issuing a token.
 
 # Introduction
 
-Acme's workloads run in build tenant `B9`. They need access to
-Payroll tenant `P42`. Payroll tenant `P99` uses the same authorization
-server (AS). Identifying `B9` alone cannot tell the AS which Payroll
-tenant the grant is for.
+Acme's workloads run in build tenant `B9`. They need access to Payroll
+tenant `P42`. Payroll tenant `P99` uses the same authorization server.
+Identifying `B9` alone cannot tell the authorization server which
+Payroll tenant the grant is for.
 
 This profile uses {{PAIRING}} for the registration described in
 {{Section 6 of I-D.carleton-workload-authz-grant}}. The workload
-provider signs the recipient tenant identifier in every grant.
-The receiving AS checks both tenants and applies its authorization
-policy on each exchange. Registration grants no permissions and
-creates no workload client or credential.
+provider signs the recipient tenant identifier in every grant. The
+receiving authorization server checks both tenants and applies its
+authorization policy on each exchange. Registration grants no
+permissions and creates no workload client or credential.
 
 {::boilerplate bcp14-tagged}
 
 # Authorization Request {#registration}
 
-The application operates the OAuth client. The workload provider
-acts as the publisher. The receiving AS is the authorization server
-to which workloads present grants.
+The application operates the OAuth client. The workload provider acts as
+the publisher. The receiving authorization server is the authorization
+server to which workloads present grants.
 
 Each provider MUST independently verify tenant correspondence under
 {{Section 5.1 of PAIRING}}. First contact is prohibited.
@@ -83,7 +83,8 @@ For `type` `urn:ietf:params:oauth:tenant-pairing:workload`, the
 authorization details object adds one REQUIRED string.
 
 `authorization_server`
-: The exact HTTPS issuer identifier of the receiving AS.
+: The exact HTTPS issuer identifier of the receiving authorization
+  server.
 
 Payroll requests the following registration for Acme.
 
@@ -99,22 +100,23 @@ Payroll requests the following registration for Acme.
 ]
 ~~~
 
-The publisher MUST verify that the application designated the
-receiving AS for this tenant. For an off-origin AS, use a trusted
-mapping or independently confirm the application, tenant, and AS
-with a previously verified customer contact. This confirms only the
-designation. Tenant correspondence still requires independent
-verification.
+The publisher MUST verify that the application designated the receiving
+authorization server for this tenant. For an off-origin authorization
+server, use a trusted mapping or independently confirm the application,
+tenant, and authorization server with a previously verified customer
+contact. This confirms only the designation. Tenant correspondence still
+requires independent verification.
 
-In the example, the publisher's trusted operator information for
-Payroll maps `P42` to the off-origin AS `https://as.payroll.example`.
+In the example, the publisher's trusted operator information for Payroll
+maps `P42` to the off-origin authorization server
+`https://as.payroll.example`.
 
 # Configuration Response
 
 The publisher derives the configuration from its records and the
-approved request. The application MUST verify the four identity
-values in {{Section 7 of PAIRING}} and bind the configuration to
-the requested receiving AS. The publisher's `issuer` also identifies
+approved request. The application MUST verify the four identity values
+in {{Section 7 of PAIRING}} and bind the configuration to the requested
+receiving authorization server. The publisher's `issuer` also identifies
 the workload issuer.
 
 ~~~ json
@@ -159,36 +161,38 @@ that rely on it.
 Each registration binds a source to a target. Store these values
 together.
 
-* For the source, store the verified workload issuer, `jwks_uri`
-  from its AS metadata, workload tenant, and selector if shared.
-* For the target, store the receiving AS issuer and the exact
-  application tenant.
+* For the source, store the verified workload issuer, `jwks_uri` from
+  its authorization server metadata, workload tenant, and selector if
+  shared.
+* For the target, store the receiving authorization server issuer and
+  the exact application tenant.
 
 The workload provider MUST include the approved application tenant as
 `aud_tenant` in every signed grant for the registration, even for a
-single-tenant receiving AS.
+single-tenant receiving authorization server.
 {{Section 6.3 of I-D.carleton-workload-authz-grant}} permits omitting
 this claim.
 {{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}} uses it
 only for multi-tenant recipients.
 
-Before issuing an access token, the receiving AS applies all checks
-in {{Section 6 of I-D.carleton-workload-authz-grant}} and the
-following rules. Ignore caller-supplied routing hints as evidence
-of either tenant.
+Before issuing an access token, the receiving authorization server
+applies all checks in {{Section 6 of I-D.carleton-workload-authz-grant}}
+and the following rules. Ignore caller-supplied routing hints as
+evidence of either tenant.
 
-1. **Audience and source.** Require the intended receiving AS as
-   audience. Check the signed issuer and, for a shared issuer, the
-   exact registered selector claim and value.
-2. **Target.** The receiving AS MUST reject a grant without
-   `aud_tenant`, even if only one registration matches the source.
-   The signed `aud_tenant` MUST match the tenant of the requested
-   resource and any tenant the AS selects independently.
-3. **Registration.** The receiving AS MUST find exactly one active
-   registration for the source and target. It rejects missing,
-   conflicting, or ambiguous matches with `invalid_grant`. It evaluates
-   permissions only in that tenant and MUST NOT retry a failed grant
-   against another tenant's registration.
+1. **Audience and source.** Require the intended receiving authorization
+   server as audience. Check the signed issuer and, for a shared issuer,
+   the exact registered selector claim and value.
+2. **Target.** The receiving authorization server MUST reject a grant
+   without `aud_tenant`, even if only one registration matches the
+   source. The signed `aud_tenant` MUST match the tenant of the
+   requested resource and any tenant the authorization server selects
+   independently.
+3. **Registration.** The receiving authorization server MUST find
+   exactly one active registration for the source and target. It rejects
+   missing, conflicting, or ambiguous matches with `invalid_grant`. It
+   evaluates permissions only in that tenant and MUST NOT retry a failed
+   grant against another tenant's registration.
 
 The following excerpt shows the claims that select the example
 registration. Other grant claims are omitted.
@@ -202,35 +206,37 @@ registration. Other grant claims are omitted.
 }
 ~~~
 
-The receiving AS rejects this grant for a resource in `P99`, even
-if `B9` also has a registration for `P99`.
+The receiving authorization server rejects this grant for a resource in
+`P99`, even if `B9` also has a registration for `P99`.
 
-A grant identifies the recipient by audience and `aud_tenant`. It
-omits the application origin. The receiving AS MUST ensure that each
-`aud_tenant` value identifies exactly one application tenant under
-its issuer identifier across all application origins. It MUST NOT
+A grant identifies the recipient by audience and `aud_tenant`. It omits
+the application origin. The receiving authorization server MUST ensure
+that each `aud_tenant` value identifies exactly one application tenant
+under its issuer identifier across all application origins. It MUST NOT
 reassign that value to another tenant, even after removal of every
-registration that uses it. Applications sharing an AS can use
-distinct tenant identifiers or separate AS issuer identifiers.
+registration that uses it. Applications sharing an authorization server
+can use distinct tenant identifiers or separate authorization server
+issuer identifiers.
 
 # Registration Management
 
 Disabling a registration suspends it locally ({{Section 9 of PAIRING}}).
 The publisher stops issuing grants for a registration it disables. The
-application's receiving AS MUST check registration status on every grant
-and reject grants for registrations the application disables. Other
-registrations and sign-in routes are unaffected.
+application's receiving authorization server MUST check registration
+status on every grant and reject grants for registrations the
+application disables. Other registrations and sign-in routes are
+unaffected.
 
 A provider MUST NOT resume a suspended registration automatically.
 Replacement requires an explicit decision to lift the local
 prohibition and a new setup under {{registration}}.
 
 To replace the registration at commit, the client, authorization
-details, issuer, issuer tenancy, selector (if any), and receiving AS
-MUST all remain unchanged. Otherwise, remove the registration first.
-The application MUST reject a registration if a grant could also
-match another active or suspended registration. Exclude only the
-registration being replaced.
+details, issuer, issuer tenancy, selector (if any), and receiving
+authorization server MUST all remain unchanged. Otherwise, remove the
+registration first. The application MUST reject a registration if a
+grant could also match another active or suspended registration. Exclude
+only the registration being replaced.
 
 # Security Considerations
 
@@ -238,20 +244,20 @@ registration being replaced.
 of a registration created by the wrong organization. Independent
 tenant verification addresses that risk.
 
-Tenant verification shows only that both tenants belong to one
-customer. A customer can contain several security boundaries, such as
-development and production environments, subsidiaries, or separately
-administered units. Workload trust lets the receiving AS accept grants
-from agents in the workload tenant without user interaction, subject
-to its authorization policy. Connecting the wrong boundary can
+Tenant verification shows only that both tenants belong to one customer.
+A customer can contain several security boundaries, such as development
+and production environments, subsidiaries, or separately administered
+units. Workload trust lets the receiving authorization server accept
+grants from agents in the workload tenant without user interaction,
+subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. Each provider
 authorizes the specific pair of tenants ({{registration}}) and can
 require evidence of the permitted assignment.
 
 Pin the issuer, selector, and key source. Apply
 {{Section 10 of PAIRING}} to metadata retrieval and key rotation. Never
-forward the setup access token to the receiving AS. A workload
-registration grants no authority to issue user grants.
+forward the setup access token to the receiving authorization server. A
+workload registration grants no authority to issue user grants.
 
 The peer can continue to accept outstanding grants until expiration.
 Access tokens, sessions, and credentials retain their own expiration
