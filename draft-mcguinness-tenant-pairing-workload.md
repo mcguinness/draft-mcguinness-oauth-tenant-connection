@@ -51,20 +51,22 @@ which Payroll tenant the grant is for.
 
 This profile uses {{PAIRING}} for the registration described in
 {{Section 6 of I-D.carleton-workload-authz-grant}}. The workload
-provider signs the recipient tenant identifier in every grant. The
-receiving authorization server checks both tenants and applies its
-authorization policy on each exchange. Registration grants no
-permissions and creates no workload client or credential.
+identity provider signs the recipient tenant identifier in every
+grant. The receiving authorization server checks both tenants and
+applies its authorization policy on each exchange. Registration grants
+no permissions and creates no workload client or credential.
 
 {::boilerplate bcp14-tagged}
 
-This document uses the terms defined in {{Section 1.2 of PAIRING}}.
+This document uses the terms defined in {{Section 1.2 of PAIRING}} and
+the term "workload identity provider" defined in
+{{Section 2 of I-D.carleton-workload-authz-grant}}.
 
 # Authorization Request {#registration}
 
-The application operates the OAuth client. The workload provider acts as
-the publisher. The receiving authorization server is the authorization
-server to which workloads present grants.
+The application operates the OAuth client. The publisher operates the
+workload identity provider for its tenant. The receiving authorization
+server is the authorization server to which workloads present grants.
 
 For `type` `urn:ietf:params:oauth:tenant-pairing:workload`, the
 authorization details object adds one string member.
@@ -144,8 +146,8 @@ The response includes the following additional members.
 : REQUIRED for a shared issuer and prohibited for a dedicated issuer.
   The application MUST reject a missing or unexpected selector.
   This object has two REQUIRED string members. `claim` names a signed
-  top-level claim whose values the workload provider assigns. `value`
-  is the exact claim value for the approved tenant.
+  top-level claim whose values the publisher assigns. `value` is the
+  exact claim value for the approved tenant.
 
 In the example, `org_id` has the immutable value `84729361` for `B9`. A
 mutable organization name is unsuitable.
@@ -153,7 +155,7 @@ mutable organization name is unsuitable.
 dedicated issuer or the `tenant` claim defined in
 {{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}.
 
-The workload provider MUST NOT reassign a selector value to another
+The publisher MUST NOT reassign a selector value to another
 tenant under the same issuer and claim. It MUST NOT use a dedicated
 issuer for another tenant, even after removal of all registrations
 that rely on it.
@@ -169,9 +171,9 @@ together.
 * For the target, store the receiving authorization server issuer and
   the exact application tenant.
 
-The workload provider MUST include the approved application tenant as
-`aud_tenant` in every signed grant for the registration, even for a
-single-tenant receiving authorization server.
+The workload identity provider MUST include the approved application
+tenant as `aud_tenant` in every signed grant for the registration, even
+for a single-tenant receiving authorization server.
 {{Section 6.3 of I-D.carleton-workload-authz-grant}} permits omitting
 this claim.
 {{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}} uses it
