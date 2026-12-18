@@ -663,9 +663,9 @@ The client redirects the browser to the authorization endpoint with
 only `client_id` and the `request_uri` returned by the PAR endpoint.
 The client uses the `request_uri` once, before it expires.
 
-The authorization server MUST reject requests for these types
-outside PAR and attempts to override pushed values. Before issuing
-a code, it MUST verify that the administrator selected the requested
+The authorization server MUST require PAR for tenant pairing requests
+and reject any attempt to override pushed values. Before issuing a
+code, it MUST verify that the administrator selected the requested
 `tenant` and complete the checks in {{approval}}. It MUST bind the
 code to the approved request and defer all configuration changes
 until code redemption.
