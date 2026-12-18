@@ -45,9 +45,9 @@ checks the intended recipient before issuing a token.
 # Introduction
 
 Acme's workloads run in build tenant `B9`. They need access to Payroll
-tenant `P42`. Payroll tenant `P99` uses the same authorization server.
-Identifying `B9` alone cannot tell the authorization server which
-Payroll tenant the grant is for.
+tenant `P42`. Payroll tenant `P99` uses the same Payroll authorization
+server. Identifying `B9` alone cannot tell that authorization server
+which Payroll tenant the grant is for.
 
 This profile uses {{PAIRING}} for the registration described in
 {{Section 6 of I-D.carleton-workload-authz-grant}}. The workload
@@ -57,6 +57,8 @@ authorization policy on each exchange. Registration grants no
 permissions and creates no workload client or credential.
 
 {::boilerplate bcp14-tagged}
+
+This document uses the terms defined in {{Section 1.2 of PAIRING}}.
 
 # Authorization Request {#registration}
 
@@ -102,10 +104,10 @@ Payroll requests the following registration for Acme.
 
 The publisher MUST verify that the application designated the receiving
 authorization server for this tenant. For an off-origin authorization
-server, use a trusted mapping or independently confirm the application,
-tenant, and authorization server with a previously verified customer
-contact. This confirms only the designation. Tenant correspondence still
-requires independent verification.
+server, the publisher uses a trusted mapping or independently confirms
+the application, tenant, and authorization server with a previously
+verified customer contact. This confirms only the designation. Tenant
+correspondence still requires independent verification.
 
 In the example, the publisher's trusted operator information for Payroll
 maps `P42` to the off-origin authorization server
@@ -177,7 +179,7 @@ only for multi-tenant recipients.
 
 Before issuing an access token, the receiving authorization server
 applies all checks in {{Section 6 of I-D.carleton-workload-authz-grant}}
-and the following rules. Ignore caller-supplied routing hints as
+and the following rules. It ignores caller-supplied routing hints as
 evidence of either tenant.
 
 1. **Audience and source.** Require the intended receiving authorization
@@ -186,8 +188,8 @@ evidence of either tenant.
 2. **Target.** The receiving authorization server MUST reject a grant
    without `aud_tenant`, even if only one registration matches the
    source. The signed `aud_tenant` MUST match the tenant of the
-   requested resource and any tenant the authorization server selects
-   independently.
+   requested resource and any tenant the receiving authorization
+   server selects independently.
 3. **Registration.** The receiving authorization server MUST find
    exactly one active registration for the source and target. It rejects
    missing, conflicting, or ambiguous matches with `invalid_grant`. It
