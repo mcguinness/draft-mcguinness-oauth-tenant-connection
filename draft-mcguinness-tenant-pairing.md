@@ -153,7 +153,11 @@ account continuity are out of scope.
 
 {::boilerplate bcp14-tagged}
 
-This document uses the terms defined in {{RFC6749}} and {{RFC9396}}.
+This document uses the terms "access token", "authorization code",
+"authorization endpoint", "authorization server", "client", "client
+identifier", "refresh token", "resource server", and "token endpoint"
+defined in {{RFC6749}} and "authorization details type" defined in
+{{Section 2 of RFC9396}}.
 
 Application
 : The provider operating the confidential OAuth client.
@@ -166,10 +170,13 @@ Tenant
 : A customer's administrative domain at one provider.
 
 Tenant correspondence
-: The fact that two tenants belong to the same customer. The
-  application identifies its tenant by its HTTPS origin and tenant
-  identifier. The publisher uses its authorization server issuer
-  identifier and tenant identifier.
+: The fact that two tenants belong to the same customer.
+
+Identity values
+: The four values that identify the two tenants: the application
+  origin ({{client}}) and the application's tenant identifier
+  (`aud_tenant`), and the publisher's authorization server issuer
+  identifier and tenant identifier (`tenant`).
 
 # Protocol Overview {#overview}
 
