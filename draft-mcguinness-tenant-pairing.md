@@ -884,11 +884,12 @@ any prohibition on new setup across all sign-in methods for the same
 two tenants, including routes installed by other profiles. Existing
 sessions and credentials retain their own revocation rules.
 
-A disabled route blocks both initial sign-in methods until a local
-administrator removes it ({{signin}}). Removal alone leaves the
-prohibition in place. For example, after removing a disabled SAML
-route, an administrator must explicitly lift the prohibition to set
-up OpenID Connect sign-in.
+A disabled route is still a sign-in route ({{signin}}), so it blocks
+both initial sign-in methods until a local administrator removes it.
+Removal does not lift the prohibition created by disablement. For
+example, after a disabled SAML route is removed, setting up OpenID
+Connect sign-in still requires an administrator to explicitly lift
+the prohibition.
 
 ## Defining Additional Services {#profiles}
 
