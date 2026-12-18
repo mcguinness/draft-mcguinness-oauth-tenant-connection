@@ -615,17 +615,17 @@ Approval identifies the signed-in account, both providers and
 tenants, the service, and the affected endpoints and connections.
 Reusing evidence never dispenses with approval.
 
-Only initial OpenID Connect sign-in permits advance approval
-({{oidc}}). It satisfies the application's authority and approval
-requirements. The completing administrator still authenticates at
-both providers and needs authority at the publisher.
-
 The application authenticates the administrator after setup starts.
 The publisher does so after accepting the pushed request. An existing
 session alone is insufficient. A provider using single sign-on MUST
 verify that the identity provider reauthenticated the administrator
 after the applicable event, for example using `max_age` and
 `auth_time` (Section 3.1.2.1 of {{OIDC-CORE}}).
+
+Only initial OpenID Connect sign-in permits advance approval
+({{oidc}}). It satisfies the application's authority and approval
+requirements. The completing administrator still authenticates at
+both providers and needs authority at the publisher.
 
 ## Pushed Authorization Request {#par}
 
