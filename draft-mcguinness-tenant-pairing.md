@@ -295,16 +295,17 @@ identical retry ({{lifecycle}}) of an active route established under
 this section. The exception applies at every check, even if only
 the publisher has committed the route.
 
-Each provider identifies the peer by its recorded tenant and entity
-identifiers. If those are inconclusive, treat the route as a match
-unless the local administrator confirms it belongs to another tenant.
-A route to a third tenant does not by itself block setup.
-
 * The application checks before sending the pushed authorization
   request and again before installation.
 * The publisher checks at authorization and again at code redemption.
   If a route blocks setup, it returns `access_denied` at authorization
   or `invalid_grant` at the token endpoint.
+
+Each provider identifies an existing route's peer tenant by the
+route's recorded tenant and entity identifiers. If those are
+inconclusive, treat the route as a match unless the local
+administrator confirms it belongs to another tenant. A route to a
+third tenant does not by itself block setup.
 
 Application tenants MAY share a SAML service provider entity
 identifier, metadata, assertion consumer service (ACS) locations, or
