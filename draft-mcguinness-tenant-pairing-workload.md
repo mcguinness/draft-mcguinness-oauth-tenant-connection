@@ -82,11 +82,11 @@ returns `access_denied` at authorization if its check fails. Both
 providers recheck before committing.
 
 For `type` `urn:ietf:params:oauth:tenant-pairing:workload`, the
-authorization details object adds one REQUIRED string.
+authorization details object adds one string member.
 
 `authorization_server`
-: The exact HTTPS issuer identifier of the receiving authorization
-  server.
+: REQUIRED. The exact HTTPS issuer identifier of the receiving
+  authorization server.
 
 Payroll requests the following registration for Acme.
 

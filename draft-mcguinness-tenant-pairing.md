@@ -260,19 +260,19 @@ local checks still pass. {{example}} shows the HTTP exchange.
 
 The `authorization_details` parameter ({{RFC9396}}) MUST be a JSON
 array containing exactly one object. The object identifies the
-service and both tenants. It has three REQUIRED nonempty string
+service and both tenants. It contains the following nonempty string
 members, plus any members defined for the service.
 
 `type`
-: The authorization details type for the service ({{signin}},
-  {{profiles}}). Clients and authorization servers MUST compare the
-  entire string. Prefix matching is prohibited.
+: REQUIRED. The authorization details type for the service
+  ({{signin}}, {{profiles}}). Clients and authorization servers MUST
+  compare the entire string. Prefix matching is prohibited.
 
 `tenant`
-: The publisher's identifier for its tenant, e.g., `A17`.
+: REQUIRED. The publisher's identifier for its tenant, e.g., `A17`.
 
 `aud_tenant`
-: The application's identifier for its tenant, e.g., `P42`.
+: REQUIRED. The application's identifier for its tenant, e.g., `P42`.
 
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
@@ -322,21 +322,21 @@ to {{signin-lifecycle}} and {{profiles}}.
 
 The application acts as the SAML service provider. For `type`
 `urn:ietf:params:oauth:tenant-pairing:saml`, the authorization details
-object requires two additional strings.
+object contains two additional string members.
 
 `sp_entity_id`
-: The service provider's entity identifier.
+: REQUIRED. The service provider's entity identifier.
 
 `sp_metadata_uri`
-: The HTTPS URL of the service provider's metadata document.
+: REQUIRED. The HTTPS URL of the service provider's metadata document.
 
-The configuration response ({{read}}) adds two REQUIRED strings.
+The configuration response ({{read}}) adds two string members.
 
 `idp_entity_id`
-: The identity provider's entity identifier.
+: REQUIRED. The identity provider's entity identifier.
 
 `idp_metadata_uri`
-: The HTTPS URL of the identity provider's metadata document.
+: REQUIRED. The HTTPS URL of the identity provider's metadata document.
 
 The publisher checks the service provider's metadata when verifying
 the request ({{evidence}}). The application checks the identity
@@ -384,13 +384,13 @@ value.
 
 The authenticated client acts as the OpenID Connect Relying Party.
 For `type` `urn:ietf:params:oauth:tenant-pairing:oidc`, the
-authorization details object requires one additional string.
+authorization details object contains one additional string member.
 
 `sign_in_redirect_uri`
-: The redirect URI for sign-in through this route. The authorization
-  server MUST verify that it exactly matches a redirect URI in the
-  trusted client registration ({{client}}) and differs from the
-  `redirect_uri` in the pushed authorization request.
+: REQUIRED. The redirect URI for sign-in through this route. The
+  authorization server MUST verify that it exactly matches a redirect
+  URI in the trusted client registration ({{client}}) and differs from
+  the `redirect_uri` in the pushed authorization request.
 
 The client MUST NOT use the same redirect URI for setup and sign-in,
 even across transactions.
@@ -736,20 +736,20 @@ does not change the publisher's configuration.
 
 A successful response has HTTP status 200, media type
 `application/json`, and `Cache-Control: no-store`. The body is one
-UTF-8 JSON object with four REQUIRED string members and any additional
-members defined for the service.
+UTF-8 JSON object with the following string members and any
+additional members defined for the service.
 
 `application`
-: The application origin established under {{client}}.
+: REQUIRED. The application origin established under {{client}}.
 
 `aud_tenant`
-: The approved application tenant identifier.
+: REQUIRED. The approved application tenant identifier.
 
 `issuer`
-: The authorization server issuer identifier.
+: REQUIRED. The authorization server issuer identifier.
 
 `tenant`
-: The approved publisher tenant identifier.
+: REQUIRED. The approved publisher tenant identifier.
 
 The client MUST match all four values to the original transaction
 and validate the complete response under the service definition.
