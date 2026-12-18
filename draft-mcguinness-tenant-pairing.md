@@ -776,15 +776,16 @@ commit atomically. A failed check prevents installation.
 The error responses in {{RFC6749}}, {{RFC9126}}, {{RFC9396}}, and
 {{RFC9449}} apply.
 
-At the PAR and token endpoints, invalid client authentication yields
-`invalid_client` and an invalid DPoP proof yields `invalid_dpop_proof`.
+The authorization server returns the following errors.
 
 | Endpoint | Condition | Error |
 | --- | --- | --- |
+| PAR, Token | Invalid client authentication | `invalid_client` |
+| PAR, Token | Invalid DPoP proof | `invalid_dpop_proof` |
 | PAR | Invalid details, unsupported type, or missing client permission | `invalid_authorization_details` |
 | PAR | Missing `S256`, or `scope` or `resource` present | `invalid_request` |
 | Authorization | Missing `request_uri` or overridden parameters | `invalid_request` |
-| Authorization | Approval denied, tenant mismatch, insufficient or contradicting evidence, missing authority, local prohibition, or configuration conflict | `access_denied` |
+| Authorization | Approval denied, tenant mismatch, tenant verification failed ({{evidence}}), missing authority, local prohibition, or configuration conflict | `access_denied` |
 | Token | `authorization_details` present | `invalid_request` |
 | Token | Grant recheck failed | `invalid_grant` |
 | Token | Server failure during recheck or commit | HTTP 5xx |
