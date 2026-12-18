@@ -1,0 +1,13 @@
+{
+  "client_id": "https://payroll.example/clients/P42",
+  "redirect_uris": [
+    "https://payroll.example/pairing/callback",
+    "https://payroll.example/signin/callback"
+  ],
+  "token_endpoint_auth_method": "private_key_jwt",
+  "token_endpoint_auth_signing_alg": "ES256",
+  "authorization_details_types": [
+    "urn:ietf:params:oauth:tenant-pairing:saml",
+    "urn:ietf:params:oauth:tenant-pairing:oidc"
+  ]
+}

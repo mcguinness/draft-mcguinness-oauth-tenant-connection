@@ -4,7 +4,7 @@ import re
 import unittest
 from dataclasses import dataclass, replace
 
-from check_examples import CLIENT, OIDC, OVERVIEW, README, TYPE_PREFIX, WORKLOAD, examples
+from check_examples import CLIENT, OIDC, OVERVIEW, TYPE_PREFIX, WORKLOAD, examples, fixture
 
 
 @dataclass(frozen=True)
@@ -304,7 +304,7 @@ class OidcApproval(unittest.TestCase):
     """Use the registered sign-in callback and a trusted per-tenant mapping."""
 
     def setUp(self):
-        _, self.registration = examples(README)
+        self.registration = fixture("client-registration.json")
         (self.detail,), _ = examples(OIDC)
         self.issuer = "https://login.example/A17"
         self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}

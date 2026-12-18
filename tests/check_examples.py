@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT = (ROOT / "draft-mcguinness-tenant-pairing.md").read_text(encoding="utf-8")
 WORKLOAD = (ROOT / "draft-mcguinness-tenant-pairing-workload.md").read_text(encoding="utf-8")
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+EXAMPLES = ROOT / "examples"
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
 BUILD = "https://build.example"
@@ -36,6 +36,12 @@ def section(anchor):
 
 OVERVIEW = section("overview")
 OIDC = section("oidc")
+
+
+def fixture(name):
+    """Load an example JSON document from the examples directory."""
+    return json.loads((EXAMPLES / name).read_text(encoding="utf-8"),
+                      object_pairs_hook=unique)
 
 
 def examples(text):
@@ -68,7 +74,8 @@ class Examples(unittest.TestCase):
         cls.saml, cls.sign_in = examples(OVERVIEW)
         cls.oidc, cls.oidc_result = examples(OIDC)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
-        cls.metadata, cls.registration = examples(README)
+        cls.metadata = fixture("authorization-server-metadata.json")
+        cls.registration = fixture("client-registration.json")
         blocks = re.findall(r"~~~\n(.*?)\n~~~", DRAFT.split("--- back")[1], re.S)
         (cls.push, cls.created, cls.authorize, cls.found, cls.redeem,
          cls.issued, cls.read, cls.result, cls.error) = map(message, blocks)
