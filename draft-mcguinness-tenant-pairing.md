@@ -590,12 +590,12 @@ values, service type, and purpose while local policy accepts it.
 The purpose is the use for which the check was made, such as initial
 sign-in.
 
-Each provider MUST NOT substitute client permission
-({{client}}), consent, client or browser input, an earlier approval,
-its result, or a service record ({{lifecycle}}) for independent
-verification. Common ownership alone grants no service authority.
-Each provider MUST separately verify any evidence the service
-requires.
+**Independent verification.** Each provider MUST NOT substitute
+client permission ({{client}}), consent, client or browser input, an
+earlier approval, its result, or a service record ({{lifecycle}}) for
+independent verification. Common ownership alone grants no service
+authority. Each provider MUST separately verify any evidence the
+service requires.
 
 **Failure.** Verification fails if evidence is insufficient or an
 independently verified source contradicts it. A relationship with a
