@@ -346,10 +346,11 @@ provider's metadata when validating the response ({{read}}).
 Each provider MUST verify the peer's metadata, select exactly the
 named entity and role ({{SAML2-METADATA}}), and verify the keys,
 identifiers, and endpoints for the operator and tenant
-({{tenant-substitution}}). An off-origin or non-HTTPS entity
-identifier requires an independently trusted federation record or
-verified mapping. Use the application origin for the service provider
-and the authorization server issuer's origin for the identity provider.
+({{tenant-substitution}}). An entity identifier that is not an HTTPS
+URL at the peer's origin requires an independently trusted federation
+record or verified mapping. The service provider's origin is the
+application origin, and the identity provider's origin is that of the
+authorization server issuer.
 
 The identity provider registers only exact HTTPS ACS locations
 verified for the requested application tenant. It MUST attribute
