@@ -79,10 +79,10 @@ Table of Contents
 
    This profile uses [PAIRING] for the registration described in
    Section 6 of [I-D.carleton-workload-authz-grant].  The workload
-   provider signs the recipient tenant identifier in every grant.  The
-   receiving authorization server checks both tenants and applies its
-   authorization policy on each exchange.  Registration grants no
-   permissions and creates no workload client or credential.
+   identity provider signs the recipient tenant identifier in every
+   grant.  The receiving authorization server checks both tenants and
+   applies its authorization policy on each exchange.  Registration
+   grants no permissions and creates no workload client or credential.
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -90,13 +90,34 @@ Table of Contents
    BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
    capitals, as shown here.
 
-   This document uses the terms defined in Section 1.2 of [PAIRING].
+   This document uses the terms defined in Section 1.2 of [PAIRING] and
+   the term "workload identity provider" defined in Section 2 of
+   [I-D.carleton-workload-authz-grant].
 
 2.  Authorization Request
 
-   The application operates the OAuth client.  The workload provider
-   acts as the publisher.  The receiving authorization server is the
-   authorization server to which workloads present grants.
+   The application operates the OAuth client.  The publisher operates
+   the workload identity provider for its tenant.  The receiving
+   authorization server is the authorization server to which workloads
+   present grants.
+
+   For type urn:ietf:params:oauth:tenant-pairing:workload, the
+   authorization details object adds one string member.
+
+   authorization_server  REQUIRED.  The exact HTTPS issuer identifier of
+      the receiving authorization server.
+
+   Payroll requests the following registration for Acme.
+
+   [
+     {
+       "type":
+         "urn:ietf:params:oauth:tenant-pairing:workload",
+       "tenant": "B9",
+       "aud_tenant": "P42",
+       "authorization_server": "https://as.payroll.example"
+     }
+   ]
 
    Each provider MUST independently verify tenant correspondence under
    Section 5.1 of [PAIRING].  First contact is prohibited.
@@ -111,24 +132,6 @@ Table of Contents
    The application checks before pushing the request.  The publisher
    returns access_denied at authorization if its check fails.  Both
    providers recheck before committing.
-
-   For type urn:ietf:params:oauth:tenant-pairing:workload, the
-   authorization details object adds one REQUIRED string.
-
-   authorization_server  The exact HTTPS issuer identifier of the
-      receiving authorization server.
-
-   Payroll requests the following registration for Acme.
-
-   [
-     {
-       "type":
-         "urn:ietf:params:oauth:tenant-pairing:workload",
-       "tenant": "B9",
-       "aud_tenant": "P42",
-       "authorization_server": "https://as.payroll.example"
-     }
-   ]
 
    The publisher MUST verify that the application designated the
    receiving authorization server for this tenant.  For an off-origin
@@ -169,8 +172,8 @@ Table of Contents
    selector  REQUIRED for a shared issuer and prohibited for a dedicated
       issuer.  The application MUST reject a missing or unexpected
       selector.  This object has two REQUIRED string members. claim
-      names a signed top-level claim whose values the workload provider
-      assigns. value is the exact claim value for the approved tenant.
+      names a signed top-level claim whose values the publisher assigns.
+      value is the exact claim value for the approved tenant.
 
    In the example, org_id has the immutable value 84729361 for B9.  A
    mutable organization name is unsuitable.  Section 6.3 of
@@ -178,10 +181,10 @@ Table of Contents
    the tenant claim defined in Section 3.1 of
    [I-D.ietf-oauth-identity-assertion-authz-grant].
 
-   The workload provider MUST NOT reassign a selector value to another
-   tenant under the same issuer and claim.  It MUST NOT use a dedicated
-   issuer for another tenant, even after removal of all registrations
-   that rely on it.
+   The publisher MUST NOT reassign a selector value to another tenant
+   under the same issuer and claim.  It MUST NOT use a dedicated issuer
+   for another tenant, even after removal of all registrations that rely
+   on it.
 
 4.  Grant Validation
 
@@ -195,9 +198,9 @@ Table of Contents
    *  For the target, store the receiving authorization server issuer
       and the exact application tenant.
 
-   The workload provider MUST include the approved application tenant as
-   aud_tenant in every signed grant for the registration, even for a
-   single-tenant receiving authorization server.  Section 6.3 of
+   The workload identity provider MUST include the approved application
+   tenant as aud_tenant in every signed grant for the registration, even
+   for a single-tenant receiving authorization server.  Section 6.3 of
    [I-D.carleton-workload-authz-grant] permits omitting this claim.
    Section 3.1 of [I-D.ietf-oauth-identity-assertion-authz-grant] uses
    it only for multi-tenant recipients.
