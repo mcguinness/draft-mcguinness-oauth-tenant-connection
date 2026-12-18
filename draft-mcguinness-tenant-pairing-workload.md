@@ -66,21 +66,6 @@ The application operates the OAuth client. The workload provider acts as
 the publisher. The receiving authorization server is the authorization
 server to which workloads present grants.
 
-Each provider MUST independently verify tenant correspondence under
-{{Section 5.1 of PAIRING}}. First contact is prohibited.
-
-Each provider MUST verify that the administrator is authorized to
-establish workload trust between the specified workload and
-application tenants. Common ownership alone is insufficient. A
-provider MAY require additional evidence of the assignment under
-local policy.
-A sign-in route establishes neither workload trust nor authority
-to approve it.
-
-The application checks before pushing the request. The publisher
-returns `access_denied` at authorization if its check fails. Both
-providers recheck before committing.
-
 For `type` `urn:ietf:params:oauth:tenant-pairing:workload`, the
 authorization details object adds one string member.
 
@@ -101,6 +86,21 @@ Payroll requests the following registration for Acme.
   }
 ]
 ~~~
+
+Each provider MUST independently verify tenant correspondence under
+{{Section 5.1 of PAIRING}}. First contact is prohibited.
+
+Each provider MUST verify that the administrator is authorized to
+establish workload trust between the specified workload and
+application tenants. Common ownership alone is insufficient. A
+provider MAY require additional evidence of the assignment under
+local policy.
+A sign-in route establishes neither workload trust nor authority
+to approve it.
+
+The application checks before pushing the request. The publisher
+returns `access_denied` at authorization if its check fails. Both
+providers recheck before committing.
 
 The publisher MUST verify that the application designated the receiving
 authorization server for this tenant. For an off-origin authorization
