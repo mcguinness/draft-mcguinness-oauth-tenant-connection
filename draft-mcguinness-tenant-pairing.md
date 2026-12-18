@@ -460,8 +460,8 @@ publisher MUST verify that the `redirect_uri` in the Authentication
 Request exactly matches the approved `sign_in_redirect_uri` for the
 selected route. Otherwise it MUST NOT issue a code.
 
-The client MUST use the issuer verified during setup as the OpenID
-Provider Issuer Identifier for this route. The client validates
+The client MUST use the issuer verified during setup as the Issuer
+Identifier for the OpenID Provider on this route. The client validates
 discovery and ID Tokens under {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
 Each sign-in ID Token MUST contain a stable `tenant` claim (Section
 2.2 of {{OIDC-ENTERPRISE}}) equal to the approved `tenant`. The client
@@ -693,8 +693,9 @@ The authorization server processes the request in this order.
 1. It MUST validate the DPoP proof and any nonce before consuming the
    code. A nonce challenge leaves the code usable ({{errors}}).
 2. Once the grant passes validation, the authorization server
-   consumes the code. It MUST then recheck the client, administrator,
-   evidence, metadata, and configuration conflicts.
+   consumes the code. It MUST then recheck the client, the
+   administrator's authority, evidence, metadata, and configuration
+   conflicts.
 3. It MUST commit all approved changes atomically.
 
 If any check or change fails, the authorization server MUST issue no
