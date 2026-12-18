@@ -503,11 +503,12 @@ Permission requires that the registration or server policy name the
 tenant or record the operator's designation of the client for every
 tenant the operator assigns.
 
-The server authenticates the channel for this designation
-independently of the client, for example during partner onboarding.
-Neither a tenant identifier in `client_id` nor a client document alone
-grants permission. Registration can restrict the client to specific
-types using `authorization_details_types` ({{Section 10 of RFC9396}}).
+The authorization server authenticates the channel for this
+designation independently of the client, for example during partner
+onboarding. Neither a tenant identifier in `client_id` nor a client
+document alone grants permission. Registration can restrict the
+client to specific types using `authorization_details_types`
+({{Section 10 of RFC9396}}).
 
 ## Authorization Server Metadata {#discovery}
 
