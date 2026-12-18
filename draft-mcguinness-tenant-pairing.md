@@ -534,12 +534,13 @@ parameter.
   {{read}}. The URL MUST have the issuer's origin and MUST NOT
   contain user information, a query, or a fragment.
 
-The client MUST verify that the document includes the authorization,
-token, and pushed authorization request endpoints and check the
-following metadata values.
+The client MUST verify the following metadata values.
 
 | Parameter | Required value |
 | --- | --- |
+| `authorization_endpoint` | Present |
+| `token_endpoint` | Present |
+| `pushed_authorization_request_endpoint` | Present |
 | `authorization_details_types_supported` | Includes the requested type |
 | `authorization_response_iss_parameter_supported` | `true` |
 | `code_challenge_methods_supported` | Includes `S256` |
