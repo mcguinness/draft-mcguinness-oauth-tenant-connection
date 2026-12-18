@@ -809,8 +809,7 @@ authentication ({{Section 3.1 of RFC6750}}).
 
 On `use_dpop_nonce`, the client can retry with the supplied nonce, a
 new proof for the same key, and a fresh client assertion if applicable.
-The challenge leaves the authorization code usable. At the
-configuration endpoint, the challenge uses HTTP 401.
+At the configuration endpoint, the challenge uses HTTP 401.
 
 # Service Configuration Management {#lifecycle}
 
