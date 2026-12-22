@@ -21,7 +21,9 @@ class Evidence:
     source: str
     scope: frozenset  # allowed uses of the ownership evidence
     current: bool = True
-    verified_by: str = ""  # basis of a federation's correspondence
+    verified_by: str = ""  # how the correspondence was established
+    authoritative: bool = False  # a directory's authority for tenant ownership
+    independent_of_peer: bool = False  # a directory the peer does not control
     made_for_setup: bool = False  # a check made for one setup, wherever recorded
     workload_assignment: bool = False  # optional evidence under local policy
 
@@ -32,17 +34,19 @@ class Evidence:
         peer = records.get((tenants.issuer, tenants.tenant))
         if not app or app != peer:
             raise PermissionError
-        return cls(tenants, "onboarding", scope)
+        return cls(tenants, "onboarding", scope, verified_by="independent")
 
     def covers(self, tenants, service, purpose):
         if not self.current or self.tenants != tenants:
             return False
-        if self.made_for_setup or "first contact" in (self.source, self.verified_by):
-            return service in ("saml", "oidc") and self.scope == {(service, purpose)}
-        if self.source == "federation" and self.verified_by != "independent":
+        if (self.source not in ("onboarding", "directory", "federation", "first contact")
+                or self.verified_by not in ("independent", "first contact")
+                or (self.source == "directory" and not self.independent_of_peer)):
             return False
-        return (self.source in ("onboarding", "directory", "federation")
-                and (service, purpose) in self.scope)
+        if (self.made_for_setup or "first contact" in (self.source, self.verified_by)
+                or (self.source == "directory" and not self.authoritative)):
+            return service in ("saml", "oidc") and self.scope == {(service, purpose)}
+        return (service, purpose) in self.scope
 
 
 class Provider:
@@ -125,7 +129,8 @@ class EvidenceReuse(unittest.TestCase):
         self.sign_in = ("saml", "initial sign-in")
         self.trust = ("workload", "workload trust")
         self.scope = frozenset([self.sign_in, self.trust])
-        self.evidence = Evidence(self.tenants, "onboarding", self.scope)
+        self.evidence = Evidence(self.tenants, "onboarding", self.scope,
+                                 verified_by="independent")
         self.build = {("workload", self.tenants)}  # authority for this pair
 
     def test_combine_records_and_authorize_workload_separately(self):
@@ -169,7 +174,8 @@ class EvidenceReuse(unittest.TestCase):
     def test_first_contact_limited_to_tenants_service_and_purpose(self):
         for service in ("saml", "oidc"):
             request = (service, "initial sign-in")
-            first = Evidence(self.tenants, "first contact", frozenset([request]))
+            first = Evidence(self.tenants, "first contact", frozenset([request]),
+                             verified_by="independent")
             self.assertTrue(first.covers(self.tenants, *request))
             self.assertFalse(first.covers(self.tenants, service, "migration"))
             other = "saml" if service == "oidc" else "oidc"
@@ -177,11 +183,13 @@ class EvidenceReuse(unittest.TestCase):
             self.assertFalse(first.covers(replace(self.tenants, tenant="A66"), *request))
             self.assertFalse(replace(first, current=False).covers(self.tenants, *request))
         workload = Evidence(self.tenants, "first contact", frozenset([self.trust]),
+                            verified_by="independent",
                             workload_assignment=True)
         self.assertFalse(workload.covers(self.tenants, *self.trust))
 
     def test_directory_reuse_depends_on_what_it_established(self):
-        directory = replace(self.evidence, source="directory")
+        directory = replace(self.evidence, source="directory", authoritative=True,
+                            independent_of_peer=True)
         for request in (self.sign_in, self.trust):
             self.assertTrue(directory.covers(self.tenants, *request))
         self.assertFalse(directory.covers(self.tenants, "saml", "migration"))
@@ -200,6 +208,41 @@ class EvidenceReuse(unittest.TestCase):
                 self.assertTrue(check.covers(self.tenants, *self.sign_in))
                 check = replace(check, scope=frozenset([self.trust]))
                 self.assertFalse(check.covers(self.tenants, *self.trust))
+
+    def test_directory_authority_and_independence(self):
+        directory = replace(self.evidence, source="directory", authoritative=True,
+                            independent_of_peer=True)
+        args = (self.tenants, *self.trust, "build", self.build)
+        side = Provider(directory)
+        side.commit(side.approve(*args))
+        for change in ({"authoritative": False}, {"independent_of_peer": False}):
+            with self.subTest(change=change), self.assertRaises(PermissionError):
+                Provider(replace(directory, **change)).approve(*args)
+        # Without authority for ownership, a directory supports only a setup check.
+        lookup = replace(directory, authoritative=False)
+        self.assertFalse(lookup.covers(self.tenants, *self.sign_in))
+        lookup = replace(lookup, scope=frozenset([self.sign_in]))
+        self.assertTrue(lookup.covers(self.tenants, *self.sign_in))
+        peer_run = replace(lookup, independent_of_peer=False)
+        self.assertFalse(peer_run.covers(self.tenants, *self.sign_in))
+
+    def test_no_record_launders_an_approval_or_service_record(self):
+        for basis in ("", "approval", "service record", "configuration result"):
+            for source in ("directory", "onboarding", "federation", "first contact"):
+                evidence = replace(self.evidence, source=source, verified_by=basis,
+                                   authoritative=True, independent_of_peer=True)
+                for made_for_setup in (False, True):
+                    with self.subTest(basis=basis, source=source, setup=made_for_setup):
+                        check = replace(evidence, made_for_setup=made_for_setup)
+                        with self.assertRaises(PermissionError):
+                            Provider(check).approve(self.tenants, *self.trust, "build",
+                                                    self.build)
+                        check = replace(check, scope=frozenset([self.sign_in]))
+                        self.assertFalse(check.covers(self.tenants, *self.sign_in))
+        # Calling an approval a setup check does not make it evidence.
+        check = replace(self.evidence, source="approval", made_for_setup=True,
+                        scope=frozenset([self.sign_in]))
+        self.assertFalse(check.covers(self.tenants, *self.sign_in))
 
     def test_independent_scope_and_source(self):
         onboarding = replace(self.evidence, scope=frozenset([self.sign_in]))
@@ -253,7 +296,8 @@ class EvidenceReuse(unittest.TestCase):
         self.assertEqual(len(side.records), 2)
 
     def test_lost_response_after_publisher_commit(self):
-        first = Evidence(self.tenants, "first contact", frozenset([self.sign_in]))
+        first = Evidence(self.tenants, "first contact", frozenset([self.sign_in]),
+                         verified_by="independent")
         app, publisher = Provider(first), Provider(first)
         args = (self.tenants, *self.sign_in, "login", {"saml"})
         publisher.commit(publisher.approve(*args))
