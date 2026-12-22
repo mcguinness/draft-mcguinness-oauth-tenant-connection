@@ -88,7 +88,7 @@ Payroll requests the following registration for Acme.
 ~~~
 
 Each provider MUST independently verify tenant correspondence under
-{{Section 5.1 of TENANT-CONNECTION}}. First contact is prohibited,
+{{Section 5 of TENANT-CONNECTION}}. First contact is prohibited,
 so each provider needs ownership evidence.
 
 Each provider MUST verify that the administrator is authorized to
@@ -104,7 +104,7 @@ returns `access_denied` at authorization if its check fails. Both
 providers recheck before committing.
 
 The publisher MUST verify the receiving authorization server as
-described in {{Section 8.1 of TENANT-CONNECTION}}.
+described in {{Section 10.1 of TENANT-CONNECTION}}.
 
 In the example, the publisher's trusted operator information for Payroll
 maps `P42` to the off-origin authorization server
@@ -114,7 +114,7 @@ maps `P42` to the off-origin authorization server
 
 The publisher derives the configuration from its records and the
 approved request. The application MUST verify the four identity values
-in {{Section 7 of TENANT-CONNECTION}} and bind the configuration to the
+in {{Section 9 of TENANT-CONNECTION}} and bind the configuration to the
 requested receiving authorization server. The publisher's `issuer` also
 identifies the workload issuer. After confirmation and immediately
 before installation, the application MUST repeat the GET and verify that
@@ -223,7 +223,7 @@ issuer identifiers.
 # Registration Management
 
 Disabling a registration suspends it locally
-({{Section 10 of TENANT-CONNECTION}}). The publisher stops issuing
+({{Section 12 of TENANT-CONNECTION}}). The publisher stops issuing
 grants for a registration it disables. The application's receiving
 authorization server MUST check registration status on every grant and
 reject grants for registrations the application disables. Other
@@ -257,12 +257,12 @@ authorizes the specific pair of tenants ({{registration}}) and can
 require evidence of the permitted assignment.
 
 Pin the issuer, selector, and key source. Apply
-{{Section 11 of TENANT-CONNECTION}} to metadata retrieval and key
+{{Section 15 of TENANT-CONNECTION}} to metadata retrieval and key
 rotation. Never forward the setup access token to the receiving
 authorization server. A workload registration grants no authority to
 issue user grants.
 
-A connection assertion ({{Section 8 of TENANT-CONNECTION}}) lets the
+A connection assertion ({{Section 10 of TENANT-CONNECTION}}) lets the
 providers read the registration. It is not a workload grant. The
 receiving authorization server MUST NOT issue a workload access token
 for one.

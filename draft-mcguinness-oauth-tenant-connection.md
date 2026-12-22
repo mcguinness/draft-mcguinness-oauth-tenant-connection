@@ -322,224 +322,6 @@ details object and the configuration response. Compare strings exactly,
 including URIs ({{Section 6.2.1 of RFC3986}}). Compare arrays in order
 and JSON objects without regard to member order ({{RFC8259}}).
 
-## Initial Sign-In {#signin}
-
-A sign-in route is a SAML 2.0 or OpenID Connect configuration
-between two tenants, including manual configurations and disabled
-routes ({{lifecycle}}). A password login is not a sign-in route. The
-publisher acts as the identity provider. Support for each method is
-OPTIONAL.
-
-For either method, each provider MUST reject setup if a sign-in
-route already connects the two tenants. The sole exception is an
-identical retry ({{lifecycle}}) of an active route established under
-this section. The exception applies at every check, even if only
-the publisher has committed the route.
-
-* The application checks before sending the pushed authorization
-  request and again before installation.
-* The publisher checks at authorization and again at code redemption.
-  If a route blocks setup, it returns `access_denied` at authorization
-  or `invalid_grant` at the token endpoint.
-
-Each provider identifies an existing route's peer tenant by the
-route's recorded tenant and entity identifiers. If those are
-inconclusive, treat the route as a match unless the local
-administrator confirms it belongs to another tenant. A route to a
-third tenant does not by itself block setup.
-
-Application tenants MAY share a SAML service provider entity
-identifier, metadata, assertion consumer service (ACS) locations, or
-an OAuth client identifier ({{client}}). Each validated assertion or
-ID Token still selects exactly one route ({{saml}}, {{oidc}}).
-When the application initiates sign-in for a specific application
-tenant, it MUST reject an assertion or ID Token that selects a route
-for another application tenant.
-
-See {{accounts}} for account linking and {{signin-lifecycle}} for
-disablement. Other profiles that install sign-in routes are subject
-to {{signin-lifecycle}} and {{profiles}}.
-
-### SAML 2.0 Sign-In {#saml}
-
-The application acts as the SAML service provider. For `type`
-`urn:ietf:params:oauth:tenant-connection:saml`, the authorization
-details object contains two additional string members.
-
-`sp_entity_id`
-: REQUIRED. The service provider's entity identifier.
-
-`sp_metadata_uri`
-: REQUIRED. The HTTPS URL of the service provider's metadata document.
-
-The configuration response ({{read}}) adds three members.
-
-`idp_entity_id`
-: REQUIRED. String. The identity provider's entity identifier.
-
-`idp_metadata_uri`
-: REQUIRED. String. The HTTPS URL of the identity provider's metadata
-  document.
-
-`acs_locations`
-: REQUIRED. A nonempty array of distinct strings. Each is the exact
-  HTTPS URL of an ACS location. The array MUST contain every location
-  that the identity provider registered for this route and no others.
-  The order MUST be the same in every response.
-
-The publisher checks the service provider's metadata when verifying
-the request ({{evidence}}). The application checks the identity
-provider's metadata when validating the response ({{read}}).
-
-Each provider MUST verify the peer's metadata, select exactly the
-named entity and role ({{SAML2-METADATA}}), and verify the keys,
-identifiers, and endpoints for the operator and tenant
-({{tenant-substitution}}). An entity identifier that is not an HTTPS
-URL at the peer's origin requires an independently trusted federation
-record or verified mapping. The service provider's origin is the
-application origin, and the identity provider's origin is that of the
-authorization server issuer.
-
-The identity provider registers only exact HTTPS ACS locations
-verified for the requested application tenant. It MUST attribute
-each location to that tenant using tenant-specific metadata or
-trusted operator information. Service provider metadata can list
-several ACS locations (Section 2.4.4 of {{SAML2-METADATA}}). When
-shared metadata lists locations for several tenants, the listing
-alone cannot establish this association. If no location qualifies,
-setup fails for insufficient evidence ({{evidence}}).
-
-The registered locations can be a subset of those in the metadata. The
-application MUST verify that its metadata lists each location in
-`acs_locations` and that the location serves the requested application
-tenant. Otherwise it MUST reject the response. The application MUST
-request and accept assertions for this route only at the returned
-locations.
-
-The identity provider MUST send assertions for this route only to a
-registered location. This applies whether the location comes from a URL
-or index in the request or from the default in the metadata
-(Section 3.4.1 of {{SAML2-CORE}}). For example, if a request names no
-location and the default in shared metadata serves another application
-tenant, the identity provider sends no assertion.
-
-Both providers retain the approved tenants and operators. The
-application also records the identity provider and its signing keys.
-
-At sign-in, the application MUST validate the assertion under
-{{SAML2-CORE}} and identify exactly one tenant using the issuer,
-service provider audience, and receiving location matching the
-validated recipient. The metadata URL does not select a route.
-Sharing is possible only while the issuer, service provider audience,
-and receiving location together still select one route. An issuer
-that serves two application tenants needs a distinct audience or
-receiving location for each.
-
-The identity provider MUST ensure that only the publisher tenant
-authorized for a sign-in route can cause it to issue assertions that
-the application would accept for that route. This applies even to
-configurations established outside this protocol. If tenants sharing
-an issuer and signing key cannot be isolated this way, each needs a
-distinct issuer, signing key, or other independently verified routing
-value.
-
-### OpenID Connect Sign-In {#oidc}
-
-The authenticated client acts as the OpenID Connect Relying Party.
-For `type` `urn:ietf:params:oauth:tenant-connection:oidc`, the
-authorization details object contains one additional string member.
-
-`sign_in_redirect_uri`
-: REQUIRED. The redirect URI for sign-in through this route. The
-  authorization server MUST verify that it exactly matches a redirect
-  URI in the trusted client registration ({{client}}) and differs from
-  the `redirect_uri` in the pushed authorization request.
-
-The client MUST NOT use the same redirect URI for setup and sign-in,
-even across transactions.
-
-The following example shows the decoded `authorization_details`
-parameter.
-
-~~~ json
-[
-  {
-    "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-    "tenant": "A17",
-    "aud_tenant": "P42",
-    "sign_in_redirect_uri": "https://payroll.example/signin/callback"
-  }
-]
-~~~
-
-The configuration response contains only the four members defined
-in {{read}}.
-
-~~~ json
-{
-  "application": "https://payroll.example",
-  "aud_tenant": "P42",
-  "issuer": "https://login.example",
-  "tenant": "A17"
-}
-~~~
-
-**Approval.** Before pushing the request, the application MUST obtain
-explicit administrator approval for the exact issuer, client
-identifier, sign-in redirect URI, both tenants, and
-`authorization_server` if present ({{approval}}).
-The application MUST install only the approved configuration. This
-method permits immediate installation ({{read}}).
-
-**Advance approval.** An application administrator MAY approve the
-request in advance for another administrator to complete setup.
-Only initial OpenID Connect sign-in supports this option.
-
-1. The application MUST bind the approval to the requested type and
-   all the values above, limit its lifetime, and allow revocation
-   until installation. Changing any approved value invalidates it.
-2. Local policy determines who can complete setup. The completing
-   administrator authenticates afresh at the application ({{approval}})
-   and needs no authority to configure the application tenant. The
-   application waits until that administrator is ready before pushing
-   the request.
-3. The application MUST verify that the approval remains valid and
-   the approver still has authority before pushing the request,
-   before redeeming the code, and before installation.
-4. The application MUST install while processing the GET response.
-   Otherwise it installs nothing. An identical retry can recover a
-   route the publisher committed ({{lifecycle}}).
-
-Advance approval authorizes only completion of the approved setup.
-An application administrator with the necessary authority MUST make
-any decision to attribute an existing route to another tenant
-({{signin}}) or lift a prohibition on setup ({{lifecycle}}).
-
-**Sign-in.** Each sign-in uses the authorization code flow with PKCE
-and client authentication. Before issuing a sign-in code, the
-publisher MUST verify that the `redirect_uri` in the Authentication
-Request exactly matches the approved `sign_in_redirect_uri` for the
-selected route. Otherwise it MUST NOT issue a code.
-
-The client MUST use the issuer verified during setup as the Issuer
-Identifier for the OpenID Provider on this route. The client validates
-discovery and ID Tokens under {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
-Each sign-in ID Token MUST contain a stable `tenant` claim (Section
-2.2 of {{OIDC-ENTERPRISE}}) equal to the approved `tenant`. The client
-rejects missing, generic, or mismatched values.
-
-Issuer, client identifier, and publisher tenant MUST identify one
-route. A publisher tenant needs a different client identifier for
-each application tenant. Changing the redirect URI alone does not
-suffice. Consider these requests in order at one issuer.
-
-| Publisher tenant | Application tenant | Client | Allowed |
-| --- | --- | --- | --- |
-| A17 | P42 | `payroll` | Yes |
-| A66 | P99 | `payroll` | Yes |
-| A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
-| A17 | P99 | `payroll-P99` | Yes |
-
 # Client Registration and Server Metadata
 
 ## Client Identification {#client}
@@ -616,16 +398,7 @@ If the request will contain `authorization_server`, `jwks_uri` MUST also
 be present. The client MUST abort if any check fails. It MUST use only
 endpoints from the verified document for this transaction.
 
-# Authorization Request {#authorization}
-
-The client uses the authorization code grant
-({{Section 4.1 of RFC6749}}) with the security requirements of
-{{RFC9700}}. Either provider can initiate setup. The publisher does so
-by inviting the administrator to open the application's known setup
-page. The invitation carries no authority ({{browser}}). The application
-always constructs the authorization request.
-
-## Tenant Verification {#evidence}
+# Tenant Verification {#evidence}
 
 Each provider MUST independently establish that the two tenants
 belong to the same customer. It MUST verify the exact application
@@ -678,7 +451,7 @@ MUST stop before pushing the request. The publisher checks before
 approval and MUST deny authorization with `access_denied` on failure.
 Both providers MUST recheck at commit.
 
-## Administrator Authorization {#approval}
+# Administrator Authorization {#approval}
 
 The same administrator uses one browser throughout the transaction
 and can use different accounts at the two providers.
@@ -710,6 +483,15 @@ Only initial OpenID Connect sign-in permits advance approval
 ({{oidc}}). It satisfies the application's authority and approval
 requirements. The completing administrator still authenticates at
 both providers and needs authority at the publisher.
+
+# Authorization Request {#authorization}
+
+The client uses the authorization code grant
+({{Section 4.1 of RFC6749}}) with the security requirements of
+{{RFC9700}}. Either provider can initiate setup. The publisher does so
+by inviting the administrator to open the application's known setup
+page. The invitation carries no authority ({{browser}}). The application
+always constructs the authorization request.
 
 ## Pushed Authorization Request {#par}
 
@@ -1201,6 +983,224 @@ Restoration requires fresh setup and never resumes canceled work.
 Unless the service requires prior removal, the provider MUST replace
 the disabled record atomically at commit. Failure leaves it disabled.
 
+# Initial Sign-In {#signin}
+
+A sign-in route is a SAML 2.0 or OpenID Connect configuration
+between two tenants, including manual configurations and disabled
+routes ({{lifecycle}}). A password login is not a sign-in route. The
+publisher acts as the identity provider. Support for each method is
+OPTIONAL.
+
+For either method, each provider MUST reject setup if a sign-in
+route already connects the two tenants. The sole exception is an
+identical retry ({{lifecycle}}) of an active route established under
+this section. The exception applies at every check, even if only
+the publisher has committed the route.
+
+* The application checks before sending the pushed authorization
+  request and again before installation.
+* The publisher checks at authorization and again at code redemption.
+  If a route blocks setup, it returns `access_denied` at authorization
+  or `invalid_grant` at the token endpoint.
+
+Each provider identifies an existing route's peer tenant by the
+route's recorded tenant and entity identifiers. If those are
+inconclusive, treat the route as a match unless the local
+administrator confirms it belongs to another tenant. A route to a
+third tenant does not by itself block setup.
+
+Application tenants MAY share a SAML service provider entity
+identifier, metadata, assertion consumer service (ACS) locations, or
+an OAuth client identifier ({{client}}). Each validated assertion or
+ID Token still selects exactly one route ({{saml}}, {{oidc}}).
+When the application initiates sign-in for a specific application
+tenant, it MUST reject an assertion or ID Token that selects a route
+for another application tenant.
+
+See {{accounts}} for account linking and {{signin-lifecycle}} for
+disablement. Other profiles that install sign-in routes are subject
+to {{signin-lifecycle}} and {{profiles}}.
+
+## SAML 2.0 Sign-In {#saml}
+
+The application acts as the SAML service provider. For `type`
+`urn:ietf:params:oauth:tenant-connection:saml`, the authorization
+details object contains two additional string members.
+
+`sp_entity_id`
+: REQUIRED. The service provider's entity identifier.
+
+`sp_metadata_uri`
+: REQUIRED. The HTTPS URL of the service provider's metadata document.
+
+The configuration response ({{read}}) adds three members.
+
+`idp_entity_id`
+: REQUIRED. String. The identity provider's entity identifier.
+
+`idp_metadata_uri`
+: REQUIRED. String. The HTTPS URL of the identity provider's metadata
+  document.
+
+`acs_locations`
+: REQUIRED. A nonempty array of distinct strings. Each is the exact
+  HTTPS URL of an ACS location. The array MUST contain every location
+  that the identity provider registered for this route and no others.
+  The order MUST be the same in every response.
+
+The publisher checks the service provider's metadata when verifying
+the request ({{evidence}}). The application checks the identity
+provider's metadata when validating the response ({{read}}).
+
+Each provider MUST verify the peer's metadata, select exactly the
+named entity and role ({{SAML2-METADATA}}), and verify the keys,
+identifiers, and endpoints for the operator and tenant
+({{tenant-substitution}}). An entity identifier that is not an HTTPS
+URL at the peer's origin requires an independently trusted federation
+record or verified mapping. The service provider's origin is the
+application origin, and the identity provider's origin is that of the
+authorization server issuer.
+
+The identity provider registers only exact HTTPS ACS locations
+verified for the requested application tenant. It MUST attribute
+each location to that tenant using tenant-specific metadata or
+trusted operator information. Service provider metadata can list
+several ACS locations (Section 2.4.4 of {{SAML2-METADATA}}). When
+shared metadata lists locations for several tenants, the listing
+alone cannot establish this association. If no location qualifies,
+setup fails for insufficient evidence ({{evidence}}).
+
+The registered locations can be a subset of those in the metadata. The
+application MUST verify that its metadata lists each location in
+`acs_locations` and that the location serves the requested application
+tenant. Otherwise it MUST reject the response. The application MUST
+request and accept assertions for this route only at the returned
+locations.
+
+The identity provider MUST send assertions for this route only to a
+registered location. This applies whether the location comes from a URL
+or index in the request or from the default in the metadata
+(Section 3.4.1 of {{SAML2-CORE}}). For example, if a request names no
+location and the default in shared metadata serves another application
+tenant, the identity provider sends no assertion.
+
+Both providers retain the approved tenants and operators. The
+application also records the identity provider and its signing keys.
+
+At sign-in, the application MUST validate the assertion under
+{{SAML2-CORE}} and identify exactly one tenant using the issuer,
+service provider audience, and receiving location matching the
+validated recipient. The metadata URL does not select a route.
+Sharing is possible only while the issuer, service provider audience,
+and receiving location together still select one route. An issuer
+that serves two application tenants needs a distinct audience or
+receiving location for each.
+
+The identity provider MUST ensure that only the publisher tenant
+authorized for a sign-in route can cause it to issue assertions that
+the application would accept for that route. This applies even to
+configurations established outside this protocol. If tenants sharing
+an issuer and signing key cannot be isolated this way, each needs a
+distinct issuer, signing key, or other independently verified routing
+value.
+
+## OpenID Connect Sign-In {#oidc}
+
+The authenticated client acts as the OpenID Connect Relying Party.
+For `type` `urn:ietf:params:oauth:tenant-connection:oidc`, the
+authorization details object contains one additional string member.
+
+`sign_in_redirect_uri`
+: REQUIRED. The redirect URI for sign-in through this route. The
+  authorization server MUST verify that it exactly matches a redirect
+  URI in the trusted client registration ({{client}}) and differs from
+  the `redirect_uri` in the pushed authorization request.
+
+The client MUST NOT use the same redirect URI for setup and sign-in,
+even across transactions.
+
+The following example shows the decoded `authorization_details`
+parameter.
+
+~~~ json
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-connection:oidc",
+    "tenant": "A17",
+    "aud_tenant": "P42",
+    "sign_in_redirect_uri": "https://payroll.example/signin/callback"
+  }
+]
+~~~
+
+The configuration response contains only the four members defined
+in {{read}}.
+
+~~~ json
+{
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
+  "issuer": "https://login.example",
+  "tenant": "A17"
+}
+~~~
+
+**Approval.** Before pushing the request, the application MUST obtain
+explicit administrator approval for the exact issuer, client
+identifier, sign-in redirect URI, both tenants, and
+`authorization_server` if present ({{approval}}).
+The application MUST install only the approved configuration. This
+method permits immediate installation ({{read}}).
+
+**Advance approval.** An application administrator MAY approve the
+request in advance for another administrator to complete setup.
+Only initial OpenID Connect sign-in supports this option.
+
+1. The application MUST bind the approval to the requested type and
+   all the values above, limit its lifetime, and allow revocation
+   until installation. Changing any approved value invalidates it.
+2. Local policy determines who can complete setup. The completing
+   administrator authenticates afresh at the application ({{approval}})
+   and needs no authority to configure the application tenant. The
+   application waits until that administrator is ready before pushing
+   the request.
+3. The application MUST verify that the approval remains valid and
+   the approver still has authority before pushing the request,
+   before redeeming the code, and before installation.
+4. The application MUST install while processing the GET response.
+   Otherwise it installs nothing. An identical retry can recover a
+   route the publisher committed ({{lifecycle}}).
+
+Advance approval authorizes only completion of the approved setup.
+An application administrator with the necessary authority MUST make
+any decision to attribute an existing route to another tenant
+({{signin}}) or lift a prohibition on setup ({{lifecycle}}).
+
+**Sign-in.** Each sign-in uses the authorization code flow with PKCE
+and client authentication. Before issuing a sign-in code, the
+publisher MUST verify that the `redirect_uri` in the Authentication
+Request exactly matches the approved `sign_in_redirect_uri` for the
+selected route. Otherwise it MUST NOT issue a code.
+
+The client MUST use the issuer verified during setup as the Issuer
+Identifier for the OpenID Provider on this route. The client validates
+discovery and ID Tokens under {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
+Each sign-in ID Token MUST contain a stable `tenant` claim (Section
+2.2 of {{OIDC-ENTERPRISE}}) equal to the approved `tenant`. The client
+rejects missing, generic, or mismatched values.
+
+Issuer, client identifier, and publisher tenant MUST identify one
+route. A publisher tenant needs a different client identifier for
+each application tenant. Changing the redirect URI alone does not
+suffice. Consider these requests in order at one issuer.
+
+| Publisher tenant | Application tenant | Client | Allowed |
+| --- | --- | --- | --- |
+| A17 | P42 | `payroll` | Yes |
+| A66 | P99 | `payroll` | Yes |
+| A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
+| A17 | P99 | `payroll-P99` | Yes |
+
 ## Sign-In Routes {#signin-lifecycle}
 
 Disabling or removing a route stops new sign-ins through that route
@@ -1216,7 +1216,7 @@ example, after a disabled SAML route is removed, setting up OpenID
 Connect sign-in still requires an administrator to explicitly lift
 the prohibition.
 
-## Defining Additional Services {#profiles}
+# Defining Additional Services {#profiles}
 
 A service profile specifies the following information.
 
