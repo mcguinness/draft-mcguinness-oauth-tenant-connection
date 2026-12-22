@@ -870,6 +870,13 @@ administrator authority and is not evidence of tenant correspondence
 obtained with one, to establish, change, or restore a connection or to
 lift a prohibition on setup ({{lifecycle}}).
 
+The recipient checks an assertion against the connection that is active
+when the assertion is redeemed. If a connection is removed and set up
+again with the same details, the recipient can accept an unexpired
+assertion signed before the removal. A service that ties access to one
+particular authorization needs an additional binding defined by its
+profile.
+
 The type of the connection determines the resources each provider can
 access ({{profiles}}). Unless the service definition states otherwise,
 each provider can only read the other's tenant configuration endpoint

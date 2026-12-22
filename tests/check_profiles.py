@@ -751,6 +751,15 @@ class ConnectionAssertions(unittest.TestCase):
         self.connection["active"] = False
         self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
 
+    def test_assertion_uses_the_current_connection(self):
+        used = dict(self.app, jti="used")
+        self.assertNotIsInstance(self.issue("publisher", used), str)
+        self.connections.clear()
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
+        self.connections.append(dict(self.connection))  # Set up again, same details.
+        self.assertNotIsInstance(self.issue("publisher", self.app), str)
+        self.assertEqual(self.issue("publisher", used), "invalid_grant")
+
     def test_only_a_successful_read_shows_installation(self):
         self.assertNotIsInstance(self.issue("application", self.publisher), str)
         fresh = dict(self.publisher, jti="2")
