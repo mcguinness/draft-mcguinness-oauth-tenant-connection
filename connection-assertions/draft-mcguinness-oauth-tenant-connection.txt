@@ -1,0 +1,1807 @@
+
+
+
+
+Network Working Group                                      K. McGuinness
+Internet-Draft                                               Independent
+Intended status: Standards Track                        22 December 2026
+Expires: 25 June 2027
+
+
+            Tenant Connection Authorization Using OAuth 2.0
+            draft-mcguinness-oauth-tenant-connection-latest
+
+Abstract
+
+   Registering an application as an OAuth 2.0 client does not establish
+   which tenants at two providers belong to the same customer or who may
+   authorize a service between them.
+
+   This document defines a protocol, using OAuth 2.0, for establishing
+   service-specific trust relationships between tenants.  Each provider
+   independently verifies tenant correspondence and authorizes the
+   requested service.  The protocol uses Rich Authorization Requests and
+   a protected configuration resource.  After setup, either provider can
+   use a JWT authorization grant to obtain access tokens for the
+   connection.
+
+   This document defines authorization details types for initial sign-in
+   using SAML 2.0 and OpenID Connect.  Additional specifications can
+   define other services.
+
+Discussion Venues
+
+   This note is to be removed before publishing as an RFC.
+
+   Source for this draft and an issue tracker can be found at
+   https://github.com/mcguinness/draft-mcguinness-oauth-tenant-
+   connection.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 25 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction
+     1.1.  Applicability
+     1.2.  Conventions and Terminology
+   2.  Protocol Overview
+   3.  Authorization Details
+     3.1.  Initial Sign-In
+       3.1.1.  SAML 2.0 Sign-In
+       3.1.2.  OpenID Connect Sign-In
+   4.  Client Registration and Server Metadata
+     4.1.  Client Identification
+     4.2.  Authorization Server Metadata
+   5.  Authorization Request
+     5.1.  Tenant Verification
+     5.2.  Administrator Authorization
+     5.3.  Pushed Authorization Request
+     5.4.  Authorization Endpoint
+   6.  Token Request and Response
+   7.  Tenant Configuration Endpoint
+   8.  Connection Assertions
+     8.1.  Application Authorization Server
+     8.2.  Assertion Format
+     8.3.  Token Request
+     8.4.  Token Issuance
+     8.5.  Reading a Connection's Configuration
+   9.  Error Responses
+   10. Service Configuration Management
+     10.1.  Sign-In Routes
+     10.2.  Defining Additional Services
+   11. Security Considerations
+     11.1.  Tenant Substitution
+     11.2.  Browser and Token Security
+     11.3.  Connection Assertion Misuse
+     11.4.  Server Requests
+     11.5.  Local Disablement
+     11.6.  Sign-In Routes and Existing Accounts
+   12. Privacy Considerations
+   13. IANA Considerations
+     13.1.  OAuth URI Registrations
+     13.2.  OAuth Authorization Server Metadata Registration
+     13.3.  Media Type Registration
+   14. References
+     14.1.  Normative References
+     14.2.  Informative References
+   Appendix A.  Example of SAML Sign-In Setup
+     A.1.  Pushed Authorization Request
+     A.2.  Authorization Request and Response
+     A.3.  Token Request and Response
+     A.4.  Configuration Request and Response
+     A.5.  Later Access
+     A.6.  Error Response
+     A.7.  First Contact
+   Author's Address
+
+1.  Introduction
+
+   Acme wants employees from tenant A17 at its identity provider to sign
+   in to tenant P42 at Payroll.  Both providers serve many customers.
+   An administrator with access to both systems can still select the
+   wrong customer's tenant.
+
+   Payroll (the application) operates the OAuth client.  The identity
+   provider (the publisher) operates the authorization server and
+   publishes the configuration.  Setup requires three checks.
+
+   1.  May Payroll's client represent P42 (Section 4.1)?
+
+   2.  Do P42 at Payroll and A17 at the identity provider both belong to
+       Acme (Section 5.1)?
+
+   3.  Who can approve sign-in between these tenants (Section 5.2)?
+
+   The FastFed handshake (Section 7.2 of [FASTFED]) combines
+   relationship establishment and service configuration.  This document
+   uses Rich Authorization Requests ([RFC9396]) to authorize each
+   service separately.  Providers can reuse evidence of tenant
+   correspondence within its original scope.
+
+   Once a connection is approved, neither provider keeps a long-lived
+   credential for the other.  When either one needs access to the
+   other's configuration for that connection, it signs a short-lived
+   JSON Web Token (JWT) [RFC7519] for its tenant and exchanges it for an
+   access token (Section 8).
+
+1.1.  Applicability
+
+   The application and publisher already know each other's operators,
+   for example through an application catalog.  Setup starts with
+   trusted operator information (Section 4.2).  This protocol provides
+   no peer discovery by email address or domain.
+
+   Before setup, the publisher grants the client permission for a
+   specific application tenant or, at the application operator's
+   direction, all tenants that operator assigns (Section 4.1).  A
+   publisher can thus admit an application once without preconfiguring
+   tenant pairs.
+
+   The publisher supports Pushed Authorization Requests (PAR) [RFC9126],
+   Rich Authorization Requests, Proof Key for Code Exchange (PKCE)
+   [RFC7636], private_key_jwt client authentication, Demonstrating Proof
+   of Possession (DPoP) [RFC9449], and connection assertions from the
+   application (Section 8).  It publishes authorization server metadata
+   (Section 4.2) and exposes the tenant configuration endpoint
+   (Section 7).  The application needs an authorization server only if
+   it accepts connection assertions from the publisher.
+
+   This document covers initial SAML 2.0 and OpenID Connect sign-in.
+   Profiles can define other services (Section 10.2).  Migration and
+   account continuity are out of scope.
+
+1.2.  Conventions and Terminology
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in
+   BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+   This document uses the terms "access token", "authorization code",
+   "authorization endpoint", "authorization server", "client", "client
+   identifier", "refresh token", "resource server", and "token endpoint"
+   defined in [RFC6749] and "authorization details type" defined in
+   Section 2 of [RFC9396].
+
+   Application  The provider operating the confidential OAuth client.
+
+   Publisher  The provider operating the authorization server and the
+      resource server that returns the approved configuration.
+
+   Tenant  A customer's administrative domain at one provider.
+
+   Connection  The active service record that each provider keeps for
+      one approved service between two tenants (Section 10).  Two
+      tenants can have several connections.
+
+   Tenant correspondence  The fact that two tenants belong to the same
+      customer.
+
+   Identity values  The four values that identify the two tenants: the
+      application origin (Section 4.1) and the application's tenant
+      identifier (aud_tenant), and the publisher's authorization server
+      issuer identifier and tenant identifier (tenant).
+
+2.  Protocol Overview
+
+   After verifying tenant correspondence (Section 5.1) and obtaining the
+   administrator's approval (Section 5.2), the application requests one
+   service using the OAuth authorization code grant (Figure 1).
+
+   +-------------+                                    +-------------+
+   |             |                                    |             |
+   |             |--(A)- Pushed authorization ------->|             |
+   |             |       request                      |             |
+   |             |<----- request_uri -----------------|             |
+   |             |                                    |             |
+   |             |--(B)- Authorization request ------>|             |
+   |             |       (through browser)            |             |
+   | Application |<-(C)- Authorization code ----------|  Publisher  |
+   |  (client)   |       (through browser)            |             |
+   |             |                                    |             |
+   |             |--(D)- Token request -------------->|             |
+   |             |<----- Access token ----------------|             |
+   |             |                                    |             |
+   |             |--(E)- Configuration request ------>|             |
+   |             |<----- Configuration ---------------|             |
+   |             |                                    |             |
+   +-------------+                                    +-------------+
+
+               Figure 1: Tenant Connection Authorization Flow
+
+   (A)  The client sends a pushed authorization request (Section 5.3)
+        and receives a request_uri.
+
+   (B)  The client redirects the administrator's browser to the
+        authorization endpoint.  The publisher verifies tenant
+        correspondence and obtains the administrator's approval.
+
+   (C)  The publisher returns an authorization code through the browser.
+
+   (D)  The client redeems the code (Section 6).  The publisher commits
+        the configuration and issues a DPoP-bound access token.
+
+   (E)  The client uses the access token to retrieve the configuration
+        from the tenant configuration endpoint (Section 7) and verifies
+        it.  When confirmation is required, the administrator confirms
+        the result before installation.  The application commits by
+        installing the verified configuration (Section 10).
+
+   In the Acme example, Payroll uses its onboarding records to verify
+   that P42 and A17 belong to Acme.  For SAML sign-in, the decoded
+   authorization_details parameter in step (A) is as follows.
+
+   [
+     {
+       "type": "urn:ietf:params:oauth:tenant-connection:saml",
+       "tenant": "A17",
+       "aud_tenant": "P42",
+       "sp_entity_id": "https://payroll.example/sp/P42",
+       "sp_metadata_uri": "https://payroll.example/md/P42"
+     }
+   ]
+
+   The publisher verifies the tenants using its own records.  In step
+   (E), Payroll receives the following configuration.
+
+   {
+     "application": "https://payroll.example",
+     "aud_tenant": "P42",
+     "issuer": "https://login.example",
+     "tenant": "A17",
+     "idp_entity_id": "https://login.example/saml/A17",
+     "idp_metadata_uri": "https://login.example/md/A17"
+   }
+
+   Payroll verifies both tenant identities and the identity provider's
+   metadata.  After the administrator confirms the result, Payroll
+   installs the route if the local checks still pass.  Appendix A shows
+   the HTTP exchange.
+
+3.  Authorization Details
+
+   The authorization_details parameter ([RFC9396]) MUST be a JSON array
+   containing exactly one object.  The object identifies the service and
+   both tenants.  It contains the following nonempty string members,
+   plus any members defined for the service.
+
+   type  REQUIRED.  The authorization details type for the service
+      (Section 3.1, Section 10.2).  Clients and authorization servers
+      MUST compare the entire string.  Prefix matching is prohibited.
+
+   tenant  REQUIRED.  The publisher's identifier for its tenant, e.g.,
+      A17.
+
+   aud_tenant  REQUIRED.  The application's identifier for its tenant,
+      e.g., P42.
+
+   authorization_server  OPTIONAL unless the service requires it.  The
+      exact HTTPS issuer identifier ([RFC8414]) of the authorization
+      server that accepts grants for the application tenant
+      (Section 8.1).  Without this member, the publisher cannot use
+      connection assertions.
+
+   Both providers MUST control their tenant identifiers and MUST NOT
+   reassign them.
+
+   Clients and servers MUST reject duplicate member names, unknown
+   members, missing required members, and invalid values in both the
+   authorization details object and the configuration response.  Compare
+   strings exactly, including URIs (Section 6.2.1 of [RFC3986]).
+   Compare arrays in order and JSON objects without regard to member
+   order ([RFC8259]).
+
+3.1.  Initial Sign-In
+
+   A sign-in route is a SAML 2.0 or OpenID Connect configuration between
+   two tenants, including manual configurations and disabled routes
+   (Section 10).  A password login is not a sign-in route.  The
+   publisher acts as the identity provider.  Support for each method is
+   OPTIONAL.
+
+   For either method, each provider MUST reject setup if a sign-in route
+   already connects the two tenants.  The sole exception is an identical
+   retry (Section 10) of an active route established under this section.
+   The exception applies at every check, even if only the publisher has
+   committed the route.
+
+   *  The application checks before sending the pushed authorization
+      request and again before installation.
+
+   *  The publisher checks at authorization and again at code
+      redemption.  If a route blocks setup, it returns access_denied at
+      authorization or invalid_grant at the token endpoint.
+
+   Each provider identifies an existing route's peer tenant by the
+   route's recorded tenant and entity identifiers.  If those are
+   inconclusive, treat the route as a match unless the local
+   administrator confirms it belongs to another tenant.  A route to a
+   third tenant does not by itself block setup.
+
+   Application tenants MAY share a SAML service provider entity
+   identifier, metadata, assertion consumer service (ACS) locations, or
+   an OAuth client identifier (Section 4.1).  Each validated assertion
+   or ID Token still selects exactly one route (Section 3.1.1,
+   Section 3.1.2).  When the application initiates sign-in for a
+   specific application tenant, it MUST reject an assertion or ID Token
+   that selects a route for another application tenant.
+
+   See Section 11.6 for account linking and Section 10.1 for
+   disablement.  Other profiles that install sign-in routes are subject
+   to Section 10.1 and Section 10.2.
+
+3.1.1.  SAML 2.0 Sign-In
+
+   The application acts as the SAML service provider.  For type
+   urn:ietf:params:oauth:tenant-connection:saml, the authorization
+   details object contains two additional string members.
+
+   sp_entity_id  REQUIRED.  The service provider's entity identifier.
+
+   sp_metadata_uri  REQUIRED.  The HTTPS URL of the service provider's
+      metadata document.
+
+   The configuration response (Section 7) adds two string members.
+
+   idp_entity_id  REQUIRED.  The identity provider's entity identifier.
+
+   idp_metadata_uri  REQUIRED.  The HTTPS URL of the identity provider's
+      metadata document.
+
+   The publisher checks the service provider's metadata when verifying
+   the request (Section 5.1).  The application checks the identity
+   provider's metadata when validating the response (Section 7).
+
+   Each provider MUST verify the peer's metadata, select exactly the
+   named entity and role ([SAML2-METADATA]), and verify the keys,
+   identifiers, and endpoints for the operator and tenant
+   (Section 11.1).  An entity identifier that is not an HTTPS URL at the
+   peer's origin requires an independently trusted federation record or
+   verified mapping.  The service provider's origin is the application
+   origin, and the identity provider's origin is that of the
+   authorization server issuer.
+
+   The identity provider registers only exact HTTPS ACS locations
+   verified for the requested application tenant.  It MUST attribute
+   each location to that tenant using tenant-specific metadata or
+   trusted operator information.  Service provider metadata can list
+   several ACS locations (Section 2.4.4 of [SAML2-METADATA]).  When
+   shared metadata lists locations for several tenants, the listing
+   alone cannot establish this association.  If no location qualifies,
+   setup fails for insufficient evidence (Section 5.1).
+
+   Both providers retain the approved tenants and operators.  The
+   application also records the identity provider and its signing keys.
+
+   At sign-in, the application MUST validate the assertion under
+   [SAML2-CORE] and identify exactly one tenant using the issuer,
+   service provider audience, and receiving location matching the
+   validated recipient.  The metadata URL does not select a route.
+   Sharing is possible only while the issuer, service provider audience,
+   and receiving location together still select one route.  An issuer
+   that serves two application tenants needs a distinct audience or
+   receiving location for each.
+
+   The identity provider MUST ensure that only the publisher tenant
+   authorized for a sign-in route can cause it to issue assertions that
+   the application would accept for that route.  This applies even to
+   configurations established outside this protocol.  If tenants sharing
+   an issuer and signing key cannot be isolated this way, each needs a
+   distinct issuer, signing key, or other independently verified routing
+   value.
+
+3.1.2.  OpenID Connect Sign-In
+
+   The authenticated client acts as the OpenID Connect Relying Party.
+   For type urn:ietf:params:oauth:tenant-connection:oidc, the
+   authorization details object contains one additional string member.
+
+   sign_in_redirect_uri  REQUIRED.  The redirect URI for sign-in through
+      this route.  The authorization server MUST verify that it exactly
+      matches a redirect URI in the trusted client registration
+      (Section 4.1) and differs from the redirect_uri in the pushed
+      authorization request.
+
+   The client MUST NOT use the same redirect URI for setup and sign-in,
+   even across transactions.
+
+   The following example shows the decoded authorization_details
+   parameter.
+
+   [
+     {
+       "type": "urn:ietf:params:oauth:tenant-connection:oidc",
+       "tenant": "A17",
+       "aud_tenant": "P42",
+       "sign_in_redirect_uri": "https://payroll.example/signin/callback"
+     }
+   ]
+
+   The configuration response contains only the four members defined in
+   Section 7.
+
+   {
+     "application": "https://payroll.example",
+     "aud_tenant": "P42",
+     "issuer": "https://login.example",
+     "tenant": "A17"
+   }
+
+   *Approval.* Before pushing the request, the application MUST obtain
+   explicit administrator approval for the exact issuer, client
+   identifier, sign-in redirect URI, both tenants, and
+   authorization_server if present (Section 5.2).  The application MUST
+   install only the approved configuration.  This method permits
+   immediate installation (Section 7).
+
+   *Advance approval.* An application administrator MAY approve the
+   request in advance for another administrator to complete setup.  Only
+   initial OpenID Connect sign-in supports this option.
+
+   1.  The application MUST bind the approval to the requested type and
+       all the values above, limit its lifetime, and allow revocation
+       until installation.  Changing any approved value invalidates it.
+
+   2.  Local policy determines who can complete setup.  The completing
+       administrator authenticates afresh at the application
+       (Section 5.2) and needs no authority to configure the application
+       tenant.  The application waits until that administrator is ready
+       before pushing the request.
+
+   3.  The application MUST verify that the approval remains valid and
+       the approver still has authority before pushing the request,
+       before redeeming the code, and before installation.
+
+   4.  The application MUST install while processing the GET response.
+       Otherwise it installs nothing.  An identical retry can recover a
+       route the publisher committed (Section 10).
+
+   Advance approval authorizes only completion of the approved setup.
+   An application administrator with the necessary authority MUST make
+   any decision to attribute an existing route to another tenant
+   (Section 3.1) or lift a prohibition on setup (Section 10).
+
+   *Sign-in.* Each sign-in uses the authorization code flow with PKCE
+   and client authentication.  Before issuing a sign-in code, the
+   publisher MUST verify that the redirect_uri in the Authentication
+   Request exactly matches the approved sign_in_redirect_uri for the
+   selected route.  Otherwise it MUST NOT issue a code.
+
+   The client MUST use the issuer verified during setup as the Issuer
+   Identifier for the OpenID Provider on this route.  The client
+   validates discovery and ID Tokens under [OIDC-DISCOVERY] and
+   [OIDC-CORE].  Each sign-in ID Token MUST contain a stable tenant
+   claim (Section 2.2 of [OIDC-ENTERPRISE]) equal to the approved
+   tenant.  The client rejects missing, generic, or mismatched values.
+
+   Issuer, client identifier, and publisher tenant MUST identify one
+   route.  A publisher tenant needs a different client identifier for
+   each application tenant.  Changing the redirect URI alone does not
+   suffice.  Consider these requests in order at one issuer.
+
+     +===========+=============+=============+=======================+
+     | Publisher | Application | Client      | Allowed               |
+     | tenant    | tenant      |             |                       |
+     +===========+=============+=============+=======================+
+     | A17       | P42         | payroll     | Yes                   |
+     +-----------+-------------+-------------+-----------------------+
+     | A66       | P99         | payroll     | Yes                   |
+     +-----------+-------------+-------------+-----------------------+
+     | A17       | P99         | payroll     | No, same issuer,      |
+     |           |             |             | client, and publisher |
+     |           |             |             | tenant as row 1       |
+     +-----------+-------------+-------------+-----------------------+
+     | A17       | P99         | payroll-P99 | Yes                   |
+     +-----------+-------------+-------------+-----------------------+
+
+                                  Table 1
+
+4.  Client Registration and Server Metadata
+
+4.1.  Client Identification
+
+   The authorization server MUST associate each client identifier with
+   one verified application origin and one application operator.  It
+   MUST reject a client that can act for multiple operators and MUST NOT
+   associate one origin with multiple operators.
+
+   The origin consists of the HTTPS scheme, lowercase host, and non-
+   default port, if any, with no trailing slash.
+
+   The authorization server obtains the origin, redirect URIs, and keys
+   from a trusted registration.  If it supports Client ID Metadata
+   Documents ([I-D.ietf-oauth-client-id-metadata-document]), it MUST
+   verify the origin before retrieval, require the exact document URL as
+   client_id, and require same-origin redirect URIs and jwks_uri.
+
+   A client identifier can serve one or more tenants at the same
+   application origin.  The authorization server MUST independently
+   verify which tenants the operator permits each client to represent.
+   Permission requires that the registration or server policy name the
+   tenant or record the operator's designation of the client for every
+   tenant the operator assigns.
+
+   The authorization server authenticates the channel for this
+   designation independently of the client, for example during partner
+   onboarding.  Neither a tenant identifier in client_id nor a client
+   document alone grants permission.  Registration can restrict the
+   client to specific types using authorization_details_types
+   (Section 10 of [RFC9396]).
+
+4.2.  Authorization Server Metadata
+
+   An administrator can suggest an issuer.  Before fetching metadata,
+   the client MUST verify the exact issuer, including any path, against
+   trusted operator information independent of the browser.  For a per-
+   tenant issuer, the client MUST also verify that the operator assigned
+   that exact issuer to the requested tenant.  Browser input, a matching
+   hostname, and the candidate's own metadata cannot establish either
+   binding, even in combination.
+
+   The client MUST obtain metadata using [RFC8414].  If an OpenID
+   Provider returns HTTP 404, the client MUST try Section 4 of
+   [OIDC-DISCOVERY] for the same issuer.  No other response permits
+   fallback.  The client MUST verify an exact issuer match and use one
+   metadata document for the transaction.
+
+   This document defines the following authorization server metadata
+   parameter.
+
+   tenant_configuration_endpoint  REQUIRED.  The absolute HTTPS URL of
+      the protected resource in Section 7.  The URL MUST have the
+      issuer's origin and MUST NOT contain user information, a query, or
+      a fragment.
+
+   The client MUST verify the following metadata values.
+
+   +==================================================+===============+
+   | Parameter                                        |Required value |
+   +==================================================+===============+
+   | authorization_endpoint                           |Present        |
+   +--------------------------------------------------+---------------+
+   | token_endpoint                                   |Present        |
+   +--------------------------------------------------+---------------+
+   | pushed_authorization_request_endpoint            |Present        |
+   +--------------------------------------------------+---------------+
+   | authorization_details_types_supported            |Includes the   |
+   |                                                  |requested type |
+   +--------------------------------------------------+---------------+
+   | authorization_response_iss_parameter_supported   |true           |
+   +--------------------------------------------------+---------------+
+   | code_challenge_methods_supported                 |Includes S256  |
+   +--------------------------------------------------+---------------+
+   | token_endpoint_auth_methods_supported            |Includes       |
+   |                                                  |private_key_jwt|
+   +--------------------------------------------------+---------------+
+   | token_endpoint_auth_signing_alg_values_supported |A supported    |
+   |                                                  |algorithm      |
+   +--------------------------------------------------+---------------+
+   | dpop_signing_alg_values_supported                |A supported    |
+   |                                                  |algorithm      |
+   +--------------------------------------------------+---------------+
+   | grant_types_supported                            |Includes jwt-  |
+   |                                                  |pop (Section 8)|
+   +--------------------------------------------------+---------------+
+   | jwt_grant_cnf_methods_supported                  |Includes jkt   |
+   +--------------------------------------------------+---------------+
+
+                                 Table 2
+
+   If the request will contain authorization_server, jwks_uri MUST also
+   be present.  The client MUST abort if any check fails.  It MUST use
+   only endpoints from the verified document for this transaction.
+
+5.  Authorization Request
+
+   The client uses the authorization code grant (Section 4.1 of
+   [RFC6749]) with the security requirements of [RFC9700].  Either
+   provider can initiate setup.  The publisher does so by inviting the
+   administrator to open the application's known setup page.  The
+   invitation carries no authority (Section 11.2).  The application
+   always constructs the authorization request.
+
+5.1.  Tenant Verification
+
+   Each provider MUST independently establish that the two tenants
+   belong to the same customer.  It MUST verify the exact application
+   origin, aud_tenant, issuer, and tenant using one or more of the
+   following sources.  Each provider MUST respect the scope and validity
+   of each source.
+
+     +====================+==========================================+
+     | Source             | What the provider can reuse              |
+     +====================+==========================================+
+     | Independent        | Customer ownership of the named tenants, |
+     | onboarding records | limited to the facts and uses verified   |
+     +--------------------+------------------------------------------+
+     | Independent checks | The correspondence and uses verified at  |
+     | during federation  | setup                                    |
+     | setup              |                                          |
+     +--------------------+------------------------------------------+
+     | First contact,     | Confirmation for the same tenants,       |
+     | where permitted    | service, and purpose                     |
+     +--------------------+------------------------------------------+
+
+                                  Table 3
+
+   *First contact.* Both initial sign-in methods permit first contact.
+   For example, the publisher knows Acme owns A17 but may have no record
+   of P42 at Payroll (Appendix A.7).
+
+   At first contact, a provider MUST verify the peer tenant through a
+   trusted directory independent of the peer or a previously verified
+   contact for its own tenant.  The contact checks the operator and
+   tenant directly with the peer outside the initiating browser.
+   Directory and contact checks qualify only as first contact under this
+   procedure, even if recorded during onboarding or federation.
+
+   A provider MAY reuse the confirmation only for the same four identity
+   values, service type, and purpose while local policy accepts it.  The
+   purpose is the use for which the check was made, such as initial
+   sign-in.
+
+   *Independent verification.* Each provider MUST NOT substitute client
+   permission (Section 4.1), consent, client or browser input, an
+   earlier approval, its result, or a service record (Section 10) for
+   independent verification.  Common ownership alone grants no service
+   authority.  Each provider MUST separately verify any evidence the
+   service requires.
+
+   *Failure.* Verification fails if evidence is insufficient or an
+   independently verified source contradicts it.  A relationship with a
+   third tenant alone is no contradiction.  On failure, the application
+   MUST stop before pushing the request.  The publisher checks before
+   approval and MUST deny authorization with access_denied on failure.
+   Both providers MUST recheck at commit.
+
+5.2.  Administrator Authorization
+
+   The same administrator uses one browser throughout the transaction
+   and can use different accounts at the two providers.
+
+   Each provider MUST authenticate the administrator afresh, verify
+   authority to configure the service, and obtain approval for it.
+   Approval identifies the signed-in account, both providers and
+   tenants, the service, and the affected endpoints and connections.
+   Reusing evidence never dispenses with approval.  Each provider MUST
+   tell the administrator which of its resources the peer can access for
+   this service without further approval (Section 8).
+
+   The application authenticates the administrator after setup starts.
+   The publisher does so after accepting the pushed request.  An
+   existing session alone is insufficient.  A provider using single
+   sign-on MUST verify that the identity provider reauthenticated the
+   administrator after the applicable event, for example using max_age
+   and auth_time (Section 3.1.2.1 of [OIDC-CORE]).
+
+   Only initial OpenID Connect sign-in permits advance approval
+   (Section 3.1.2).  It satisfies the application's authority and
+   approval requirements.  The completing administrator still
+   authenticates at both providers and needs authority at the publisher.
+
+5.3.  Pushed Authorization Request
+
+   After local approval, the client MUST send a pushed authorization
+   request ([RFC9126]) with the following parameters.
+
+   *  response_type set to code
+
+   *  client_id and the registered redirect_uri for setup
+
+   *  An unpredictable state
+
+   *  A fresh PKCE code_challenge with code_challenge_method set to S256
+      ([RFC7636])
+
+   *  authorization_details (Section 3) as one form parameter
+
+   The client MUST NOT include the scope or resource parameters.
+
+   At both the PAR and token endpoints, the client MUST authenticate
+   using private_key_jwt ([RFC7523], [OIDC-CORE], [RFC10070]).  Each
+   request uses a fresh, short-lived assertion with a unique jti and the
+   authorization server's issuer identifier as its sole audience.  The
+   authorization server MUST reject replays.
+
+   The client MUST send a DPoP proof in the DPoP header using a key
+   generated for this transaction.  This binds the authorization code to
+   that key (Section 10.1 of [RFC9449]).
+
+   Before accepting the pushed request, the authorization server MUST
+   authenticate the client, validate the proof and authorization
+   details, and verify the client's permission for aud_tenant and the
+   requested type.  The publisher checks tenant correspondence at
+   authorization (Section 5.1).
+
+5.4.  Authorization Endpoint
+
+   The client redirects the browser to the authorization endpoint with
+   only client_id and the request_uri returned by the PAR endpoint.  The
+   client uses the request_uri once, before it expires.
+
+   The authorization server MUST require PAR for authorization requests
+   containing an authorization details type defined by this
+   specification or its profiles.  For these requests, it MUST reject
+   any attempt to override pushed values.  Before issuing a code, it
+   MUST verify that the administrator selected the requested tenant and
+   complete the checks in Section 5.2.  It MUST bind the code to the
+   approved request and defer all configuration changes until code
+   redemption.
+
+   On both success and error, the client MUST verify state and iss
+   ([RFC9207]) against the initiating transaction.  It MUST reject a
+   change of browser, administrator, tenant, or issuer and MUST NOT
+   select the token endpoint from the response.
+
+6.  Token Request and Response
+
+   Before redeeming the code, the client MUST recheck local authority,
+   tenant verification, and service requirements.  Its token request
+   (Section 4.1.3 of [RFC6749]) contains code, the original
+   redirect_uri, the PKCE code_verifier, and grant_type set to
+   authorization_code.  The client authenticates as in Section 5.3 and
+   sends a DPoP proof using the same key as at the PAR endpoint.  The
+   authorization server MUST reject authorization_details in the token
+   request.
+
+   The authorization server processes the request in this order.
+
+   1.  It MUST validate the DPoP proof and any nonce before consuming
+       the code.  A nonce challenge leaves the code usable (Section 9).
+
+   2.  Once the grant passes validation, the authorization server
+       consumes the code.  It MUST then recheck the client, the
+       administrator's authority, evidence, metadata, and configuration
+       conflicts.
+
+   3.  It MUST commit all approved changes atomically.
+
+   If any check or change fails, the authorization server MUST issue no
+   token and leave the configuration unchanged.  A failed recheck or
+   commit does not restore the code.
+
+   The token response follows Section 5.1 of [RFC6749] and Section 7 of
+   [RFC9396] with the following requirements.
+
+   access_token  REQUIRED.  A DPoP-bound access token valid only at the
+      tenant configuration endpoint for the authenticated client and the
+      approved service configuration.
+
+   token_type  REQUIRED.  The value is DPoP.
+
+   expires_in  REQUIRED.  The lifetime of the access token in seconds,
+      expressed as an integer from 1 to 300.
+
+   authorization_details  REQUIRED.  The complete array from the
+      authorization request.  The authorization server MUST NOT omit or
+      modify the object.
+
+   The authorization server MUST NOT issue a refresh token.  Before
+   using the access token, the client MUST compare token_type case-
+   insensitively and reject an incomplete or inconsistent response.
+   Only the tenant configuration endpoint returns the configuration.
+
+7.  Tenant Configuration Endpoint
+
+   The client sends an HTTPS GET request ([RFC9110]) to
+   tenant_configuration_endpoint using the DPoP authentication scheme
+   and a fresh proof containing ath (Section 7 of [RFC9449]).
+
+   The resource server MUST validate the access token, audience,
+   expiration, grant, and proof.  It MUST select the configuration
+   solely from the grant and reject caller-supplied selectors.  A GET
+   does not change the publisher's configuration.
+
+   A successful response has HTTP status 200, media type application/
+   json, and Cache-Control: no-store.  The body is one UTF-8 JSON object
+   with the following string members and any additional members defined
+   for the service.
+
+   application  REQUIRED.  The application origin established under
+      Section 4.1.
+
+   aud_tenant  REQUIRED.  The approved application tenant identifier.
+
+   issuer  REQUIRED.  The publisher's authorization server issuer
+      identifier.
+
+   tenant  REQUIRED.  The approved publisher tenant identifier.
+
+   The client MUST match all four values to the original transaction and
+   validate the complete response under the service definition.
+
+   *Immediate installation.* If the service permits it (Section 10.2),
+   the application MAY install the verified configuration while
+   processing the GET response, relying on approval given before PAR.
+   With advance approval (Section 3.1.2), install immediately or stop.
+
+   *Confirmation.* In all other cases, the application MUST obtain the
+   administrator's confirmation of the request and verified result
+   before installation.  If the access token has expired by then, the
+   application MUST obtain another (Section 8), repeat the GET, and
+   verify that the result is unchanged.
+
+   Deferring installation, even by queuing it, requires confirmation.
+   The application can also choose confirmation after a lengthy
+   authorization.  Advance approval permits no deferral.
+
+   *Local commit.* Whether the application installs immediately or after
+   confirmation, it MUST discard canceled transactions.  Before
+   installation, it MUST recheck authority, evidence, and conflicts and
+   commit atomically.  A failed check prevents installation.
+
+8.  Connection Assertions
+
+   Once a connection is active, either provider can obtain an access
+   token for it without an administrator.  The provider signs a JWT for
+   its own tenant, the connection assertion, and redeems it at the other
+   provider's authorization server using the jwt-pop grant type
+   (Section 3 of [I-D.mcguinness-oauth-jwt-grant-pop]).
+
+   In this section, the caller is the provider that signs the assertion.
+   The recipient is the other provider.  The connection determines how
+   the recipient identifies the caller.
+
+    +=============+============================+======================+
+    | Caller      | Issuer and verification    | Recipient's          |
+    |             | keys                       | authorization server |
+    +=============+============================+======================+
+    | Application | The client identifier      | The publisher's      |
+    |             | bound to the connection,   | issuer               |
+    |             | with the keys from its     |                      |
+    |             | registration (Section 4.1) |                      |
+    +-------------+----------------------------+----------------------+
+    | Publisher   | The publisher's issuer,    | The approved         |
+    |             | with the keys from the     | authorization_server |
+    |             | jwks_uri in its metadata   | (Section 8.1)        |
+    |             | (Section 4.2)              |                      |
+    +-------------+----------------------------+----------------------+
+
+                                  Table 4
+
+   An assertion identifies the caller and its tenant.  It carries no
+   administrator authority and is not evidence of tenant correspondence
+   (Section 5.1).  A recipient MUST NOT use an assertion, or a token
+   obtained with one, to establish, change, or restore a connection or
+   to lift a prohibition on setup (Section 10).
+
+   The type of the connection determines the resources each provider can
+   access (Section 10.2).  Unless the service definition states
+   otherwise, each provider can only read the other's tenant
+   configuration endpoint (Section 8.5).
+
+8.1.  Application Authorization Server
+
+   If the authorization details contain authorization_server, the
+   publisher MUST verify that the application designated that
+   authorization server for aud_tenant.  For an authorization server
+   outside the application origin, the publisher uses a trusted mapping
+   or independently confirms the application, tenant, and authorization
+   server with a previously verified customer contact.  This confirms
+   only the designation.  Tenant correspondence still requires
+   independent verification (Section 5.1).
+
+   The application MUST ensure that each aud_tenant value identifies
+   exactly one application tenant under that issuer identifier across
+   all application origins.
+
+   The publisher obtains the authorization server's metadata using
+   [RFC8414] and MUST verify an exact issuer match.  The publisher MUST
+   NOT send an assertion unless grant_types_supported includes the jwt-
+   pop grant type and jwt_grant_cnf_methods_supported includes jkt.
+
+8.2.  Assertion Format
+
+   The assertion is a signed JWT.  Its protected header MUST contain typ
+   set to oauth-tenant-connection+jwt and an asymmetric alg.  The
+   following claims are REQUIRED.
+
+   iss  The caller's identifier for this connection.
+
+   sub  The caller's own tenant identifier.
+
+   tenant  The same value as sub.
+
+   aud  The issuer identifier of the recipient's authorization server,
+      as a single string.
+
+   aud_tenant  The recipient's tenant identifier.
+
+   iat and exp  The issuance and expiration times.  The assertion MUST
+      expire within 300 seconds of issuance.
+
+   jti  A unique identifier for the assertion.
+
+   cnf  The confirmation claim, containing only jkt, the thumbprint of
+      the caller's DPoP key (Section 2.1 of
+      [I-D.mcguinness-oauth-jwt-grant-pop]).
+
+   As in Section 3.1 of [I-D.ietf-oauth-identity-assertion-authz-grant],
+   tenant names the issuing side's tenant and aud_tenant the receiving
+   side's.  In the authorization details object, tenant always names the
+   publisher's tenant (Section 3).  When the application is the caller,
+   the two values are therefore exchanged.
+
+   After setup in the Acme example, Payroll signs the following claims
+   to call the identity provider.
+
+   {
+     "iss": "https://payroll.example/clients/P42",
+     "sub": "P42",
+     "tenant": "P42",
+     "aud": "https://login.example",
+     "aud_tenant": "A17",
+     "iat": 1798000000,
+     "exp": 1798000300,
+     "jti": "b7c1f0a2e95d4c38",
+     "cnf": {
+       "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
+     }
+   }
+
+8.3.  Token Request
+
+   The caller sends a token request with a DPoP proof for the key in cnf
+   and the following parameters.
+
+   grant_type  REQUIRED.  The value is urn:ietf:params:oauth:grant-
+      type:jwt-pop.
+
+   assertion  REQUIRED.  The connection assertion.
+
+   authorization_details  REQUIRED.  The complete array approved for the
+      connection, unchanged.
+
+   resource  REQUIRED.  The URL of one protected resource at the
+      recipient ([RFC8707]).
+
+   The caller MUST NOT send scope, client_id, or separate client
+   authentication.  The assertion's signature authenticates the caller.
+   The connection authorizes the caller to use this grant type, so no
+   client registration of the grant type is needed.
+
+8.4.  Token Issuance
+
+   The recipient's authorization server MUST perform the checks in
+   Section 3.2 of [I-D.mcguinness-oauth-jwt-grant-pop].  It MUST also
+   complete the following checks before issuing a token.
+
+   1.  *Connection.* Verify the typ value.  Select the one active
+       connection that matches iss, tenant, aud_tenant, and the entire
+       authorization_details array.  Until the signature is verified,
+       these values serve only to select the connection.
+
+   2.  *Signature.* Verify the signature using only the key source
+       recorded for that connection.
+
+   3.  *Claims.* Verify that sub equals tenant and differs from iss, aud
+       is the authorization server's own issuer identifier, the lifetime
+       is at most 300 seconds, and cnf contains only jkt.
+
+   4.  *Authority.* When the application is the caller, verify that the
+       client still has permission for its tenant and the service type
+       (Section 4.1).  Verify that the service definition lets the
+       caller access the requested resource.
+
+   5.  *Replay.* Atomically reject any jti already accepted from this
+       iss.  A failed request, including a nonce challenge, does not use
+       up the jti.  Retain each accepted jti until the assertion
+       expires, allowing for clock skew.
+
+   The token response has the members and restrictions defined in
+   Section 6, with one difference.  The access token is valid only at
+   the requested resource, for this caller and connection.  The
+   authorization server MUST bind it to the DPoP key in cnf.
+
+8.5.  Reading a Connection's Configuration
+
+   The application can read the publisher's tenant configuration
+   endpoint at any time while the connection is active.  The publisher
+   can do the same at the application if the metadata of the
+   application's authorization server contains
+   tenant_configuration_endpoint.
+
+   Section 7 applies in both directions, with the roles exchanged when
+   the publisher is the caller.  The publisher returns the configuration
+   it committed.  The application returns exactly the members and values
+   of the configuration it installed.  A successful response from the
+   application therefore tells the publisher that the service is
+   installed, and the publisher can compare the two configurations.
+
+   The application can use the response to finish an approved
+   installation (Section 10).  Otherwise, the caller MUST NOT change its
+   own configuration based on the response.  A difference requires new
+   authorization.
+
+9.  Error Responses
+
+   The error responses in [RFC6749], [RFC9126], [RFC9396], [RFC9449],
+   and [I-D.mcguinness-oauth-jwt-grant-pop] apply.
+
+   The authorization server returns the following errors.
+
+   +=============+======================+=============================+
+   |Endpoint     |Condition             |Error                        |
+   +=============+======================+=============================+
+   |PAR, Token   |Invalid client        |invalid_client               |
+   |             |authentication        |                             |
+   +-------------+----------------------+-----------------------------+
+   |PAR, Token   |Invalid DPoP proof    |invalid_dpop_proof           |
+   +-------------+----------------------+-----------------------------+
+   |PAR          |Invalid details,      |invalid_authorization_details|
+   |             |unsupported type, or  |                             |
+   |             |missing client        |                             |
+   |             |permission            |                             |
+   +-------------+----------------------+-----------------------------+
+   |PAR          |Missing S256, or scope|invalid_request              |
+   |             |or resource present   |                             |
+   +-------------+----------------------+-----------------------------+
+   |Authorization|Missing request_uri or|invalid_request              |
+   |             |overridden parameters |                             |
+   +-------------+----------------------+-----------------------------+
+   |Authorization|Approval denied,      |access_denied                |
+   |             |tenant mismatch,      |                             |
+   |             |tenant verification   |                             |
+   |             |failed (Section 5.1), |                             |
+   |             |missing authority,    |                             |
+   |             |local prohibition, or |                             |
+   |             |configuration conflict|                             |
+   +-------------+----------------------+-----------------------------+
+   |Token (code) |authorization_details |invalid_request              |
+   |             |present               |                             |
+   +-------------+----------------------+-----------------------------+
+   |Token (code) |Grant recheck failed  |invalid_grant                |
+   +-------------+----------------------+-----------------------------+
+   |Token        |Missing parameter, or |invalid_request              |
+   |(assertion)  |scope, client_id, or  |                             |
+   |             |client authentication |                             |
+   |             |present               |                             |
+   +-------------+----------------------+-----------------------------+
+   |Token        |Invalid or reused     |invalid_grant                |
+   |(assertion)  |assertion, no matching|                             |
+   |             |active connection, or |                             |
+   |             |missing client        |                             |
+   |             |permission            |                             |
+   +-------------+----------------------+-----------------------------+
+   |Token        |Valid assertion, but  |invalid_target               |
+   |(assertion)  |the service does not  |                             |
+   |             |permit the resource   |                             |
+   +-------------+----------------------+-----------------------------+
+   |Token        |Server failure during |HTTP 5xx                     |
+   |             |recheck or commit     |                             |
+   +-------------+----------------------+-----------------------------+
+
+                                 Table 5
+
+   For invalid_grant, the authorization server MUST NOT reveal which
+   check failed or whether a connection exists.
+
+   The tenant configuration endpoint returns the following errors.
+
+       +==========================+================================+
+       | Response                 | Condition                      |
+       +==========================+================================+
+       | HTTP 400 invalid_request | Caller supplied a selector     |
+       +--------------------------+--------------------------------+
+       | HTTP 401 invalid_token   | Invalid, expired, or withdrawn |
+       |                          | token, or wrong proof key      |
+       +--------------------------+--------------------------------+
+       | HTTP 401                 | Invalid DPoP proof             |
+       | invalid_dpop_proof       |                                |
+       +--------------------------+--------------------------------+
+
+                                  Table 6
+
+   The resource server MUST include a WWW-Authenticate: DPoP challenge
+   in a 401 response.  If the client used the Bearer scheme, the
+   response MUST omit the error code because the client supplied no
+   supported authentication (Section 3.1 of [RFC6750]).
+
+   On use_dpop_nonce, the client can retry with the supplied nonce, a
+   new proof for the same key, and a fresh client assertion if
+   applicable.  The configuration endpoint sends this challenge with
+   HTTP status 401.
+
+10.  Service Configuration Management
+
+   *Service records.* Each provider MUST maintain at most one active
+   service record per combination of type and the four identity values
+   in Section 7.  Each provider MUST bind the record to the OAuth client
+   authenticated during setup.  Client identifiers are local to the
+   authorization server issuer.  The record also identifies the peer's
+   verification key source and any approved authorization_server
+   (Section 8).
+
+   Each provider MUST reject attempts by a different client to replace
+   the binding or create a parallel record.  Key rotation preserves the
+   binding.  Changing clients requires removal and fresh authorization.
+   Local record identifiers are never exchanged.  Neither a record
+   identifier nor knowledge of the four values authenticates a caller.
+
+   The publisher commits at code redemption (Section 6) and the
+   application at installation (Section 7).  Each provider MUST recheck
+   local status, client binding, and conflicts atomically with its
+   change.
+
+   *Recovery.* The client MUST NOT replay a code or automatically retry
+   a denial.  A failed authorization or token request requires a new
+   transaction, except for a nonce challenge (Section 9).
+
+   *  If a GET is interrupted, the client can retry with a fresh proof
+      until token expiration.
+
+   *  If the token response is lost or the token expires before
+      installation, the client can obtain another token with a
+      connection assertion (Section 8).  Installation is then deferred
+      and requires confirmation (Section 7).
+
+   *  If the assertion is rejected or deferral is not permitted, the
+      client starts a new authorization with the same details.
+
+   *Identical retries.* A provider treats a retry as identical only if
+   all of the following hold.
+
+   *  It established the record under this protocol for the same four
+      identity values and the same client.
+
+   *  The authorization details object matches the original (Section 3).
+
+   *  The verified identifiers and endpoints, including those from
+      referenced metadata, match the record.
+
+   Verified key rotation (Section 11.1) preserves the match.  A changed
+   identifier or endpoint is a configuration conflict even when the
+   authorization details object is unchanged.
+
+   After renewed approval of an identical retry, each provider MUST
+   reuse its active record if present.  The publisher returns its
+   committed configuration even if the application never installed it.
+   A provider MUST NOT adopt unrelated configuration or automatically
+   revive a disabled record.
+
+   *Disablement and removal.* Each provider MUST allow local review,
+   disablement, and removal.  When it disables or removes a service, it
+   MUST cancel pending setup, invalidate local setup grants, reject
+   connection assertions, and prevent stale responses from completing
+   work for that service and those tenants.  Unrelated services retain
+   their records and grants.
+
+   Each provider MUST invalidate the access tokens it issued for a
+   connection on disablement, removal, or a change to approved terms.
+   Otherwise the configuration remains stable for the life of the grant.
+
+   *Restoration.* Disablement prohibits new setup locally.  Removal
+   preserves any prohibition.  The provider MUST reject setup while a
+   prohibition applies unless a local administrator authorized to
+   configure the service explicitly lifts it.  The provider MAY obtain
+   this decision during administrator authorization (Section 5.2).  The
+   decision takes effect at local commit.  The provider MUST NOT treat
+   approval alone as lifting the prohibition.
+
+   Restoration requires fresh setup and never resumes canceled work.
+   Unless the service requires prior removal, the provider MUST replace
+   the disabled record atomically at commit.  Failure leaves it
+   disabled.
+
+10.1.  Sign-In Routes
+
+   Disabling or removing a route stops new sign-ins through that route
+   locally.  Each provider MUST cancel pending sign-in setup and apply
+   any prohibition on new setup across all sign-in methods for the same
+   two tenants, including routes installed by other profiles.  Existing
+   sessions and credentials retain their own revocation rules.
+
+   A disabled route is still a sign-in route (Section 3.1), so it blocks
+   both initial sign-in methods until a local administrator removes it.
+   Removal does not lift the prohibition created by disablement.  For
+   example, after a disabled SAML route is removed, setting up OpenID
+   Connect sign-in still requires an administrator to explicitly lift
+   the prohibition.
+
+10.2.  Defining Additional Services
+
+   A service profile specifies the following information.
+
+   *  A distinct authorization details type and the request and
+      configuration response members.
+
+   *  Any resources and operations, beyond reading the tenant
+      configuration endpoint, that each provider can access with a
+      connection assertion (Section 8).
+
+   *  Required evidence, administrator permissions, and whether the
+      service permits first contact.
+
+   *  The effects of disablement on the service, sessions, and
+      credentials, and any restrictions on restoration.
+
+   Authors of profiles that install sign-in routes MUST specify how to
+   handle existing routes and apply the prohibitions in Section 10.1.
+
+   Profile authors MAY permit immediate installation only for responses
+   containing just the four identity values.  Without explicit
+   permission, the application follows the confirmation procedure in
+   Section 7.
+
+   A profile MAY require an existing service.  It then specifies how to
+   identify the service record, when to check it, and what happens on
+   disablement, removal, or replacement.  Neither a dependency nor
+   control of a record establishes tenant correspondence (Section 5.1).
+   Accepting an issuer, key, or configuration for one service never
+   authorizes another.
+
+11.  Security Considerations
+
+11.1.  Tenant Substitution
+
+   A managed service administrator can have valid credentials for
+   unrelated customers at both providers.  Independent verification
+   (Section 5.1) helps detect a request that connects those customers.
+   The permission check at the PAR endpoint (Section 5.3) prevents the
+   client from acting for an unauthorized tenant.
+
+   A shared hostname or a key in tenant-editable metadata cannot prove
+   control of an identifier or endpoint.  Each provider MUST verify
+   operator assignments, including independent verification of off-
+   origin values.  A metadata refresh MAY rotate verified keys.  It MUST
+   NOT change identifiers, endpoints, redirect URIs, tenant assignments,
+   or selectors without new authorization.
+
+11.2.  Browser and Token Security
+
+   An unsolicited invitation can exploit an existing session to select
+   another customer.  The application MUST NOT allow an invitation to
+   select the issuer, tenant, or redirect URI, or silently replace a
+   session.  If the application already uses the publisher for
+   administrator login, the invitation can initiate login as described
+   in Section 4 of [OIDC-CORE].  This requires a known login issuer and
+   an exact, preconfigured local target_link_uri.
+
+   The client MUST bind the browser session, administrator, tenants,
+   issuer, client identifier, redirect URI, PKCE verifier, and approved
+   terms to the transaction.  Both providers MUST protect local actions
+   against request forgery, framing, and replay.  Keep secrets and
+   authorization responses out of logs, referrers, and third-party
+   content.  A service endpoint MUST NOT accept a setup access token.
+
+11.3.  Connection Assertion Misuse
+
+   The keys that sign connection assertions can also sign client
+   assertions, ID Tokens, or other grants.  An authorization server MUST
+   apply mutually exclusive validation rules to each kind of JWT it
+   accepts (Section 3.12 of [RFC8725]).  It MUST NOT accept a connection
+   assertion for client authentication or as a user or workload grant,
+   and MUST NOT accept any other JWT as a connection assertion.  A
+   client assertion carries the client identifier in sub.  A connection
+   assertion carries a tenant identifier.
+
+   One key can sign for many tenants.  The signature then proves which
+   provider acted, and that provider alone determines the tenant.  Each
+   provider MUST sign an assertion only when acting for the tenant named
+   in it and MUST prevent one tenant from causing it to sign for
+   another.
+
+   An attacker who obtains a signing key can use every connection that
+   relies on the key until the peer stops trusting it.  The attacker
+   cannot create or change a connection (Section 8).
+
+11.4.  Server Requests
+
+   Both providers MUST use HTTPS and verify the certificate and host.
+   For each back-channel request, including refreshes, check the actual
+   destination address after DNS resolution.  Exclude private, loopback,
+   link-local, special-use, and infrastructure addresses unless
+   separately provisioned.  Do not follow redirects or send ambient
+   credentials.  Limit time, size, decompression, and parsing work.
+   Disable external XML entities and references.
+
+11.5.  Local Disablement
+
+   A publisher can retain a configuration the application never
+   installed.  A publisher can detect this if the application accepts
+   connection assertions (Section 8.5).  This protocol sends no remote
+   notification.  A peer learns that a connection is unavailable only
+   when its next assertion fails.  Disabling a service locally cannot
+   guarantee revocation at the peer.  Operators should coordinate
+   removal directly when this matters.
+
+11.6.  Sign-In Routes and Existing Accounts
+
+   Key rotation MUST NOT change approved entity identifiers, ACS
+   locations, or redirect URIs.  A SAML certificate MUST NOT be used to
+   verify OAuth tokens.
+
+   The application MUST reject configurations in which one assertion or
+   ID Token could select multiple routes.  Include disabled routes in
+   this check.
+
+   A new route MUST NOT by itself authorize linking an existing account.
+   For example, an attacker could assert the account holder's email
+   address (Section 5.7 of [OIDC-CORE]).  Linking requires proof of
+   account ownership or an assignment by an application administrator
+   authorized to manage that account's identity bindings.
+
+   An account binding established through one route MUST NOT authorize
+   sign-in through another unless the application independently
+   establishes the binding for that route.  An identical retry
+   (Section 10) or verified key rotation (Section 11.1) preserves the
+   route.  A route set up after removal is a new route, even between the
+   same tenants.
+
+   Setup never changes how an existing account is identified.  Only
+   linking adds a binding.  Account creation and privileges require
+   independent policy.
+
+12.  Privacy Considerations
+
+   PAR keeps tenant identifiers out of the authorization request URL.
+   Sign-in setup requires no user identifiers.  Configuration responses
+   require no user or workload lists.
+
+   Providers SHOULD use opaque tenant identifiers, retain only the
+   approved terms and evidence needed for audit, and discard transaction
+   secrets after use.  Limit disclosure of tenant identifiers and sign-
+   in endpoints to the parties administering the connection.
+
+13.  IANA Considerations
+
+13.1.  OAuth URI Registrations
+
+   IANA is requested to register the following URNs in the "OAuth URI"
+   registry established by [RFC6755].  Until IANA registers them, the
+   values are provisional.
+
+   *  URN: urn:ietf:params:oauth:tenant-connection:saml
+   *  Common Name: Tenant Connection Authorization for SAML Sign-In
+   *  Change Controller: IETF
+   *  Specification Document: Section 3.1.1 of this document
+
+   *  URN: urn:ietf:params:oauth:tenant-connection:oidc
+   *  Common Name: Tenant Connection Authorization for OpenID Connect
+      Sign-In
+   *  Change Controller: IETF
+   *  Specification Document: Section 3.1.2 of this document
+
+13.2.  OAuth Authorization Server Metadata Registration
+
+   IANA is requested to register the following parameter in the "OAuth
+   Authorization Server Metadata" registry established by [RFC8414].
+   Until IANA registers it, the parameter name is provisional.
+
+   *  Metadata Name: tenant_configuration_endpoint
+   *  Metadata Description: URL of the tenant configuration endpoint
+   *  Change Controller: IESG
+   *  Specification Document: Section 4.2 and Section 7 of this document
+
+13.3.  Media Type Registration
+
+   IANA is requested to register the following media type in the "Media
+   Types" registry ([RFC6838]).  It is the typ value of a connection
+   assertion without the application/ prefix.
+
+   *  Type name: application
+   *  Subtype name: oauth-tenant-connection+jwt
+   *  Required parameters: N/A
+   *  Optional parameters: N/A
+   *  Encoding considerations: Binary.  A connection assertion is a JWT,
+      a series of base64url-encoded values separated by periods.
+   *  Security considerations: Section 11.3 of this document
+   *  Interoperability considerations: N/A
+   *  Published specification: Section 8.2 of this document
+   *  Applications that use this media type: Authorization servers and
+      providers that use connection assertions
+   *  Fragment identifier considerations: N/A
+   *  Additional information: N/A
+   *  Person & email address to contact for further information: Karl
+      McGuinness, public@karlmcguinness.com
+   *  Intended usage: COMMON
+   *  Restrictions on usage: None
+   *  Author: Karl McGuinness, public@karlmcguinness.com
+   *  Change controller: IETF
+
+14.  References
+
+14.1.  Normative References
+
+   [I-D.ietf-oauth-client-id-metadata-document]
+              Parecki, A. and E. Smith, "OAuth Client ID Metadata
+              Document", Work in Progress, Internet-Draft, draft-ietf-
+              oauth-client-id-metadata-document-03, 2 November 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
+              client-id-metadata-document-03>.
+
+   [I-D.mcguinness-oauth-jwt-grant-pop]
+              McGuinness, K., "OAuth 2.0 Key-Bound JWT Authorization
+              Grants", Work in Progress, Internet-Draft, draft-
+              mcguinness-oauth-jwt-grant-pop-00, 11 December 2026,
+              <https://datatracker.ietf.org/doc/html/draft-mcguinness-
+              oauth-jwt-grant-pop-00>.
+
+   [OIDC-CORE]
+              Sakimura, N., Bradley, J., Jones, M. B., de Medeiros, B.,
+              and C. Mortimore, "OpenID Connect Core 1.0 incorporating
+              errata set 2",
+              <https://openid.net/specs/openid-connect-core-1_0.html>.
+
+   [OIDC-DISCOVERY]
+              Sakimura, N., Bradley, J., Jones, M. B., and E. Jay,
+              "OpenID Connect Discovery 1.0 incorporating errata set 2",
+              <https://openid.net/specs/openid-connect-discovery-
+              1_0.html>.
+
+   [OIDC-ENTERPRISE]
+              Hardt, D. and K. McGuinness, "OpenID Connect Enterprise
+              Extensions 1.0 - draft 01", <https://openid.net/specs/
+              openid-connect-enterprise-extensions-1_0.html>.
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/rfc/rfc2119>.
+
+   [RFC3986]  Berners-Lee, T., Fielding, R., and L. Masinter, "Uniform
+              Resource Identifier (URI): Generic Syntax", STD 66,
+              RFC 3986, DOI 10.17487/RFC3986, January 2005,
+              <https://www.rfc-editor.org/rfc/rfc3986>.
+
+   [RFC6749]  Hardt, D., Ed., "The OAuth 2.0 Authorization Framework",
+              RFC 6749, DOI 10.17487/RFC6749, October 2012,
+              <https://www.rfc-editor.org/rfc/rfc6749>.
+
+   [RFC6750]  Jones, M. and D. Hardt, "The OAuth 2.0 Authorization
+              Framework: Bearer Token Usage", RFC 6750,
+              DOI 10.17487/RFC6750, October 2012,
+              <https://www.rfc-editor.org/rfc/rfc6750>.
+
+   [RFC7519]  Jones, M., Bradley, J., and N. Sakimura, "JSON Web Token
+              (JWT)", RFC 7519, DOI 10.17487/RFC7519, May 2015,
+              <https://www.rfc-editor.org/rfc/rfc7519>.
+
+   [RFC7523]  Jones, M., Campbell, B., and C. Mortimore, "JSON Web Token
+              (JWT) Profile for OAuth 2.0 Client Authentication and
+              Authorization Grants", RFC 7523, DOI 10.17487/RFC7523, May
+              2015, <https://www.rfc-editor.org/rfc/rfc7523>.
+
+   [RFC7636]  Sakimura, N., Ed., Bradley, J., and N. Agarwal, "Proof Key
+              for Code Exchange by OAuth Public Clients", RFC 7636,
+              DOI 10.17487/RFC7636, September 2015,
+              <https://www.rfc-editor.org/rfc/rfc7636>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
+
+   [RFC8259]  Bray, T., Ed., "The JavaScript Object Notation (JSON) Data
+              Interchange Format", STD 90, RFC 8259,
+              DOI 10.17487/RFC8259, December 2017,
+              <https://www.rfc-editor.org/rfc/rfc8259>.
+
+   [RFC8414]  Jones, M., Sakimura, N., and J. Bradley, "OAuth 2.0
+              Authorization Server Metadata", RFC 8414,
+              DOI 10.17487/RFC8414, June 2018,
+              <https://www.rfc-editor.org/rfc/rfc8414>.
+
+   [RFC8707]  Campbell, B., Bradley, J., and H. Tschofenig, "Resource
+              Indicators for OAuth 2.0", RFC 8707, DOI 10.17487/RFC8707,
+              February 2020, <https://www.rfc-editor.org/rfc/rfc8707>.
+
+   [RFC8725]  Sheffer, Y., Hardt, D., and M. Jones, "JSON Web Token Best
+              Current Practices", BCP 225, RFC 8725,
+              DOI 10.17487/RFC8725, February 2020,
+              <https://www.rfc-editor.org/rfc/rfc8725>.
+
+   [RFC9110]  Fielding, R., Ed., Nottingham, M., Ed., and J. Reschke,
+              Ed., "HTTP Semantics", STD 97, RFC 9110,
+              DOI 10.17487/RFC9110, June 2022,
+              <https://www.rfc-editor.org/rfc/rfc9110>.
+
+   [RFC9126]  Lodderstedt, T., Campbell, B., Sakimura, N., Tonge, D.,
+              and F. Skokan, "OAuth 2.0 Pushed Authorization Requests",
+              RFC 9126, DOI 10.17487/RFC9126, September 2021,
+              <https://www.rfc-editor.org/rfc/rfc9126>.
+
+   [RFC9207]  Meyer zu Selhausen, K. and D. Fett, "OAuth 2.0
+              Authorization Server Issuer Identification", RFC 9207,
+              DOI 10.17487/RFC9207, March 2022,
+              <https://www.rfc-editor.org/rfc/rfc9207>.
+
+   [RFC9396]  Lodderstedt, T., Richer, J., and B. Campbell, "OAuth 2.0
+              Rich Authorization Requests", RFC 9396,
+              DOI 10.17487/RFC9396, May 2023,
+              <https://www.rfc-editor.org/rfc/rfc9396>.
+
+   [RFC9449]  Fett, D., Campbell, B., Bradley, J., Lodderstedt, T.,
+              Jones, M., and D. Waite, "OAuth 2.0 Demonstrating Proof of
+              Possession (DPoP)", RFC 9449, DOI 10.17487/RFC9449,
+              September 2023, <https://www.rfc-editor.org/rfc/rfc9449>.
+
+   [RFC9700]  Lodderstedt, T., Bradley, J., Labunets, A., and D. Fett,
+              "Best Current Practice for OAuth 2.0 Security", BCP 240,
+              RFC 9700, DOI 10.17487/RFC9700, January 2025,
+              <https://www.rfc-editor.org/rfc/rfc9700>.
+
+   [RFC10070] Jones, M.B., Campbell, B., Mortimore, C., and F. Skokan,
+              "Updates to OAuth 2.0 JSON Web Token (JWT) Client
+              Authentication and Assertion-Based Authorization Grants",
+              RFC 10070, DOI 10.17487/RFC10070, November 2026,
+              <https://www.rfc-editor.org/rfc/rfc10070>.
+
+   [SAML2-CORE]
+              OASIS, "Assertions and Protocols for the OASIS Security
+              Assertion Markup Language (SAML) V2.0", 2005,
+              <https://docs.oasis-open.org/security/saml/v2.0/saml-core-
+              2.0-os.pdf>.
+
+   [SAML2-METADATA]
+              OASIS, "Metadata for the OASIS Security Assertion Markup
+              Language (SAML) V2.0", 2005, <https://docs.oasis-
+              open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf>.
+
+14.2.  Informative References
+
+   [FASTFED]  McAdams, D., "FastFed Core 1.0 - draft 03", 7 October
+              2020, <https://openid.net/specs/fastfed-core-1_0.html>.
+
+   [I-D.ietf-oauth-identity-assertion-authz-grant]
+              Parecki, A., McGuinness, K., and B. Campbell, "Identity
+              Assertion JWT Authorization Grant", Work in Progress,
+              Internet-Draft, draft-ietf-oauth-identity-assertion-authz-
+              grant-06, 30 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
+              identity-assertion-authz-grant-06>.
+
+   [RFC6755]  Campbell, B. and H. Tschofenig, "An IETF URN Sub-Namespace
+              for OAuth", RFC 6755, DOI 10.17487/RFC6755, October 2012,
+              <https://www.rfc-editor.org/rfc/rfc6755>.
+
+   [RFC6838]  Freed, N., Klensin, J., and T. Hansen, "Media Type
+              Specifications and Registration Procedures", BCP 13,
+              RFC 6838, DOI 10.17487/RFC6838, January 2013,
+              <https://www.rfc-editor.org/rfc/rfc6838>.
+
+Appendix A.  Example of SAML Sign-In Setup
+
+   This non-normative example expands the exchange in Section 2.
+   Payroll uses a client registered for P42 and SAML service provider
+   values specific to P42.  See Section 4.1 and Section 3.1 for the
+   rules on sharing these values.
+
+   Neither provider has a sign-in route for this pair.  Each combines
+   its own customer record with independent onboarding evidence for the
+   peer tenant (Section 5.1).  For example, the publisher's records
+   establish that Acme owns both A17 at the publisher and P42 at
+   https://payroll.example.
+
+   Line breaks and indentation in form bodies, request targets, and the
+   Location header are for display only.  Assertions, proofs, codes, and
+   access tokens are abbreviated.  Content lengths exclude the added
+   whitespace.
+
+A.1.  Pushed Authorization Request
+
+   Payroll authenticates Acme's administrator and obtains approval for
+   SAML sign-in.  It sends the array in Section 2 as a single form
+   parameter.
+
+   POST /par HTTP/1.1
+   Host: login.example
+   Content-Type: application/x-www-form-urlencoded
+   DPoP: EXAMPLE_PAR_PROOF
+   Content-Length: 691
+
+   response_type=code
+     &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
+     &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
+     &state=V6NTWidm5pLCo0NG77hyJA
+     &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+     &code_challenge_method=S256
+     &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
+     %3Aclient-assertion-type%3Ajwt-bearer
+     &client_assertion=EXAMPLE_PAR_ASSERTION
+     &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
+     %3Aoauth%3Atenant-connection%3Asaml%22%2C%22tenant%22%3A%22A17%22
+     %2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A
+     %2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
+     https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
+
+   The authorization server returns a reference to the pushed request.
+
+   HTTP/1.1 201 Created
+   Content-Type: application/json
+   Cache-Control: no-store
+
+   {
+     "request_uri": "urn:ietf:params:oauth:request_uri:example1",
+     "expires_in": 90
+   }
+
+A.2.  Authorization Request and Response
+
+   Payroll redirects the browser to the authorization endpoint.
+
+   GET /authorize
+     ?client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
+     &request_uri=urn%3Aietf%3Aparams%3Aoauth%3Arequest_uri
+     %3Aexample1 HTTP/1.1
+   Host: login.example
+
+   The authorization server authenticates the administrator of A17.  The
+   administrator approves SAML sign-in for Payroll tenant P42.
+
+   HTTP/1.1 302 Found
+   Location: https://payroll.example/connection/callback
+     ?code=EXAMPLE_CODE
+     &state=V6NTWidm5pLCo0NG77hyJA
+     &iss=https%3A%2F%2Flogin.example
+
+A.3.  Token Request and Response
+
+   Payroll checks state and iss and redeems the code with a fresh proof
+   for the same DPoP key.
+
+   POST /token HTTP/1.1
+   Host: login.example
+   Content-Type: application/x-www-form-urlencoded
+   DPoP: EXAMPLE_TOKEN_PROOF
+   Content-Length: 356
+
+   grant_type=authorization_code
+     &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
+     &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
+     &code=EXAMPLE_CODE
+     &code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+     &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
+     %3Aclient-assertion-type%3Ajwt-bearer
+     &client_assertion=EXAMPLE_TOKEN_ASSERTION
+
+   The authorization server commits the route and issues an access
+   token.
+
+   HTTP/1.1 200 OK
+   Content-Type: application/json
+   Cache-Control: no-store
+   Pragma: no-cache
+
+   {
+     "access_token": "EXAMPLE_ACCESS_TOKEN",
+     "token_type": "DPoP",
+     "expires_in": 300,
+     "authorization_details": [
+       {
+         "type": "urn:ietf:params:oauth:tenant-connection:saml",
+         "tenant": "A17",
+         "aud_tenant": "P42",
+         "sp_entity_id": "https://payroll.example/sp/P42",
+         "sp_metadata_uri": "https://payroll.example/md/P42"
+       }
+     ]
+   }
+
+A.4.  Configuration Request and Response
+
+   Payroll compares the granted authorization details with its request.
+   It retrieves the configuration with a proof covering the access
+   token.
+
+   GET /tenant-configuration HTTP/1.1
+   Host: login.example
+   Authorization: DPoP EXAMPLE_ACCESS_TOKEN
+   DPoP: EXAMPLE_DPOP_PROOF
+   Accept: application/json
+
+   The resource server returns the approved configuration.
+
+   HTTP/1.1 200 OK
+   Content-Type: application/json
+   Cache-Control: no-store
+
+   {
+     "application": "https://payroll.example",
+     "aud_tenant": "P42",
+     "issuer": "https://login.example",
+     "tenant": "A17",
+     "idp_entity_id": "https://login.example/saml/A17",
+     "idp_metadata_uri": "https://login.example/md/A17"
+   }
+
+   Payroll checks both tenant identities, verifies the identity
+   provider's SAML metadata, and obtains local confirmation.  The access
+   token has not expired, so Payroll installs the route without another
+   GET if the local checks still pass.
+
+A.5.  Later Access
+
+   A month later, Payroll checks its connection.  It signs the claims
+   shown in Section 8.2 and redeems the assertion with a proof for a new
+   DPoP key.  No administrator or browser is involved.
+
+   POST /token HTTP/1.1
+   Host: login.example
+   Content-Type: application/x-www-form-urlencoded
+   DPoP: EXAMPLE_ASSERTION_PROOF
+   Content-Length: 469
+
+   grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
+     &assertion=EXAMPLE_CONNECTION_ASSERTION
+     &resource=https%3A%2F%2Flogin.example%2Ftenant-configuration
+     &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
+     %3Aoauth%3Atenant-connection%3Asaml%22%2C%22tenant%22%3A%22A17%22
+     %2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A
+     %2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
+     https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
+
+   The authorization server finds the active connection, verifies the
+   signature with the client's registered keys, and issues a token as
+   before.  Payroll reads the configuration endpoint and compares the
+   result with its route.  If an administrator at the identity provider
+   had disabled the connection, the server would return invalid_grant.
+
+A.6.  Error Response
+
+   Suppose Payroll requests P99 as aud_tenant.  The authorization server
+   rejects the pushed request because this client has permission to
+   represent only P42.
+
+   HTTP/1.1 400 Bad Request
+   Content-Type: application/json
+   Cache-Control: no-store
+
+   {
+     "error": "invalid_authorization_details"
+   }
+
+A.7.  First Contact
+
+   Suppose neither provider has a record for the peer tenant.
+
+   1.  Payroll authenticates the administrator afresh and obtains
+       approval.  It asks the contact it verified for P42 when Acme
+       subscribed whether A17 at https://login.example belongs to Acme.
+       The contact checks directly with the identity provider outside
+       the initiating browser.
+
+   2.  If the check succeeds, Payroll pushes the request shown above.
+       Otherwise it sends no request.
+
+   3.  The identity provider authenticates the administrator afresh.
+       Before approval, it confirms through its verified contact for A17
+       that P42 at Payroll belongs to Acme.  On failure, it returns
+       access_denied and commits nothing.
+
+   4.  The administrator approves SAML sign-in at the identity provider.
+
+Author's Address
+
+   Karl McGuinness
+   Independent
+   Email: public@karlmcguinness.com
