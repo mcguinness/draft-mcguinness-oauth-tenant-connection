@@ -237,8 +237,7 @@ one service using the OAuth authorization code grant ({{fig-flow}}).
 5. The client uses the access token to retrieve the configuration
    from the tenant configuration endpoint ({{read}}) and verifies it.
    When confirmation is required, the administrator confirms the
-   result and the client retrieves it again. The application commits
-   by installing the verified configuration ({{lifecycle}}).
+   result before installation. The application commits by installing the verified configuration ({{lifecycle}}).
 
 In the Acme example, Payroll uses its onboarding records to verify
 that `P42` and `A17` belong to Acme. For SAML sign-in, the decoded
@@ -271,9 +270,9 @@ The publisher verifies the tenants using its own records. In step
 ~~~
 
 Payroll verifies both tenant identities and the identity provider's
-metadata. After the administrator confirms the result, Payroll reads
-it again and installs the route if the result is unchanged and the
-local checks still pass. {{example}} shows the HTTP exchange.
+metadata. After the administrator confirms the result, Payroll installs
+the route if the local checks still pass. {{example}} shows the HTTP
+exchange.
 
 # Authorization Details {#details}
 
@@ -794,9 +793,10 @@ processing the GET response, relying on approval given before PAR.
 With advance approval ({{oidc}}), install immediately or stop.
 
 **Confirmation.** In all other cases, the application MUST obtain the
-administrator's confirmation of the request and verified result.
-Immediately before installation, it MUST repeat the GET with a fresh
-proof and verify that the result is unchanged.
+administrator's confirmation of the request and verified result before
+installation. If the access token has expired by then, the application
+MUST obtain another ({{access}}), repeat the GET, and verify that the
+result is unchanged.
 
 Deferring installation, even by queuing it, requires confirmation.
 The application can also choose confirmation after a lengthy
@@ -1483,9 +1483,9 @@ Cache-Control: no-store
 ~~~
 
 Payroll checks both tenant identities, verifies the identity
-provider's SAML metadata, and obtains local confirmation. It repeats
-the GET with a fresh proof and installs the route if the response is
-unchanged and the local checks still pass.
+provider's SAML metadata, and obtains local confirmation. The access
+token has not expired, so Payroll installs the route without another
+GET if the local checks still pass.
 
 ## Later Access
 

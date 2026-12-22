@@ -490,7 +490,8 @@ class Installation(unittest.TestCase):
         self.assertIn("permits immediate installation", " ".join(OIDC.split()))
 
     @staticmethod
-    def install(details, expected, read, confirm, *, deferred=False, local_checks=True):
+    def install(details, expected, read, confirm, *, deferred=False, expired=False,
+                local_checks=True):
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
             raise PermissionError
@@ -498,8 +499,10 @@ class Installation(unittest.TestCase):
         if oidc and result != expected:
             raise PermissionError  # Unknown OIDC members fail service validation.
         immediate = oidc and not deferred
-        if not immediate and (not confirm(result) or read() != result):
+        if not immediate and not confirm(result):
             raise PermissionError
+        if expired and (immediate or read() != result):
+            raise PermissionError  # Immediate installation permits no later read.
         if not local_checks:
             raise PermissionError
         return result
@@ -516,11 +519,14 @@ class Installation(unittest.TestCase):
                 changed = dict(self.result, **{field: "other"})
                 self.install(self.oidc, self.identity, lambda: changed, self.fail)
 
-    def test_deferred_oidc_requires_confirmation_and_fresh_read(self):
+    def test_deferred_oidc_requires_confirmation_and_a_read_after_expiry(self):
         reads = iter([self.result, None])  # Withdrawn before the second GET.
         with self.assertRaises(PermissionError):
             self.install(self.oidc, self.identity, lambda: next(reads),
-                         lambda _: True, deferred=True)
+                         lambda _: True, deferred=True, expired=True)
+        with self.assertRaises(PermissionError):
+            self.install(self.oidc, self.identity, lambda: self.result, self.fail,
+                         expired=True)
         with self.assertRaises(PermissionError):
             self.install(self.oidc, self.identity, lambda: self.result,
                          lambda _: False, deferred=True)
@@ -531,7 +537,7 @@ class Installation(unittest.TestCase):
         events = []
         self.install(details, self.identity, lambda: events.append("GET") or self.result,
                      lambda _: events.append("confirm") or True)
-        self.assertEqual(events, ["GET", "confirm", "GET"])
+        self.assertEqual(events, ["GET", "confirm"])
 
     def test_extra_oidc_result_member_fails_before_confirmation(self):
         with self.assertRaises(PermissionError):
@@ -546,10 +552,16 @@ class Installation(unittest.TestCase):
                 events = []
                 self.install(details, expected, lambda: events.append("GET") or result,
                              lambda _: events.append("confirm") or True)
-                self.assertEqual(events, ["GET", "confirm", "GET"])
+                self.assertEqual(events, ["GET", "confirm"])
+                with self.assertRaises(PermissionError):
+                    self.install(details, expected, lambda: result, lambda _: False)
+                self.install(details, expected, lambda: events.append("GET") or result,
+                             lambda _: True, expired=True)
+                self.assertEqual(events, ["GET", "confirm", "GET", "GET"])
                 reads = iter([result, dict(result, **{field: "changed"})])
                 with self.assertRaises(PermissionError):
-                    self.install(details, expected, lambda: next(reads), lambda _: True)
+                    self.install(details, expected, lambda: next(reads), lambda _: True,
+                                 expired=True)
 
 
 class ConnectionAssertions(unittest.TestCase):
