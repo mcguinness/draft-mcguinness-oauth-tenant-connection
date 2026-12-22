@@ -906,6 +906,37 @@ class AcsAttribution(unittest.TestCase):
                          {p42})
 
 
+class ReturnedAcsLocations(unittest.TestCase):
+    """The application installs only the locations the publisher registered."""
+
+    P42, P42_EU, P99 = (f"https://payroll.example/acs/{name}"
+                        for name in ("P42", "P42-eu", "P99"))
+
+    def setUp(self):
+        self.metadata = {self.P42, self.P42_EU, self.P99}  # shared by two tenants
+        self.serves = {self.P42: "P42", self.P42_EU: "P42", self.P99: "P99",
+                       "https://payroll.example/acs/unlisted": "P42"}
+
+    def install(self, returned, tenant):
+        if (not returned
+                or len(set(returned)) != len(returned)
+                or not set(returned) <= self.metadata
+                or any(self.serves[loc] != tenant for loc in returned)):
+            raise PermissionError
+        return set(returned)
+
+    def test_installs_the_returned_subset(self):
+        _, result = examples(OVERVIEW)
+        self.assertEqual(self.install(result["acs_locations"], result["aud_tenant"]),
+                         {self.P42})
+
+    def test_rejects_unusable_locations(self):
+        for returned in ([], self.P42, [self.P42, self.P42], [self.P42, self.P99],
+                         ["https://payroll.example/acs/unlisted"]):
+            with self.subTest(returned=returned), self.assertRaises(PermissionError):
+                self.install(returned, "P42")
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 

@@ -122,7 +122,7 @@ class Examples(unittest.TestCase):
             (self.wag, self.workload, "workload", BUILD, "B9",
              {"authorization_server"}, {"issuer_tenancy", "selector"}),
             (self.saml, self.sign_in, "saml", DIRECTORY, "A17",
-             {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri"}),
+             {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri", "acs_locations"}),
             (self.oidc, self.oidc_result, "oidc", DIRECTORY, "A17",
              {"sign_in_redirect_uri"}, set()),
         ]:
@@ -254,6 +254,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.saml[0]["sp_metadata_uri"], app + "/md/P42")
         self.assertEqual(self.sign_in["idp_entity_id"], issuer + "/saml/A17")
         self.assertEqual(self.sign_in["idp_metadata_uri"], issuer + "/md/A17")
+        self.assertEqual(self.sign_in["acs_locations"], [app + "/acs/P42"])
         self.assertEqual(self.oidc_result["issuer"], issuer)
         callback = self.oidc[0]["sign_in_redirect_uri"]
         self.assertEqual(callback, app + "/signin/callback")

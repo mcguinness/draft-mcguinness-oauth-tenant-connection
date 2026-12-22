@@ -266,14 +266,15 @@ The publisher verifies the tenants using its own records. In step
   "issuer": "https://login.example",
   "tenant": "A17",
   "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17"
+  "idp_metadata_uri": "https://login.example/md/A17",
+  "acs_locations": ["https://payroll.example/acs/P42"]
 }
 ~~~
 
-Payroll verifies both tenant identities and the identity provider's
-metadata. After the administrator confirms the result, Payroll installs
-the route if the local checks still pass. {{example}} shows the HTTP
-exchange.
+Payroll verifies both tenant identities, the ACS location, and the
+identity provider's metadata. After the administrator confirms the
+result, Payroll installs the route if the local checks still pass.
+{{example}} shows the HTTP exchange.
 
 # Authorization Details {#details}
 
@@ -366,13 +367,19 @@ details object contains two additional string members.
 `sp_metadata_uri`
 : REQUIRED. The HTTPS URL of the service provider's metadata document.
 
-The configuration response ({{read}}) adds two string members.
+The configuration response ({{read}}) adds three members.
 
 `idp_entity_id`
-: REQUIRED. The identity provider's entity identifier.
+: REQUIRED. String. The identity provider's entity identifier.
 
 `idp_metadata_uri`
-: REQUIRED. The HTTPS URL of the identity provider's metadata document.
+: REQUIRED. String. The HTTPS URL of the identity provider's metadata
+  document.
+
+`acs_locations`
+: REQUIRED. A nonempty array of distinct strings. Each is the exact
+  HTTPS URL of an ACS location that the identity provider registered for
+  this route. The order MUST be the same in every response.
 
 The publisher checks the service provider's metadata when verifying
 the request ({{evidence}}). The application checks the identity
@@ -395,6 +402,12 @@ several ACS locations (Section 2.4.4 of {{SAML2-METADATA}}). When
 shared metadata lists locations for several tenants, the listing
 alone cannot establish this association. If no location qualifies,
 setup fails for insufficient evidence ({{evidence}}).
+
+The registered locations can be a subset of those in the metadata. The
+application MUST verify that its metadata lists each location in
+`acs_locations` and that the location serves the requested application
+tenant. Otherwise it MUST reject the response. The application MUST use
+only the returned locations for this route.
 
 Both providers retain the approved tenants and operators. The
 application also records the identity provider and its signing keys.
@@ -1515,14 +1528,15 @@ Cache-Control: no-store
   "issuer": "https://login.example",
   "tenant": "A17",
   "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17"
+  "idp_metadata_uri": "https://login.example/md/A17",
+  "acs_locations": ["https://payroll.example/acs/P42"]
 }
 ~~~
 
-Payroll checks both tenant identities, verifies the identity
-provider's SAML metadata, and obtains local confirmation. The access
-token has not expired, so Payroll installs the route without another
-GET if the local checks still pass.
+Payroll checks both tenant identities and the ACS location, verifies
+the identity provider's SAML metadata, and obtains local confirmation.
+The access token has not expired, so Payroll installs the route without
+another GET if the local checks still pass.
 
 ## Later Access
 
