@@ -7,13 +7,12 @@ sign in to Payroll tenant `P42`. Both providers check that the tenants
 belong to Acme. Each approves one service. A sign-in approval gives
 Acme's build platform no access to Payroll.
 
-These experimental drafts have not been submitted. Read the
-[editor's copies](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/).
+These experimental drafts have not been submitted.
 
-| Draft | What to implement |
-| --- | --- |
-| [Tenant Connection Authorization](draft-mcguinness-oauth-tenant-connection.md) | The OAuth exchange and [initial sign-in](draft-mcguinness-oauth-tenant-connection.md#initial-sign-in-signin) using SAML 2.0 or OpenID Connect (OIDC) |
-| [Workload Issuer Trust](draft-mcguinness-oauth-tenant-connection-workload.md) | Register a workload issuer and check the source and recipient tenants on each grant |
+| Draft | Editor's copy | What to implement |
+| --- | --- | --- |
+| Tenant Connection Authorization | [HTML](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html), [text](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.txt), [source](draft-mcguinness-oauth-tenant-connection.md) | The OAuth exchange and [initial sign-in](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html#signin) using SAML 2.0 or OpenID Connect (OIDC) |
+| Workload Issuer Trust | [HTML](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection-workload.html), [text](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection-workload.txt), [source](draft-mcguinness-oauth-tenant-connection-workload.md) | Register a workload issuer and check the source and recipient tenants on each grant |
 
 The [wiki](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki)
 has an [FAQ](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki/FAQ)
