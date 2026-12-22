@@ -669,6 +669,23 @@ class ConnectionAssertions(unittest.TestCase):
                 self.assertEqual(self.issue("publisher", dict(self.app, **change)),
                                  "invalid_grant")
 
+    @staticmethod
+    def usable(client_id, issuer, detail):
+        """Check at setup that every identifier can appear in an assertion."""
+        values = client_id, issuer, detail["tenant"], detail["aud_tenant"]
+        return (all(":" not in v or re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*:[^\s<>\"{}|\\^`]*", v)
+                    for v in values)
+                and detail["aud_tenant"] != client_id and detail["tenant"] != issuer)
+
+    def test_setup_rejects_identifiers_an_assertion_cannot_carry(self):
+        self.assertTrue(self.usable(CLIENT, self.issuer, self.detail))
+        for change in ({"aud_tenant": CLIENT}, {"tenant": self.issuer},
+                       {"tenant": "1:A17"}, {"aud_tenant": "P 42:x"}):
+            with self.subTest(change=change):
+                self.assertFalse(self.usable(CLIENT, self.issuer, dict(self.detail, **change)))
+        self.assertTrue(self.usable(CLIENT, self.issuer, dict(self.detail, tenant="org:A17")))
+        self.assertFalse(self.usable("client 1:x", self.issuer, self.detail))
+
     def test_tenant_matching_the_client_identifier_is_rejected(self):
         # These claims could pass as a client assertion.
         self.connection["detail"] = dict(self.detail, aud_tenant=CLIENT)

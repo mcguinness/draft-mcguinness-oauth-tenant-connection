@@ -302,6 +302,14 @@ members, plus any members defined for the service.
 Both providers MUST control their tenant identifiers and MUST NOT
 reassign them.
 
+Connection assertions carry both tenant identifiers, the client
+identifier, and the issuer as JWT claims ({{assertion}}). Each value
+MUST therefore be a StringOrURI ({{Section 2 of RFC7519}}). `aud_tenant`
+MUST differ from the client identifier, and `tenant` MUST differ from
+the publisher's issuer. The client checks these rules before pushing the
+request, and the authorization server rejects a request that violates
+them.
+
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response. Compare strings exactly,
