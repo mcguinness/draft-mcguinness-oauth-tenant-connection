@@ -223,7 +223,7 @@ issuer identifiers.
 # Registration Management
 
 Disabling a registration suspends it locally
-({{Section 12 of TENANT-CONNECTION}}). The publisher stops issuing
+({{Section 11 of TENANT-CONNECTION}}). The publisher stops issuing
 grants for a registration it disables. The application's receiving
 authorization server MUST check registration status on every grant and
 reject grants for registrations the application disables. Other
@@ -257,7 +257,7 @@ authorizes the specific pair of tenants ({{registration}}) and can
 require evidence of the permitted assignment.
 
 Pin the issuer, selector, and key source. Apply
-{{Section 15 of TENANT-CONNECTION}} to metadata retrieval and key
+{{Section 14 of TENANT-CONNECTION}} to metadata retrieval and key
 rotation. Never forward the setup access token to the receiving
 authorization server. A workload registration grants no authority to
 issue user grants.

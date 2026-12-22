@@ -236,7 +236,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(claims["authorization_details"], self.saml)
 
     def test_assertion_media_type(self):
-        typ = re.search(r"`typ`\s+set to `([^`]+)`", ACCESS)[1]
+        typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
         self.assertIn("* Subtype name: " + typ + "\n", DRAFT)
 
     def test_workload_assignment(self):
