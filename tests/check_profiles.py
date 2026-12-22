@@ -564,6 +564,26 @@ class Installation(unittest.TestCase):
                                  expired=True)
 
 
+class LostTokenResponse(unittest.TestCase):
+    """An earlier connection at the publisher proves nothing about this setup."""
+
+    @staticmethod
+    def may_finish(token_response, *, connection_active, confirmed):
+        return token_response == "success" and connection_active and confirmed
+
+    def test_earlier_connection_cannot_complete_a_rejected_retry(self):
+        # The client cannot tell a lost success from a lost rejection.
+        for response in ("lost", "invalid_grant"):
+            with self.subTest(response=response):
+                self.assertFalse(self.may_finish(response, connection_active=True,
+                                                 confirmed=True))
+
+    def test_expired_token_after_success(self):
+        self.assertTrue(self.may_finish("success", connection_active=True, confirmed=True))
+        self.assertFalse(self.may_finish("success", connection_active=False, confirmed=True))
+        self.assertFalse(self.may_finish("success", connection_active=True, confirmed=False))
+
+
 class ConnectionAssertions(unittest.TestCase):
     """Decide whether to issue a token. Signatures are modeled by key names."""
 

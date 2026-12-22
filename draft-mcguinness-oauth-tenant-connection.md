@@ -1056,12 +1056,16 @@ new transaction, except for a nonce challenge ({{errors}}).
 
 * If a GET is interrupted, the client can retry with a fresh proof
   until token expiration.
-* If the token response is lost or the token expires before
-  installation, the client can obtain another token with a connection
-  assertion ({{access}}). Installation is then deferred and requires
-  confirmation ({{read}}).
-* If the assertion is rejected or deferral is not permitted, the client
-  starts a new authorization with the same details.
+* If the token response is lost, the client starts a new authorization
+  with the same details. It MUST NOT use a connection assertion to
+  complete the transaction. The publisher might have rejected the code
+  while an earlier connection remained active.
+* If the client received a successful token response and the token
+  expires before installation, it can obtain another token with a
+  connection assertion ({{access}}). Installation is then deferred and
+  requires confirmation ({{read}}). If the assertion is rejected or
+  deferral is not permitted, the client starts a new authorization with
+  the same details.
 
 **Identical retries.** A provider treats a retry as identical only
 if all of the following hold.
