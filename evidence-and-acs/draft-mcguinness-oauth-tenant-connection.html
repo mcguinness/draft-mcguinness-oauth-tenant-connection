@@ -1697,8 +1697,9 @@ document.<a href="#section-3.1.1-4.4.1" class="pilcrow">¶</a></p>
 <dt id="section-3.1.1-4.5"><code>acs_locations</code></dt>
             <dd style="margin-left: 1.5em" id="section-3.1.1-4.6">
               <p id="section-3.1.1-4.6.1"><span class="bcp14">REQUIRED</span>. A nonempty array of distinct strings. Each is the exact
-HTTPS URL of an ACS location that the identity provider registered for
-this route. The order <span class="bcp14">MUST</span> be the same in every response.<a href="#section-3.1.1-4.6.1" class="pilcrow">¶</a></p>
+HTTPS URL of an ACS location. The array <span class="bcp14">MUST</span> contain every location
+that the identity provider registered for this route and no others.
+The order <span class="bcp14">MUST</span> be the same in every response.<a href="#section-3.1.1-4.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
@@ -1724,25 +1725,32 @@ setup fails for insufficient evidence (<a href="#evidence" class="auto internal 
 <p id="section-3.1.1-8">The registered locations can be a subset of those in the metadata. The
 application <span class="bcp14">MUST</span> verify that its metadata lists each location in
 <code>acs_locations</code> and that the location serves the requested application
-tenant. Otherwise it <span class="bcp14">MUST</span> reject the response. The application <span class="bcp14">MUST</span> use
-only the returned locations for this route.<a href="#section-3.1.1-8" class="pilcrow">¶</a></p>
-<p id="section-3.1.1-9">Both providers retain the approved tenants and operators. The
-application also records the identity provider and its signing keys.<a href="#section-3.1.1-9" class="pilcrow">¶</a></p>
-<p id="section-3.1.1-10">At sign-in, the application <span class="bcp14">MUST</span> validate the assertion under
+tenant. Otherwise it <span class="bcp14">MUST</span> reject the response. The application <span class="bcp14">MUST</span>
+request and accept assertions for this route only at the returned
+locations.<a href="#section-3.1.1-8" class="pilcrow">¶</a></p>
+<p id="section-3.1.1-9">The identity provider <span class="bcp14">MUST</span> send assertions for this route only to a
+registered location. This applies whether the location comes from a URL
+or index in the request or from the default in the metadata
+(Section 3.4.1 of <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>). For example, if a request names no
+location and the default in shared metadata serves another application
+tenant, the identity provider sends no assertion.<a href="#section-3.1.1-9" class="pilcrow">¶</a></p>
+<p id="section-3.1.1-10">Both providers retain the approved tenants and operators. The
+application also records the identity provider and its signing keys.<a href="#section-3.1.1-10" class="pilcrow">¶</a></p>
+<p id="section-3.1.1-11">At sign-in, the application <span class="bcp14">MUST</span> validate the assertion under
 <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span> and identify exactly one tenant using the issuer,
 service provider audience, and receiving location matching the
 validated recipient. The metadata URL does not select a route.
 Sharing is possible only while the issuer, service provider audience,
 and receiving location together still select one route. An issuer
 that serves two application tenants needs a distinct audience or
-receiving location for each.<a href="#section-3.1.1-10" class="pilcrow">¶</a></p>
-<p id="section-3.1.1-11">The identity provider <span class="bcp14">MUST</span> ensure that only the publisher tenant
+receiving location for each.<a href="#section-3.1.1-11" class="pilcrow">¶</a></p>
+<p id="section-3.1.1-12">The identity provider <span class="bcp14">MUST</span> ensure that only the publisher tenant
 authorized for a sign-in route can cause it to issue assertions that
 the application would accept for that route. This applies even to
 configurations established outside this protocol. If tenants sharing
 an issuer and signing key cannot be isolated this way, each needs a
 distinct issuer, signing key, or other independently verified routing
-value.<a href="#section-3.1.1-11" class="pilcrow">¶</a></p>
+value.<a href="#section-3.1.1-12" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="oidc">
@@ -2140,9 +2148,9 @@ tenants, the service, and the affected endpoints and connections.
 Reusing evidence never dispenses with approval. Each provider <span class="bcp14">MUST</span>
 tell the administrator which of its resources the peer can access for
 this service without further approval (<a href="#access" class="auto internal xref">Section 8</a>).<a href="#section-5.2-2" class="pilcrow">¶</a></p>
-<p id="section-5.2-3"><strong>Changes after approval.</strong> Approval covers the identifiers, endpoints,
-and tenant assignments verified for it, including those in referenced
-metadata. If a later check in the same transaction finds that one of
+<p id="section-5.2-3"><strong>Changes after approval.</strong> Approval, and any later confirmation, covers
+the identifiers, endpoints, and tenant assignments verified for it,
+including those in referenced metadata. If a later check in the same transaction finds that one of
 them has changed, the provider <span class="bcp14">MUST</span> stop the transaction, even if the
 metadata URL is unchanged. Verified key rotation alone does not require
 new approval.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
@@ -2347,8 +2355,11 @@ The application can also choose confirmation after a lengthy
 authorization. Advance approval permits no deferral.<a href="#section-7-8" class="pilcrow">¶</a></p>
 <p id="section-7-9"><strong>Local commit.</strong> Whether the application installs immediately or
 after confirmation, it <span class="bcp14">MUST</span> discard canceled transactions. Before
-installation, it <span class="bcp14">MUST</span> recheck authority, evidence, and conflicts and
-commit atomically. A failed check prevents installation.<a href="#section-7-9" class="pilcrow">¶</a></p>
+installation, it <span class="bcp14">MUST</span> recheck authority, evidence, metadata, and
+conflicts and commit atomically. The metadata check covers every
+approved or confirmed identifier, endpoint, and tenant assignment
+(<a href="#approval" class="auto internal xref">Section 5.2</a>). It does not by itself require another GET. A failed
+check prevents installation.<a href="#section-7-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="access">
