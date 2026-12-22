@@ -883,7 +883,7 @@ binding, which its profile defines.
 
 The service determines the resources that each provider can access
 ({{profiles}}). Unless the specification that defines the service states
-otherwise, each provider can access only the other provider's tenant
+otherwise, each provider can only read the other provider's tenant
 configuration endpoint ({{access-read}}).
 
 ## Application Authorization Server {#app-as}
@@ -1073,6 +1073,9 @@ to the conditions defined in this document:
 `invalid_target`
 : The assertion is valid, but the service does not allow the caller to
   access the requested `resource`.
+
+If the authorization server is unable to complete a check because of a
+server failure, it responds with an HTTP 5xx status code.
 
 If the authorization server returns the `use_dpop_nonce` error code, the
 caller can retry the request with the supplied nonce and a new DPoP
@@ -1619,10 +1622,12 @@ parsing. XML parsers disable external entities and references.
 ## Independent Provider State {#state}
 
 A publisher can retain a configuration that the application never
-installed. If the application accepts connection assertions, the
-publisher can confirm installation by reading the application's
-configuration, but cannot infer from a rejected assertion that the
-installation is missing ({{access-read}}).
+installed. If the application accepts connection assertions and its
+authorization server metadata contains the
+`tenant_configuration_endpoint` parameter, the publisher can confirm
+installation by reading the application's configuration, but cannot
+infer from a rejected assertion that the installation is missing
+({{access-read}}).
 
 This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.

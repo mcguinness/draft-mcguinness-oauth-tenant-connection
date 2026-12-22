@@ -265,10 +265,10 @@ Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition ({{Section 11.5 of TENANT-CONNECTION}}) and a
 new setup ({{registration}}).
 
-A disabled registration can be replaced at commit only if the client,
-authorization details, issuer, issuer tenancy, selector (if any), and
-receiving authorization server all remain unchanged. Otherwise, the
-registration MUST be removed first.
+To replace a registration at commit, the client, authorization details,
+issuer, issuer tenancy, selector (if any), and receiving authorization
+server MUST all remain unchanged. Otherwise, the registration is removed
+first. This rule applies to both active and disabled registrations.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
