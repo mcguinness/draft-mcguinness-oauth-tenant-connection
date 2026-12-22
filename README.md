@@ -1,6 +1,6 @@
 <!-- regenerate: off (set to off if you edit this file) -->
 
-# OAuth 2.0 Tenant Pairing
+# Tenant Connection Authorization Using OAuth 2.0
 
 Acme wants employees from tenant `A17` at its identity provider to
 sign in to Payroll tenant `P42`. Both providers check that the tenants
@@ -8,17 +8,17 @@ belong to Acme. Each approves one service. A sign-in approval gives
 Acme's build platform no access to Payroll.
 
 These experimental drafts have not been submitted. Read the
-[editor's copies](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/).
+[editor's copies](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/).
 
 | Draft | What to implement |
 | --- | --- |
-| [Tenant Pairing](draft-mcguinness-tenant-pairing.md) | The OAuth exchange and [initial sign-in](draft-mcguinness-tenant-pairing.md#initial-sign-in-signin) using SAML 2.0 or OpenID Connect (OIDC) |
-| [Workload Issuer Trust](draft-mcguinness-tenant-pairing-workload.md) | Register a workload issuer and check the source and recipient tenants on each grant |
+| [Tenant Connection Authorization](draft-mcguinness-oauth-tenant-connection.md) | The OAuth exchange and [initial sign-in](draft-mcguinness-oauth-tenant-connection.md#initial-sign-in-signin) using SAML 2.0 or OpenID Connect (OIDC) |
+| [Workload Issuer Trust](draft-mcguinness-oauth-tenant-connection-workload.md) | Register a workload issuer and check the source and recipient tenants on each grant |
 
-The [wiki](https://github.com/mcguinness/draft-mcguinness-tenant-pairing/wiki)
-has an [FAQ](https://github.com/mcguinness/draft-mcguinness-tenant-pairing/wiki/FAQ)
+The [wiki](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki)
+has an [FAQ](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki/FAQ)
 on how setup works and why the drafts are split this way, and the
-[interoperability cases](https://github.com/mcguinness/draft-mcguinness-tenant-pairing/wiki/Interoperability-Cases).
+[interoperability cases](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki/Interoperability-Cases).
 
 ## Checks
 

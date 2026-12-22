@@ -1,8 +1,8 @@
 ---
-title: "Workload Issuer Trust with Tenant Pairing"
-abbrev: "Paired Workload Issuers"
+title: "Workload Issuer Trust with Tenant Connection Authorization"
+abbrev: "Workload Issuer Trust"
 category: std
-docname: draft-mcguinness-tenant-pairing-workload-latest
+docname: draft-mcguinness-oauth-tenant-connection-workload-latest
 submissiontype: IETF
 number:
 date:
@@ -20,11 +20,11 @@ author:
     email: public@karlmcguinness.com
 
 normative:
-  PAIRING:
-    title: "OAuth 2.0 Tenant Pairing"
-    target: "https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing/"
+  TENANT-CONNECTION:
+    title: "Tenant Connection Authorization Using OAuth 2.0"
+    target: "https://datatracker.ietf.org/doc/draft-mcguinness-oauth-tenant-connection/"
     seriesinfo:
-      Internet-Draft: draft-mcguinness-tenant-pairing-latest
+      Internet-Draft: draft-mcguinness-oauth-tenant-connection-latest
     author:
       - ins: K. McGuinness
     date: false
@@ -49,18 +49,18 @@ tenant `P42`. Payroll tenant `P99` uses the same Payroll authorization
 server. Identifying `B9` alone cannot tell that authorization server
 which Payroll tenant the grant is for.
 
-This profile uses {{PAIRING}} for the registration described in
-{{Section 6 of I-D.carleton-workload-authz-grant}}. The workload
-identity provider signs the recipient tenant identifier in every
-grant. The receiving authorization server checks both tenants and
-applies its authorization policy on each exchange. Registration grants
-no permissions and creates no workload client or credential.
+This profile uses {{TENANT-CONNECTION}} for the registration described
+in {{Section 6 of I-D.carleton-workload-authz-grant}}. The workload
+identity provider signs the recipient tenant identifier in every grant.
+The receiving authorization server checks both tenants and applies its
+authorization policy on each exchange. Registration grants no
+permissions and creates no workload client or credential.
 
 {::boilerplate bcp14-tagged}
 
-This document uses the terms defined in {{Section 1.2 of PAIRING}} and
-the term "workload identity provider" defined in
-{{Section 2 of I-D.carleton-workload-authz-grant}}.
+This document uses the terms defined in
+{{Section 1.2 of TENANT-CONNECTION}} and the term "workload identity
+provider" defined in {{Section 2 of I-D.carleton-workload-authz-grant}}.
 
 # Authorization Request {#registration}
 
@@ -68,7 +68,7 @@ The application operates the OAuth client. The publisher operates the
 workload identity provider for its tenant. The receiving authorization
 server is the authorization server to which workloads present grants.
 
-For `type` `urn:ietf:params:oauth:tenant-pairing:workload`, the
+For `type` `urn:ietf:params:oauth:tenant-connection:workload`, the
 authorization details object adds one string member.
 
 `authorization_server`
@@ -81,7 +81,7 @@ Payroll requests the following registration for Acme.
 [
   {
     "type":
-      "urn:ietf:params:oauth:tenant-pairing:workload",
+      "urn:ietf:params:oauth:tenant-connection:workload",
     "tenant": "B9",
     "aud_tenant": "P42",
     "authorization_server": "https://as.payroll.example"
@@ -90,7 +90,7 @@ Payroll requests the following registration for Acme.
 ~~~
 
 Each provider MUST independently verify tenant correspondence under
-{{Section 5.1 of PAIRING}}. First contact is prohibited.
+{{Section 5.1 of TENANT-CONNECTION}}. First contact is prohibited.
 
 Each provider MUST verify that the administrator is authorized to
 establish workload trust between the specified workload and
@@ -119,9 +119,9 @@ maps `P42` to the off-origin authorization server
 
 The publisher derives the configuration from its records and the
 approved request. The application MUST verify the four identity values
-in {{Section 7 of PAIRING}} and bind the configuration to the requested
-receiving authorization server. The publisher's `issuer` also identifies
-the workload issuer.
+in {{Section 7 of TENANT-CONNECTION}} and bind the configuration to the
+requested receiving authorization server. The publisher's `issuer` also
+identifies the workload issuer.
 
 ~~~ json
 {
@@ -224,12 +224,12 @@ issuer identifiers.
 
 # Registration Management
 
-Disabling a registration suspends it locally ({{Section 9 of PAIRING}}).
-The publisher stops issuing grants for a registration it disables. The
-application's receiving authorization server MUST check registration
-status on every grant and reject grants for registrations the
-application disables. Other registrations and sign-in routes are
-unaffected.
+Disabling a registration suspends it locally
+({{Section 9 of TENANT-CONNECTION}}). The publisher stops issuing grants
+for a registration it disables. The application's receiving
+authorization server MUST check registration status on every grant and
+reject grants for registrations the application disables. Other
+registrations and sign-in routes are unaffected.
 
 A provider MUST NOT resume a suspended registration automatically.
 Replacement requires an explicit decision to lift the local
@@ -259,9 +259,10 @@ authorizes the specific pair of tenants ({{registration}}) and can
 require evidence of the permitted assignment.
 
 Pin the issuer, selector, and key source. Apply
-{{Section 10 of PAIRING}} to metadata retrieval and key rotation. Never
-forward the setup access token to the receiving authorization server. A
-workload registration grants no authority to issue user grants.
+{{Section 10 of TENANT-CONNECTION}} to metadata retrieval and key
+rotation. Never forward the setup access token to the receiving
+authorization server. A workload registration grants no authority to
+issue user grants.
 
 The peer can continue to accept outstanding grants until expiration.
 Access tokens, sessions, and credentials retain their own expiration
@@ -280,7 +281,7 @@ IANA is requested to register the following URN in the "OAuth URI"
 registry established by {{RFC6755}}. Until IANA registers it, the
 value is provisional.
 
-* URN: `urn:ietf:params:oauth:tenant-pairing:workload`
-* Common Name: Tenant Pairing for Workload Issuer Trust
+* URN: `urn:ietf:params:oauth:tenant-connection:workload`
+* Common Name: Tenant Connection Authorization for Workload Issuer Trust
 * Change Controller: IETF
 * Specification Document: {{registration}} of this document

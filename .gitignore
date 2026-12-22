@@ -17,7 +17,7 @@
 /node_modules/
 /versioned/
 archive.json
-draft-mcguinness-tenant-pairing.xml
+draft-mcguinness-oauth-tenant-connection.xml
 Gemfile.lock
 package-lock.json
 report.xml

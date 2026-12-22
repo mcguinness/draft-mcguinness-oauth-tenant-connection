@@ -353,12 +353,12 @@ class OidcApproval(unittest.TestCase):
         routes = {(client, "A17"): "https://payroll.example/P42/callback",
                   (client, "A66"): "https://payroll.example/P99/callback"}
         self.assertTrue(self.may_issue_code(routes, client, "A17", routes[client, "A17"]))
-        for uri in (routes[client, "A66"], "https://payroll.example/pairing/callback"):
+        for uri in (routes[client, "A66"], "https://payroll.example/connection/callback"):
             with self.subTest(uri=uri):
                 self.assertFalse(self.may_issue_code(routes, client, "A17", uri))
 
     def test_client_keeps_callback_roles(self):
-        setup = "https://payroll.example/pairing/callback"
+        setup = "https://payroll.example/connection/callback"
         sign_in = self.detail["sign_in_redirect_uri"]
         roles = {}
         self.assertTrue(self.assign_roles(roles, setup, sign_in))
@@ -367,7 +367,7 @@ class OidcApproval(unittest.TestCase):
         self.assertFalse(self.assign_roles({}, setup, setup))
 
     def test_publisher_checks_sign_in_redirect_uri(self):
-        setup = "https://payroll.example/pairing/callback"
+        setup = "https://payroll.example/connection/callback"
         self.assertIn(setup, self.registration["redirect_uris"])
         self.assertTrue(self.publisher_accepts(self.detail, self.registration, setup))
         for uri in (setup, "https://payroll.example/other/callback"):

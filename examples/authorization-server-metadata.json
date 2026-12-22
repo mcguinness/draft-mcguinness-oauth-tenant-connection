@@ -11,8 +11,8 @@
   "dpop_signing_alg_values_supported": ["ES256"],
   "authorization_response_iss_parameter_supported": true,
   "authorization_details_types_supported": [
-    "urn:ietf:params:oauth:tenant-pairing:saml",
-    "urn:ietf:params:oauth:tenant-pairing:oidc"
+    "urn:ietf:params:oauth:tenant-connection:saml",
+    "urn:ietf:params:oauth:tenant-connection:oidc"
   ],
   "tenant_configuration_endpoint": "https://login.example/tenant-configuration"
 }

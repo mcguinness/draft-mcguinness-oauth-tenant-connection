@@ -1,8 +1,8 @@
 ---
-title: "OAuth 2.0 Tenant Pairing"
-abbrev: "Tenant Pairing"
+title: "Tenant Connection Authorization Using OAuth 2.0"
+abbrev: "Tenant Connection Authorization"
 category: std
-docname: draft-mcguinness-tenant-pairing-latest
+docname: draft-mcguinness-oauth-tenant-connection-latest
 submissiontype: IETF
 number:
 date:
@@ -120,7 +120,7 @@ publishes the configuration. Setup requires three checks.
 3. Who can approve sign-in between these tenants ({{approval}})?
 
 The FastFed handshake (Section 7.2 of {{FASTFED}}) combines
-relationship establishment and service configuration. Tenant pairing
+relationship establishment and service configuration. This document
 uses Rich Authorization Requests ({{RFC9396}}) to authorize each
 service separately. Providers can reuse evidence of tenant
 correspondence within its original scope.
@@ -204,7 +204,7 @@ one service using the OAuth authorization code grant ({{fig-flow}}).
 |             |                                    |             |
 +-------------+                                    +-------------+
 ~~~
-{: #fig-flow title="Tenant Pairing Flow"}
+{: #fig-flow title="Tenant Connection Authorization Flow"}
 
 {: type="(%C)"}
 1. The client sends a pushed authorization request ({{par}}) and
@@ -228,7 +228,7 @@ that `P42` and `A17` belong to Acme. For SAML sign-in, the decoded
 ~~~ json
 [
   {
-    "type": "urn:ietf:params:oauth:tenant-pairing:saml",
+    "type": "urn:ietf:params:oauth:tenant-connection:saml",
     "tenant": "A17",
     "aud_tenant": "P42",
     "sp_entity_id": "https://payroll.example/sp/P42",
@@ -324,8 +324,8 @@ to {{signin-lifecycle}} and {{profiles}}.
 ### SAML 2.0 Sign-In {#saml}
 
 The application acts as the SAML service provider. For `type`
-`urn:ietf:params:oauth:tenant-pairing:saml`, the authorization details
-object contains two additional string members.
+`urn:ietf:params:oauth:tenant-connection:saml`, the authorization
+details object contains two additional string members.
 
 `sp_entity_id`
 : REQUIRED. The service provider's entity identifier.
@@ -386,7 +386,7 @@ value.
 ### OpenID Connect Sign-In {#oidc}
 
 The authenticated client acts as the OpenID Connect Relying Party.
-For `type` `urn:ietf:params:oauth:tenant-pairing:oidc`, the
+For `type` `urn:ietf:params:oauth:tenant-connection:oidc`, the
 authorization details object contains one additional string member.
 
 `sign_in_redirect_uri`
@@ -404,7 +404,7 @@ parameter.
 ~~~ json
 [
   {
-    "type": "urn:ietf:params:oauth:tenant-pairing:oidc",
+    "type": "urn:ietf:params:oauth:tenant-connection:oidc",
     "tenant": "A17",
     "aud_tenant": "P42",
     "sign_in_redirect_uri": "https://payroll.example/signin/callback"
@@ -1019,14 +1019,14 @@ registry established by {{RFC6755}}. Until IANA registers them, the
 values are provisional.
 
 {: spacing="compact"}
-* URN: `urn:ietf:params:oauth:tenant-pairing:saml`
-* Common Name: Tenant Pairing for SAML Sign-In
+* URN: `urn:ietf:params:oauth:tenant-connection:saml`
+* Common Name: Tenant Connection Authorization for SAML Sign-In
 * Change Controller: IETF
 * Specification Document: {{saml}} of this document
 
 {: spacing="compact"}
-* URN: `urn:ietf:params:oauth:tenant-pairing:oidc`
-* Common Name: Tenant Pairing for OpenID Connect Sign-In
+* URN: `urn:ietf:params:oauth:tenant-connection:oidc`
+* Common Name: Tenant Connection Authorization for OpenID Connect Sign-In
 * Change Controller: IETF
 * Specification Document: {{oidc}} of this document
 
@@ -1073,11 +1073,11 @@ POST /par HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_PAR_PROOF
-Content-Length: 685
+Content-Length: 691
 
 response_type=code
   &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-  &redirect_uri=https%3A%2F%2Fpayroll.example%2Fpairing%2Fcallback
+  &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
   &state=V6NTWidm5pLCo0NG77hyJA
   &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
   &code_challenge_method=S256
@@ -1085,9 +1085,9 @@ response_type=code
   %3Aclient-assertion-type%3Ajwt-bearer
   &client_assertion=EXAMPLE_PAR_ASSERTION
   &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-pairing%3Asaml%22%2C%22tenant%22%3A%22A17%22%2C
-  %22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A%2F
-  %2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
+  %3Aoauth%3Atenant-connection%3Asaml%22%2C%22tenant%22%3A%22A17%22
+  %2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A
+  %2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
   https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
 ~~~
 
@@ -1121,7 +1121,7 @@ The administrator approves SAML sign-in for Payroll tenant `P42`.
 
 ~~~
 HTTP/1.1 302 Found
-Location: https://payroll.example/pairing/callback
+Location: https://payroll.example/connection/callback
   ?code=EXAMPLE_CODE
   &state=V6NTWidm5pLCo0NG77hyJA
   &iss=https%3A%2F%2Flogin.example
@@ -1137,11 +1137,11 @@ POST /token HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_TOKEN_PROOF
-Content-Length: 353
+Content-Length: 356
 
 grant_type=authorization_code
   &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-  &redirect_uri=https%3A%2F%2Fpayroll.example%2Fpairing%2Fcallback
+  &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
   &code=EXAMPLE_CODE
   &code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
   &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
@@ -1164,7 +1164,7 @@ Pragma: no-cache
   "expires_in": 300,
   "authorization_details": [
     {
-      "type": "urn:ietf:params:oauth:tenant-pairing:saml",
+      "type": "urn:ietf:params:oauth:tenant-connection:saml",
       "tenant": "A17",
       "aud_tenant": "P42",
       "sp_entity_id": "https://payroll.example/sp/P42",

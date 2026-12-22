@@ -9,13 +9,13 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-DRAFT = (ROOT / "draft-mcguinness-tenant-pairing.md").read_text(encoding="utf-8")
-WORKLOAD = (ROOT / "draft-mcguinness-tenant-pairing-workload.md").read_text(encoding="utf-8")
+DRAFT = (ROOT / "draft-mcguinness-oauth-tenant-connection.md").read_text(encoding="utf-8")
+WORKLOAD = (ROOT / "draft-mcguinness-oauth-tenant-connection-workload.md").read_text(encoding="utf-8")
 EXAMPLES = ROOT / "examples"
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
 BUILD = "https://build.example"
-TYPE_PREFIX = "urn:ietf:params:oauth:tenant-pairing:"
+TYPE_PREFIX = "urn:ietf:params:oauth:tenant-connection:"
 
 
 def unique(pairs):
