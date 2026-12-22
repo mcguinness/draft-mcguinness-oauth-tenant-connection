@@ -22,6 +22,7 @@ class Evidence:
     scope: frozenset  # allowed uses of the ownership evidence
     current: bool = True
     verified_by: str = ""  # basis of a federation's correspondence
+    made_for_setup: bool = False  # a check made for one setup, wherever recorded
     workload_assignment: bool = False  # optional evidence under local policy
 
     @classmethod
@@ -36,11 +37,11 @@ class Evidence:
     def covers(self, tenants, service, purpose):
         if not self.current or self.tenants != tenants:
             return False
-        if "first contact" in (self.source, self.verified_by):
+        if self.made_for_setup or "first contact" in (self.source, self.verified_by):
             return service in ("saml", "oidc") and self.scope == {(service, purpose)}
         if self.source == "federation" and self.verified_by != "independent":
             return False
-        return (self.source in ("onboarding", "federation")
+        return (self.source in ("onboarding", "directory", "federation")
                 and (service, purpose) in self.scope)
 
 
@@ -178,6 +179,27 @@ class EvidenceReuse(unittest.TestCase):
         workload = Evidence(self.tenants, "first contact", frozenset([self.trust]),
                             workload_assignment=True)
         self.assertFalse(workload.covers(self.tenants, *self.trust))
+
+    def test_directory_reuse_depends_on_what_it_established(self):
+        directory = replace(self.evidence, source="directory")
+        for request in (self.sign_in, self.trust):
+            self.assertTrue(directory.covers(self.tenants, *request))
+        self.assertFalse(directory.covers(self.tenants, "saml", "migration"))
+        self.assertFalse(replace(directory, current=False).covers(self.tenants, *self.sign_in))
+        # Ownership evidence grants no authority for workload trust.
+        with self.assertRaises(PermissionError):
+            Provider(directory).approve(self.tenants, *self.trust, "build", {"workload"})
+        # Recording a check made for one setup does not widen its reuse.
+        for source in ("directory", "onboarding", "federation"):
+            with self.subTest(source=source):
+                check = replace(directory, source=source, verified_by="independent",
+                                made_for_setup=True)
+                self.assertFalse(check.covers(self.tenants, *self.sign_in))
+                self.assertFalse(check.covers(self.tenants, *self.trust))
+                check = replace(check, scope=frozenset([self.sign_in]))
+                self.assertTrue(check.covers(self.tenants, *self.sign_in))
+                check = replace(check, scope=frozenset([self.trust]))
+                self.assertFalse(check.covers(self.tenants, *self.trust))
 
     def test_independent_scope_and_source(self):
         onboarding = replace(self.evidence, scope=frozenset([self.sign_in]))

@@ -602,31 +602,40 @@ always constructs the authorization request.
 
 Each provider MUST independently establish that the two tenants
 belong to the same customer. It MUST verify the exact application
-origin, `aud_tenant`, issuer, and `tenant` using one or more of the
-following sources. Each provider MUST respect the scope and validity
-of each source.
+origin, `aud_tenant`, issuer, and `tenant` using one or both kinds of
+evidence in the following table. Each provider MUST respect the scope
+and validity of each source.
 
-| Source | What the provider can reuse |
-| --- | --- |
-| Independent onboarding records | Customer ownership of the named tenants, limited to the facts and uses verified |
-| Independent checks during federation setup | The correspondence and uses verified at setup |
-| First contact, where permitted | Confirmation for the same tenants, service, and purpose |
+| Evidence | What it establishes | Permitted reuse |
+| --- | --- | --- |
+| Ownership evidence | Which customer owns a tenant, verified independently of any particular setup | The services and purposes covered by the verification, while it remains valid |
+| Setup check | That the two tenants correspond, checked for a particular setup | The same four identity values, service type, and purpose, while local policy accepts it |
 
-**First contact.** Both initial sign-in methods permit first contact.
-For example, the publisher knows Acme owns `A17` but may have no
-record of `P42` at Payroll ({{first-contact}}).
+**Ownership evidence.** Sources include independent onboarding records,
+ownership verified independently when a federation was established, and
+a trusted directory that is independent of the peer and authoritative
+for tenant ownership. A provider can combine sources, for example its
+own customer record with directory evidence for the peer tenant.
+Consulting ownership evidence during setup does not change its kind.
+
+**Setup check.** A provider MAY reuse a setup check while local policy
+accepts it. It MUST NOT reuse the check for a different identity value,
+service type, or purpose. The purpose is the use for which the check was
+made, such as initial sign-in. The limit applies even if the result is
+later recorded in a directory, an onboarding record, or a federation. A
+check with a contact, or with a directory that is not authoritative for
+ownership, is always a setup check.
+
+**First contact.** A provider without ownership evidence for the peer
+tenant can rely on a setup check where the service permits first
+contact. Both initial sign-in methods permit it. For example, the
+publisher knows Acme owns `A17` but may have no record of `P42` at
+Payroll ({{first-contact}}).
 
 At first contact, a provider MUST verify the peer tenant through a
 trusted directory independent of the peer or a previously verified
 contact for its own tenant. The contact checks the operator and
 tenant directly with the peer outside the initiating browser.
-Directory and contact checks qualify only as first contact under
-this procedure, even if recorded during onboarding or federation.
-
-A provider MAY reuse the confirmation only for the same four identity
-values, service type, and purpose while local policy accepts it.
-The purpose is the use for which the check was made, such as initial
-sign-in.
 
 **Independent verification.** Each provider MUST NOT substitute
 client permission ({{client}}), consent, client or browser input, an

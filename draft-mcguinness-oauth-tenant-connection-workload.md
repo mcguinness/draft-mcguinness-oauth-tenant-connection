@@ -88,7 +88,8 @@ Payroll requests the following registration for Acme.
 ~~~
 
 Each provider MUST independently verify tenant correspondence under
-{{Section 5.1 of TENANT-CONNECTION}}. First contact is prohibited.
+{{Section 5.1 of TENANT-CONNECTION}}. First contact is prohibited,
+so each provider needs ownership evidence.
 
 Each provider MUST verify that the administrator is authorized to
 establish workload trust between the specified workload and
