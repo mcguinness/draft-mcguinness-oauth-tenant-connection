@@ -589,6 +589,22 @@ class Installation(unittest.TestCase):
                                  expired=field != "selector")
 
 
+    def test_reordered_acs_locations_are_a_changed_result(self):
+        details, result = examples(OVERVIEW)
+        expected = {name: result[name] for name in Tenants.__annotations__}
+        locations = result["acs_locations"] + ["https://payroll.example/acs/P42-eu"]
+        first = dict(result, acs_locations=locations)
+        for order, stable in ((locations, True), (locations[::-1], False)):
+            with self.subTest(stable=stable):
+                reads = iter([first, dict(result, acs_locations=list(order))])
+                args = (details, expected, lambda: next(reads), lambda _: True)
+                if stable:
+                    self.assertEqual(self.install(*args, expired=True), first)
+                else:
+                    with self.assertRaises(PermissionError):
+                        self.install(*args, expired=True)
+
+
 class LostTokenResponse(unittest.TestCase):
     """An earlier connection at the publisher proves nothing about this setup."""
 
@@ -932,20 +948,41 @@ class ReturnedAcsLocations(unittest.TestCase):
                        "https://payroll.example/acs/unlisted": "P42"}
 
     def install(self, returned, tenant):
-        if (not returned
+        if (not isinstance(returned, list) or not returned
                 or len(set(returned)) != len(returned)
                 or not set(returned) <= self.metadata
                 or any(self.serves[loc] != tenant for loc in returned)):
             raise PermissionError
-        return set(returned)
+        return returned
+
+    def destination(self, registered, *, url=None, index=None, default=None):
+        """Return where the identity provider sends an assertion, if anywhere."""
+        indexed = {1: self.P42, 2: self.P42_EU, 3: self.P99}
+        # SAML permits the default if the index is missing or invalid.
+        selected = url or indexed.get(index, default)
+        return selected if selected in registered else None
+
+    def test_identity_provider_sends_only_to_registered_locations(self):
+        registered = [self.P42]
+        for request in (dict(url=self.P42), dict(index=1), dict(default=self.P42),
+                        dict(index=9, default=self.P42)):
+            with self.subTest(request=request):
+                self.assertEqual(self.destination(registered, **request), self.P42)
+        # P99 is another tenant's. P42_EU serves this tenant but is not registered.
+        for request in (dict(url=self.P99), dict(index=3), dict(default=self.P99),
+                        dict(index=9, default=self.P99), dict(url=self.P42_EU),
+                        dict(index=2)):
+            with self.subTest(request=request):
+                self.assertIsNone(self.destination(registered, **request))
 
     def test_installs_the_returned_subset(self):
         _, result = examples(OVERVIEW)
         self.assertEqual(self.install(result["acs_locations"], result["aud_tenant"]),
-                         {self.P42})
+                         [self.P42])
 
     def test_rejects_unusable_locations(self):
-        for returned in ([], self.P42, [self.P42, self.P42], [self.P42, self.P99],
+        for returned in ([], self.P42, {self.P42: True}, [self.P42, self.P42],
+                         [self.P42, self.P99],
                          ["https://payroll.example/acs/unlisted"]):
             with self.subTest(returned=returned), self.assertRaises(PermissionError):
                 self.install(returned, "P42")

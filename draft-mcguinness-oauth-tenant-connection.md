@@ -383,8 +383,9 @@ The configuration response ({{read}}) adds three members.
 
 `acs_locations`
 : REQUIRED. A nonempty array of distinct strings. Each is the exact
-  HTTPS URL of an ACS location that the identity provider registered for
-  this route. The order MUST be the same in every response.
+  HTTPS URL of an ACS location. The array MUST contain every location
+  that the identity provider registered for this route and no others.
+  The order MUST be the same in every response.
 
 The publisher checks the service provider's metadata when verifying
 the request ({{evidence}}). The application checks the identity
@@ -411,8 +412,16 @@ setup fails for insufficient evidence ({{evidence}}).
 The registered locations can be a subset of those in the metadata. The
 application MUST verify that its metadata lists each location in
 `acs_locations` and that the location serves the requested application
-tenant. Otherwise it MUST reject the response. The application MUST use
-only the returned locations for this route.
+tenant. Otherwise it MUST reject the response. The application MUST
+request and accept assertions for this route only at the returned
+locations.
+
+The identity provider MUST send assertions for this route only to a
+registered location. This applies whether the location comes from a URL
+or index in the request or from the default in the metadata
+(Section 3.4.1 of {{SAML2-CORE}}). For example, if a request names no
+location and the default in shared metadata serves another application
+tenant, the identity provider sends no assertion.
 
 Both providers retain the approved tenants and operators. The
 application also records the identity provider and its signing keys.
