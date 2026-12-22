@@ -552,6 +552,121 @@ class Installation(unittest.TestCase):
                     self.install(details, expected, lambda: next(reads), lambda _: True)
 
 
+class ConnectionAssertions(unittest.TestCase):
+    """Decide whether to issue a token. Signatures are modeled by key names."""
+
+    READ = "https://login.example/tenant-configuration"
+
+    def setUp(self):
+        (self.detail,), result = examples(OVERVIEW)
+        self.issuer, self.origin = result["issuer"], result["application"]
+        self.server = "https://as.payroll.example"
+        self.detail = dict(self.detail, authorization_server=self.server)
+        self.connection = dict(detail=self.detail, active=True, installed=True)
+        self.permitted = {("P42", self.detail["type"])}
+        self.seen = set()
+        self.app = self.claims(CLIENT, "P42", self.issuer, "A17")
+        self.publisher = self.claims(self.issuer, "A17", self.server, "P42")
+
+    @staticmethod
+    def claims(iss, tenant, aud, aud_tenant):
+        return dict(iss=iss, sub=tenant, tenant=tenant, aud=aud, aud_tenant=aud_tenant,
+                    life=300, jti="1", jkt="caller-key")
+
+    def issue(self, recipient, claims, *, details=None, key=None, proof="caller-key",
+              typ="oauth-tenant-connection+jwt", resource=None):
+        """Return the token's restrictions, or the error code."""
+        detail, connection = self.connection["detail"], self.connection
+        if recipient == "publisher":
+            own, caller, tenant, aud_tenant = (self.issuer, CLIENT, detail["aud_tenant"],
+                                               detail["tenant"])
+            trusted, active = "client-key", connection["active"]
+        else:
+            own, caller = detail.get("authorization_server"), self.issuer
+            tenant, aud_tenant = detail["tenant"], detail["aud_tenant"]
+            trusted, active = "publisher-key", connection["installed"]
+        endpoint = f"{own}/tenant-configuration"
+        if (typ != "oauth-tenant-connection+jwt" or not active
+                or (claims["iss"], claims["tenant"], claims["aud_tenant"])
+                != (caller, tenant, aud_tenant)
+                or (details or [detail]) != [detail]
+                or (key or trusted) != trusted
+                or claims["sub"] != claims["tenant"]
+                or claims["sub"] == claims["iss"] or claims["aud"] != own
+                or claims["life"] > 300 or claims["jkt"] != proof):
+            return "invalid_grant"
+        if recipient == "publisher" and (tenant, detail["type"]) not in self.permitted:
+            return "invalid_grant"
+        if (resource or endpoint) != endpoint:
+            return "invalid_target"
+        if (claims["iss"], claims["jti"]) in self.seen:
+            return "invalid_grant"
+        self.seen.add((claims["iss"], claims["jti"]))
+        return resource or endpoint, caller, detail["type"], proof
+
+    def test_either_provider_can_call(self):
+        self.assertEqual(self.issue("publisher", self.app),
+                         (self.READ, CLIENT, self.detail["type"], "caller-key"))
+        self.assertEqual(self.issue("application", self.publisher)[0],
+                         self.server + "/tenant-configuration")
+
+    def test_publisher_needs_an_approved_application_server(self):
+        self.connection["detail"] = {k: v for k, v in self.detail.items()
+                                     if k != "authorization_server"}
+        self.assertEqual(self.issue("application", self.publisher), "invalid_grant")
+        self.assertNotIsInstance(self.issue("publisher", self.app), str)
+
+    def test_each_changed_claim_is_rejected(self):
+        for change in ({"iss": self.issuer}, {"sub": "P99"}, {"tenant": "A17"},
+                       {"sub": "P99", "tenant": "P99"}, {"aud": self.server},
+                       {"aud_tenant": "A66"}, {"life": 301}, {"jkt": "other-key"}):
+            with self.subTest(change=change):
+                self.assertEqual(self.issue("publisher", dict(self.app, **change)),
+                                 "invalid_grant")
+
+    def test_tenant_matching_the_client_identifier_is_rejected(self):
+        # These claims could pass as a client assertion.
+        self.connection["detail"] = dict(self.detail, aud_tenant=CLIENT)
+        self.permitted.add((CLIENT, self.detail["type"]))
+        claims = dict(self.app, sub=CLIENT, tenant=CLIENT)
+        self.assertEqual(self.issue("publisher", claims), "invalid_grant")
+
+    def test_setup_direction_is_rejected(self):
+        # The values exactly as they appear in the authorization details.
+        wrong = dict(self.app, sub="A17", tenant="A17", aud_tenant="P42")
+        self.assertEqual(self.issue("publisher", wrong), "invalid_grant")
+
+    def test_other_jwt_or_key_is_rejected(self):
+        self.assertEqual(self.issue("publisher", self.app, typ="JWT"), "invalid_grant")
+        self.assertEqual(self.issue("publisher", self.app, key="publisher-key"),
+                         "invalid_grant")
+        self.assertEqual(self.issue("application", self.publisher, key="client-key"),
+                         "invalid_grant")
+
+    def test_one_connection_gives_no_access_to_another(self):
+        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        self.assertEqual(self.issue("publisher", self.app, details=[other]), "invalid_grant")
+        self.assertEqual(self.issue("publisher", self.app,
+                                    resource="https://login.example/users"), "invalid_target")
+
+    def test_disabled_connection_or_withdrawn_permission(self):
+        self.permitted.clear()
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
+        self.permitted.add(("P42", self.detail["type"]))
+        self.connection["active"] = False
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
+
+    def test_publisher_detects_missing_installation(self):
+        self.connection["installed"] = False
+        self.assertEqual(self.issue("application", self.publisher), "invalid_grant")
+
+    def test_replay_and_failed_requests(self):
+        self.assertEqual(self.issue("publisher", self.app, proof="thief-key"),
+                         "invalid_grant")
+        self.assertNotIsInstance(self.issue("publisher", self.app), str)
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
+
+
 class InitialSignIn(unittest.TestCase):
     """A route is any SAML or OIDC configuration a party holds for the pair."""
 
