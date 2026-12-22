@@ -588,6 +588,7 @@ class ConnectionAssertions(unittest.TestCase):
     """Decide whether to issue a token. Signatures are modeled by key names."""
 
     READ = "https://login.example/tenant-configuration"
+    NOW, SKEW = 1000, 30
 
     def setUp(self):
         (self.detail,), result = examples(OVERVIEW)
@@ -603,7 +604,7 @@ class ConnectionAssertions(unittest.TestCase):
 
     def claims(self, iss, tenant, aud, aud_tenant):
         return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant, aud=aud, aud_tenant=aud_tenant,
-                    life=300, jti="1", jkt="caller-key")
+                    iat=1000, exp=1300, jti="1", jkt="caller-key")
 
     def issue(self, recipient, claims, *, key=None, proof="caller-key",
               typ="oauth-tenant-connection+jwt", resource=None):
@@ -630,7 +631,10 @@ class ConnectionAssertions(unittest.TestCase):
                 or (key or trusted) != trusted
                 or claims["sub"] != claims["tenant"]
                 or claims["sub"] == claims["iss"] or claims["aud"] != own
-                or claims["life"] > 300 or claims["jkt"] != proof):
+                or claims["jkt"] != proof
+                or claims["iat"] > self.NOW + self.SKEW
+                or claims["exp"] <= self.NOW - self.SKEW
+                or not 0 < claims["exp"] - claims["iat"] <= 300):
             return "invalid_grant"
         if recipient == "publisher" and (tenant, detail["type"]) not in self.permitted:
             return "invalid_grant"
@@ -658,7 +662,9 @@ class ConnectionAssertions(unittest.TestCase):
     def test_each_changed_claim_is_rejected(self):
         for change in ({"iss": self.issuer}, {"sub": "P99"}, {"tenant": "A17"},
                        {"sub": "P99", "tenant": "P99"}, {"aud": self.server},
-                       {"aud_tenant": "A66"}, {"life": 301}, {"jkt": "other-key"}):
+                       {"aud_tenant": "A66"}, {"exp": 1301},
+                       {"iat": 1031, "exp": 1300}, {"iat": 700, "exp": 970},
+                       {"iat": 1000, "exp": 1000}, {"jkt": "other-key"}):
             with self.subTest(change=change):
                 self.assertEqual(self.issue("publisher", dict(self.app, **change)),
                                  "invalid_grant")

@@ -964,8 +964,10 @@ complete the following checks before issuing a token.
 2. **Signature.** Verify the signature using only the key source
    recorded for that connection.
 3. **Claims.** Verify that `sub` equals `tenant` and differs from `iss`,
-   `aud` is the authorization server's own issuer identifier, the
-   lifetime is at most 300 seconds, and `cnf` contains only `jkt`.
+   `aud` is the authorization server's own issuer identifier, and `cnf`
+   contains only `jkt`. Allowing for clock skew, verify that `iat` is
+   not in the future and `exp` has not passed. Verify that `exp` is
+   later than `iat` by at most 300 seconds, regardless of clock skew.
 4. **Authority.** When the application is the caller, verify that the
    client still has permission for its tenant and the service type
    ({{client}}). Verify that the service definition lets the caller
