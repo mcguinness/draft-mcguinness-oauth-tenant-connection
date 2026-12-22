@@ -955,6 +955,22 @@ class ReturnedAcsLocations(unittest.TestCase):
             raise PermissionError
         return returned
 
+    def confirm_and_commit(self, returned, tenant, confirm):
+        self.install(returned, tenant)
+        confirm()
+        # Recheck the assignments locally, without another GET.
+        return self.install(returned, tenant)
+
+    def test_assignment_changed_during_confirmation(self):
+        self.assertEqual(self.confirm_and_commit([self.P42], "P42", lambda: None), [self.P42])
+        with self.assertRaises(PermissionError):
+            self.confirm_and_commit([self.P42], "P42",
+                                    lambda: self.serves.update({self.P42: "P99"}))
+        self.setUp()
+        with self.assertRaises(PermissionError):
+            self.confirm_and_commit([self.P42], "P42",
+                                    lambda: self.metadata.discard(self.P42))
+
     def destination(self, registered, *, url=None, index=None, default=None):
         """Return where the identity provider sends an assertion, if anywhere."""
         indexed = {1: self.P42, 2: self.P42_EU, 3: self.P99}

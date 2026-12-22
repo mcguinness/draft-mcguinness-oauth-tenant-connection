@@ -691,9 +691,9 @@ Reusing evidence never dispenses with approval. Each provider MUST
 tell the administrator which of its resources the peer can access for
 this service without further approval ({{access}}).
 
-**Changes after approval.** Approval covers the identifiers, endpoints,
-and tenant assignments verified for it, including those in referenced
-metadata. If a later check in the same transaction finds that one of
+**Changes after approval.** Approval, and any later confirmation, covers
+the identifiers, endpoints, and tenant assignments verified for it,
+including those in referenced metadata. If a later check in the same transaction finds that one of
 them has changed, the provider MUST stop the transaction, even if the
 metadata URL is unchanged. Verified key rotation alone does not require
 new approval.
@@ -861,8 +861,11 @@ authorization. Advance approval permits no deferral.
 
 **Local commit.** Whether the application installs immediately or
 after confirmation, it MUST discard canceled transactions. Before
-installation, it MUST recheck authority, evidence, and conflicts and
-commit atomically. A failed check prevents installation.
+installation, it MUST recheck authority, evidence, metadata, and
+conflicts and commit atomically. The metadata check covers every
+approved or confirmed identifier, endpoint, and tenant assignment
+({{approval}}). It does not by itself require another GET. A failed
+check prevents installation.
 
 # Connection Assertions {#access}
 
