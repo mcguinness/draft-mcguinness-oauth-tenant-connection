@@ -21,7 +21,10 @@ class Evidence:
     source: str
     scope: frozenset  # allowed uses of the ownership evidence
     current: bool = True
-    verified_by: str = ""  # basis of a federation's correspondence
+    verified_by: str = ""  # how the correspondence was established
+    authoritative: bool = False  # a directory's authority for tenant ownership
+    independent_of_peer: bool = False  # a directory the peer does not control
+    made_for_setup: bool = False  # a check made for one setup, wherever recorded
     workload_assignment: bool = False  # optional evidence under local policy
 
     @classmethod
@@ -31,17 +34,19 @@ class Evidence:
         peer = records.get((tenants.issuer, tenants.tenant))
         if not app or app != peer:
             raise PermissionError
-        return cls(tenants, "onboarding", scope)
+        return cls(tenants, "onboarding", scope, verified_by="independent")
 
     def covers(self, tenants, service, purpose):
         if not self.current or self.tenants != tenants:
             return False
-        if "first contact" in (self.source, self.verified_by):
-            return service in ("saml", "oidc") and self.scope == {(service, purpose)}
-        if self.source == "federation" and self.verified_by != "independent":
+        if (self.source not in ("onboarding", "directory", "federation", "first contact")
+                or self.verified_by not in ("independent", "first contact")
+                or (self.source == "directory" and not self.independent_of_peer)):
             return False
-        return (self.source in ("onboarding", "federation")
-                and (service, purpose) in self.scope)
+        if (self.made_for_setup or "first contact" in (self.source, self.verified_by)
+                or (self.source == "directory" and not self.authoritative)):
+            return service in ("saml", "oidc") and self.scope == {(service, purpose)}
+        return (service, purpose) in self.scope
 
 
 class Provider:
@@ -124,7 +129,8 @@ class EvidenceReuse(unittest.TestCase):
         self.sign_in = ("saml", "initial sign-in")
         self.trust = ("workload", "workload trust")
         self.scope = frozenset([self.sign_in, self.trust])
-        self.evidence = Evidence(self.tenants, "onboarding", self.scope)
+        self.evidence = Evidence(self.tenants, "onboarding", self.scope,
+                                 verified_by="independent")
         self.build = {("workload", self.tenants)}  # authority for this pair
 
     def test_combine_records_and_authorize_workload_separately(self):
@@ -168,7 +174,8 @@ class EvidenceReuse(unittest.TestCase):
     def test_first_contact_limited_to_tenants_service_and_purpose(self):
         for service in ("saml", "oidc"):
             request = (service, "initial sign-in")
-            first = Evidence(self.tenants, "first contact", frozenset([request]))
+            first = Evidence(self.tenants, "first contact", frozenset([request]),
+                             verified_by="independent")
             self.assertTrue(first.covers(self.tenants, *request))
             self.assertFalse(first.covers(self.tenants, service, "migration"))
             other = "saml" if service == "oidc" else "oidc"
@@ -176,8 +183,66 @@ class EvidenceReuse(unittest.TestCase):
             self.assertFalse(first.covers(replace(self.tenants, tenant="A66"), *request))
             self.assertFalse(replace(first, current=False).covers(self.tenants, *request))
         workload = Evidence(self.tenants, "first contact", frozenset([self.trust]),
+                            verified_by="independent",
                             workload_assignment=True)
         self.assertFalse(workload.covers(self.tenants, *self.trust))
+
+    def test_directory_reuse_depends_on_what_it_established(self):
+        directory = replace(self.evidence, source="directory", authoritative=True,
+                            independent_of_peer=True)
+        for request in (self.sign_in, self.trust):
+            self.assertTrue(directory.covers(self.tenants, *request))
+        self.assertFalse(directory.covers(self.tenants, "saml", "migration"))
+        self.assertFalse(replace(directory, current=False).covers(self.tenants, *self.sign_in))
+        # Ownership evidence grants no authority for workload trust.
+        with self.assertRaises(PermissionError):
+            Provider(directory).approve(self.tenants, *self.trust, "build", {"workload"})
+        # Recording a check made for one setup does not widen its reuse.
+        for source in ("directory", "onboarding", "federation"):
+            with self.subTest(source=source):
+                check = replace(directory, source=source, verified_by="independent",
+                                made_for_setup=True)
+                self.assertFalse(check.covers(self.tenants, *self.sign_in))
+                self.assertFalse(check.covers(self.tenants, *self.trust))
+                check = replace(check, scope=frozenset([self.sign_in]))
+                self.assertTrue(check.covers(self.tenants, *self.sign_in))
+                check = replace(check, scope=frozenset([self.trust]))
+                self.assertFalse(check.covers(self.tenants, *self.trust))
+
+    def test_directory_authority_and_independence(self):
+        directory = replace(self.evidence, source="directory", authoritative=True,
+                            independent_of_peer=True)
+        args = (self.tenants, *self.trust, "build", self.build)
+        side = Provider(directory)
+        side.commit(side.approve(*args))
+        for change in ({"authoritative": False}, {"independent_of_peer": False}):
+            with self.subTest(change=change), self.assertRaises(PermissionError):
+                Provider(replace(directory, **change)).approve(*args)
+        # Without authority for ownership, a directory supports only a setup check.
+        lookup = replace(directory, authoritative=False)
+        self.assertFalse(lookup.covers(self.tenants, *self.sign_in))
+        lookup = replace(lookup, scope=frozenset([self.sign_in]))
+        self.assertTrue(lookup.covers(self.tenants, *self.sign_in))
+        peer_run = replace(lookup, independent_of_peer=False)
+        self.assertFalse(peer_run.covers(self.tenants, *self.sign_in))
+
+    def test_no_record_launders_an_approval_or_service_record(self):
+        for basis in ("", "approval", "service record", "configuration result"):
+            for source in ("directory", "onboarding", "federation", "first contact"):
+                evidence = replace(self.evidence, source=source, verified_by=basis,
+                                   authoritative=True, independent_of_peer=True)
+                for made_for_setup in (False, True):
+                    with self.subTest(basis=basis, source=source, setup=made_for_setup):
+                        check = replace(evidence, made_for_setup=made_for_setup)
+                        with self.assertRaises(PermissionError):
+                            Provider(check).approve(self.tenants, *self.trust, "build",
+                                                    self.build)
+                        check = replace(check, scope=frozenset([self.sign_in]))
+                        self.assertFalse(check.covers(self.tenants, *self.sign_in))
+        # Calling an approval a setup check does not make it evidence.
+        check = replace(self.evidence, source="approval", made_for_setup=True,
+                        scope=frozenset([self.sign_in]))
+        self.assertFalse(check.covers(self.tenants, *self.sign_in))
 
     def test_independent_scope_and_source(self):
         onboarding = replace(self.evidence, scope=frozenset([self.sign_in]))
@@ -231,7 +296,8 @@ class EvidenceReuse(unittest.TestCase):
         self.assertEqual(len(side.records), 2)
 
     def test_lost_response_after_publisher_commit(self):
-        first = Evidence(self.tenants, "first contact", frozenset([self.sign_in]))
+        first = Evidence(self.tenants, "first contact", frozenset([self.sign_in]),
+                         verified_by="independent")
         app, publisher = Provider(first), Provider(first)
         args = (self.tenants, *self.sign_in, "login", {"saml"})
         publisher.commit(publisher.approve(*args))
@@ -567,6 +633,22 @@ class Installation(unittest.TestCase):
                                  expired=field != "selector")
 
 
+    def test_reordered_acs_locations_are_a_changed_result(self):
+        details, result = examples(OVERVIEW)
+        expected = {name: result[name] for name in Tenants.__annotations__}
+        locations = result["acs_locations"] + ["https://payroll.example/acs/P42-eu"]
+        first = dict(result, acs_locations=locations)
+        for order, stable in ((locations, True), (locations[::-1], False)):
+            with self.subTest(stable=stable):
+                reads = iter([first, dict(result, acs_locations=list(order))])
+                args = (details, expected, lambda: next(reads), lambda _: True)
+                if stable:
+                    self.assertEqual(self.install(*args, expired=True), first)
+                else:
+                    with self.assertRaises(PermissionError):
+                        self.install(*args, expired=True)
+
+
 class LostTokenResponse(unittest.TestCase):
     """An earlier connection at the publisher proves nothing about this setup."""
 
@@ -729,9 +811,23 @@ class ConnectionAssertions(unittest.TestCase):
         self.connection["active"] = False
         self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
 
-    def test_publisher_detects_missing_installation(self):
-        self.connection["installed"] = False
-        self.assertEqual(self.issue("application", self.publisher), "invalid_grant")
+    def test_assertion_uses_the_current_connection(self):
+        used = dict(self.app, jti="used")
+        self.assertNotIsInstance(self.issue("publisher", used), str)
+        self.connections.clear()
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
+        self.connections.append(dict(self.connection))  # Set up again, same details.
+        self.assertNotIsInstance(self.issue("publisher", self.app), str)
+        self.assertEqual(self.issue("publisher", used), "invalid_grant")
+
+    def test_only_a_successful_read_shows_installation(self):
+        self.assertNotIsInstance(self.issue("application", self.publisher), str)
+        fresh = dict(self.publisher, jti="2")
+        rejected = {self.issue("application", fresh, key="retired-key"),
+                    self.issue("application", dict(fresh, exp=1301))}
+        self.connection["installed"] = False  # Never installed, disabled, or removed.
+        rejected.add(self.issue("application", fresh))
+        self.assertEqual(rejected, {"invalid_grant"})
 
     def test_replay_and_failed_requests(self):
         self.assertEqual(self.issue("publisher", self.app, proof="thief-key"),
@@ -884,6 +980,74 @@ class AcsAttribution(unittest.TestCase):
                          {p42})
 
 
+class ReturnedAcsLocations(unittest.TestCase):
+    """The application installs only the locations the publisher registered."""
+
+    P42, P42_EU, P99 = (f"https://payroll.example/acs/{name}"
+                        for name in ("P42", "P42-eu", "P99"))
+
+    def setUp(self):
+        self.metadata = {self.P42, self.P42_EU, self.P99}  # shared by two tenants
+        self.serves = {self.P42: "P42", self.P42_EU: "P42", self.P99: "P99",
+                       "https://payroll.example/acs/unlisted": "P42"}
+
+    def install(self, returned, tenant):
+        if (not isinstance(returned, list) or not returned
+                or len(set(returned)) != len(returned)
+                or not set(returned) <= self.metadata
+                or any(self.serves[loc] != tenant for loc in returned)):
+            raise PermissionError
+        return returned
+
+    def confirm_and_commit(self, returned, tenant, confirm):
+        self.install(returned, tenant)
+        confirm()
+        # Recheck the assignments locally, without another GET.
+        return self.install(returned, tenant)
+
+    def test_assignment_changed_during_confirmation(self):
+        self.assertEqual(self.confirm_and_commit([self.P42], "P42", lambda: None), [self.P42])
+        with self.assertRaises(PermissionError):
+            self.confirm_and_commit([self.P42], "P42",
+                                    lambda: self.serves.update({self.P42: "P99"}))
+        self.setUp()
+        with self.assertRaises(PermissionError):
+            self.confirm_and_commit([self.P42], "P42",
+                                    lambda: self.metadata.discard(self.P42))
+
+    def destination(self, registered, *, url=None, index=None, default=None):
+        """Return where the identity provider sends an assertion, if anywhere."""
+        indexed = {1: self.P42, 2: self.P42_EU, 3: self.P99}
+        # SAML permits the default if the index is missing or invalid.
+        selected = url or indexed.get(index, default)
+        return selected if selected in registered else None
+
+    def test_identity_provider_sends_only_to_registered_locations(self):
+        registered = [self.P42]
+        for request in (dict(url=self.P42), dict(index=1), dict(default=self.P42),
+                        dict(index=9, default=self.P42)):
+            with self.subTest(request=request):
+                self.assertEqual(self.destination(registered, **request), self.P42)
+        # P99 is another tenant's. P42_EU serves this tenant but is not registered.
+        for request in (dict(url=self.P99), dict(index=3), dict(default=self.P99),
+                        dict(index=9, default=self.P99), dict(url=self.P42_EU),
+                        dict(index=2)):
+            with self.subTest(request=request):
+                self.assertIsNone(self.destination(registered, **request))
+
+    def test_installs_the_returned_subset(self):
+        _, result = examples(OVERVIEW)
+        self.assertEqual(self.install(result["acs_locations"], result["aud_tenant"]),
+                         [self.P42])
+
+    def test_rejects_unusable_locations(self):
+        for returned in ([], self.P42, {self.P42: True}, [self.P42, self.P42],
+                         [self.P42, self.P99],
+                         ["https://payroll.example/acs/unlisted"]):
+            with self.subTest(returned=returned), self.assertRaises(PermissionError):
+                self.install(returned, "P42")
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 
@@ -902,6 +1066,15 @@ class IdenticalRetry(unittest.TestCase):
         retry = dict(self.record, acs=("https://payroll.example/acs/new",))
         self.assertEqual(retry["details"], self.record["details"])
         self.assertFalse(self.identical(self.record, retry))
+
+    def test_change_between_approval_and_commit(self):
+        # The same comparison applies within one transaction.
+        approved = dict(self.record)
+        for change in ({"entity_id": "https://payroll.example/sp/other"},
+                       {"acs": ("https://payroll.example/acs/new",)}):
+            with self.subTest(change=change):
+                self.assertFalse(self.identical(approved, dict(approved, **change)))
+        self.assertTrue(self.identical(approved, dict(approved, keys=("k2",))))
 
     def test_verified_key_rotation_keeps_retry_identical(self):
         self.assertTrue(self.identical(self.record, dict(self.record)))

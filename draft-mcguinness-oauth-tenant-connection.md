@@ -145,6 +145,11 @@ for example through an application catalog. Setup starts with trusted
 operator information ({{discovery}}). This protocol provides no peer
 discovery by email address or domain.
 
+This protocol does not establish trust between operators or determine
+which customer owns a tenant. Each provider needs its own ownership
+evidence or, where the service permits, a way to confirm the peer tenant
+during setup ({{evidence}}).
+
 Before setup, the publisher grants the client permission for a
 specific application tenant or, at the application operator's
 direction, all tenants that operator assigns ({{client}}). A publisher
@@ -266,14 +271,15 @@ The publisher verifies the tenants using its own records. In step
   "issuer": "https://login.example",
   "tenant": "A17",
   "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17"
+  "idp_metadata_uri": "https://login.example/md/A17",
+  "acs_locations": ["https://payroll.example/acs/P42"]
 }
 ~~~
 
-Payroll verifies both tenant identities and the identity provider's
-metadata. After the administrator confirms the result, Payroll installs
-the route if the local checks still pass. {{example}} shows the HTTP
-exchange.
+Payroll verifies both tenant identities, the ACS location, and the
+identity provider's metadata. After the administrator confirms the
+result, Payroll installs the route if the local checks still pass.
+{{example}} shows the HTTP exchange.
 
 # Authorization Details {#details}
 
@@ -366,13 +372,20 @@ details object contains two additional string members.
 `sp_metadata_uri`
 : REQUIRED. The HTTPS URL of the service provider's metadata document.
 
-The configuration response ({{read}}) adds two string members.
+The configuration response ({{read}}) adds three members.
 
 `idp_entity_id`
-: REQUIRED. The identity provider's entity identifier.
+: REQUIRED. String. The identity provider's entity identifier.
 
 `idp_metadata_uri`
-: REQUIRED. The HTTPS URL of the identity provider's metadata document.
+: REQUIRED. String. The HTTPS URL of the identity provider's metadata
+  document.
+
+`acs_locations`
+: REQUIRED. A nonempty array of distinct strings. Each is the exact
+  HTTPS URL of an ACS location. The array MUST contain every location
+  that the identity provider registered for this route and no others.
+  The order MUST be the same in every response.
 
 The publisher checks the service provider's metadata when verifying
 the request ({{evidence}}). The application checks the identity
@@ -395,6 +408,20 @@ several ACS locations (Section 2.4.4 of {{SAML2-METADATA}}). When
 shared metadata lists locations for several tenants, the listing
 alone cannot establish this association. If no location qualifies,
 setup fails for insufficient evidence ({{evidence}}).
+
+The registered locations can be a subset of those in the metadata. The
+application MUST verify that its metadata lists each location in
+`acs_locations` and that the location serves the requested application
+tenant. Otherwise it MUST reject the response. The application MUST
+request and accept assertions for this route only at the returned
+locations.
+
+The identity provider MUST send assertions for this route only to a
+registered location. This applies whether the location comes from a URL
+or index in the request or from the default in the metadata
+(Section 3.4.1 of {{SAML2-CORE}}). For example, if a request names no
+location and the default in shared metadata serves another application
+tenant, the identity provider sends no assertion.
 
 Both providers retain the approved tenants and operators. The
 application also records the identity provider and its signing keys.
@@ -602,31 +629,40 @@ always constructs the authorization request.
 
 Each provider MUST independently establish that the two tenants
 belong to the same customer. It MUST verify the exact application
-origin, `aud_tenant`, issuer, and `tenant` using one or more of the
-following sources. Each provider MUST respect the scope and validity
-of each source.
+origin, `aud_tenant`, issuer, and `tenant` using one or both kinds of
+evidence in the following table. Each provider MUST respect the scope
+and validity of each source.
 
-| Source | What the provider can reuse |
-| --- | --- |
-| Independent onboarding records | Customer ownership of the named tenants, limited to the facts and uses verified |
-| Independent checks during federation setup | The correspondence and uses verified at setup |
-| First contact, where permitted | Confirmation for the same tenants, service, and purpose |
+| Evidence | What it establishes | Permitted reuse |
+| --- | --- | --- |
+| Ownership evidence | Which customer owns a tenant, verified independently of any particular setup | The services and purposes covered by the verification, while it remains valid |
+| Setup check | That the two tenants correspond, checked for a particular setup | The same four identity values, service type, and purpose, while local policy accepts it |
 
-**First contact.** Both initial sign-in methods permit first contact.
-For example, the publisher knows Acme owns `A17` but may have no
-record of `P42` at Payroll ({{first-contact}}).
+**Ownership evidence.** Sources include independent onboarding records,
+ownership verified independently when a federation was established, and
+a trusted directory that is independent of the peer and authoritative
+for tenant ownership. A provider can combine sources, for example its
+own customer record with directory evidence for the peer tenant.
+Consulting ownership evidence during setup does not change its kind.
+
+**Setup check.** A provider MAY reuse a setup check while local policy
+accepts it. It MUST NOT reuse the check for a different identity value,
+service type, or purpose. The purpose is the use for which the check was
+made, such as initial sign-in. The limit applies even if the result is
+later recorded in a directory, an onboarding record, or a federation. A
+check with a contact, or with a directory that is not authoritative for
+ownership, is always a setup check.
+
+**First contact.** A provider without ownership evidence for the peer
+tenant can rely on a setup check where the service permits first
+contact. Both initial sign-in methods permit it. For example, the
+publisher knows Acme owns `A17` but may have no record of `P42` at
+Payroll ({{first-contact}}).
 
 At first contact, a provider MUST verify the peer tenant through a
 trusted directory independent of the peer or a previously verified
 contact for its own tenant. The contact checks the operator and
 tenant directly with the peer outside the initiating browser.
-Directory and contact checks qualify only as first contact under
-this procedure, even if recorded during onboarding or federation.
-
-A provider MAY reuse the confirmation only for the same four identity
-values, service type, and purpose while local policy accepts it.
-The purpose is the use for which the check was made, such as initial
-sign-in.
 
 **Independent verification.** Each provider MUST NOT substitute
 client permission ({{client}}), consent, client or browser input, an
@@ -655,7 +691,15 @@ Reusing evidence never dispenses with approval. Each provider MUST
 tell the administrator which of its resources the peer can access for
 this service without further approval ({{access}}).
 
-The application authenticates the administrator after setup starts.
+**Changes after approval.** Approval, and any later confirmation, covers
+the identifiers, endpoints, and tenant assignments verified for it,
+including those in referenced metadata. If a later check in the same transaction finds that one of
+them has changed, the provider MUST stop the transaction, even if the
+metadata URL is unchanged. Verified key rotation alone does not require
+new approval.
+
+**Authentication.** The application authenticates the administrator
+after setup starts.
 The publisher does so after accepting the pushed request. An existing
 session alone is insufficient. A provider using single sign-on MUST
 verify that the identity provider reauthenticated the administrator
@@ -769,7 +813,10 @@ Only the tenant configuration endpoint returns the configuration.
 
 The client sends an HTTPS GET request ({{RFC9110}}) to
 `tenant_configuration_endpoint` using the DPoP authentication scheme
-and a fresh proof containing `ath` ({{Section 7 of RFC9449}}).
+and a fresh proof containing `ath` ({{Section 7 of RFC9449}}). The
+response reports the configuration the publisher committed, including
+the application origin it established. Every service uses this step, even
+if the response contains only the four values defined in this section.
 
 The resource server MUST validate the access token, audience,
 expiration, grant, and proof. It MUST select the configuration
@@ -814,8 +861,11 @@ authorization. Advance approval permits no deferral.
 
 **Local commit.** Whether the application installs immediately or
 after confirmation, it MUST discard canceled transactions. Before
-installation, it MUST recheck authority, evidence, and conflicts and
-commit atomically. A failed check prevents installation.
+installation, it MUST recheck authority, evidence, metadata, and
+conflicts and commit atomically. The metadata check covers every
+approved or confirmed identifier, endpoint, and tenant assignment
+({{approval}}). It does not by itself require another GET. A failed
+check prevents installation.
 
 # Connection Assertions {#access}
 
@@ -839,6 +889,13 @@ administrator authority and is not evidence of tenant correspondence
 ({{evidence}}). A recipient MUST NOT use an assertion, or a token
 obtained with one, to establish, change, or restore a connection or to
 lift a prohibition on setup ({{lifecycle}}).
+
+The recipient checks an assertion against the connection that is active
+when the assertion is redeemed. If a connection is removed and set up
+again with the same details, the recipient can accept an unexpired
+assertion signed before the removal. A service that ties access to one
+particular authorization needs an additional binding defined by its
+profile.
 
 The type of the connection determines the resources each provider can
 access ({{profiles}}). Unless the service definition states otherwise,
@@ -998,12 +1055,23 @@ at any time while the connection is active. The publisher can do the
 same at the application if the metadata of the application's
 authorization server contains `tenant_configuration_endpoint`.
 
-{{read}} applies in both directions, with the roles exchanged when the
-publisher is the caller. The publisher returns the configuration it
-committed. The application returns exactly the members and values of
-the configuration it installed. A successful response from the
-application therefore tells the publisher that the service is
-installed, and the publisher can compare the two configurations.
+The caller sends the request defined in {{read}} to the recipient's
+endpoint, and the recipient validates it as defined there. The members
+of the response keep their meanings in both directions. In particular,
+`issuer` and `tenant` always identify the publisher and its tenant. The
+caller MUST match the four identity values to the connection. The
+installation and confirmation rules do not apply when the publisher is
+the caller.
+
+The publisher returns the configuration it committed. The application
+returns exactly the members and values of the configuration it
+installed. A successful response from the application therefore tells the
+publisher that the service is installed. A rejected assertion does not
+tell the caller why access failed ({{errors}}).
+
+The caller can compare the returned values with its own record. A match
+covers only those values. It does not show that both providers hold
+equivalent configurations.
 
 The application can use the response to finish an approved installation
 ({{lifecycle}}). Otherwise, the caller MUST NOT change its own
@@ -1069,7 +1137,8 @@ Local record identifiers are never exchanged. Neither a record
 identifier nor knowledge of the four values authenticates a caller.
 
 The publisher commits at code redemption ({{token}}) and the
-application at installation ({{read}}). Each provider MUST recheck
+application at installation ({{read}}). A commit by one provider does
+not show that the other has committed. Each provider MUST recheck
 local status, client binding, and conflicts atomically with its change.
 
 **Recovery.** The client MUST NOT replay a code or automatically
@@ -1244,12 +1313,13 @@ Disable external XML entities and references.
 ## Local Disablement
 
 A publisher can retain a configuration the application never installed.
-A publisher can detect this if the application accepts connection
-assertions ({{access-read}}). This protocol sends no remote
-notification. A peer learns that a connection is unavailable only when
-its next assertion fails. Disabling a service locally cannot guarantee
-revocation at the peer. Operators should coordinate removal directly
-when this matters.
+If the application accepts connection assertions, a successful read
+shows that it installed the configuration ({{access-read}}). A rejected
+assertion does not show that installation is missing. This protocol
+sends no remote notification. A peer can learn that a connection is
+unavailable only when an assertion fails. Disabling a service locally
+cannot guarantee revocation at the peer. Operators should coordinate
+removal directly when this matters.
 
 ## Sign-In Routes and Existing Accounts {#accounts}
 
@@ -1506,14 +1576,15 @@ Cache-Control: no-store
   "issuer": "https://login.example",
   "tenant": "A17",
   "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17"
+  "idp_metadata_uri": "https://login.example/md/A17",
+  "acs_locations": ["https://payroll.example/acs/P42"]
 }
 ~~~
 
-Payroll checks both tenant identities, verifies the identity
-provider's SAML metadata, and obtains local confirmation. The access
-token has not expired, so Payroll installs the route without another
-GET if the local checks still pass.
+Payroll checks both tenant identities and the ACS location, verifies
+the identity provider's SAML metadata, and obtains local confirmation.
+The access token has not expired, so Payroll installs the route without
+another GET if the local checks still pass.
 
 ## Later Access
 
