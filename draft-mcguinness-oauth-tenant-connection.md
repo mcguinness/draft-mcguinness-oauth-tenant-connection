@@ -97,11 +97,12 @@ Registering an application as an OAuth 2.0 client does not establish
 which tenants at two providers belong to the same customer or who may
 authorize a service between them.
 
-This document defines an OAuth 2.0 protocol for establishing
+This document defines a protocol, using OAuth 2.0, for establishing
 service-specific trust relationships between tenants. Each provider
 independently verifies tenant correspondence and authorizes the
 requested service. The protocol uses Rich Authorization Requests and a
-protected configuration resource.
+protected configuration resource. After setup, either provider can use
+a JWT authorization grant to obtain access tokens for the connection.
 
 This document defines authorization details types for initial sign-in
 using SAML 2.0 and OpenID Connect. Additional specifications can
