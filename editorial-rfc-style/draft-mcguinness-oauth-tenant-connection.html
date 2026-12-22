@@ -2536,7 +2536,7 @@ restricts access to one particular authorization needs an additional
 binding, which its profile defines.<a href="#section-10-5" class="pilcrow">¶</a></p>
 <p id="section-10-6">The service determines the resources that each provider can access
 (<a href="#profiles" class="auto internal xref">Section 13</a>). Unless the specification that defines the service states
-otherwise, each provider can access only the other provider's tenant
+otherwise, each provider can only read the other provider's tenant
 configuration endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-6" class="pilcrow">¶</a></p>
 <div id="app-as">
 <section id="section-10.1">
@@ -2797,10 +2797,12 @@ access the requested <code>resource</code>.<a href="#section-10.6-2.8.1" class="
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-10.6-3">If the authorization server returns the <code>use_dpop_nonce</code> error code, the
+<p id="section-10.6-3">If the authorization server is unable to complete a check because of a
+server failure, it responds with an HTTP 5xx status code.<a href="#section-10.6-3" class="pilcrow">¶</a></p>
+<p id="section-10.6-4">If the authorization server returns the <code>use_dpop_nonce</code> error code, the
 caller can retry the request with the supplied nonce and a new DPoP
 proof for the same key. The caller can reuse the assertion if it has not
-expired.<a href="#section-10.6-3" class="pilcrow">¶</a></p>
+expired.<a href="#section-10.6-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="access-read">
@@ -3513,10 +3515,12 @@ parsing. XML parsers disable external entities and references.<a href="#section-
 <a href="#section-14.5" class="section-number selfRef">14.5. </a><a href="#name-independent-provider-state" class="section-name selfRef">Independent Provider State</a>
         </h3>
 <p id="section-14.5-1">A publisher can retain a configuration that the application never
-installed. If the application accepts connection assertions, the
-publisher can confirm installation by reading the application's
-configuration, but cannot infer from a rejected assertion that the
-installation is missing (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-14.5-1" class="pilcrow">¶</a></p>
+installed. If the application accepts connection assertions and its
+authorization server metadata contains the
+<code>tenant_configuration_endpoint</code> parameter, the publisher can confirm
+installation by reading the application's configuration, but cannot
+infer from a rejected assertion that the installation is missing
+(<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-14.5-1" class="pilcrow">¶</a></p>
 <p id="section-14.5-2">This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.
 Disabling a service locally therefore cannot guarantee revocation at the

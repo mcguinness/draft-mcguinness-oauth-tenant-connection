@@ -1521,10 +1521,10 @@ registrations and sign-in routes are unaffected.<a href="#section-5-1" class="pi
 Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-11.5" class="relref">Section 11.5</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>) and a
 new setup (<a href="#registration" class="auto internal xref">Section 2</a>).<a href="#section-5-2" class="pilcrow">¶</a></p>
-<p id="section-5-3">A disabled registration can be replaced at commit only if the client,
-authorization details, issuer, issuer tenancy, selector (if any), and
-receiving authorization server all remain unchanged. Otherwise, the
-registration <span class="bcp14">MUST</span> be removed first.<a href="#section-5-3" class="pilcrow">¶</a></p>
+<p id="section-5-3">To replace a registration at commit, the client, authorization details,
+issuer, issuer tenancy, selector (if any), and receiving authorization
+server <span class="bcp14">MUST</span> all remain unchanged. Otherwise, the registration is removed
+first. This rule applies to both active and disabled registrations.<a href="#section-5-3" class="pilcrow">¶</a></p>
 <p id="section-5-4">The application <span class="bcp14">MUST</span> reject a registration if a grant could also match
 another active or disabled registration, other than the registration
 being replaced.<a href="#section-5-4" class="pilcrow">¶</a></p>
