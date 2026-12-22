@@ -1462,7 +1462,8 @@ access to the tenants of several customers can also select the wrong
 one.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <p id="section-1-3">This document defines a protocol that uses the OAuth 2.0 authorization
 code grant to establish a connection, which is a trust relationship for
-one service between two tenants. The application operates the OAuth
+one service between two tenants. The two providers are called the
+application and the publisher. The application operates the OAuth
 client. The publisher, which is the identity provider when the service
 is sign-in, operates the authorization server and publishes the
 configuration of the service. The protocol has the following
@@ -1529,80 +1530,39 @@ defined in <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span> and "
 <span><a href="https://rfc-editor.org/rfc/rfc9396#section-2" class="relref">Section 2</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 <p id="section-1.2-2">This document defines the following terms:<a href="#section-1.2-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-1.2-3">
-          <dt id="section-1.2-3.1">Provider</dt>
+          <dt id="section-1.2-3.1">Application</dt>
           <dd style="margin-left: 1.5em" id="section-1.2-3.2">
-            <p id="section-1.2-3.2.1">A party that serves its customers as tenants. Each setup involves two
-providers, the application and the publisher.<a href="#section-1.2-3.2.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.2.1">The provider operating the confidential OAuth client.<a href="#section-1.2-3.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-1.2-3.3">Application</dt>
+<dt id="section-1.2-3.3">Publisher</dt>
           <dd style="margin-left: 1.5em" id="section-1.2-3.4">
-            <p id="section-1.2-3.4.1">The provider operating the confidential OAuth client.<a href="#section-1.2-3.4.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.4.1">The provider operating the authorization server and the resource
+server that returns the approved configuration.<a href="#section-1.2-3.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-1.2-3.5">Publisher</dt>
+<dt id="section-1.2-3.5">Tenant</dt>
           <dd style="margin-left: 1.5em" id="section-1.2-3.6">
-            <p id="section-1.2-3.6.1">The provider operating the authorization server and the resource
-server that returns the approved configuration.<a href="#section-1.2-3.6.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.6.1">A customer's administrative domain at one provider.<a href="#section-1.2-3.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-1.2-3.7">Peer</dt>
+<dt id="section-1.2-3.7">Tenant correspondence</dt>
           <dd style="margin-left: 1.5em" id="section-1.2-3.8">
-            <p id="section-1.2-3.8.1">The other provider in a setup or connection.<a href="#section-1.2-3.8.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.8.1">The fact that two tenants belong to the same customer.<a href="#section-1.2-3.8.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-1.2-3.9">Operator</dt>
+<dt id="section-1.2-3.9">Identity values</dt>
           <dd style="margin-left: 1.5em" id="section-1.2-3.10">
-            <p id="section-1.2-3.10.1">The organization that operates a provider.<a href="#section-1.2-3.10.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-1.2-3.11">Tenant</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.12">
-            <p id="section-1.2-3.12.1">A customer's administrative domain at one provider.<a href="#section-1.2-3.12.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-1.2-3.13">Tenant correspondence</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.14">
-            <p id="section-1.2-3.14.1">The fact that two tenants belong to the same customer.<a href="#section-1.2-3.14.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-1.2-3.15">Identity values</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.16">
-            <p id="section-1.2-3.16.1">The four values that identify the two tenants: the application
+            <p id="section-1.2-3.10.1">The four values that identify the two tenants: the application
 origin (<a href="#client" class="auto internal xref">Section 4.1</a>), the application's tenant identifier
 (<code>aud_tenant</code>), the publisher's authorization server issuer
-identifier, and the publisher's tenant identifier (<code>tenant</code>).<a href="#section-1.2-3.16.1" class="pilcrow">¶</a></p>
+identifier, and the publisher's tenant identifier (<code>tenant</code>).<a href="#section-1.2-3.10.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-1.2-3.17">Service</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.18">
-            <p id="section-1.2-3.18.1">A function that is authorized between two tenants, such as sign-in
-using SAML 2.0. Each service is identified by an authorization details
-type. The specification that defines the type is the service
-definition.<a href="#section-1.2-3.18.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-1.2-3.19">Setup</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.20">
-            <p id="section-1.2-3.20.1">The process of establishing a connection using this protocol.<a href="#section-1.2-3.20.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-1.2-3.21">Connection</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.22">
-            <p id="section-1.2-3.22.1">A trust relationship for one approved service between two tenants. Two
-tenants can have several connections.<a href="#section-1.2-3.22.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-1.2-3.23">Service record</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.24">
-            <p id="section-1.2-3.24.1">The local record in which a provider stores its side of a connection
-(<a href="#records" class="auto internal xref">Section 11.1</a>). A service record is active or disabled, and a
-connection is active at a provider while its service record is active.<a href="#section-1.2-3.24.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-1.2-3.25">Commit</dt>
-          <dd style="margin-left: 1.5em" id="section-1.2-3.26">
-            <p id="section-1.2-3.26.1">To put approved configuration changes into effect at one provider.<a href="#section-1.2-3.26.1" class="pilcrow">¶</a></p>
+<dt id="section-1.2-3.11">Connection</dt>
+          <dd style="margin-left: 1.5em" id="section-1.2-3.12">
+            <p id="section-1.2-3.12.1">A trust relationship for one approved service between two tenants. Two
+tenants can have several connections.<a href="#section-1.2-3.12.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1615,9 +1575,10 @@ connection is active at a provider while its service record is active.<a href="#
       <h2 id="name-protocol-overview">
 <a href="#section-2" class="section-number selfRef">2. </a><a href="#name-protocol-overview" class="section-name selfRef">Protocol Overview</a>
       </h2>
-<p id="section-2-1"><a href="#fig-flow" class="auto internal xref">Figure 1</a> shows the protocol flow. Before the flow begins, the
-application verifies tenant correspondence (<a href="#evidence" class="auto internal xref">Section 5</a>) and obtains
-the administrator's approval (<a href="#approval" class="auto internal xref">Section 6</a>).<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-1">The process of establishing a connection is called setup. <a href="#fig-flow" class="auto internal xref">Figure 1</a>
+shows the protocol flow. Before the flow begins, the application
+verifies tenant correspondence (<a href="#evidence" class="auto internal xref">Section 5</a>) and obtains the
+administrator's approval (<a href="#approval" class="auto internal xref">Section 6</a>).<a href="#section-2-1" class="pilcrow">¶</a></p>
 <span id="name-tenant-connection-authoriza"></span><div id="fig-flow">
 <figure id="figure-1">
         <div class="alignLeft art-ascii-art art-text artwork" id="section-2-2.1">
@@ -1744,9 +1705,9 @@ strings, and any members defined for the service:<a href="#section-3-1" class="p
 <span class="break"></span><dl class="dlParallel" id="section-3-2">
         <dt id="section-3-2.1"><code>type</code></dt>
         <dd style="margin-left: 1.5em" id="section-3-2.2">
-          <p id="section-3-2.2.1"><span class="bcp14">REQUIRED</span>. The authorization details type of the service. Clients and
-authorization servers <span class="bcp14">MUST</span> compare the entire string. Prefix matching
-is prohibited.<a href="#section-3-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-3-2.2.1"><span class="bcp14">REQUIRED</span>. The authorization details type that identifies the service.
+Clients and authorization servers <span class="bcp14">MUST</span> compare the entire string.
+Prefix matching is prohibited.<a href="#section-3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 <dt id="section-3-2.3"><code>tenant</code></dt>
@@ -2444,8 +2405,8 @@ server.<a href="#section-9.2-2.6.1" class="pilcrow">¶</a></p>
         <dd class="break"></dd>
 </dl>
 <p id="section-9.2-3">The client <span class="bcp14">MUST</span> verify that these four values match the original
-transaction and <span class="bcp14">MUST</span> validate the complete response as specified by the
-service definition.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
+transaction and <span class="bcp14">MUST</span> validate the complete response as required by the
+specification that defines the service.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="config-error">
@@ -2574,9 +2535,9 @@ unexpired assertion that was signed before the removal. A service that
 restricts access to one particular authorization needs an additional
 binding, which its profile defines.<a href="#section-10-5" class="pilcrow">¶</a></p>
 <p id="section-10-6">The service determines the resources that each provider can access
-(<a href="#profiles" class="auto internal xref">Section 13</a>). Unless the service definition states otherwise, each
-provider can access only the other provider's tenant configuration
-endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-6" class="pilcrow">¶</a></p>
+(<a href="#profiles" class="auto internal xref">Section 13</a>). Unless the specification that defines the service states
+otherwise, each provider can access only the other provider's tenant
+configuration endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-6" class="pilcrow">¶</a></p>
 <div id="app-as">
 <section id="section-10.1">
         <h3 id="name-application-authorization-s">
@@ -2774,8 +2735,8 @@ passed, allowing for clock skew. The <code>exp</code> value is later than the
 its tenant and the service type (<a href="#client" class="auto internal xref">Section 4.1</a>).<a href="#section-10.4-2.5.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-10.4-2.6">
-            <p id="section-10.4-2.6.1">The service definition allows the caller to access the requested
-<code>resource</code>.<a href="#section-10.4-2.6.1" class="pilcrow">¶</a></p>
+            <p id="section-10.4-2.6.1">The specification that defines the service allows the caller to
+access the requested <code>resource</code>.<a href="#section-10.4-2.6.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-10.4-2.7">
             <p id="section-10.4-2.7.1">The <code>jti</code> value has not already been accepted from this <code>iss</code>. The
@@ -2887,23 +2848,26 @@ a new authorization.<a href="#section-10.7-5" class="pilcrow">¶</a></p>
         <h3 id="name-service-records">
 <a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-service-records" class="section-name selfRef">Service Records</a>
         </h3>
-<p id="section-11.1-1">Each provider <span class="bcp14">MUST</span> maintain at most one active service record for each
+<p id="section-11.1-1">A service record is the local record in which a provider stores its side
+of a connection. A service record is active or disabled, and a
+connection is active at a provider while its service record is active.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
+<p id="section-11.1-2">Each provider <span class="bcp14">MUST</span> maintain at most one active service record for each
 combination of <code>type</code> and the four identity values. Each provider <span class="bcp14">MUST</span>
 bind the record to the OAuth client that was authenticated during setup.
 A client identifier is local to the issuer identifier of the
 authorization server. The record also identifies the source of the
-peer's verification keys and any approved <code>authorization_server</code>.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
-<p id="section-11.1-2">Each provider <span class="bcp14">MUST</span> reject an attempt by a different client to replace
+peer's verification keys and any approved <code>authorization_server</code>.<a href="#section-11.1-2" class="pilcrow">¶</a></p>
+<p id="section-11.1-3">Each provider <span class="bcp14">MUST</span> reject an attempt by a different client to replace
 the binding or to create a parallel record. Key rotation preserves the
 binding. A change of client requires removal of the connection and a new
 authorization. Providers do not exchange local record identifiers.
 Neither a record identifier nor knowledge of the four identity values
-authenticates a caller.<a href="#section-11.1-2" class="pilcrow">¶</a></p>
-<p id="section-11.1-3">The publisher commits when the authorization code is redeemed
+authenticates a caller.<a href="#section-11.1-3" class="pilcrow">¶</a></p>
+<p id="section-11.1-4">The publisher commits when the authorization code is redeemed
 (<a href="#token-request" class="auto internal xref">Section 8.1</a>), and the application commits at installation
 (<a href="#install" class="auto internal xref">Section 9.4</a>). A commit by one provider does not indicate that the other
 has committed. Each provider <span class="bcp14">MUST</span> recheck local status, client binding,
-and conflicts atomically with its change.<a href="#section-11.1-3" class="pilcrow">¶</a></p>
+and conflicts atomically with its change.<a href="#section-11.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="recovery">
