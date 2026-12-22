@@ -145,6 +145,11 @@ for example through an application catalog. Setup starts with trusted
 operator information ({{discovery}}). This protocol provides no peer
 discovery by email address or domain.
 
+This protocol does not establish trust between operators or determine
+which customer owns a tenant. Each provider needs its own ownership
+evidence or, where the service permits, a way to confirm the peer tenant
+during setup ({{evidence}}).
+
 Before setup, the publisher grants the client permission for a
 specific application tenant or, at the application operator's
 direction, all tenants that operator assigns ({{client}}). A publisher
@@ -799,7 +804,10 @@ Only the tenant configuration endpoint returns the configuration.
 
 The client sends an HTTPS GET request ({{RFC9110}}) to
 `tenant_configuration_endpoint` using the DPoP authentication scheme
-and a fresh proof containing `ath` ({{Section 7 of RFC9449}}).
+and a fresh proof containing `ath` ({{Section 7 of RFC9449}}). The
+response reports the configuration the publisher committed, including
+the application origin it established. Every service uses this step, even
+if the response contains only the four values defined in this section.
 
 The resource server MUST validate the access token, audience,
 expiration, grant, and proof. It MUST select the configuration
