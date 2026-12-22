@@ -501,7 +501,8 @@ class Installation(unittest.TestCase):
         immediate = oidc and not deferred
         if not immediate and not confirm(result):
             raise PermissionError
-        if expired and (immediate or read() != result):
+        workload = details[0]["type"] == TYPE_PREFIX + "workload"
+        if (expired or workload) and (immediate or read() != result):
             raise PermissionError  # Immediate installation permits no later read.
         if not local_checks:
             raise PermissionError
@@ -552,16 +553,18 @@ class Installation(unittest.TestCase):
                 events = []
                 self.install(details, expected, lambda: events.append("GET") or result,
                              lambda _: events.append("confirm") or True)
-                self.assertEqual(events, ["GET", "confirm"])
+                last = ["GET"] if field == "selector" else []  # Workload rereads.
+                self.assertEqual(events, ["GET", "confirm"] + last)
                 with self.assertRaises(PermissionError):
                     self.install(details, expected, lambda: result, lambda _: False)
+                events.clear()
                 self.install(details, expected, lambda: events.append("GET") or result,
                              lambda _: True, expired=True)
-                self.assertEqual(events, ["GET", "confirm", "GET", "GET"])
+                self.assertEqual(events, ["GET", "GET"])
                 reads = iter([result, dict(result, **{field: "changed"})])
                 with self.assertRaises(PermissionError):
                     self.install(details, expected, lambda: next(reads), lambda _: True,
-                                 expired=True)
+                                 expired=field != "selector")
 
 
 class LostTokenResponse(unittest.TestCase):

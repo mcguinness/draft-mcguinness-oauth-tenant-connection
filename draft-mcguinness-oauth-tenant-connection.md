@@ -803,9 +803,10 @@ With advance approval ({{oidc}}), install immediately or stop.
 
 **Confirmation.** In all other cases, the application MUST obtain the
 administrator's confirmation of the request and verified result before
-installation. If the access token has expired by then, the application
-MUST obtain another ({{access}}), repeat the GET, and verify that the
-result is unchanged.
+installation. After confirmation, the application MUST repeat the GET
+and verify that the result is unchanged if the service requires it or
+the access token has expired. If the token has expired, the application
+first obtains another ({{access}}).
 
 Deferring installation, even by queuing it, requires confirmation.
 The application can also choose confirmation after a lengthy
@@ -1166,7 +1167,8 @@ handle existing routes and apply the prohibitions in
 
 Profile authors MAY permit immediate installation only for responses
 containing just the four identity values. Without explicit permission,
-the application follows the confirmation procedure in {{read}}.
+the application follows the confirmation procedure in {{read}}. A
+profile can require another GET after confirmation.
 
 A profile MAY require an existing service. It then specifies how to
 identify the service record, when to check it, and what happens on
