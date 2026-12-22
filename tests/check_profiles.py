@@ -490,7 +490,8 @@ class Installation(unittest.TestCase):
         self.assertIn("permits immediate installation", " ".join(OIDC.split()))
 
     @staticmethod
-    def install(details, expected, read, confirm, *, deferred=False, local_checks=True):
+    def install(details, expected, read, confirm, *, deferred=False, expired=False,
+                local_checks=True):
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
             raise PermissionError
@@ -498,8 +499,11 @@ class Installation(unittest.TestCase):
         if oidc and result != expected:
             raise PermissionError  # Unknown OIDC members fail service validation.
         immediate = oidc and not deferred
-        if not immediate and (not confirm(result) or read() != result):
+        if not immediate and not confirm(result):
             raise PermissionError
+        workload = details[0]["type"] == TYPE_PREFIX + "workload"
+        if (expired or workload) and (immediate or read() != result):
+            raise PermissionError  # Immediate installation permits no later read.
         if not local_checks:
             raise PermissionError
         return result
@@ -516,11 +520,14 @@ class Installation(unittest.TestCase):
                 changed = dict(self.result, **{field: "other"})
                 self.install(self.oidc, self.identity, lambda: changed, self.fail)
 
-    def test_deferred_oidc_requires_confirmation_and_fresh_read(self):
+    def test_deferred_oidc_requires_confirmation_and_a_read_after_expiry(self):
         reads = iter([self.result, None])  # Withdrawn before the second GET.
         with self.assertRaises(PermissionError):
             self.install(self.oidc, self.identity, lambda: next(reads),
-                         lambda _: True, deferred=True)
+                         lambda _: True, deferred=True, expired=True)
+        with self.assertRaises(PermissionError):
+            self.install(self.oidc, self.identity, lambda: self.result, self.fail,
+                         expired=True)
         with self.assertRaises(PermissionError):
             self.install(self.oidc, self.identity, lambda: self.result,
                          lambda _: False, deferred=True)
@@ -531,7 +538,7 @@ class Installation(unittest.TestCase):
         events = []
         self.install(details, self.identity, lambda: events.append("GET") or self.result,
                      lambda _: events.append("confirm") or True)
-        self.assertEqual(events, ["GET", "confirm", "GET"])
+        self.assertEqual(events, ["GET", "confirm"])
 
     def test_extra_oidc_result_member_fails_before_confirmation(self):
         with self.assertRaises(PermissionError):
@@ -546,10 +553,191 @@ class Installation(unittest.TestCase):
                 events = []
                 self.install(details, expected, lambda: events.append("GET") or result,
                              lambda _: events.append("confirm") or True)
-                self.assertEqual(events, ["GET", "confirm", "GET"])
+                last = ["GET"] if field == "selector" else []  # Workload rereads.
+                self.assertEqual(events, ["GET", "confirm"] + last)
+                with self.assertRaises(PermissionError):
+                    self.install(details, expected, lambda: result, lambda _: False)
+                events.clear()
+                self.install(details, expected, lambda: events.append("GET") or result,
+                             lambda _: True, expired=True)
+                self.assertEqual(events, ["GET", "GET"])
                 reads = iter([result, dict(result, **{field: "changed"})])
                 with self.assertRaises(PermissionError):
-                    self.install(details, expected, lambda: next(reads), lambda _: True)
+                    self.install(details, expected, lambda: next(reads), lambda _: True,
+                                 expired=field != "selector")
+
+
+class LostTokenResponse(unittest.TestCase):
+    """An earlier connection at the publisher proves nothing about this setup."""
+
+    @staticmethod
+    def may_finish(token_response, *, connection_active, confirmed):
+        return token_response == "success" and connection_active and confirmed
+
+    def test_earlier_connection_cannot_complete_a_rejected_retry(self):
+        # The client cannot tell a lost success from a lost rejection.
+        for response in ("lost", "invalid_grant"):
+            with self.subTest(response=response):
+                self.assertFalse(self.may_finish(response, connection_active=True,
+                                                 confirmed=True))
+
+    def test_expired_token_after_success(self):
+        self.assertTrue(self.may_finish("success", connection_active=True, confirmed=True))
+        self.assertFalse(self.may_finish("success", connection_active=False, confirmed=True))
+        self.assertFalse(self.may_finish("success", connection_active=True, confirmed=False))
+
+
+class ConnectionAssertions(unittest.TestCase):
+    """Decide whether to issue a token. Signatures are modeled by key names."""
+
+    READ = "https://login.example/tenant-configuration"
+    NOW, SKEW = 1000, 30
+
+    def setUp(self):
+        (self.detail,), result = examples(OVERVIEW)
+        self.issuer, self.origin = result["issuer"], result["application"]
+        self.server = "https://as.payroll.example"
+        self.detail = dict(self.detail, authorization_server=self.server)
+        self.connection = dict(detail=self.detail, active=True, installed=True)
+        self.connections = [self.connection]
+        self.permitted = {("P42", self.detail["type"])}
+        self.seen = set()
+        self.app = self.claims(CLIENT, "P42", self.issuer, "A17")
+        self.publisher = self.claims(self.issuer, "A17", self.server, "P42")
+
+    def claims(self, iss, tenant, aud, aud_tenant):
+        return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant, aud=aud, aud_tenant=aud_tenant,
+                    iat=1000, exp=1300, jti="1", jkt="caller-key")
+
+    def issue(self, recipient, claims, *, key=None, proof="caller-key",
+              typ="oauth-tenant-connection+jwt", resource=None):
+        """Return the token's restrictions, or the error code."""
+        # The signed details select the connection.
+        matches = [item for item in self.connections
+                   if claims["authorization_details"] == [item["detail"]]]
+        if len(matches) != 1:
+            return "invalid_grant"
+        connection, = matches
+        detail = connection["detail"]
+        if recipient == "publisher":
+            own, caller, tenant, aud_tenant = (self.issuer, CLIENT, detail["aud_tenant"],
+                                               detail["tenant"])
+            trusted, active = "client-key", connection["active"]
+        else:
+            own, caller = detail.get("authorization_server"), self.issuer
+            tenant, aud_tenant = detail["tenant"], detail["aud_tenant"]
+            trusted, active = "publisher-key", connection["installed"]
+        endpoint = f"{own}/tenant-configuration"
+        if (typ != "oauth-tenant-connection+jwt" or not active
+                or (claims["iss"], claims["tenant"], claims["aud_tenant"])
+                != (caller, tenant, aud_tenant)
+                or (key or trusted) != trusted
+                or claims["sub"] != claims["tenant"]
+                or claims["sub"] == claims["iss"] or claims["aud"] != own
+                or claims["jkt"] != proof
+                or claims["iat"] > self.NOW + self.SKEW
+                or claims["exp"] <= self.NOW - self.SKEW
+                or not 0 < claims["exp"] - claims["iat"] <= 300):
+            return "invalid_grant"
+        if recipient == "publisher" and (tenant, detail["type"]) not in self.permitted:
+            return "invalid_grant"
+        if (resource or endpoint) != endpoint:
+            return "invalid_target"
+        if (claims["iss"], claims["jti"]) in self.seen:
+            return "invalid_grant"
+        self.seen.add((claims["iss"], claims["jti"]))
+        return resource or endpoint, caller, detail["type"], proof
+
+    def test_either_provider_can_call(self):
+        self.assertEqual(self.issue("publisher", self.app),
+                         (self.READ, CLIENT, self.detail["type"], "caller-key"))
+        self.assertEqual(self.issue("application", self.publisher)[0],
+                         self.server + "/tenant-configuration")
+
+    def test_publisher_needs_an_approved_application_server(self):
+        detail = {k: v for k, v in self.detail.items() if k != "authorization_server"}
+        self.connection["detail"] = detail
+        self.app["authorization_details"] = [detail]
+        self.publisher["authorization_details"] = [detail]
+        self.assertEqual(self.issue("application", self.publisher), "invalid_grant")
+        self.assertNotIsInstance(self.issue("publisher", self.app), str)
+
+    def test_each_changed_claim_is_rejected(self):
+        for change in ({"iss": self.issuer}, {"sub": "P99"}, {"tenant": "A17"},
+                       {"sub": "P99", "tenant": "P99"}, {"aud": self.server},
+                       {"aud_tenant": "A66"}, {"exp": 1301},
+                       {"iat": 1031, "exp": 1300}, {"iat": 700, "exp": 970},
+                       {"iat": 1000, "exp": 1000}, {"jkt": "other-key"}):
+            with self.subTest(change=change):
+                self.assertEqual(self.issue("publisher", dict(self.app, **change)),
+                                 "invalid_grant")
+
+    @staticmethod
+    def usable(client_id, issuer, detail):
+        """Check at setup that every identifier can appear in an assertion."""
+        values = client_id, issuer, detail["tenant"], detail["aud_tenant"]
+        return (all(":" not in v or re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*:[^\s<>\"{}|\\^`]*", v)
+                    for v in values)
+                and detail["aud_tenant"] != client_id and detail["tenant"] != issuer)
+
+    def test_setup_rejects_identifiers_an_assertion_cannot_carry(self):
+        self.assertTrue(self.usable(CLIENT, self.issuer, self.detail))
+        for change in ({"aud_tenant": CLIENT}, {"tenant": self.issuer},
+                       {"tenant": "1:A17"}, {"aud_tenant": "P 42:x"}):
+            with self.subTest(change=change):
+                self.assertFalse(self.usable(CLIENT, self.issuer, dict(self.detail, **change)))
+        self.assertTrue(self.usable(CLIENT, self.issuer, dict(self.detail, tenant="org:A17")))
+        self.assertFalse(self.usable("client 1:x", self.issuer, self.detail))
+
+    def test_tenant_matching_the_client_identifier_is_rejected(self):
+        # These claims could pass as a client assertion.
+        self.connection["detail"] = dict(self.detail, aud_tenant=CLIENT)
+        self.permitted.add((CLIENT, self.detail["type"]))
+        claims = dict(self.app, sub=CLIENT, tenant=CLIENT,
+                      authorization_details=[self.connection["detail"]])
+        self.assertEqual(self.issue("publisher", claims), "invalid_grant")
+
+    def test_setup_direction_is_rejected(self):
+        # The values exactly as they appear in the authorization details.
+        wrong = dict(self.app, sub="A17", tenant="A17", aud_tenant="P42")
+        self.assertEqual(self.issue("publisher", wrong), "invalid_grant")
+
+    def test_other_jwt_or_key_is_rejected(self):
+        self.assertEqual(self.issue("publisher", self.app, typ="JWT"), "invalid_grant")
+        self.assertEqual(self.issue("publisher", self.app, key="publisher-key"),
+                         "invalid_grant")
+        self.assertEqual(self.issue("application", self.publisher, key="client-key"),
+                         "invalid_grant")
+
+    def test_one_connection_gives_no_access_to_another(self):
+        # Both services are active for the same client, tenants, issuer, and keys.
+        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        self.connections.append(dict(detail=other, active=True, installed=True))
+        self.permitted.add(("P42", other["type"]))
+        for detail in (self.detail, other):
+            claims = dict(self.app, authorization_details=[detail], jti=detail["type"])
+            self.assertEqual(self.issue("publisher", claims)[2], detail["type"])
+        self.connections.pop()
+        self.assertEqual(self.issue("publisher", dict(claims, jti="2")), "invalid_grant")
+        self.assertEqual(self.issue("publisher", self.app,
+                                    resource="https://login.example/users"), "invalid_target")
+
+    def test_disabled_connection_or_withdrawn_permission(self):
+        self.permitted.clear()
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
+        self.permitted.add(("P42", self.detail["type"]))
+        self.connection["active"] = False
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
+
+    def test_publisher_detects_missing_installation(self):
+        self.connection["installed"] = False
+        self.assertEqual(self.issue("application", self.publisher), "invalid_grant")
+
+    def test_replay_and_failed_requests(self):
+        self.assertEqual(self.issue("publisher", self.app, proof="thief-key"),
+                         "invalid_grant")
+        self.assertNotIsInstance(self.issue("publisher", self.app), str)
+        self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
 
 
 class InitialSignIn(unittest.TestCase):

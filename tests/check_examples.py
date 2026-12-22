@@ -36,6 +36,8 @@ def section(anchor):
 
 OVERVIEW = section("overview")
 OIDC = section("oidc")
+ACCESS = section("access")
+JWT_POP = "urn:ietf:params:oauth:grant-type:jwt-pop"
 
 
 def fixture(name):
@@ -78,7 +80,8 @@ class Examples(unittest.TestCase):
         cls.registration = fixture("client-registration.json")
         blocks = re.findall(r"~~~\n(.*?)\n~~~", DRAFT.split("--- back")[1], re.S)
         (cls.push, cls.created, cls.authorize, cls.found, cls.redeem,
-         cls.issued, cls.read, cls.result, cls.error) = map(message, blocks)
+         cls.issued, cls.read, cls.result, cls.later, cls.error) = map(message, blocks)
+        cls.assertion, = examples(ACCESS)
         cls.par, cls.reference = cls.push[2], cls.created[2]
         cls.par["authorization_details"] = json.loads(
             cls.par["authorization_details"], object_pairs_hook=unique)
@@ -93,6 +96,7 @@ class Examples(unittest.TestCase):
             (self.authorize, "authorization_endpoint", "GET"),
             (self.redeem, "token_endpoint", "POST"),
             (self.read, "tenant_configuration_endpoint", "GET"),
+            (self.later, "token_endpoint", "POST"),
         ]:
             uri = urlsplit(self.metadata[endpoint])
             verb, target, version = request[0].split()
@@ -109,7 +113,8 @@ class Examples(unittest.TestCase):
             self.assertEqual(response[1]["Content-Type"], "application/json")
             self.assertEqual(response[1]["Cache-Control"], "no-store")
         self.assertEqual(self.error[2], {"error": "invalid_authorization_details"})
-        self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.redeem, self.read)}), 3)
+        self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.redeem, self.read,
+                                                self.later)}), 4)
         self.assertEqual(self.result[2], self.sign_in)
 
     def test_one_service_and_one_configuration(self):
@@ -152,6 +157,8 @@ class Examples(unittest.TestCase):
         self.assertIn("S256", m["code_challenge_methods_supported"])
         self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
         self.assertTrue(m["dpop_signing_alg_values_supported"])
+        self.assertCountEqual(m["grant_types_supported"], ["authorization_code", JWT_POP])
+        self.assertIn("jkt", m["jwt_grant_cnf_methods_supported"])
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
                      "token_endpoint", "tenant_configuration_endpoint", "jwks_uri"):
             self.assertTrue(m[name].startswith(DIRECTORY + "/"), name)
@@ -208,6 +215,29 @@ class Examples(unittest.TestCase):
         self.assertNotIn("?", self.read[0])
         self.assertEqual(self.read[1]["Authorization"], "DPoP " + self.token["access_token"])
         self.assertEqual(self.read[1]["Accept"], "application/json")
+
+    def test_connection_assertion(self):
+        claims, request = self.assertion, self.later[2]
+        detail, = self.saml
+        # The application is the caller, so the tenant values are exchanged.
+        self.assertEqual((claims["tenant"], claims["aud_tenant"]),
+                         (detail["aud_tenant"], detail["tenant"]))
+        self.assertEqual(claims["sub"], claims["tenant"])
+        self.assertEqual(claims["iss"], CLIENT)
+        self.assertNotEqual(claims["sub"], claims["iss"])  # Not a client assertion.
+        self.assertEqual(claims["aud"], self.metadata["issuer"])
+        self.assertTrue(0 < claims["exp"] - claims["iat"] <= 300)
+        self.assertTrue(claims["jti"])
+        self.assertEqual(set(claims["cnf"]), {"jkt"})
+        self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
+        self.assertEqual(set(request), {"grant_type", "assertion", "resource"})
+        self.assertEqual(request["grant_type"], JWT_POP)
+        self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
+        self.assertEqual(claims["authorization_details"], self.saml)
+
+    def test_assertion_media_type(self):
+        typ = re.search(r"`typ`\s+set to `([^`]+)`", ACCESS)[1]
+        self.assertIn("* Subtype name: " + typ + "\n", DRAFT)
 
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)

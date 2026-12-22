@@ -69,11 +69,9 @@ workload identity provider for its tenant. The receiving authorization
 server is the authorization server to which workloads present grants.
 
 For `type` `urn:ietf:params:oauth:tenant-connection:workload`, the
-authorization details object adds one string member.
-
-`authorization_server`
-: REQUIRED. The exact HTTPS issuer identifier of the receiving
-  authorization server.
+authorization details object MUST contain `authorization_server`
+({{Section 3 of TENANT-CONNECTION}}). It identifies the receiving
+authorization server.
 
 Payroll requests the following registration for Acme.
 
@@ -104,12 +102,8 @@ The application checks before pushing the request. The publisher
 returns `access_denied` at authorization if its check fails. Both
 providers recheck before committing.
 
-The publisher MUST verify that the application designated the receiving
-authorization server for this tenant. For an off-origin authorization
-server, the publisher uses a trusted mapping or independently confirms
-the application, tenant, and authorization server with a previously
-verified customer contact. This confirms only the designation. Tenant
-correspondence still requires independent verification.
+The publisher MUST verify the receiving authorization server as
+described in {{Section 8.1 of TENANT-CONNECTION}}.
 
 In the example, the publisher's trusted operator information for Payroll
 maps `P42` to the off-origin authorization server
@@ -121,7 +115,10 @@ The publisher derives the configuration from its records and the
 approved request. The application MUST verify the four identity values
 in {{Section 7 of TENANT-CONNECTION}} and bind the configuration to the
 requested receiving authorization server. The publisher's `issuer` also
-identifies the workload issuer.
+identifies the workload issuer. After confirmation and immediately
+before installation, the application MUST repeat the GET and verify that
+the result is unchanged. Otherwise the application could install trust in
+an issuer that the publisher has just withdrawn.
 
 ~~~ json
 {
@@ -225,8 +222,8 @@ issuer identifiers.
 # Registration Management
 
 Disabling a registration suspends it locally
-({{Section 9 of TENANT-CONNECTION}}). The publisher stops issuing grants
-for a registration it disables. The application's receiving
+({{Section 10 of TENANT-CONNECTION}}). The publisher stops issuing
+grants for a registration it disables. The application's receiving
 authorization server MUST check registration status on every grant and
 reject grants for registrations the application disables. Other
 registrations and sign-in routes are unaffected.
@@ -259,10 +256,15 @@ authorizes the specific pair of tenants ({{registration}}) and can
 require evidence of the permitted assignment.
 
 Pin the issuer, selector, and key source. Apply
-{{Section 10 of TENANT-CONNECTION}} to metadata retrieval and key
+{{Section 11 of TENANT-CONNECTION}} to metadata retrieval and key
 rotation. Never forward the setup access token to the receiving
 authorization server. A workload registration grants no authority to
 issue user grants.
+
+A connection assertion ({{Section 8 of TENANT-CONNECTION}}) lets the
+providers read the registration. It is not a workload grant. The
+receiving authorization server MUST NOT issue a workload access token
+for one.
 
 The peer can continue to accept outstanding grants until expiration.
 Access tokens, sessions, and credentials retain their own expiration
