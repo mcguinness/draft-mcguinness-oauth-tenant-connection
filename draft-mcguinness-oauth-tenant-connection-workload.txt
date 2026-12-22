@@ -4,12 +4,12 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        18 December 2026
-Expires: 21 June 2027
+Intended status: Standards Track                        22 December 2026
+Expires: 25 June 2027
 
 
-               Workload Issuer Trust with Tenant Pairing
-            draft-mcguinness-tenant-pairing-workload-latest
+       Workload Issuer Trust with Tenant Connection Authorization
+        draft-mcguinness-oauth-tenant-connection-workload-latest
 
 Abstract
 
@@ -22,7 +22,8 @@ Discussion Venues
    This note is to be removed before publishing as an RFC.
 
    Source for this draft and an issue tracker can be found at
-   https://github.com/mcguinness/draft-mcguinness-tenant-pairing.
+   https://github.com/mcguinness/draft-mcguinness-oauth-tenant-
+   connection.
 
 Status of This Memo
 
@@ -39,7 +40,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 21 June 2027.
+   This Internet-Draft will expire on 25 June 2027.
 
 Copyright Notice
 
@@ -77,8 +78,8 @@ Table of Contents
    server.  Identifying B9 alone cannot tell that authorization server
    which Payroll tenant the grant is for.
 
-   This profile uses [PAIRING] for the registration described in
-   Section 6 of [I-D.carleton-workload-authz-grant].  The workload
+   This profile uses [TENANT-CONNECTION] for the registration described
+   in Section 6 of [I-D.carleton-workload-authz-grant].  The workload
    identity provider signs the recipient tenant identifier in every
    grant.  The receiving authorization server checks both tenants and
    applies its authorization policy on each exchange.  Registration
@@ -90,9 +91,9 @@ Table of Contents
    BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
    capitals, as shown here.
 
-   This document uses the terms defined in Section 1.2 of [PAIRING] and
-   the term "workload identity provider" defined in Section 2 of
-   [I-D.carleton-workload-authz-grant].
+   This document uses the terms defined in Section 1.2 of
+   [TENANT-CONNECTION] and the term "workload identity provider" defined
+   in Section 2 of [I-D.carleton-workload-authz-grant].
 
 2.  Authorization Request
 
@@ -101,7 +102,7 @@ Table of Contents
    authorization server is the authorization server to which workloads
    present grants.
 
-   For type urn:ietf:params:oauth:tenant-pairing:workload, the
+   For type urn:ietf:params:oauth:tenant-connection:workload, the
    authorization details object adds one string member.
 
    authorization_server  REQUIRED.  The exact HTTPS issuer identifier of
@@ -112,7 +113,7 @@ Table of Contents
    [
      {
        "type":
-         "urn:ietf:params:oauth:tenant-pairing:workload",
+         "urn:ietf:params:oauth:tenant-connection:workload",
        "tenant": "B9",
        "aud_tenant": "P42",
        "authorization_server": "https://as.payroll.example"
@@ -120,7 +121,7 @@ Table of Contents
    ]
 
    Each provider MUST independently verify tenant correspondence under
-   Section 5.1 of [PAIRING].  First contact is prohibited.
+   Section 5.1 of [TENANT-CONNECTION].  First contact is prohibited.
 
    Each provider MUST verify that the administrator is authorized to
    establish workload trust between the specified workload and
@@ -149,9 +150,9 @@ Table of Contents
 
    The publisher derives the configuration from its records and the
    approved request.  The application MUST verify the four identity
-   values in Section 7 of [PAIRING] and bind the configuration to the
-   requested receiving authorization server.  The publisher's issuer
-   also identifies the workload issuer.
+   values in Section 7 of [TENANT-CONNECTION] and bind the configuration
+   to the requested receiving authorization server.  The publisher's
+   issuer also identifies the workload issuer.
 
    {
      "application": "https://payroll.example",
@@ -253,11 +254,11 @@ Table of Contents
 5.  Registration Management
 
    Disabling a registration suspends it locally (Section 9 of
-   [PAIRING]).  The publisher stops issuing grants for a registration it
-   disables.  The application's receiving authorization server MUST
-   check registration status on every grant and reject grants for
-   registrations the application disables.  Other registrations and
-   sign-in routes are unaffected.
+   [TENANT-CONNECTION]).  The publisher stops issuing grants for a
+   registration it disables.  The application's receiving authorization
+   server MUST check registration status on every grant and reject
+   grants for registrations the application disables.  Other
+   registrations and sign-in routes are unaffected.
 
    A provider MUST NOT resume a suspended registration automatically.
    Replacement requires an explicit decision to lift the local
@@ -288,9 +289,9 @@ Table of Contents
    assignment.
 
    Pin the issuer, selector, and key source.  Apply Section 10 of
-   [PAIRING] to metadata retrieval and key rotation.  Never forward the
-   setup access token to the receiving authorization server.  A workload
-   registration grants no authority to issue user grants.
+   [TENANT-CONNECTION] to metadata retrieval and key rotation.  Never
+   forward the setup access token to the receiving authorization server.
+   A workload registration grants no authority to issue user grants.
 
    The peer can continue to accept outstanding grants until expiration.
    Access tokens, sessions, and credentials retain their own expiration
@@ -309,9 +310,10 @@ Table of Contents
    registry established by [RFC6755].  Until IANA registers it, the
    value is provisional.
 
-   *  URN: urn:ietf:params:oauth:tenant-pairing:workload
+   *  URN: urn:ietf:params:oauth:tenant-connection:workload
 
-   *  Common Name: Tenant Pairing for Workload Issuer Trust
+   *  Common Name: Tenant Connection Authorization for Workload Issuer
+      Trust
 
    *  Change Controller: IETF
 
@@ -337,11 +339,6 @@ Table of Contents
               <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
               identity-assertion-authz-grant-06>.
 
-   [PAIRING]  McGuinness, K., "OAuth 2.0 Tenant Pairing", Work in
-              Progress, Internet-Draft, draft-mcguinness-tenant-pairing,
-              <https://datatracker.ietf.org/doc/draft-mcguinness-tenant-
-              pairing/>.
-
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,
               DOI 10.17487/RFC2119, March 1997,
@@ -350,6 +347,13 @@ Table of Contents
    [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
+
+   [TENANT-CONNECTION]
+              McGuinness, K., "Tenant Connection Authorization Using
+              OAuth 2.0", Work in Progress, Internet-Draft, draft-
+              mcguinness-oauth-tenant-connection,
+              <https://datatracker.ietf.org/doc/draft-mcguinness-oauth-
+              tenant-connection/>.
 
 9.2.  Informative References
 

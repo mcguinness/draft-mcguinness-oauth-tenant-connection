@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta content="Common,Latin" name="scripts">
 <meta content="initial-scale=1.0" name="viewport">
-<title>OAuth 2.0 Tenant Pairing</title>
+<title>Tenant Connection Authorization Using OAuth 2.0</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
        Registering an application as an OAuth 2.0 client does not establish
@@ -25,7 +25,7 @@ define other services.
 <meta content="OpenID Connect" name="keyword">
 <meta content="bootstrap" name="keyword">
 <meta content="OAuth" name="keyword">
-<meta content="draft-mcguinness-tenant-pairing-latest" name="ietf.draft">
+<meta content="draft-mcguinness-oauth-tenant-connection-latest" name="ietf.draft">
 <!-- Generator version information:
   xml2rfc 3.35.0
     Python 3.14.10
@@ -41,7 +41,7 @@ define other services.
     requests 2.34.2
     wcwidth 0.9.6
 -->
-<link href="draft-mcguinness-tenant-pairing.xml" rel="alternate" type="application/rfc+xml">
+<link href="draft-mcguinness-oauth-tenant-connection.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
 <style type="text/css">@font-face {
   font-family: 'Lora';
@@ -1054,12 +1054,12 @@ svg {
 <table class="ears">
 <thead><tr>
 <td class="left">Internet-Draft</td>
-<td class="center">Tenant Pairing</td>
+<td class="center">Tenant Connection Authorization</td>
 <td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 21 June 2027</td>
+<td class="center">Expires 25 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1069,15 +1069,15 @@ svg {
 <dt class="label-workgroup">Workgroup:</dt>
 <dd class="workgroup">Network Working Group</dd>
 <dt class="label-internet-draft">Internet-Draft:</dt>
-<dd class="internet-draft">draft-mcguinness-tenant-pairing-latest</dd>
+<dd class="internet-draft">draft-mcguinness-oauth-tenant-connection-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-18" class="published">18 December 2026</time>
+<time datetime="2026-12-22" class="published">22 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-25">25 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1087,7 +1087,7 @@ svg {
 </dd>
 </dl>
 </div>
-<h1 id="title">OAuth 2.0 Tenant Pairing</h1>
+<h1 id="title">Tenant Connection Authorization Using OAuth 2.0</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
 <p id="section-abstract-1">Registering an application as an OAuth 2.0 client does not establish
@@ -1108,7 +1108,7 @@ define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
       </h2>
 <p id="section-note.1-1">This note is to be removed before publishing as an RFC.<a href="#section-note.1-1" class="pilcrow">¶</a></p>
 <p id="section-note.1-2">Source for this draft and an issue tracker can be found at
-    <span><a href="https://github.com/mcguinness/draft-mcguinness-tenant-pairing">https://github.com/mcguinness/draft-mcguinness-tenant-pairing</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
+    <span><a href="https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection">https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
 </section>
 <div id="status-of-memo">
 <section id="section-boilerplate.1">
@@ -1129,7 +1129,7 @@ define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 25 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1336,7 +1336,7 @@ belong to Acme (<a href="#evidence" class="auto internal xref">Section 5.1</a>)?
 </li>
       </ol>
 <p id="section-1-4">The FastFed handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) combines
-relationship establishment and service configuration. Tenant pairing
+relationship establishment and service configuration. This document
 uses Rich Authorization Requests (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>) to authorize each
 service separately. Providers can reuse evidence of tenant
 correspondence within its original scope.<a href="#section-1-4" class="pilcrow">¶</a></p>
@@ -1422,7 +1422,7 @@ identifier and tenant identifier (<code>tenant</code>).<a href="#section-1.2-3.1
 <p id="section-2-1">After verifying tenant correspondence (<a href="#evidence" class="auto internal xref">Section 5.1</a>) and obtaining
 the administrator's approval (<a href="#approval" class="auto internal xref">Section 5.2</a>), the application requests
 one service using the OAuth authorization code grant (<a href="#fig-flow" class="auto internal xref">Figure 1</a>).<a href="#section-2-1" class="pilcrow">¶</a></p>
-<span id="name-tenant-pairing-flow"></span><div id="fig-flow">
+<span id="name-tenant-connection-authoriza"></span><div id="fig-flow">
 <figure id="figure-1">
         <div class="alignLeft art-ascii-art art-text artwork" id="section-2-2.1">
 <pre>
@@ -1447,7 +1447,7 @@ one service using the OAuth authorization code grant (<a href="#fig-flow" class=
 </pre>
 </div>
 <figcaption><a href="#figure-1" class="selfRef">Figure 1</a>:
-<a href="#name-tenant-pairing-flow" class="selfRef">Tenant Pairing Flow</a>
+<a href="#name-tenant-connection-authoriza" class="selfRef">Tenant Connection Authorization Flow</a>
         </figcaption></figure>
 </div>
 <span class="break"></span><dl class="olPercent" id="section-2-3">
@@ -1492,7 +1492,7 @@ that <code>P42</code> and <code>A17</code> belong to Acme. For SAML sign-in, the
 <pre>
 [
   {
-    "type": "urn:ietf:params:oauth:tenant-pairing:saml",
+    "type": "urn:ietf:params:oauth:tenant-connection:saml",
     "tenant": "A17",
     "aud_tenant": "P42",
     "sp_entity_id": "https://payroll.example/sp/P42",
@@ -1603,8 +1603,8 @@ to <a href="#signin-lifecycle" class="auto internal xref">Section 9.1</a> and <a
 <a href="#section-3.1.1" class="section-number selfRef">3.1.1. </a><a href="#name-saml-20-sign-in" class="section-name selfRef">SAML 2.0 Sign-In</a>
           </h4>
 <p id="section-3.1.1-1">The application acts as the SAML service provider. For <code>type</code>
-            <code>urn:ietf:params:oauth:tenant-pairing:saml</code>, the authorization details
-object contains two additional string members.<a href="#section-3.1.1-1" class="pilcrow">¶</a></p>
+            <code>urn:ietf:params:oauth:tenant-connection:saml</code>, the authorization
+details object contains two additional string members.<a href="#section-3.1.1-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3.1.1-2">
             <dt id="section-3.1.1-2.1"><code>sp_entity_id</code></dt>
             <dd style="margin-left: 1.5em" id="section-3.1.1-2.2">
@@ -1674,7 +1674,7 @@ value.<a href="#section-3.1.1-10" class="pilcrow">¶</a></p>
 <a href="#section-3.1.2" class="section-number selfRef">3.1.2. </a><a href="#name-openid-connect-sign-in" class="section-name selfRef">OpenID Connect Sign-In</a>
           </h4>
 <p id="section-3.1.2-1">The authenticated client acts as the OpenID Connect Relying Party.
-For <code>type</code> <code>urn:ietf:params:oauth:tenant-pairing:oidc</code>, the
+For <code>type</code> <code>urn:ietf:params:oauth:tenant-connection:oidc</code>, the
 authorization details object contains one additional string member.<a href="#section-3.1.2-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3.1.2-2">
             <dt id="section-3.1.2-2.1"><code>sign_in_redirect_uri</code></dt>
@@ -1694,7 +1694,7 @@ parameter.<a href="#section-3.1.2-4" class="pilcrow">¶</a></p>
 <pre>
 [
   {
-    "type": "urn:ietf:params:oauth:tenant-pairing:oidc",
+    "type": "urn:ietf:params:oauth:tenant-connection:oidc",
     "tenant": "A17",
     "aud_tenant": "P42",
     "sign_in_redirect_uri": "https://payroll.example/signin/callback"
@@ -2607,10 +2607,10 @@ registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]
 values are provisional.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
 <ul class="compact">
 <li class="compact" id="section-12.1-2.1">
-            <p id="section-12.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:saml</code><a href="#section-12.1-2.1.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:saml</code><a href="#section-12.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-12.1-2.2">
-            <p id="section-12.1-2.2.1">Common Name: Tenant Pairing for SAML Sign-In<a href="#section-12.1-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-2.2.1">Common Name: Tenant Connection Authorization for SAML Sign-In<a href="#section-12.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-12.1-2.3">
             <p id="section-12.1-2.3.1">Change Controller: IETF<a href="#section-12.1-2.3.1" class="pilcrow">¶</a></p>
@@ -2621,10 +2621,10 @@ values are provisional.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
         </ul>
 <ul class="compact">
 <li class="compact" id="section-12.1-3.1">
-            <p id="section-12.1-3.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:oidc</code><a href="#section-12.1-3.1.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-3.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:oidc</code><a href="#section-12.1-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-12.1-3.2">
-            <p id="section-12.1-3.2.1">Common Name: Tenant Pairing for OpenID Connect Sign-In<a href="#section-12.1-3.2.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-3.2.1">Common Name: Tenant Connection Authorization for OpenID Connect Sign-In<a href="#section-12.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-12.1-3.3">
             <p id="section-12.1-3.3.1">Change Controller: IETF<a href="#section-12.1-3.3.1" class="pilcrow">¶</a></p>
@@ -2814,11 +2814,11 @@ POST /par HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_PAR_PROOF
-Content-Length: 685
+Content-Length: 691
 
 response_type=code
   &amp;client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-  &amp;redirect_uri=https%3A%2F%2Fpayroll.example%2Fpairing%2Fcallback
+  &amp;redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
   &amp;state=V6NTWidm5pLCo0NG77hyJA
   &amp;code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
   &amp;code_challenge_method=S256
@@ -2826,9 +2826,9 @@ response_type=code
   %3Aclient-assertion-type%3Ajwt-bearer
   &amp;client_assertion=EXAMPLE_PAR_ASSERTION
   &amp;authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-pairing%3Asaml%22%2C%22tenant%22%3A%22A17%22%2C
-  %22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A%2F
-  %2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
+  %3Aoauth%3Atenant-connection%3Asaml%22%2C%22tenant%22%3A%22A17%22
+  %2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A
+  %2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
   https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
 </pre><a href="#appendix-A.1-2" class="pilcrow">¶</a>
 </div>
@@ -2867,7 +2867,7 @@ The administrator approves SAML sign-in for Payroll tenant <code>P42</code>.<a h
 <div class="alignLeft art-text artwork" id="appendix-A.2-4">
 <pre>
 HTTP/1.1 302 Found
-Location: https://payroll.example/pairing/callback
+Location: https://payroll.example/connection/callback
   ?code=EXAMPLE_CODE
   &amp;state=V6NTWidm5pLCo0NG77hyJA
   &amp;iss=https%3A%2F%2Flogin.example
@@ -2888,11 +2888,11 @@ POST /token HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_TOKEN_PROOF
-Content-Length: 353
+Content-Length: 356
 
 grant_type=authorization_code
   &amp;client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-  &amp;redirect_uri=https%3A%2F%2Fpayroll.example%2Fpairing%2Fcallback
+  &amp;redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
   &amp;code=EXAMPLE_CODE
   &amp;code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
   &amp;client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
@@ -2915,7 +2915,7 @@ Pragma: no-cache
   "expires_in": 300,
   "authorization_details": [
     {
-      "type": "urn:ietf:params:oauth:tenant-pairing:saml",
+      "type": "urn:ietf:params:oauth:tenant-connection:saml",
       "tenant": "A17",
       "aud_tenant": "P42",
       "sp_entity_id": "https://payroll.example/sp/P42",

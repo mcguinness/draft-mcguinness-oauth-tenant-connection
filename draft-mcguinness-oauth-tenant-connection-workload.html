@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta content="Common,Latin" name="scripts">
 <meta content="initial-scale=1.0" name="viewport">
-<title>Workload Issuer Trust with Tenant Pairing</title>
+<title>Workload Issuer Trust with Tenant Connection Authorization</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
        This profile authorizes one workload issuer registration for one
@@ -16,7 +16,7 @@ checks the intended recipient before issuing a token.
 <meta content="workload identity" name="keyword">
 <meta content="bootstrap" name="keyword">
 <meta content="OAuth" name="keyword">
-<meta content="draft-mcguinness-tenant-pairing-workload-latest" name="ietf.draft">
+<meta content="draft-mcguinness-oauth-tenant-connection-workload-latest" name="ietf.draft">
 <!-- Generator version information:
   xml2rfc 3.35.0
     Python 3.14.10
@@ -32,7 +32,7 @@ checks the intended recipient before issuing a token.
     requests 2.34.2
     wcwidth 0.9.6
 -->
-<link href="draft-mcguinness-tenant-pairing-workload.xml" rel="alternate" type="application/rfc+xml">
+<link href="draft-mcguinness-oauth-tenant-connection-workload.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
 <style type="text/css">@font-face {
   font-family: 'Lora';
@@ -1045,12 +1045,12 @@ svg {
 <table class="ears">
 <thead><tr>
 <td class="left">Internet-Draft</td>
-<td class="center">Paired Workload Issuers</td>
+<td class="center">Workload Issuer Trust</td>
 <td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 21 June 2027</td>
+<td class="center">Expires 25 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1060,15 +1060,15 @@ svg {
 <dt class="label-workgroup">Workgroup:</dt>
 <dd class="workgroup">Network Working Group</dd>
 <dt class="label-internet-draft">Internet-Draft:</dt>
-<dd class="internet-draft">draft-mcguinness-tenant-pairing-workload-latest</dd>
+<dd class="internet-draft">draft-mcguinness-oauth-tenant-connection-workload-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-18" class="published">18 December 2026</time>
+<time datetime="2026-12-22" class="published">22 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-25">25 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1078,7 +1078,7 @@ svg {
 </dd>
 </dl>
 </div>
-<h1 id="title">Workload Issuer Trust with Tenant Pairing</h1>
+<h1 id="title">Workload Issuer Trust with Tenant Connection Authorization</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
 <p id="section-abstract-1">This profile authorizes one workload issuer registration for one
@@ -1091,7 +1091,7 @@ checks the intended recipient before issuing a token.<a href="#section-abstract-
       </h2>
 <p id="section-note.1-1">This note is to be removed before publishing as an RFC.<a href="#section-note.1-1" class="pilcrow">¶</a></p>
 <p id="section-note.1-2">Source for this draft and an issue tracker can be found at
-    <span><a href="https://github.com/mcguinness/draft-mcguinness-tenant-pairing">https://github.com/mcguinness/draft-mcguinness-tenant-pairing</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
+    <span><a href="https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection">https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
 </section>
 <div id="status-of-memo">
 <section id="section-boilerplate.1">
@@ -1112,7 +1112,7 @@ checks the intended recipient before issuing a token.<a href="#section-abstract-
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 25 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1192,19 +1192,19 @@ checks the intended recipient before issuing a token.<a href="#section-abstract-
 tenant <code>P42</code>. Payroll tenant <code>P99</code> uses the same Payroll authorization
 server. Identifying <code>B9</code> alone cannot tell that authorization server
 which Payroll tenant the grant is for.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">This profile uses <span>[<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> for the registration described in
-<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6" class="relref">Section 6</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>. The workload
-identity provider signs the recipient tenant identifier in every
-grant. The receiving authorization server checks both tenants and
-applies its authorization policy on each exchange. Registration grants
-no permissions and creates no workload client or credential.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-2">This profile uses <span>[<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> for the registration described
+in <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6" class="relref">Section 6</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>. The workload
+identity provider signs the recipient tenant identifier in every grant.
+The receiving authorization server checks both tenants and applies its
+authorization policy on each exchange. Registration grants no
+permissions and creates no workload client or credential.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <p id="section-1-3">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
 "<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
 described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
 appear in all capitals, as shown here.<a href="#section-1-3" class="pilcrow">¶</a></p>
-<p id="section-1-4">This document uses the terms defined in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-tenant-pairing#section-1.2" class="relref">Section 1.2</a> of [<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> and
-the term "workload identity provider" defined in
-<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-2" class="relref">Section 2</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-4">This document uses the terms defined in
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-1.2" class="relref">Section 1.2</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> and the term "workload identity
+provider" defined in <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-2" class="relref">Section 2</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>.<a href="#section-1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="registration">
@@ -1215,7 +1215,7 @@ the term "workload identity provider" defined in
 <p id="section-2-1">The application operates the OAuth client. The publisher operates the
 workload identity provider for its tenant. The receiving authorization
 server is the authorization server to which workloads present grants.<a href="#section-2-1" class="pilcrow">¶</a></p>
-<p id="section-2-2">For <code>type</code> <code>urn:ietf:params:oauth:tenant-pairing:workload</code>, the
+<p id="section-2-2">For <code>type</code> <code>urn:ietf:params:oauth:tenant-connection:workload</code>, the
 authorization details object adds one string member.<a href="#section-2-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-2-3">
         <dt id="section-2-3.1"><code>authorization_server</code></dt>
@@ -1231,7 +1231,7 @@ authorization server.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
 [
   {
     "type":
-      "urn:ietf:params:oauth:tenant-pairing:workload",
+      "urn:ietf:params:oauth:tenant-connection:workload",
     "tenant": "B9",
     "aud_tenant": "P42",
     "authorization_server": "https://as.payroll.example"
@@ -1240,7 +1240,7 @@ authorization server.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
 </pre><a href="#section-2-5" class="pilcrow">¶</a>
 </div>
 <p id="section-2-6">Each provider <span class="bcp14">MUST</span> independently verify tenant correspondence under
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-tenant-pairing#section-5.1" class="relref">Section 5.1</a> of [<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>. First contact is prohibited.<a href="#section-2-6" class="pilcrow">¶</a></p>
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-5.1" class="relref">Section 5.1</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>. First contact is prohibited.<a href="#section-2-6" class="pilcrow">¶</a></p>
 <p id="section-2-7">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
 establish workload trust between the specified workload and
 application tenants. Common ownership alone is insufficient. A
@@ -1269,9 +1269,9 @@ maps <code>P42</code> to the off-origin authorization server
       </h2>
 <p id="section-3-1">The publisher derives the configuration from its records and the
 approved request. The application <span class="bcp14">MUST</span> verify the four identity values
-in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-tenant-pairing#section-7" class="relref">Section 7</a> of [<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> and bind the configuration to the requested
-receiving authorization server. The publisher's <code>issuer</code> also identifies
-the workload issuer.<a href="#section-3-1" class="pilcrow">¶</a></p>
+in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-7" class="relref">Section 7</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> and bind the configuration to the
+requested receiving authorization server. The publisher's <code>issuer</code> also
+identifies the workload issuer.<a href="#section-3-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-3-2">
 <pre>
 {
@@ -1394,12 +1394,12 @@ issuer identifiers.<a href="#section-4-9" class="pilcrow">¶</a></p>
       <h2 id="name-registration-management">
 <a href="#section-5" class="section-number selfRef">5. </a><a href="#name-registration-management" class="section-name selfRef">Registration Management</a>
       </h2>
-<p id="section-5-1">Disabling a registration suspends it locally (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-tenant-pairing#section-9" class="relref">Section 9</a> of [<a href="#PAIRING" class="cite xref">PAIRING</a>]</span>).
-The publisher stops issuing grants for a registration it disables. The
-application's receiving authorization server <span class="bcp14">MUST</span> check registration
-status on every grant and reject grants for registrations the
-application disables. Other registrations and sign-in routes are
-unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-1">Disabling a registration suspends it locally
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-9" class="relref">Section 9</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>). The publisher stops issuing grants
+for a registration it disables. The application's receiving
+authorization server <span class="bcp14">MUST</span> check registration status on every grant and
+reject grants for registrations the application disables. Other
+registrations and sign-in routes are unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <p id="section-5-2">A provider <span class="bcp14">MUST NOT</span> resume a suspended registration automatically.
 Replacement requires an explicit decision to lift the local
 prohibition and a new setup under <a href="#registration" class="auto internal xref">Section 2</a>.<a href="#section-5-2" class="pilcrow">¶</a></p>
@@ -1429,9 +1429,10 @@ therefore expose resources without any user noticing. Each provider
 authorizes the specific pair of tenants (<a href="#registration" class="auto internal xref">Section 2</a>) and can
 require evidence of the permitted assignment.<a href="#section-6-2" class="pilcrow">¶</a></p>
 <p id="section-6-3">Pin the issuer, selector, and key source. Apply
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-tenant-pairing#section-10" class="relref">Section 10</a> of [<a href="#PAIRING" class="cite xref">PAIRING</a>]</span> to metadata retrieval and key rotation. Never
-forward the setup access token to the receiving authorization server. A
-workload registration grants no authority to issue user grants.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-10" class="relref">Section 10</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> to metadata retrieval and key
+rotation. Never forward the setup access token to the receiving
+authorization server. A workload registration grants no authority to
+issue user grants.<a href="#section-6-3" class="pilcrow">¶</a></p>
 <p id="section-6-4">The peer can continue to accept outstanding grants until expiration.
 Access tokens, sessions, and credentials retain their own expiration
 and revocation rules. Coordinate emergency removal directly with
@@ -1458,10 +1459,10 @@ registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]
 value is provisional.<a href="#section-8-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8-2.1">
-          <p id="section-8-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-pairing:workload</code><a href="#section-8-2.1.1" class="pilcrow">¶</a></p>
+          <p id="section-8-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:workload</code><a href="#section-8-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.2">
-          <p id="section-8-2.2.1">Common Name: Tenant Pairing for Workload Issuer Trust<a href="#section-8-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-8-2.2.1">Common Name: Tenant Connection Authorization for Workload Issuer Trust<a href="#section-8-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-8-2.3">
           <p id="section-8-2.3.1">Change Controller: IETF<a href="#section-8-2.3.1" class="pilcrow">¶</a></p>
@@ -1491,17 +1492,17 @@ value is provisional.<a href="#section-8-1" class="pilcrow">¶</a></p>
         <dd>
 <span class="refAuthor">Parecki, A.</span>, <span class="refAuthor">McGuinness, K.</span>, and <span class="refAuthor">B. Campbell</span>, <span class="refTitle">"Identity Assertion JWT Authorization Grant"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-oauth-identity-assertion-authz-grant-06</span>, <time datetime="2026-10-30" class="refDate">30 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06">https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="PAIRING">[PAIRING]</dt>
-        <dd>
-<span class="refAuthor">McGuinness, K.</span>, <span class="refTitle">"OAuth 2.0 Tenant Pairing"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-mcguinness-tenant-pairing</span>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing/">https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing/</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="RFC2119">[RFC2119]</dt>
         <dd>
 <span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC8174">[RFC8174]</dt>
-      <dd>
+        <dd>
 <span class="refAuthor">Leiba, B.</span>, <span class="refTitle">"Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 8174</span>, <span class="seriesInfo">DOI 10.17487/RFC8174</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8174">https://www.rfc-editor.org/rfc/rfc8174</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="TENANT-CONNECTION">[TENANT-CONNECTION]</dt>
+      <dd>
+<span class="refAuthor">McGuinness, K.</span>, <span class="refTitle">"Tenant Connection Authorization Using OAuth 2.0"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-mcguinness-oauth-tenant-connection</span>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-mcguinness-oauth-tenant-connection/">https://datatracker.ietf.org/doc/draft-mcguinness-oauth-tenant-connection/</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 </dl>
 </section>
