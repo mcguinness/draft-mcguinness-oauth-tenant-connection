@@ -74,14 +74,10 @@ provider" defined in {{Section 2 of I-D.carleton-workload-authz-grant}}.
 The application operates the OAuth client, and the publisher operates
 the workload identity provider for its tenant.
 
-This document defines the following terms:
+This document defines the following term:
 
 Receiving authorization server
 : The authorization server to which workloads present grants.
-
-Registration
-: The service record of a connection for the service defined in this
-  document.
 
 # Authorization Request {#registration}
 

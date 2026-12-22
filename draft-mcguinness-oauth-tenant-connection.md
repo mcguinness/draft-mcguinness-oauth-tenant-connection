@@ -129,7 +129,8 @@ one.
 
 This document defines a protocol that uses the OAuth 2.0 authorization
 code grant to establish a connection, which is a trust relationship for
-one service between two tenants. The application operates the OAuth
+one service between two tenants. The two providers are called the
+application and the publisher. The application operates the OAuth
 client. The publisher, which is the identity provider when the service
 is sign-in, operates the authorization server and publishes the
 configuration of the service. The protocol has the following
@@ -185,22 +186,12 @@ defined in {{RFC6749}} and "authorization details type" defined in
 
 This document defines the following terms:
 
-Provider
-: A party that serves its customers as tenants. Each setup involves two
-  providers, the application and the publisher.
-
 Application
 : The provider operating the confidential OAuth client.
 
 Publisher
 : The provider operating the authorization server and the resource
   server that returns the approved configuration.
-
-Peer
-: The other provider in a setup or connection.
-
-Operator
-: The organization that operates a provider.
 
 Tenant
 : A customer's administrative domain at one provider.
@@ -214,32 +205,16 @@ Identity values
   (`aud_tenant`), the publisher's authorization server issuer
   identifier, and the publisher's tenant identifier (`tenant`).
 
-Service
-: A function that is authorized between two tenants, such as sign-in
-  using SAML 2.0. Each service is identified by an authorization details
-  type. The specification that defines the type is the service
-  definition.
-
-Setup
-: The process of establishing a connection using this protocol.
-
 Connection
 : A trust relationship for one approved service between two tenants. Two
   tenants can have several connections.
 
-Service record
-: The local record in which a provider stores its side of a connection
-  ({{records}}). A service record is active or disabled, and a
-  connection is active at a provider while its service record is active.
-
-Commit
-: To put approved configuration changes into effect at one provider.
-
 # Protocol Overview {#overview}
 
-{{fig-flow}} shows the protocol flow. Before the flow begins, the
-application verifies tenant correspondence ({{evidence}}) and obtains
-the administrator's approval ({{approval}}).
+The process of establishing a connection is called setup. {{fig-flow}}
+shows the protocol flow. Before the flow begins, the application
+verifies tenant correspondence ({{evidence}}) and obtains the
+administrator's approval ({{approval}}).
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -333,9 +308,9 @@ object contains the following members, whose values are nonempty
 strings, and any members defined for the service:
 
 `type`
-: REQUIRED. The authorization details type of the service. Clients and
-  authorization servers MUST compare the entire string. Prefix matching
-  is prohibited.
+: REQUIRED. The authorization details type that identifies the service.
+  Clients and authorization servers MUST compare the entire string.
+  Prefix matching is prohibited.
 
 `tenant`
 : REQUIRED. The publisher's identifier for its tenant.
@@ -815,8 +790,8 @@ string members and any additional members defined for the service:
 : REQUIRED. The approved publisher tenant identifier.
 
 The client MUST verify that these four values match the original
-transaction and MUST validate the complete response as specified by the
-service definition.
+transaction and MUST validate the complete response as required by the
+specification that defines the service.
 
 ## Configuration Error Response {#config-error}
 
@@ -907,9 +882,9 @@ restricts access to one particular authorization needs an additional
 binding, which its profile defines.
 
 The service determines the resources that each provider can access
-({{profiles}}). Unless the service definition states otherwise, each
-provider can access only the other provider's tenant configuration
-endpoint ({{access-read}}).
+({{profiles}}). Unless the specification that defines the service states
+otherwise, each provider can access only the other provider's tenant
+configuration endpoint ({{access-read}}).
 
 ## Application Authorization Server {#app-as}
 
@@ -1057,8 +1032,8 @@ complete the following checks before issuing an access token:
    `iat` value by at most 300 seconds, regardless of clock skew.
 5. If the application is the caller, the client still has permission for
    its tenant and the service type ({{client}}).
-6. The service definition allows the caller to access the requested
-   `resource`.
+6. The specification that defines the service allows the caller to
+   access the requested `resource`.
 7. The `jti` value has not already been accepted from this `iss`. The
    check and the recording of the value are atomic.
 
@@ -1140,6 +1115,10 @@ a new authorization.
 # Connection Management {#lifecycle}
 
 ## Service Records {#records}
+
+A service record is the local record in which a provider stores its side
+of a connection. A service record is active or disabled, and a
+connection is active at a provider while its service record is active.
 
 Each provider MUST maintain at most one active service record for each
 combination of `type` and the four identity values. Each provider MUST
