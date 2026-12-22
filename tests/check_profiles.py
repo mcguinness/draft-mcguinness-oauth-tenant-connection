@@ -956,6 +956,15 @@ class IdenticalRetry(unittest.TestCase):
         self.assertEqual(retry["details"], self.record["details"])
         self.assertFalse(self.identical(self.record, retry))
 
+    def test_change_between_approval_and_commit(self):
+        # The same comparison applies within one transaction.
+        approved = dict(self.record)
+        for change in ({"entity_id": "https://payroll.example/sp/other"},
+                       {"acs": ("https://payroll.example/acs/new",)}):
+            with self.subTest(change=change):
+                self.assertFalse(self.identical(approved, dict(approved, **change)))
+        self.assertTrue(self.identical(approved, dict(approved, keys=("k2",))))
+
     def test_verified_key_rotation_keeps_retry_identical(self):
         self.assertTrue(self.identical(self.record, dict(self.record)))
         self.assertTrue(self.identical(self.record, dict(self.record, keys=("k2",))))

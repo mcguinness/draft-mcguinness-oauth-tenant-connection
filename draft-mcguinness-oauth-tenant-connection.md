@@ -677,7 +677,15 @@ Reusing evidence never dispenses with approval. Each provider MUST
 tell the administrator which of its resources the peer can access for
 this service without further approval ({{access}}).
 
-The application authenticates the administrator after setup starts.
+**Changes after approval.** Approval covers the identifiers, endpoints,
+and tenant assignments verified for it, including those in referenced
+metadata. If a later check in the same transaction finds that one of
+them has changed, the provider MUST stop the transaction, even if the
+metadata URL is unchanged. Verified key rotation alone does not require
+new approval.
+
+**Authentication.** The application authenticates the administrator
+after setup starts.
 The publisher does so after accepting the pushed request. An existing
 session alone is insufficient. A provider using single sign-on MUST
 verify that the identity provider reauthenticated the administrator
