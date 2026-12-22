@@ -146,7 +146,11 @@ Table of Contents
    approved request.  The application MUST verify the four identity
    values in Section 7 of [TENANT-CONNECTION] and bind the configuration
    to the requested receiving authorization server.  The publisher's
-   issuer also identifies the workload issuer.
+   issuer also identifies the workload issuer.  After confirmation and
+   immediately before installation, the application MUST repeat the GET
+   and verify that the result is unchanged.  Otherwise the application
+   could install trust in an issuer that the publisher has just
+   withdrawn.
 
    {
      "application": "https://payroll.example",

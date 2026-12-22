@@ -314,6 +314,14 @@ Table of Contents
    Both providers MUST control their tenant identifiers and MUST NOT
    reassign them.
 
+   Connection assertions carry both tenant identifiers, the client
+   identifier, and the issuer as JWT claims (Section 8.2).  Each value
+   MUST therefore be a StringOrURI (Section 2 of [RFC7519]). aud_tenant
+   MUST differ from the client identifier, and tenant MUST differ from
+   the publisher's issuer.  The client checks these rules before pushing
+   the request, and the authorization server rejects a request that
+   violates them.
+
    Clients and servers MUST reject duplicate member names, unknown
    members, missing required members, and invalid values in both the
    authorization details object and the configuration response.  Compare
@@ -847,9 +855,10 @@ Table of Contents
 
    *Confirmation.* In all other cases, the application MUST obtain the
    administrator's confirmation of the request and verified result
-   before installation.  If the access token has expired by then, the
-   application MUST obtain another (Section 8), repeat the GET, and
-   verify that the result is unchanged.
+   before installation.  After confirmation, the application MUST repeat
+   the GET and verify that the result is unchanged if the service
+   requires it or the access token has expired.  If the token has
+   expired, the application first obtains another (Section 8).
 
    Deferring installation, even by queuing it, requires confirmation.
    The application can also choose confirmation after a lengthy
@@ -937,6 +946,10 @@ Table of Contents
 
    aud_tenant  The recipient's tenant identifier.
 
+   authorization_details  The complete array approved for the
+      connection, unchanged ([RFC9396]).  It limits the assertion to one
+      connection.
+
    iat and exp  The issuance and expiration times.  The assertion MUST
       expire within 300 seconds of issuance.
 
@@ -961,6 +974,15 @@ Table of Contents
      "tenant": "P42",
      "aud": "https://login.example",
      "aud_tenant": "A17",
+     "authorization_details": [
+       {
+         "type": "urn:ietf:params:oauth:tenant-connection:saml",
+         "tenant": "A17",
+         "aud_tenant": "P42",
+         "sp_entity_id": "https://payroll.example/sp/P42",
+         "sp_metadata_uri": "https://payroll.example/md/P42"
+       }
+     ],
      "iat": 1798000000,
      "exp": 1798000300,
      "jti": "b7c1f0a2e95d4c38",
@@ -979,16 +1001,15 @@ Table of Contents
 
    assertion  REQUIRED.  The connection assertion.
 
-   authorization_details  REQUIRED.  The complete array approved for the
-      connection, unchanged.
-
    resource  REQUIRED.  The URL of one protected resource at the
       recipient ([RFC8707]).
 
-   The caller MUST NOT send scope, client_id, or separate client
-   authentication.  The assertion's signature authenticates the caller.
-   The connection authorizes the caller to use this grant type, so no
-   client registration of the grant type is needed.
+   The caller MUST NOT send authorization_details, scope, client_id, or
+   separate client authentication.  A DPoP proof does not cover these
+   parameters (Section 11.7 of [RFC9449]).  The assertion's signature
+   authenticates the caller.  The connection authorizes the caller to
+   use this grant type, so no client registration of the grant type is
+   needed.
 
 8.4.  Token Issuance
 
@@ -998,15 +1019,17 @@ Table of Contents
 
    1.  *Connection.* Verify the typ value.  Select the one active
        connection that matches iss, tenant, aud_tenant, and the entire
-       authorization_details array.  Until the signature is verified,
+       authorization_details claim.  Until the signature is verified,
        these values serve only to select the connection.
 
    2.  *Signature.* Verify the signature using only the key source
        recorded for that connection.
 
    3.  *Claims.* Verify that sub equals tenant and differs from iss, aud
-       is the authorization server's own issuer identifier, the lifetime
-       is at most 300 seconds, and cnf contains only jkt.
+       is the authorization server's own issuer identifier, and cnf
+       contains only jkt.  Allowing for clock skew, verify that iat is
+       not in the future and exp has not passed.  Verify that exp is
+       later than iat by at most 300 seconds, regardless of clock skew.
 
    4.  *Authority.* When the application is the caller, verify that the
        client still has permission for its tenant and the service type
@@ -1077,8 +1100,8 @@ Table of Contents
    |             |local prohibition, or |                             |
    |             |configuration conflict|                             |
    +-------------+----------------------+-----------------------------+
-   |Token (code) |authorization_details |invalid_request              |
-   |             |present               |                             |
+   |Token        |authorization_details |invalid_request              |
+   |             |parameter present     |                             |
    +-------------+----------------------+-----------------------------+
    |Token (code) |Grant recheck failed  |invalid_grant                |
    +-------------+----------------------+-----------------------------+
@@ -1160,13 +1183,17 @@ Table of Contents
    *  If a GET is interrupted, the client can retry with a fresh proof
       until token expiration.
 
-   *  If the token response is lost or the token expires before
-      installation, the client can obtain another token with a
-      connection assertion (Section 8).  Installation is then deferred
-      and requires confirmation (Section 7).
+   *  If the token response is lost, the client starts a new
+      authorization with the same details.  It MUST NOT use a connection
+      assertion to complete the transaction.  The publisher might have
+      rejected the code while an earlier connection remained active.
 
-   *  If the assertion is rejected or deferral is not permitted, the
-      client starts a new authorization with the same details.
+   *  If the client received a successful token response and the token
+      expires before installation, it can obtain another token with a
+      connection assertion (Section 8).  Installation is then deferred
+      and requires confirmation (Section 7).  If the assertion is
+      rejected or deferral is not permitted, the client starts a new
+      authorization with the same details.
 
    *Identical retries.* A provider treats a retry as identical only if
    all of the following hold.
@@ -1251,7 +1278,7 @@ Table of Contents
    Profile authors MAY permit immediate installation only for responses
    containing just the four identity values.  Without explicit
    permission, the application follows the confirmation procedure in
-   Section 7.
+   Section 7.  A profile can require another GET after confirmation.
 
    A profile MAY require an existing service.  It then specifies how to
    identify the service record, when to check it, and what happens on
@@ -1749,16 +1776,11 @@ A.5.  Later Access
    Host: login.example
    Content-Type: application/x-www-form-urlencoded
    DPoP: EXAMPLE_ASSERTION_PROOF
-   Content-Length: 469
+   Content-Length: 160
 
    grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
      &assertion=EXAMPLE_CONNECTION_ASSERTION
      &resource=https%3A%2F%2Flogin.example%2Ftenant-configuration
-     &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-     %3Aoauth%3Atenant-connection%3Asaml%22%2C%22tenant%22%3A%22A17%22
-     %2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A
-     %2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
-     https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
 
    The authorization server finds the active connection, verifies the
    signature with the client's registered keys, and issues a token as

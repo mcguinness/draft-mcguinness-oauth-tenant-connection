@@ -1261,7 +1261,10 @@ maps <code>P42</code> to the off-origin authorization server
 approved request. The application <span class="bcp14">MUST</span> verify the four identity values
 in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-7" class="relref">Section 7</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> and bind the configuration to the
 requested receiving authorization server. The publisher's <code>issuer</code> also
-identifies the workload issuer.<a href="#section-3-1" class="pilcrow">¶</a></p>
+identifies the workload issuer. After confirmation and immediately
+before installation, the application <span class="bcp14">MUST</span> repeat the GET and verify that
+the result is unchanged. Otherwise the application could install trust in
+an issuer that the publisher has just withdrawn.<a href="#section-3-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-3-2">
 <pre>
 {
