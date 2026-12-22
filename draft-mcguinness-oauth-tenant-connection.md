@@ -1028,12 +1028,23 @@ at any time while the connection is active. The publisher can do the
 same at the application if the metadata of the application's
 authorization server contains `tenant_configuration_endpoint`.
 
-{{read}} applies in both directions, with the roles exchanged when the
-publisher is the caller. The publisher returns the configuration it
-committed. The application returns exactly the members and values of
-the configuration it installed. A successful response from the
-application therefore tells the publisher that the service is
-installed, and the publisher can compare the two configurations.
+The caller sends the request defined in {{read}} to the recipient's
+endpoint, and the recipient validates it as defined there. The members
+of the response keep their meanings in both directions. In particular,
+`issuer` and `tenant` always identify the publisher and its tenant. The
+caller MUST match the four identity values to the connection. The
+installation and confirmation rules do not apply when the publisher is
+the caller.
+
+The publisher returns the configuration it committed. The application
+returns exactly the members and values of the configuration it
+installed. A successful response from the application therefore tells the
+publisher that the service is installed. A rejected assertion does not
+tell the caller why access failed ({{errors}}).
+
+The caller can compare the returned values with its own record. A match
+covers only those values. It does not show that both providers hold
+equivalent configurations.
 
 The application can use the response to finish an approved installation
 ({{lifecycle}}). Otherwise, the caller MUST NOT change its own
@@ -1099,7 +1110,8 @@ Local record identifiers are never exchanged. Neither a record
 identifier nor knowledge of the four values authenticates a caller.
 
 The publisher commits at code redemption ({{token}}) and the
-application at installation ({{read}}). Each provider MUST recheck
+application at installation ({{read}}). A commit by one provider does
+not show that the other has committed. Each provider MUST recheck
 local status, client binding, and conflicts atomically with its change.
 
 **Recovery.** The client MUST NOT replay a code or automatically
@@ -1274,12 +1286,13 @@ Disable external XML entities and references.
 ## Local Disablement
 
 A publisher can retain a configuration the application never installed.
-A publisher can detect this if the application accepts connection
-assertions ({{access-read}}). This protocol sends no remote
-notification. A peer learns that a connection is unavailable only when
-its next assertion fails. Disabling a service locally cannot guarantee
-revocation at the peer. Operators should coordinate removal directly
-when this matters.
+If the application accepts connection assertions, a successful read
+shows that it installed the configuration ({{access-read}}). A rejected
+assertion does not show that installation is missing. This protocol
+sends no remote notification. A peer can learn that a connection is
+unavailable only when an assertion fails. Disabling a service locally
+cannot guarantee revocation at the peer. Operators should coordinate
+removal directly when this matters.
 
 ## Sign-In Routes and Existing Accounts {#accounts}
 

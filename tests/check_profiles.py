@@ -751,9 +751,14 @@ class ConnectionAssertions(unittest.TestCase):
         self.connection["active"] = False
         self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
 
-    def test_publisher_detects_missing_installation(self):
-        self.connection["installed"] = False
-        self.assertEqual(self.issue("application", self.publisher), "invalid_grant")
+    def test_only_a_successful_read_shows_installation(self):
+        self.assertNotIsInstance(self.issue("application", self.publisher), str)
+        fresh = dict(self.publisher, jti="2")
+        rejected = {self.issue("application", fresh, key="retired-key"),
+                    self.issue("application", dict(fresh, exp=1301))}
+        self.connection["installed"] = False  # Never installed, disabled, or removed.
+        rejected.add(self.issue("application", fresh))
+        self.assertEqual(rejected, {"invalid_grant"})
 
     def test_replay_and_failed_requests(self):
         self.assertEqual(self.issue("publisher", self.app, proof="thief-key"),
