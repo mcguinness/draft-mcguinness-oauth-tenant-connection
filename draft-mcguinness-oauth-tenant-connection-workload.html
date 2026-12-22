@@ -1216,17 +1216,11 @@ provider" defined in <span><a href="https://datatracker.ietf.org/doc/html/draft-
 workload identity provider for its tenant. The receiving authorization
 server is the authorization server to which workloads present grants.<a href="#section-2-1" class="pilcrow">¶</a></p>
 <p id="section-2-2">For <code>type</code> <code>urn:ietf:params:oauth:tenant-connection:workload</code>, the
-authorization details object adds one string member.<a href="#section-2-2" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-2-3">
-        <dt id="section-2-3.1"><code>authorization_server</code></dt>
-        <dd style="margin-left: 1.5em" id="section-2-3.2">
-          <p id="section-2-3.2.1"><span class="bcp14">REQUIRED</span>. The exact HTTPS issuer identifier of the receiving
-authorization server.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
-</dd>
-      <dd class="break"></dd>
-</dl>
-<p id="section-2-4">Payroll requests the following registration for Acme.<a href="#section-2-4" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-2-5">
+authorization details object <span class="bcp14">MUST</span> contain <code>authorization_server</code>
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-3" class="relref">Section 3</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>). It identifies the receiving
+authorization server.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-3">Payroll requests the following registration for Acme.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-2-4">
 <pre>
 [
   {
@@ -1237,29 +1231,25 @@ authorization server.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
     "authorization_server": "https://as.payroll.example"
   }
 ]
-</pre><a href="#section-2-5" class="pilcrow">¶</a>
+</pre><a href="#section-2-4" class="pilcrow">¶</a>
 </div>
-<p id="section-2-6">Each provider <span class="bcp14">MUST</span> independently verify tenant correspondence under
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-5.1" class="relref">Section 5.1</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>. First contact is prohibited.<a href="#section-2-6" class="pilcrow">¶</a></p>
-<p id="section-2-7">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
+<p id="section-2-5">Each provider <span class="bcp14">MUST</span> independently verify tenant correspondence under
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-5.1" class="relref">Section 5.1</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>. First contact is prohibited.<a href="#section-2-5" class="pilcrow">¶</a></p>
+<p id="section-2-6">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
 establish workload trust between the specified workload and
 application tenants. Common ownership alone is insufficient. A
 provider <span class="bcp14">MAY</span> require additional evidence of the assignment under
 local policy.
 A sign-in route establishes neither workload trust nor authority
-to approve it.<a href="#section-2-7" class="pilcrow">¶</a></p>
-<p id="section-2-8">The application checks before pushing the request. The publisher
+to approve it.<a href="#section-2-6" class="pilcrow">¶</a></p>
+<p id="section-2-7">The application checks before pushing the request. The publisher
 returns <code>access_denied</code> at authorization if its check fails. Both
-providers recheck before committing.<a href="#section-2-8" class="pilcrow">¶</a></p>
-<p id="section-2-9">The publisher <span class="bcp14">MUST</span> verify that the application designated the receiving
-authorization server for this tenant. For an off-origin authorization
-server, the publisher uses a trusted mapping or independently confirms
-the application, tenant, and authorization server with a previously
-verified customer contact. This confirms only the designation. Tenant
-correspondence still requires independent verification.<a href="#section-2-9" class="pilcrow">¶</a></p>
-<p id="section-2-10">In the example, the publisher's trusted operator information for Payroll
+providers recheck before committing.<a href="#section-2-7" class="pilcrow">¶</a></p>
+<p id="section-2-8">The publisher <span class="bcp14">MUST</span> verify the receiving authorization server as
+described in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-8.1" class="relref">Section 8.1</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>.<a href="#section-2-8" class="pilcrow">¶</a></p>
+<p id="section-2-9">In the example, the publisher's trusted operator information for Payroll
 maps <code>P42</code> to the off-origin authorization server
-<code>https://as.payroll.example</code>.<a href="#section-2-10" class="pilcrow">¶</a></p>
+<code>https://as.payroll.example</code>.<a href="#section-2-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="configuration-response">
@@ -1271,7 +1261,10 @@ maps <code>P42</code> to the off-origin authorization server
 approved request. The application <span class="bcp14">MUST</span> verify the four identity values
 in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-7" class="relref">Section 7</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> and bind the configuration to the
 requested receiving authorization server. The publisher's <code>issuer</code> also
-identifies the workload issuer.<a href="#section-3-1" class="pilcrow">¶</a></p>
+identifies the workload issuer. After confirmation and immediately
+before installation, the application <span class="bcp14">MUST</span> repeat the GET and verify that
+the result is unchanged. Otherwise the application could install trust in
+an issuer that the publisher has just withdrawn.<a href="#section-3-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-3-2">
 <pre>
 {
@@ -1395,8 +1388,8 @@ issuer identifiers.<a href="#section-4-9" class="pilcrow">¶</a></p>
 <a href="#section-5" class="section-number selfRef">5. </a><a href="#name-registration-management" class="section-name selfRef">Registration Management</a>
       </h2>
 <p id="section-5-1">Disabling a registration suspends it locally
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-9" class="relref">Section 9</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>). The publisher stops issuing grants
-for a registration it disables. The application's receiving
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-10" class="relref">Section 10</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>). The publisher stops issuing
+grants for a registration it disables. The application's receiving
 authorization server <span class="bcp14">MUST</span> check registration status on every grant and
 reject grants for registrations the application disables. Other
 registrations and sign-in routes are unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
@@ -1429,14 +1422,18 @@ therefore expose resources without any user noticing. Each provider
 authorizes the specific pair of tenants (<a href="#registration" class="auto internal xref">Section 2</a>) and can
 require evidence of the permitted assignment.<a href="#section-6-2" class="pilcrow">¶</a></p>
 <p id="section-6-3">Pin the issuer, selector, and key source. Apply
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-10" class="relref">Section 10</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> to metadata retrieval and key
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-11" class="relref">Section 11</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span> to metadata retrieval and key
 rotation. Never forward the setup access token to the receiving
 authorization server. A workload registration grants no authority to
 issue user grants.<a href="#section-6-3" class="pilcrow">¶</a></p>
-<p id="section-6-4">The peer can continue to accept outstanding grants until expiration.
+<p id="section-6-4">A connection assertion (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-8" class="relref">Section 8</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>) lets the
+providers read the registration. It is not a workload grant. The
+receiving authorization server <span class="bcp14">MUST NOT</span> issue a workload access token
+for one.<a href="#section-6-4" class="pilcrow">¶</a></p>
+<p id="section-6-5">The peer can continue to accept outstanding grants until expiration.
 Access tokens, sessions, and credentials retain their own expiration
 and revocation rules. Coordinate emergency removal directly with
-the peer.<a href="#section-6-4" class="pilcrow">¶</a></p>
+the peer.<a href="#section-6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="privacy-considerations">
