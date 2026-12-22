@@ -230,12 +230,10 @@ class Examples(unittest.TestCase):
         self.assertTrue(claims["jti"])
         self.assertEqual(set(claims["cnf"]), {"jkt"})
         self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
-        self.assertEqual(set(request), {"grant_type", "assertion", "resource",
-                                        "authorization_details"})
+        self.assertEqual(set(request), {"grant_type", "assertion", "resource"})
         self.assertEqual(request["grant_type"], JWT_POP)
         self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
-        self.assertEqual(json.loads(request["authorization_details"],
-                                    object_pairs_hook=unique), self.saml)
+        self.assertEqual(claims["authorization_details"], self.saml)
 
     def test_assertion_media_type(self):
         typ = re.search(r"`typ`\s+set to `([^`]+)`", ACCESS)[1]

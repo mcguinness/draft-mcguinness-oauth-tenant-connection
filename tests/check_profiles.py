@@ -595,20 +595,26 @@ class ConnectionAssertions(unittest.TestCase):
         self.server = "https://as.payroll.example"
         self.detail = dict(self.detail, authorization_server=self.server)
         self.connection = dict(detail=self.detail, active=True, installed=True)
+        self.connections = [self.connection]
         self.permitted = {("P42", self.detail["type"])}
         self.seen = set()
         self.app = self.claims(CLIENT, "P42", self.issuer, "A17")
         self.publisher = self.claims(self.issuer, "A17", self.server, "P42")
 
-    @staticmethod
-    def claims(iss, tenant, aud, aud_tenant):
-        return dict(iss=iss, sub=tenant, tenant=tenant, aud=aud, aud_tenant=aud_tenant,
+    def claims(self, iss, tenant, aud, aud_tenant):
+        return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant, aud=aud, aud_tenant=aud_tenant,
                     life=300, jti="1", jkt="caller-key")
 
-    def issue(self, recipient, claims, *, details=None, key=None, proof="caller-key",
+    def issue(self, recipient, claims, *, key=None, proof="caller-key",
               typ="oauth-tenant-connection+jwt", resource=None):
         """Return the token's restrictions, or the error code."""
-        detail, connection = self.connection["detail"], self.connection
+        # The signed details select the connection.
+        matches = [item for item in self.connections
+                   if claims["authorization_details"] == [item["detail"]]]
+        if len(matches) != 1:
+            return "invalid_grant"
+        connection, = matches
+        detail = connection["detail"]
         if recipient == "publisher":
             own, caller, tenant, aud_tenant = (self.issuer, CLIENT, detail["aud_tenant"],
                                                detail["tenant"])
@@ -621,7 +627,6 @@ class ConnectionAssertions(unittest.TestCase):
         if (typ != "oauth-tenant-connection+jwt" or not active
                 or (claims["iss"], claims["tenant"], claims["aud_tenant"])
                 != (caller, tenant, aud_tenant)
-                or (details or [detail]) != [detail]
                 or (key or trusted) != trusted
                 or claims["sub"] != claims["tenant"]
                 or claims["sub"] == claims["iss"] or claims["aud"] != own
@@ -643,8 +648,10 @@ class ConnectionAssertions(unittest.TestCase):
                          self.server + "/tenant-configuration")
 
     def test_publisher_needs_an_approved_application_server(self):
-        self.connection["detail"] = {k: v for k, v in self.detail.items()
-                                     if k != "authorization_server"}
+        detail = {k: v for k, v in self.detail.items() if k != "authorization_server"}
+        self.connection["detail"] = detail
+        self.app["authorization_details"] = [detail]
+        self.publisher["authorization_details"] = [detail]
         self.assertEqual(self.issue("application", self.publisher), "invalid_grant")
         self.assertNotIsInstance(self.issue("publisher", self.app), str)
 
@@ -660,7 +667,8 @@ class ConnectionAssertions(unittest.TestCase):
         # These claims could pass as a client assertion.
         self.connection["detail"] = dict(self.detail, aud_tenant=CLIENT)
         self.permitted.add((CLIENT, self.detail["type"]))
-        claims = dict(self.app, sub=CLIENT, tenant=CLIENT)
+        claims = dict(self.app, sub=CLIENT, tenant=CLIENT,
+                      authorization_details=[self.connection["detail"]])
         self.assertEqual(self.issue("publisher", claims), "invalid_grant")
 
     def test_setup_direction_is_rejected(self):
@@ -676,8 +684,15 @@ class ConnectionAssertions(unittest.TestCase):
                          "invalid_grant")
 
     def test_one_connection_gives_no_access_to_another(self):
+        # Both services are active for the same client, tenants, issuer, and keys.
         other = dict(self.detail, type=TYPE_PREFIX + "workload")
-        self.assertEqual(self.issue("publisher", self.app, details=[other]), "invalid_grant")
+        self.connections.append(dict(detail=other, active=True, installed=True))
+        self.permitted.add(("P42", other["type"]))
+        for detail in (self.detail, other):
+            claims = dict(self.app, authorization_details=[detail], jti=detail["type"])
+            self.assertEqual(self.issue("publisher", claims)[2], detail["type"])
+        self.connections.pop()
+        self.assertEqual(self.issue("publisher", dict(claims, jti="2")), "invalid_grant")
         self.assertEqual(self.issue("publisher", self.app,
                                     resource="https://login.example/users"), "invalid_target")
 

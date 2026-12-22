@@ -879,6 +879,10 @@ following claims are REQUIRED.
 `aud_tenant`
 : The recipient's tenant identifier.
 
+`authorization_details`
+: The complete array approved for the connection, unchanged
+  ({{RFC9396}}). It limits the assertion to one connection.
+
 `iat` and `exp`
 : The issuance and expiration times. The assertion MUST expire within
   300 seconds of issuance.
@@ -907,6 +911,15 @@ call the identity provider.
   "tenant": "P42",
   "aud": "https://login.example",
   "aud_tenant": "A17",
+  "authorization_details": [
+    {
+      "type": "urn:ietf:params:oauth:tenant-connection:saml",
+      "tenant": "A17",
+      "aud_tenant": "P42",
+      "sp_entity_id": "https://payroll.example/sp/P42",
+      "sp_metadata_uri": "https://payroll.example/md/P42"
+    }
+  ],
   "iat": 1798000000,
   "exp": 1798000300,
   "jti": "b7c1f0a2e95d4c38",
@@ -928,17 +941,15 @@ and the following parameters.
 `assertion`
 : REQUIRED. The connection assertion.
 
-`authorization_details`
-: REQUIRED. The complete array approved for the connection, unchanged.
-
 `resource`
 : REQUIRED. The URL of one protected resource at the recipient
   ({{RFC8707}}).
 
-The caller MUST NOT send `scope`, `client_id`, or separate client
-authentication. The assertion's signature authenticates the caller. The
-connection authorizes the caller to use this grant type, so no client
-registration of the grant type is needed.
+The caller MUST NOT send `authorization_details`, `scope`, `client_id`,
+or separate client authentication. A DPoP proof does not cover these
+parameters ({{Section 11.7 of RFC9449}}). The assertion's signature
+authenticates the caller. The connection authorizes the caller to use
+this grant type, so no client registration of the grant type is needed.
 
 ## Token Issuance {#assertion-processing}
 
@@ -948,7 +959,7 @@ complete the following checks before issuing a token.
 
 1. **Connection.** Verify the `typ` value. Select the one active
    connection that matches `iss`, `tenant`, `aud_tenant`, and the entire
-   `authorization_details` array. Until the signature is verified, these
+   `authorization_details` claim. Until the signature is verified, these
    values serve only to select the connection.
 2. **Signature.** Verify the signature using only the key source
    recorded for that connection.
@@ -1003,7 +1014,7 @@ The authorization server returns the following errors.
 | PAR | Missing `S256`, or `scope` or `resource` present | `invalid_request` |
 | Authorization | Missing `request_uri` or overridden parameters | `invalid_request` |
 | Authorization | Approval denied, tenant mismatch, tenant verification failed ({{evidence}}), missing authority, local prohibition, or configuration conflict | `access_denied` |
-| Token (code) | `authorization_details` present | `invalid_request` |
+| Token | `authorization_details` parameter present | `invalid_request` |
 | Token (code) | Grant recheck failed | `invalid_grant` |
 | Token (assertion) | Missing parameter, or `scope`, `client_id`, or client authentication present | `invalid_request` |
 | Token (assertion) | Invalid or reused assertion, no matching active connection, or missing client permission | `invalid_grant` |
@@ -1503,16 +1514,11 @@ POST /token HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_ASSERTION_PROOF
-Content-Length: 469
+Content-Length: 160
 
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &assertion=EXAMPLE_CONNECTION_ASSERTION
   &resource=https%3A%2F%2Flogin.example%2Ftenant-configuration
-  &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-connection%3Asaml%22%2C%22tenant%22%3A%22A17%22
-  %2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A
-  %2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
-  https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
 ~~~
 
 The authorization server finds the active connection, verifies the
