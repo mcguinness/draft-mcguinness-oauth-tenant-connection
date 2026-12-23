@@ -512,12 +512,22 @@ outside the initiating browser. The provider MUST NOT rely on a customer
 contact whom it has identified as an administrator who approves or
 completes the setup, even if that person uses a different account.
 
+This restriction applies each time that the provider relies on the
+check, including when it reuses the check for a later request and when
+it rechecks the evidence at commit. For example, a contact who confirmed
+the tenant for an earlier request can be the administrator of a later
+one. The earlier check is then no longer independent, and the provider
+needs a new check with another contact or other evidence. A provider
+MUST retain enough information to identify the customer contact for as
+long as it relies on the check.
+
 A check with a customer contact can take longer than an authorization
 request remains open. The application completes its check before sending
 the pushed authorization request. A publisher that cannot complete its
 check in time denies the authorization request with the `access_denied`
-error code. It can then complete the check and reuse the result when the
-administrator starts setup again ({{setup-checks}}).
+error code. It can then complete the check and, subject to the same
+restriction, reuse the result when an administrator starts setup again
+({{setup-checks}}).
 
 # Administrator Authorization {#approval}
 

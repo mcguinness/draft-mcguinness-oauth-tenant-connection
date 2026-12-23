@@ -27,6 +27,7 @@ class Evidence:
     independent_of_peer: bool = False  # a directory the peer does not control
     made_for_setup: bool = False  # a check made for one setup, wherever recorded
     workload_assignment: bool = False  # optional evidence under local policy
+    contact: str = ""  # the person who confirmed the tenant, if any
 
     @classmethod
     def from_records(cls, tenants, records, scope):
@@ -74,18 +75,22 @@ class Provider:
             return (service, tenants) in permissions
         return service in permissions
 
-    def eligible(self, tenants, service, purpose):
+    def eligible(self, tenants, service, purpose, administrators=()):
         if not self.evidence.covers(tenants, service, purpose):
+            return False
+        # A reused check is compared with the current administrators.
+        if self.evidence.contact in administrators:
             return False
         # Local policy can also require evidence of the workload assignment.
         return not (service == "workload" and self.require_assignment
                     and not self.evidence.workload_assignment)
 
-    def approve(self, tenants, service, purpose, client, permissions, *, lift=False):
+    def approve(self, tenants, service, purpose, client, permissions, *, lift=False,
+                administrators=()):
         key = (tenants, service)
         if (not self.authorized(tenants, service, permissions)
                 or (key in self.disabled and not lift)
-                or not self.eligible(tenants, service, purpose)):
+                or not self.eligible(tenants, service, purpose, administrators)):
             raise PermissionError
         # Both sign-in methods require removal of a disabled route first.
         affected = self.affected(key)
@@ -94,15 +99,16 @@ class Provider:
                 raise PermissionError
         handle = object()
         # Keep the approving administrator's permissions to recheck at commit.
-        self.pending[handle] = key, purpose, client, lift, permissions
+        self.pending[handle] = key, purpose, client, lift, permissions, administrators
         return handle
 
     def commit(self, handle):
         if handle not in self.pending:
             raise PermissionError
-        key, purpose, client, lift, permissions = self.pending.pop(handle)
+        key, purpose, client, lift, permissions, administrators = self.pending.pop(handle)
         if (not self.authorized(*key, permissions)
-                or (key in self.disabled and not lift) or not self.eligible(*key, purpose)
+                or (key in self.disabled and not lift)
+                or not self.eligible(*key, purpose, administrators)
                 or self.records.get(key, client) != client
                 or (self.affected(key) - {key}).intersection(self.records)):
             raise PermissionError
@@ -187,6 +193,22 @@ class EvidenceReuse(unittest.TestCase):
                             verified_by="independent",
                             workload_assignment=True)
         self.assertFalse(workload.covers(self.tenants, *self.trust))
+
+    def test_reused_contact_check_is_compared_with_the_new_administrator(self):
+        checked = Evidence(self.tenants, "first contact", frozenset([self.sign_in]),
+                           verified_by="independent", contact="Lee")
+        args = (self.tenants, *self.sign_in, "login", {"saml"})
+        side = Provider(checked)
+        side.approve(*args, administrators=("Kim",))  # times out
+        with self.assertRaises(PermissionError):
+            side.approve(*args, administrators=("Lee",))
+        # The comparison is repeated at commit.
+        side = Provider(replace(checked, contact="Ana"))
+        pending = side.approve(*args, administrators=("Lee",))
+        side.evidence = checked
+        with self.assertRaises(PermissionError):
+            side.commit(pending)
+        self.assertFalse(side.records)
 
     def test_directory_reuse_depends_on_what_it_established(self):
         directory = replace(self.evidence, source="directory", authoritative=True,
