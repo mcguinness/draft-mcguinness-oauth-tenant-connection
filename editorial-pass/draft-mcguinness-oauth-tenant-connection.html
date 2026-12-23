@@ -2246,14 +2246,14 @@ the pushed authorization request. A publisher that cannot complete its
 check in time does one of the following:<a href="#section-5.3-5" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.3-6.1">
-            <p id="section-5.3-6.1.1">If it and the client support deferral, it can defer the token response
-(<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-5.3-6.1.1" class="pilcrow">¶</a></p>
+            <p id="section-5.3-6.1.1">If the client requested deferral in the pushed authorization request,
+the publisher can defer the token response (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-5.3-6.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.3-6.2">
-            <p id="section-5.3-6.2.1">If it does not defer the response, it denies the authorization request
-with the <code>access_denied</code> error code. It can then complete the check
-and, subject to the same restriction, reuse the result when setup
-starts again (<a href="#setup-checks" class="auto internal xref">Section 5.2</a>).<a href="#section-5.3-6.2.1" class="pilcrow">¶</a></p>
+            <p id="section-5.3-6.2.1">If the publisher does not defer the response, it denies the
+authorization request with the <code>access_denied</code> error code. It can then
+complete the check and, subject to the same restriction, reuse the
+result when setup starts again (<a href="#setup-checks" class="auto internal xref">Section 5.2</a>).<a href="#section-5.3-6.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>

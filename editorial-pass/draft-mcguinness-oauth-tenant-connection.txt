@@ -721,13 +721,13 @@ Table of Contents
    sending the pushed authorization request.  A publisher that cannot
    complete its check in time does one of the following:
 
-   *  If it and the client support deferral, it can defer the token
-      response (Section 8.4).
+   *  If the client requested deferral in the pushed authorization
+      request, the publisher can defer the token response (Section 8.4).
 
-   *  If it does not defer the response, it denies the authorization
-      request with the access_denied error code.  It can then complete
-      the check and, subject to the same restriction, reuse the result
-      when setup starts again (Section 5.2).
+   *  If the publisher does not defer the response, it denies the
+      authorization request with the access_denied error code.  It can
+      then complete the check and, subject to the same restriction,
+      reuse the result when setup starts again (Section 5.2).
 
 6.  Administrator Authorization
 
