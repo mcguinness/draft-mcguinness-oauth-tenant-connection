@@ -2127,9 +2127,10 @@ Table of Contents
    specific pair of tenants and can require evidence of the permitted
    assignment.
 
-   The application's authorization server uses only the registered
-   issuer, selector, and key source to validate grants.  The application
-   never forwards the access token issued for setup to that server.  A
+   The application's authorization server verifies the grant signature
+   using only keys obtained from the registered key source and validates
+   the grant as described in Section 13.5.2.  The application never
+   forwards the access token issued for setup to that server.  A
    workload registration conveys no authority to issue user grants, and
    a connection assertion is not a workload grant (Section 15.3).
 
@@ -2235,14 +2236,6 @@ Table of Contents
               oauth-client-id-metadata-document-03, 2 November 2026,
               <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
               client-id-metadata-document-03>.
-
-   [I-D.ietf-oauth-identity-assertion-authz-grant]
-              Parecki, A., McGuinness, K., and B. Campbell, "Identity
-              Assertion JWT Authorization Grant", Work in Progress,
-              Internet-Draft, draft-ietf-oauth-identity-assertion-authz-
-              grant-06, 30 October 2026,
-              <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
-              identity-assertion-authz-grant-06>.
 
    [I-D.mcguinness-oauth-jwt-grant-pop]
               McGuinness, K., "OAuth 2.0 Key-Bound JWT Authorization
@@ -2375,6 +2368,14 @@ Table of Contents
 
    [FASTFED]  McAdams, D., "FastFed Core 1.0 - draft 03", 7 October
               2020, <https://openid.net/specs/fastfed-core-1_0.html>.
+
+   [I-D.ietf-oauth-identity-assertion-authz-grant]
+              Parecki, A., McGuinness, K., and B. Campbell, "Identity
+              Assertion JWT Authorization Grant", Work in Progress,
+              Internet-Draft, draft-ietf-oauth-identity-assertion-authz-
+              grant-06, 30 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
+              identity-assertion-authz-grant-06>.
 
    [RFC6755]  Campbell, B. and H. Tschofenig, "An IETF URN Sub-Namespace
               for OAuth", RFC 6755, DOI 10.17487/RFC6755, October 2012,
