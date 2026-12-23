@@ -2024,8 +2024,9 @@ therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
 
-The application's authorization server uses only the registered issuer,
-selector, and key source to validate grants. The application never
+The application's authorization server verifies the grant signature using
+only keys obtained from the registered key source and validates the grant
+as described in {{workload-validation}}. The application never
 forwards the access token issued for setup to that server. A workload
 registration conveys no authority to issue user grants, and a connection
 assertion is not a workload grant ({{assertion-security}}).
