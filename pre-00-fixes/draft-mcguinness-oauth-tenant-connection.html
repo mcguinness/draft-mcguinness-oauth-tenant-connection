@@ -1787,18 +1787,14 @@ absent, the publisher cannot use connection assertions.<a href="#section-3-2.8.1
 reassign them. A tenant identifier is an opaque string to the peer. The
 two providers assign identifiers independently, so <code>tenant</code> and
 <code>aud_tenant</code> can have the same value.<a href="#section-3-3" class="pilcrow">¶</a></p>
-<p id="section-3-4">Connection assertions (<a href="#assertion" class="auto internal xref">Section 10.2</a>) carry both tenant identifiers, the
-client identifier, and the publisher's issuer identifier as JWT claims.
-Each of these values <span class="bcp14">MUST</span> therefore be a StringOrURI value
-(<span><a href="https://rfc-editor.org/rfc/rfc7519#section-2" class="relref">Section 2</a> of [<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>). A provider whose internal tenant identifier
-does not qualify can assign another one for use in this protocol.<a href="#section-3-4" class="pilcrow">¶</a></p>
+<p id="section-3-4">The client identifier, the publisher's issuer identifier, <code>tenant</code>, and
+<code>aud_tenant</code> <span class="bcp14">MUST</span> each be a StringOrURI value
+(<span><a href="https://rfc-editor.org/rfc/rfc7519#section-2" class="relref">Section 2</a> of [<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>), because each can appear as an issuer or
+subject in a connection assertion (<a href="#assertion" class="auto internal xref">Section 10.2</a>).<a href="#section-3-4" class="pilcrow">¶</a></p>
 <p id="section-3-5">The value of <code>aud_tenant</code> <span class="bcp14">MUST</span> differ from the client identifier, and
 the value of <code>tenant</code> <span class="bcp14">MUST</span> differ from the publisher's issuer
-identifier. Otherwise, the <code>iss</code> and <code>sub</code> claims of a connection
-assertion could be equal, as they are in a client assertion (Section 9
-of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>), and a recipient could accept one as the other. A
-provider with a single tenant therefore needs a tenant identifier that
-is not its issuer identifier.<a href="#section-3-5" class="pilcrow">¶</a></p>
+identifier. These requirements ensure that the <code>iss</code> and <code>sub</code> claims of
+a connection assertion differ (<a href="#assertion-security" class="auto internal xref">Section 15.3</a>).<a href="#section-3-5" class="pilcrow">¶</a></p>
 <p id="section-3-6">The client verifies these conditions before sending the pushed
 authorization request, and the authorization server rejects a request
 that does not satisfy them.<a href="#section-3-6" class="pilcrow">¶</a></p>
