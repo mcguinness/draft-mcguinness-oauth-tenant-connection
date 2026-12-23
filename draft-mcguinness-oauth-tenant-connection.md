@@ -589,7 +589,7 @@ following parameters:
 : REQUIRED. The client identifier.
 
 `redirect_uri`
-: REQUIRED. A redirect URI that is registered for setup.
+: REQUIRED. A redirect URI in the client registration ({{client}}).
 
 `state`
 : REQUIRED. An unpredictable value.
@@ -605,7 +605,9 @@ following parameters:
 : REQUIRED. The authorization details defined in {{details}}, as a
   single form parameter.
 
-The client MUST NOT include the `scope` or `resource` parameter.
+The client MUST NOT include the `scope` or `resource` parameter. A setup
+request is therefore not an OpenID Connect Authentication Request, even
+if it establishes a route for sign-in using OpenID Connect.
 
 At both the PAR endpoint and the token endpoint, the client MUST
 authenticate using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}},
@@ -1238,7 +1240,9 @@ conditions are met:
 Verified key rotation and the other changes that a metadata refresh can
 make ({{tenant-substitution}}) preserve the match. Any other changed
 identifier or endpoint is a configuration conflict, even when the
-authorization details object is unchanged.
+authorization details object is unchanged. Registered redirect URIs are
+not part of the approved configuration and do not affect whether a retry
+is identical.
 
 After an identical retry is approved, each provider MUST reuse its
 active record if one is present. The publisher returns the configuration
@@ -1437,29 +1441,17 @@ acts as the OpenID Connect Relying Party.
 
 ### Authorization Details {#oidc-details}
 
-The authorization details object contains the following additional
-string member:
-
-`sign_in_redirect_uri`
-: REQUIRED. The redirect URI for sign-in through this route. The
-  authorization server MUST verify that the value exactly matches a
-  redirect URI in the trusted client registration ({{client}}) and
-  differs from the `redirect_uri` parameter of the pushed authorization
-  request.
-
-The client MUST NOT use the same redirect URI for setup and for sign-in,
-even in different transactions.
-
-The following is an example of the decoded `authorization_details`
-parameter:
+The authorization details object contains only the members defined in
+{{details}}. The redirect URIs for sign-in are those in the trusted
+client registration ({{client}}). The following is an example of the
+decoded `authorization_details` parameter:
 
 ~~~ json
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:oidc",
     "tenant": "A17",
-    "aud_tenant": "P42",
-    "sign_in_redirect_uri": "https://payroll.example/signin/callback"
+    "aud_tenant": "P42"
   }
 ]
 ~~~
@@ -1483,10 +1475,10 @@ response:
 
 Before sending the pushed authorization request, the application MUST
 obtain explicit administrator approval ({{approval}}) of the exact
-issuer identifier, client identifier, sign-in redirect URI, both
-tenants, and the `authorization_server` value if present. The
-application MUST install only the approved configuration. This service
-permits immediate installation ({{install}}).
+issuer identifier, client identifier, both tenants, and the
+`authorization_server` value if present. The application MUST install
+only the approved configuration. This service permits immediate
+installation ({{install}}).
 
 ### Advance Approval {#advance}
 
@@ -1521,10 +1513,12 @@ make any decision to attribute an existing route to another tenant
 
 Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher MUST verify that the `redirect_uri` parameter of the
-Authentication Request exactly matches the approved
-`sign_in_redirect_uri` value for the selected route. Otherwise, the
-publisher MUST NOT issue an authorization code.
+publisher MUST verify that an active OpenID Connect route exists for its
+issuer identifier, the client identifier, and the user's tenant. It MUST
+also verify that the `redirect_uri` parameter of the Authentication
+Request exactly matches a redirect URI in the trusted client
+registration. Otherwise, the publisher MUST NOT issue an authorization
+code.
 
 The client MUST use the issuer identifier verified during setup as the
 Issuer Identifier for the OpenID Provider on this route. The client
@@ -1576,7 +1570,7 @@ sign-in through another route unless the application independently
 establishes the binding for that route. An identical retry ({{retry}})
 or a change that a metadata refresh can make ({{tenant-substitution}})
 preserves the route. Key rotation MUST NOT change approved entity
-identifiers, ACS locations, or redirect URIs. A route that is set up
+identifiers or ACS locations. A route that is set up
 after the application removes the earlier route is a new route, even
 between the same tenants.
 
@@ -1669,9 +1663,12 @@ metadata refresh MUST NOT expand the resources or operations that were
 approved for the connection.
 
 A metadata refresh MUST NOT change any other endpoint, or any
-identifier, redirect URI, tenant assignment, or selector, without a new
-authorization. SAML endpoints, including ACS locations, are therefore
-fixed.
+identifier, tenant assignment, or selector, without a new authorization.
+SAML endpoints, including ACS locations, are therefore fixed. The client
+registration governs redirect URIs ({{client}}). They are not part of
+the approved configuration, and a change to them does not require a new
+authorization. The redirect URI used for setup remains bound to that
+transaction ({{token-request}}).
 
 ## Browser and Token Security {#browser}
 
@@ -1685,11 +1682,25 @@ preconfigured local `target_link_uri` value.
 
 The client MUST bind the browser session, administrator, tenants,
 issuer, client identifier, redirect URI, PKCE code verifier, and
-approved terms to the transaction. Both providers MUST protect local
-actions against request forgery, framing, and replay. Providers keep
-secrets and authorization responses out of logs, referrers, and
-third-party content. An endpoint other than the tenant configuration
-endpoint MUST NOT accept an access token issued for setup.
+approved terms to the transaction. The same client and redirect URI can
+serve both setup and sign-in, and both return an authorization code. The
+client MUST therefore bind each authorization response to the purpose of
+the transaction that it initiated. It MUST NOT process a response to a
+setup request as a sign-in response, or a sign-in response as a response
+to a setup request.
+
+Approval of sign-in using OpenID Connect does not limit which registered
+redirect URI the client uses. Every redirect URI in the client
+registration is trusted for every tenant that the client represents,
+including one that is registered after approval. A deployment that needs
+to separate the redirect URIs of application tenants can use a different
+client identifier for each tenant.
+
+Both providers MUST protect local actions against request forgery,
+framing, and replay. Providers keep secrets and authorization responses
+out of logs, referrers, and third-party content. An endpoint other than
+the tenant configuration endpoint MUST NOT accept an access token issued
+for setup.
 
 ## Connection Assertion Misuse {#assertion-security}
 

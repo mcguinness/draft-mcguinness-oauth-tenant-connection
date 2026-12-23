@@ -450,7 +450,7 @@ class DesignatedServer(unittest.TestCase):
 
 
 class OidcApproval(unittest.TestCase):
-    """Use the registered sign-in callback and a trusted per-tenant mapping."""
+    """Use the registered redirect URIs and a trusted per-tenant mapping."""
 
     def setUp(self):
         self.registration = fixture("client-registration.json")
@@ -458,27 +458,13 @@ class OidcApproval(unittest.TestCase):
         self.issuer = "https://login.example/A17"
         self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}
         self.route = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
-                          client_id=self.registration["client_id"],
-                          sign_in_redirect_uri=self.detail["sign_in_redirect_uri"])
+                          client_id=self.registration["client_id"])
 
     @staticmethod
-    def may_issue_code(routes, client_id, tenant, redirect_uri):
-        # Select the route by client and tenant, then compare the callback.
-        approved = routes.get((client_id, tenant))
-        return approved is not None and redirect_uri == approved
-
-    @staticmethod
-    def assign_roles(roles, setup, sign_in):
-        # The client keeps each registered callback in one role.
-        for uri, role in ((setup, "setup"), (sign_in, "sign-in")):
-            if roles.setdefault(uri, role) != role:
-                return False
-        return True
-
-    @staticmethod
-    def publisher_accepts(detail, registration, setup_callback):
-        uri = detail["sign_in_redirect_uri"]
-        return uri in registration["redirect_uris"] and uri != setup_callback
+    def may_issue_code(active_routes, issuer, registration, tenant, redirect_uri):
+        # The route decides whether to sign in; the registration decides where to return.
+        return (("oidc", issuer, registration["client_id"], tenant) in active_routes
+                and redirect_uri in registration["redirect_uris"])
 
     def may_push(self, route, approval):
         return (self.issuers.get(route["tenant"]) == route["issuer"]
@@ -497,32 +483,43 @@ class OidcApproval(unittest.TestCase):
         wrong = dict(self.route, issuer=self.issuers["A66"])
         self.assertFalse(self.may_push(wrong, wrong.copy()))
 
-    def test_sign_in_uses_the_route_callback(self):
-        client = "https://payroll.example/clients/shared"
-        routes = {(client, "A17"): "https://payroll.example/P42/callback",
-                  (client, "A66"): "https://payroll.example/P99/callback"}
-        self.assertTrue(self.may_issue_code(routes, client, "A17", routes[client, "A17"]))
-        for uri in (routes[client, "A66"], "https://payroll.example/connection/callback"):
-            with self.subTest(uri=uri):
-                self.assertFalse(self.may_issue_code(routes, client, "A17", uri))
+    def test_sign_in_needs_an_active_route_and_a_registered_callback(self):
+        client, new = self.registration, "https://payroll.example/eu/callback"
+        issuer = "https://login.example"
+        route = ("oidc", issuer, client["client_id"], "A17")
+        for uri in client["redirect_uris"]:
+            self.assertTrue(self.may_issue_code({route}, issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code({route}, issuer, client, "A17", new))
+        # A registration change applies to the route without a new setup.
+        changed = dict(client, redirect_uris=[new])
+        self.assertTrue(self.may_issue_code({route}, issuer, changed, "A17", new))
+        # A registered callback does not replace the route.
+        uri = client["redirect_uris"][0]
+        self.assertFalse(self.may_issue_code({route}, issuer, client, "A66", uri))
+        self.assertFalse(self.may_issue_code({route}, self.issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code(set(), issuer, client, "A17", uri))
+        # Neither does a SAML route for the same client and tenants.
+        saml = {("saml", *route[1:])}
+        self.assertFalse(self.may_issue_code(saml, issuer, client, "A17", uri))
 
-    def test_client_keeps_callback_roles(self):
-        setup = "https://payroll.example/connection/callback"
-        sign_in = self.detail["sign_in_redirect_uri"]
-        roles = {}
-        self.assertTrue(self.assign_roles(roles, setup, sign_in))
-        self.assertTrue(self.assign_roles(roles, setup, sign_in))
-        self.assertFalse(self.assign_roles(dict(roles), sign_in, setup))
-        self.assertFalse(self.assign_roles({}, setup, setup))
 
-    def test_publisher_checks_sign_in_redirect_uri(self):
-        setup = "https://payroll.example/connection/callback"
-        self.assertIn(setup, self.registration["redirect_uris"])
-        self.assertTrue(self.publisher_accepts(self.detail, self.registration, setup))
-        for uri in (setup, "https://payroll.example/other/callback"):
-            with self.subTest(uri=uri):
-                detail = dict(self.detail, sign_in_redirect_uri=uri)
-                self.assertFalse(self.publisher_accepts(detail, self.registration, setup))
+class TransactionPurpose(unittest.TestCase):
+    """One callback can serve setup and sign-in if the client tracks the purpose."""
+
+    @staticmethod
+    def accepts(transactions, state, handler):
+        # The purpose comes from the client's own transaction, used once.
+        return transactions.pop(state, None) == handler
+
+    def test_shared_callback_keeps_the_two_purposes_apart(self):
+        for purpose, other in (("setup", "sign-in"), ("sign-in", "setup")):
+            with self.subTest(purpose=purpose):
+                self.assertTrue(self.accepts({"s1": purpose}, "s1", purpose))
+                self.assertFalse(self.accepts({"s1": purpose}, "s1", other))
+                self.assertFalse(self.accepts({"s1": purpose}, "unknown", purpose))
+                used = {"s1": purpose}
+                self.accepts(used, "s1", purpose)
+                self.assertFalse(self.accepts(used, "s1", purpose))
 
 
 class AdvanceApproval(unittest.TestCase):
@@ -938,13 +935,12 @@ class InitialSignIn(unittest.TestCase):
         self.assertTrue(self.may_set_up([committed], "A66", ("oidc",)))
         self.assertTrue(self.may_set_up([committed], "A17", terms))
 
-    def test_retry_repeats_the_sign_in_callback(self):
+    def test_retry_repeats_the_oidc_authorization_details(self):
         (detail,), _ = examples(OIDC)
-        terms = ("oidc", detail["sign_in_redirect_uri"])
-        committed = ("A17", terms, "profile")
-        self.assertTrue(self.may_set_up([committed], "A17", terms))
-        changed = ("oidc", "https://payroll.example/other/callback")
-        self.assertFalse(self.may_set_up([committed], "A17", changed))
+        committed = ("A17", ("oidc", detail), "profile")
+        self.assertTrue(self.may_set_up([committed], "A17", ("oidc", dict(detail))))
+        changed = dict(detail, authorization_server="https://payroll.example/as")
+        self.assertFalse(self.may_set_up([committed], "A17", ("oidc", changed)))
 
     def test_disabled_route_blocks_both_methods(self):
         disabled = ("A17", ("saml",), "disabled")
@@ -1208,6 +1204,30 @@ class IdenticalRetry(unittest.TestCase):
         self.assertFalse(self.identical(self.record, retry))
         self.assertTrue(self.identical(self.record, retry,
                                        verified_outside_origin=(outside,)))
+
+    @staticmethod
+    def committed(detail, registration):
+        # What the publisher records; the registered redirect URIs are not included.
+        return {"details": detail, "client": registration["client_id"],
+                "issuer": "https://login.example", "keys": ("k1",),
+                "jwks_uri": "https://login.example/jwks",
+                "token_endpoint": "https://login.example/token"}
+
+    @staticmethod
+    def may_redeem(pushed_redirect_uri, redirect_uri):
+        return redirect_uri == pushed_redirect_uri
+
+    def test_recovery_after_the_registered_callback_changed(self):
+        (detail,), _ = examples(OIDC)
+        before = fixture("client-registration.json")
+        old, new = before["redirect_uris"][0], "https://payroll.example/v2/callback"
+        # The publisher commits, the token response is lost, and the callback moves.
+        record = self.committed(detail, before)
+        after = dict(before, redirect_uris=[new])
+        self.assertTrue(self.identical(record, self.committed(dict(detail), after)))
+        # Each transaction keeps the redirect URI that it pushed.
+        self.assertTrue(self.may_redeem(new, new))
+        self.assertFalse(self.may_redeem(old, new))
 
     def test_changed_acs_behind_unchanged_metadata_url(self):
         retry = dict(self.record, acs=("https://payroll.example/acs/new",))
