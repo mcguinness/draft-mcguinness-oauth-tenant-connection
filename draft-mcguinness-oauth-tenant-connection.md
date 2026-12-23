@@ -117,13 +117,17 @@ providers. Additional specifications can define other services.
 # Introduction
 
 Organizations commonly use services from several providers, each of
-which represents the organization as a separate tenant. Enabling a
-service between two of these tenants, such as single sign-on (SSO) from
-an identity provider to an application or access to the application by
-workloads that run on another platform, requires the two providers to
-exchange identifiers, metadata, and keys. It also requires each provider
-to determine that the tenants belong to the same customer and that an
-administrator has authorized the service.
+which represents the organization as a separate tenant. Examples of a
+service between two of these tenants are single sign-on (SSO) from an
+identity provider to an application, and access to an application by
+workloads that run on another platform. Before such a service is
+enabled:
+
+* The two providers exchange identifiers, metadata, and keys.
+* Each provider determines that the two tenants belong to the same
+  customer.
+* Each provider determines that an administrator has authorized the
+  service.
 
 Registering an application as an OAuth 2.0 client {{RFC6749}} does not
 establish these facts. The registration identifies the application, but
@@ -134,12 +138,15 @@ one.
 
 This document defines a protocol that uses the OAuth 2.0 authorization
 code grant to establish a connection, which is a trust relationship for
-one service between two tenants. The two providers are called the
-application and the publisher. The application operates the OAuth
-client. The publisher operates the authorization server and publishes
-the configuration of the service. For SSO, the publisher is the identity
-provider. For workloads, it operates the workload identity provider. The
-protocol has the following characteristics:
+one service between two tenants. The two providers have the following
+roles:
+
+* The application operates the OAuth client.
+* The publisher operates the authorization server and publishes the
+  configuration of the service. For SSO, the publisher is the identity
+  provider. For workloads, it operates the workload identity provider.
+
+The protocol has the following characteristics:
 
 * The client identifies the service and both tenants using Rich
   Authorization Requests (RAR) {{RFC9396}} and sends the request using
@@ -147,11 +154,11 @@ protocol has the following characteristics:
 
 * Each provider independently verifies that the tenants belong to the
   same customer ({{evidence}}) and obtains the authorization of an
-  administrator ({{approval}}). The administrator can be someone other
-  than the person who requests the service.
+  administrator ({{approval}}), who can be someone other than the person
+  who requests the service.
 
 * The client retrieves the approved configuration from a protected
-  resource ({{read}}) using an access token that is bound to a key with
+  resource ({{read}}). The access token is bound to a key with
   Demonstrating Proof of Possession (DPoP) {{RFC9449}}.
 
 * After the connection is established, either provider can obtain an
@@ -161,12 +168,10 @@ protocol has the following characteristics:
   for the application. Neither provider needs to retain a long-lived
   credential issued by the other.
 
-This document defines authorization details types for three optional
-services: SSO using SAML 2.0, SSO using OpenID Connect ({{sso}}), and
-registration of a workload identity provider ({{workload}}). Other
-specifications can define additional
-services ({{profiles}}). {{lifecycle}} describes how providers recover
-from failures and disable, remove, and restore connections.
+This document defines three optional services: SSO using SAML 2.0, SSO
+using OpenID Connect ({{sso}}), and registration of a workload identity
+provider ({{workload}}). Other specifications can define additional
+services ({{profiles}}).
 
 The FastFed handshake (Section 7.2 of {{FASTFED}}) combines the
 establishment of a relationship between providers with the configuration
@@ -174,10 +179,11 @@ of services. In contrast, this protocol authorizes each service
 separately, and allows providers to reuse evidence of tenant
 correspondence within its original scope.
 
-The discovery of a peer provider from an email address or domain, the
-establishment of trust between the operators of the two providers, the
-migration of existing SSO configurations, and account continuity are
-outside the scope of this document.
+The following are outside the scope of this document:
+
+* Discovery of a peer provider from an email address or domain.
+* Establishment of trust between the operators of the two providers.
+* Migration of existing SSO configurations, and account continuity.
 
 ## Requirements Notation and Conventions
 
@@ -207,34 +213,33 @@ Tenant correspondence
 : The fact that two tenants belong to the same customer.
 
 Identity values
-: The four values that identify the two tenants: the application
-  origin ({{client}}), the application's tenant identifier
-  (`aud_tenant`), the publisher's authorization server issuer
-  identifier, and the publisher's tenant identifier (`tenant`).
+: The four values that identify the two tenants:
+
+  * the application origin ({{client}}),
+  * the application's tenant identifier (`aud_tenant`),
+  * the issuer identifier of the publisher's authorization server, and
+  * the publisher's tenant identifier (`tenant`).
 
 Requester
 : The person who carries out setup in the browser. The requester can
-  also be the administrator who approves the service at one or both
-  providers.
+  also be an administrator who approves the service ({{approval}}).
 
 Connection
 : A trust relationship for one approved service between two tenants. Two
   tenants can have several connections.
 
-The application and the publisher are roles in one connection. A provider
-can be the application in one connection and the publisher in another.
-The roles do not depend on which provider initiates setup
+The application and the publisher are roles in one connection. A
+provider can be the application in one connection and the publisher in
+another. The roles do not depend on which provider initiates setup
 ({{initiation}}).
 
 # Protocol Overview {#overview}
 
-The process of establishing a connection is called setup. {{fig-flow}}
-shows the protocol flow. Before the flow begins, the application
-verifies tenant correspondence ({{evidence}}) and obtains the
-administrator's approval ({{approval}}). The requester can start at
-the application or follow a link from the publisher ({{initiation}}). In
-both cases, the application completes its verification and obtains the
-approval before step (A).
+The process of establishing a connection is called setup. The requester
+starts setup at the application or follows a link from the publisher
+({{initiation}}). In both cases, the application verifies tenant
+correspondence ({{evidence}}) and obtains an administrator's approval
+({{approval}}) before step (A) in {{fig-flow}}.
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -274,8 +279,8 @@ approval before step (A).
    confirmation is required, an administrator confirms the result. The
    application then installs the configuration ({{install}}).
 
-After the connection is established, either provider can obtain further
-access tokens for it without an administrator ({{access}}).
+{{lifecycle}} describes how providers recover from failures and disable,
+remove, and restore connections.
 
 ## Example {#overview-example}
 
@@ -300,13 +305,15 @@ parameter in step (A):
 ]
 ~~~
 
-The identity provider verifies the tenants using its own records. Its
-operator information for Payroll shows that each metadata URL serves a
-single tenant. Before it asks for approval in step (B), the identity
-provider retrieves the metadata directly from `sp_metadata_uri`, not
-through the browser. It selects the ACS locations to register from that
-metadata ({{acs}}). The following example shows the configuration that
-Payroll receives in step (E):
+In step (B), the identity provider verifies the tenants using its own
+records. It retrieves the metadata directly from `sp_metadata_uri`, not
+through the browser. Its operator information for Payroll shows that
+each metadata URL serves a single tenant, so it selects the assertion
+consumer service (ACS) locations to register from that metadata
+({{acs}}). It then asks for approval.
+
+The following example shows the configuration that Payroll receives in
+step (E):
 
 ~~~ json
 {
@@ -321,10 +328,10 @@ Payroll receives in step (E):
 }
 ~~~
 
-Payroll verifies both tenant identities, the assertion consumer service
-location, and the identity provider's metadata. The administrator
-confirms the result, and Payroll installs the configuration if its local
-checks still succeed. {{example}} shows the complete HTTP exchange.
+Payroll verifies both tenant identities, the ACS location, and the
+identity provider's metadata. The administrator confirms the result, and
+Payroll installs the configuration if its local checks still succeed.
+{{example}} shows the complete HTTP exchange.
 
 # Authorization Details {#details}
 
