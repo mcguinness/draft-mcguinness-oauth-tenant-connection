@@ -107,8 +107,8 @@ protected configuration resource. After setup, either provider can use
 a JWT authorization grant to obtain access tokens for the connection.
 
 This document defines authorization details types for single sign-on
-using SAML 2.0 and OpenID Connect. Additional specifications can define
-other services.
+using SAML 2.0 and OpenID Connect, and for registering workload identity
+providers. Additional specifications can define other services.
 
 --- middle
 
@@ -117,7 +117,8 @@ other services.
 Organizations commonly use services from several providers, each of
 which represents the organization as a separate tenant. Enabling a
 service between two of these tenants, such as single sign-on (SSO) from
-an identity provider to an application, requires the two providers to
+an identity provider to an application or access to the application by
+workloads that run on another platform, requires the two providers to
 exchange identifiers, metadata, and keys. It also requires each provider
 to determine that the tenants belong to the same customer and that an
 administrator has authorized the service.
@@ -133,10 +134,10 @@ This document defines a protocol that uses the OAuth 2.0 authorization
 code grant to establish a connection, which is a trust relationship for
 one service between two tenants. The two providers are called the
 application and the publisher. The application operates the OAuth
-client. The publisher, which is the identity provider when the service
-is SSO, operates the authorization server and publishes the
-configuration of the service. The protocol has the following
-characteristics:
+client. The publisher operates the authorization server and publishes
+the configuration of the service. For SSO, the publisher is the identity
+provider. For workloads, it operates the workload identity provider. The
+protocol has the following characteristics:
 
 * The client identifies the service and both tenants using Rich
   Authorization Requests (RAR) {{RFC9396}} and sends the request using
@@ -157,8 +158,10 @@ characteristics:
   for the application. Neither provider needs to retain a long-lived
   credential issued by the other.
 
-This document defines authorization details types for SSO using SAML 2.0
-and OpenID Connect ({{sso}}). Other specifications can define additional
+This document defines authorization details types for three optional
+services: SSO using SAML 2.0, SSO using OpenID Connect ({{sso}}), and
+registration of a workload identity provider ({{workload}}). Other
+specifications can define additional
 services ({{profiles}}). {{lifecycle}} describes how providers recover
 from failures and disable, remove, and restore connections.
 
@@ -914,7 +917,7 @@ active when the assertion is presented. If a connection is removed and
 set up again with the same details, the recipient can accept an
 unexpired assertion that was signed before the removal. A service that
 restricts access to one particular authorization needs an additional
-binding, which its profile defines.
+binding, which the definition of the service specifies.
 
 The service determines the resources that each provider can access
 ({{profiles}}). Unless the specification that defines the service states
@@ -1293,9 +1296,9 @@ permit first contact ({{contact}}).
 These services establish SSO between two tenants that do not already
 have it. An SSO configuration is a configuration that enables single
 sign-on between two tenants, including configurations that use SAML 2.0
-or OpenID Connect. The term includes the connections
-established as described in this section, configurations created
-manually or by another profile, and disabled configurations
+or OpenID Connect. The term includes the connections established as
+described in this section, configurations created manually or by a
+profile of this document ({{profiles}}), and disabled configurations
 ({{disable}}). It does not include password login.
 
 For either service, each provider MUST reject setup if an SSO
@@ -1330,7 +1333,7 @@ initiates sign-in for a specific application tenant, it MUST reject an
 assertion or ID Token that selects an SSO configuration of another
 application tenant.
 
-Other profiles that establish SSO are subject to {{sso-disable}} and
+Profiles that establish SSO are subject to {{sso-disable}} and
 {{profiles}}.
 
 ## SAML 2.0 {#saml}
@@ -1557,7 +1560,7 @@ When a provider disables or removes an SSO configuration, new sign-ins
 that use it stop locally. The provider MUST cancel pending setup of SSO
 between the same two tenants and apply any prohibition on new setup to
 all methods of SSO between them, including SSO configurations
-established by other profiles. Existing sessions and credentials remain
+established by profiles. Existing sessions and credentials remain
 subject to their own revocation rules.
 
 A disabled SSO configuration still exists ({{sso-configurations}}). It
@@ -1602,50 +1605,44 @@ policy.
 
 # Workload Identity Provider Registration {#workload}
 
-A workload identity provider signs authorization grants for the
-workloads of its tenants. An authorization server that accepts these
-grants needs a registration of the workload identity provider for the
-tenant whose resources the workloads access. If the authorization server
-serves several tenants, identifying the workload tenant alone does not
-indicate which of those tenants a grant is for.
+This section defines a service that registers a workload identity
+provider with an authorization server of the application. A workload
+identity provider ({{Section 2 of I-D.carleton-workload-authz-grant}})
+signs authorization grants for the workloads of its tenants. Before an
+authorization server accepts these grants, it needs a registration of
+the workload identity provider
+({{Section 6 of I-D.carleton-workload-authz-grant}}). That document
+leaves the registration step out of scope. This service establishes a
+registration between one workload tenant and one application tenant.
+Support for this service is OPTIONAL.
 
-This document defines a profile of this document that
-establishes the registration described in
-{{Section 6 of I-D.carleton-workload-authz-grant}} between one workload
-tenant and one application tenant. The workload identity provider
+The publisher operates the workload identity provider, and `tenant`
+identifies the workload tenant. Workloads present their grants to the
+application's authorization server ({{app-as}}).
+
+If the application's authorization server serves several tenants,
+identifying the workload tenant alone does not indicate which of those
+tenants a grant is for. The workload identity provider therefore
 includes the identifier of the application tenant in every grant that it
-signs. The receiving authorization server verifies both tenants and
-applies its authorization policy to each grant.
+signs for a registration established by this service
+({{workload-grants}}). The application's authorization server verifies
+both tenants and applies its authorization policy to each grant. These
+requirements apply only to such registrations. They do not change the
+processing of other workload authorization grants.
 
 A registration does not grant permissions and does not create a workload
 client or credential.
 
-## Terminology {#workload-terminology}
-
-This document uses the terms defined in
-{{terminology}} and the term "workload identity
-provider" defined in {{Section 2 of I-D.carleton-workload-authz-grant}}.
-The application operates the OAuth client, and the publisher operates
-the workload identity provider for its tenant.
-
-This document defines the following term:
-
-Receiving authorization server
-: The authorization server to which workloads present grants.
-
-## Authorization Request {#registration}
-
-### Authorization Details
+## Authorization Details {#workload-details}
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:workload`. The authorization
 details object MUST contain the `authorization_server` member
-({{details}}), which identifies the receiving
-authorization server.
+({{details}}), which identifies the application's authorization server.
 
 The following is an example of the decoded `authorization_details`
 parameter. Acme's workloads run in tenant `B9` of the workload identity
-provider and need access to tenant `P42` of Payroll, an application:
+provider and need access to tenant `P42` of Payroll:
 
 ~~~ json
 [
@@ -1659,22 +1656,21 @@ provider and need access to tenant `P42` of Payroll, an application:
 ]
 ~~~
 
-### Tenant Verification and Administrator Authorization {#verification}
+## Tenant Verification and Approval {#workload-verification}
 
-Each provider MUST independently verify tenant correspondence as
-described in {{evidence}}. First contact is
-prohibited, so each provider needs ownership evidence.
+First contact is prohibited ({{contact}}), so each provider needs
+ownership evidence.
 
 Each provider MUST verify that the administrator is authorized to
 establish workload trust between the specified workload and application
 tenants. Common ownership alone is insufficient. A provider MAY require
-additional evidence of the assignment under local policy. A single
-sign-on (SSO) configuration establishes neither workload trust nor
-authority to approve it.
+additional evidence of the assignment under local policy. An SSO
+configuration establishes neither workload trust nor authority to
+approve it.
 
-The publisher MUST verify the receiving authorization server as
-described in {{app-as}}. In the example, the
-publisher's trusted operator information for Payroll maps `P42` to
+The publisher verifies the application's authorization server as
+described in {{app-as}}. In the example, the publisher's trusted
+operator information for Payroll maps `P42` to
 `https://as.payroll.example`, which is outside the application origin.
 
 The application completes its checks before sending the pushed
@@ -1682,12 +1678,11 @@ authorization request. If a check by the publisher fails, the
 authorization endpoint returns the `access_denied` error code. Both
 providers recheck these requirements before they commit.
 
-## Configuration Response {#configuration}
+## Configuration Response {#workload-response}
 
 The publisher derives the configuration from its records and the
-approved request. In addition to the members defined in
-{{config-response}}, the configuration response
-contains the following members:
+approved request. The configuration response ({{config-response}})
+contains the following additional members:
 
 `issuer_tenancy`
 : REQUIRED. The value `dedicated` identifies an issuer that signs grants
@@ -1702,7 +1697,7 @@ contains the following members:
   The `value` member is the exact value of that claim for the approved
   tenant. The application MUST reject a missing or unexpected selector.
 
-The `issuer` member also identifies the workload issuer. This profile
+The `issuer` member also identifies the workload issuer. This service
 does not support a workload issuer that differs from the issuer of the
 publisher's authorization server, such as a separate issuer for each
 cluster. Setup verifies the operator and tenant only for the publisher's
@@ -1727,21 +1722,19 @@ unsuitable. {{Section 6.3 of I-D.carleton-workload-authz-grant}}
 recommends a dedicated issuer or the `tenant` claim defined in
 {{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}.
 
-The application MUST verify the four identity values and bind the
-configuration to the requested receiving authorization server. After
-confirmation and immediately before installation, the application MUST
-repeat the configuration request and verify that the result is
-unchanged. Otherwise, the application could install trust in an issuer
-that the publisher has just withdrawn.
-
 The publisher MUST NOT reassign a selector value to another tenant under
 the same issuer and claim. The publisher MUST NOT use a dedicated issuer
 for another tenant, even after the removal of all registrations that
 rely on it.
 
-## Workload Grants
+## Installation {#workload-install}
 
-### Registered Values
+The application MUST verify the four identity values and bind the
+configuration to the requested authorization server. After confirmation
+({{install}}) and immediately before installation, the application MUST
+repeat the configuration request and verify that the result is
+unchanged. Otherwise, the application could install trust in an issuer
+that the publisher has just withdrawn.
 
 Each registration binds a source to a target. The application stores the
 following values together:
@@ -1749,28 +1742,28 @@ following values together:
 * For the source, the verified workload issuer, the `jwks_uri` value
   from its authorization server metadata, the workload tenant, and the
   selector if the issuer is shared.
-* For the target, the issuer identifier of the receiving authorization
-  server and the exact application tenant.
+* For the target, the issuer identifier of the application's
+  authorization server and the exact application tenant.
 
 The application can update the stored `jwks_uri` value when the metadata
-of the same workload issuer changes, as described in
-{{tenant-substitution}}. For this purpose, the metadata
-only needs an `issuer` value that matches exactly and a `jwks_uri`
-value. The other values do not change without a new authorization.
+of the same workload issuer changes ({{tenant-substitution}}). The other
+values do not change without a new authorization.
+
+## Workload Authorization Grants {#workload-grants}
 
 ### Grant Contents
 
 The workload identity provider MUST include the approved application
 tenant as the `aud_tenant` claim in every signed grant for the
-registration, even if the receiving authorization server has a single
-tenant. This requirement is stricter than
+registration, even if the application's authorization server has a
+single tenant. This requirement is stricter than
 {{Section 6.3 of I-D.carleton-workload-authz-grant}}, which permits the
 claim to be omitted, and
 {{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}, which
 uses it only for multi-tenant recipients.
 
 The following is an example of the claims that select the registration
-in {{configuration}}. The other claims of the grant are omitted:
+in {{workload-response}}. The other claims of the grant are omitted:
 
 ~~~ json
 {
@@ -1781,59 +1774,59 @@ in {{configuration}}. The other claims of the grant are omitted:
 }
 ~~~
 
-### Grant Validation {#validation}
+### Grant Validation {#workload-validation}
 
-Before issuing an access token, the receiving authorization server
+Before issuing an access token, the application's authorization server
 applies all checks in {{Section 6 of I-D.carleton-workload-authz-grant}}
 and the following rules. It does not treat routing hints supplied by the
 caller as evidence of either tenant.
 
-1. The receiving authorization server verifies that it is the audience
-   of the grant. It verifies the signed issuer and, for a shared issuer,
-   the exact registered selector claim and value.
-2. The receiving authorization server MUST reject a grant that does not
-   contain the `aud_tenant` claim, even if only one registration matches
-   the source. The signed `aud_tenant` value MUST match the tenant of
-   the requested resource and any tenant that the receiving
-   authorization server selects independently.
-3. The receiving authorization server MUST find exactly one active
-   registration for the source and target. If the match is missing,
-   conflicting, or ambiguous, it returns the `invalid_grant` error code.
-   It evaluates permissions only in that tenant and MUST NOT retry a
-   failed grant against another tenant's registration.
+1. The authorization server verifies that it is the audience of the
+   grant. It verifies the signed issuer and, for a shared issuer, the
+   exact registered selector claim and value.
+2. The authorization server MUST reject a grant that does not contain
+   the `aud_tenant` claim, even if only one registration matches the
+   source. The signed `aud_tenant` value MUST match the tenant of the
+   requested resource and any tenant that the authorization server
+   selects independently.
+3. The authorization server MUST find exactly one active registration
+   for the source and target. If the match is missing, conflicting, or
+   ambiguous, it returns the `invalid_grant` error code. It evaluates
+   permissions only in that tenant and MUST NOT retry a failed grant
+   against another tenant's registration.
 
-For example, the receiving authorization server rejects the grant shown
-above for a resource in Payroll tenant `P99`, even if `B9` also has a
-registration for `P99`.
+For example, the authorization server rejects the grant shown above for
+a resource in Payroll tenant `P99`, even if `B9` also has a registration
+for `P99`.
 
 ### Application Tenant Identifiers
 
 A grant identifies the recipient by its `aud` and `aud_tenant` claims
-and does not contain the application origin. The receiving authorization
-server MUST ensure that each `aud_tenant` value identifies exactly one
-application tenant under its issuer identifier, across all application
-origins. It MUST NOT reassign that value to another tenant, even after
-the removal of every registration that uses it. Applications that share
-an authorization server can use distinct tenant identifiers or separate
-issuer identifiers.
+and does not contain the application origin. The application's
+authorization server MUST ensure that each `aud_tenant` value identifies
+exactly one application tenant under its issuer identifier, across all
+application origins. It MUST NOT reassign that value to another tenant,
+even after the removal of every registration that uses it. Applications
+that share an authorization server can use distinct tenant identifiers
+or separate issuer identifiers.
 
-## Registration Management
+## Disabling and Replacing Registrations {#workload-disable}
 
-Each provider can disable a registration locally ({{disable}}). The publisher stops issuing grants for a
-registration that it disables. The receiving authorization server MUST
-check the status of the registration for every grant and reject grants
-for registrations that the application has disabled. Other registrations
-and SSO configurations are unaffected.
+Each provider can disable a registration locally ({{disable}}). The
+publisher stops issuing grants for a registration that it disables. The
+application's authorization server MUST check the status of the
+registration for every grant and reject grants for registrations that
+the application has disabled. Other registrations and SSO configurations
+are unaffected.
 
 A provider MUST NOT reactivate a disabled registration automatically.
 Replacement of a disabled registration requires an explicit decision to
-lift the local prohibition ({{restoration}}) and a
-new setup ({{registration}}).
+lift the local prohibition ({{restoration}}) and a new setup.
 
 To replace a registration at commit, the client, authorization details,
-issuer, issuer tenancy, selector (if any), and receiving authorization
-server MUST all remain unchanged. Otherwise, the registration is removed
-first. This rule applies to both active and disabled registrations.
+issuer, issuer tenancy, selector (if any), and authorization server MUST
+all remain unchanged. Otherwise, the registration is removed first. This
+rule applies to both active and disabled registrations.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -1874,7 +1867,9 @@ service does not authorize another service.
 # Security Considerations {#security}
 
 The security considerations of {{RFC9700}}, {{RFC9126}}, {{RFC9396}},
-{{RFC9449}}, and {{I-D.mcguinness-oauth-jwt-grant-pop}} apply. This
+{{RFC9449}}, and {{I-D.mcguinness-oauth-jwt-grant-pop}} apply. For
+workload identity providers, the security considerations of
+{{I-D.carleton-workload-authz-grant}} also apply. This
 section describes additional considerations for tenant connections.
 
 ## Tenant Substitution {#tenant-substitution}
@@ -1907,6 +1902,9 @@ requirements for the role in which the server is used:
   {{app-as}}.
 * For an OpenID Provider used for SSO, the requirements in
   {{oidc-processing}}.
+
+* For a workload identity provider, only an `issuer` value that matches
+  exactly and a `jwks_uri` value.
 
 A profile specifies the requirements for any other role. A changed value
 outside the peer's origin still requires independent verification. A
@@ -2012,55 +2010,37 @@ over that account. The requirements in {{accounts}} prevent this.
 
 ## Workload Trust {#workload-security}
 
-The security considerations of this document and
-{{I-D.carleton-workload-authz-grant}} apply. In particular,
-{{security}} applies to metadata retrieval and
-key rotation.
-
-### Registration by the Wrong Organization
-
 {{Section 10 of I-D.carleton-workload-authz-grant}} describes the risk
 of a registration created by the wrong organization. Independent tenant
-verification ({{verification}}) addresses that risk.
-
-### Security Boundaries within a Customer
+verification ({{workload-verification}}) addresses that risk.
 
 Tenant verification shows only that both tenants belong to one customer.
 A customer can contain several security boundaries, such as development
 and production environments, subsidiaries, or separately administered
-units. Workload trust lets the receiving authorization server accept
+units. Workload trust lets the application's authorization server accept
 grants from agents in the workload tenant without user interaction,
 subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
 
-### Use of Setup Credentials and Other Assertions
-
-The receiving authorization server uses only the registered issuer,
+The application's authorization server uses only the registered issuer,
 selector, and key source to validate grants. The application never
-forwards the access token issued for setup to the receiving
-authorization server. A workload registration conveys no authority to
-issue user grants.
-
-A connection assertion ({{access}}) allows a
-provider to read the registration and is not a workload grant. The
-receiving authorization server MUST NOT issue a workload access token
-for one.
-
-### Revocation
+forwards the access token issued for setup to that server. A workload
+registration conveys no authority to issue user grants, and a connection
+assertion is not a workload grant ({{assertion-security}}).
 
 After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire. Access tokens, sessions, and
 credentials remain subject to their own expiration and revocation rules.
 Operators are advised to coordinate emergency removal directly with the
-peer.
+peer ({{state}}).
 
 # Privacy Considerations
 
 The use of PAR keeps tenant identifiers out of the authorization request
-URL. Setup of SSO requires no user identifiers, and configuration
-responses require no lists of users or workloads.
+URL. Setup requires no user identifiers, and configuration responses
+contain no lists of users or workloads.
 
 Tenant identifiers can nevertheless reveal which customers use a
 provider and allow a customer to be correlated across providers.
@@ -2068,11 +2048,6 @@ Providers SHOULD use opaque tenant identifiers, retain only the approved
 terms and the evidence needed for audit, and discard transaction secrets
 after use. Tenant identifiers and sign-in endpoints are disclosed only
 to the parties that administer the connection.
-
-Tenant identifiers can be used to correlate organizations across
-systems. Providers use opaque identifiers and store only the assignment
-needed for matching. Registration does not require lists of workloads or
-the identities of users, and providers do not send them.
 
 # IANA Considerations
 
@@ -2097,9 +2072,10 @@ values are provisional.
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:workload`
-* Common Name: Tenant Connection Authorization for Workload Issuer Trust
+* Common Name: Tenant Connection Authorization for Workload Identity
+  Provider Registration
 * Change Controller: IETF
-* Specification Document(s): {{registration}} of this document
+* Specification Document(s): {{workload}} of this document
 
 ## OAuth Authorization Server Metadata Registration
 
