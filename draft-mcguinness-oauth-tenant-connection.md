@@ -971,8 +971,7 @@ A successful token response is defined in {{Section 5.1 of RFC6749}} and
   authorization server MUST NOT omit or modify the object.
 
 The authorization server MUST NOT issue a refresh token. The
-configuration is returned only by the tenant configuration endpoint, not
-in the token response.
+configuration is returned only by the tenant configuration endpoint.
 
 Before using the access token, the client MUST compare the `token_type`
 value case-insensitively and reject an incomplete or inconsistent
@@ -1014,22 +1013,24 @@ to obtain approval from another administrator ({{separate-approval}}) or
 to complete a check with a customer contact ({{contact}}). The
 authorization server can then defer the token response as defined in
 {{I-D.ietf-oauth-deferred-token-response}}. Support is OPTIONAL for both
-the client and the authorization server. The
-`deferred_token_response_supported` metadata parameter indicates that
-the authorization server supports deferral.
+the client and the authorization server. An authorization server
+indicates support with the `deferred_token_response_supported` metadata
+parameter.
 
 A client that accepts a deferred token response MUST include the
 `completion_mode` parameter with the value `deferred` in both the pushed
-authorization request and the token request. If the pushed authorization
-request does not contain this value, the authorization server MUST
-complete tenant verification and approval before it issues an
-authorization code.
+authorization request and the token request. The value in the pushed
+authorization request determines when the authorization server can issue
+an authorization code:
 
-If the client accepts deferral, the authorization server MAY issue an
-authorization code while tenant verification or approval is pending. The
-code then shows only that the authenticated requester asked for the
-service. The authorization server MUST NOT issue a code if a check has
-already failed.
+* If the value is not present, the authorization server MUST complete
+  tenant verification and approval before it issues an authorization
+  code.
+* If the value is present, the authorization server MAY issue an
+  authorization code while tenant verification or approval is pending.
+  The code then shows only that the authenticated requester asked for
+  the service. The authorization server MUST NOT issue a code if a check
+  has already failed.
 
 When the client redeems such a code, the authorization server validates
 the request and consumes the code as described in {{token-request}}. If
@@ -1056,7 +1057,7 @@ Cache-Control: no-store
 The client polls the token endpoint as defined in
 {{Section 6.5 of I-D.ietf-oauth-deferred-token-response}}. Each polling
 request contains client authentication as described in {{par}} and a
-DPoP proof for the same key. Polling does not involve the browser.
+DPoP proof for the same key.
 
 The authorization server MUST NOT commit when the administrator approves
 the service. It commits only while processing a polling request that it
@@ -1066,33 +1067,38 @@ then perform the rechecks and the atomic commit described in
 ({{token-response}}). A request that the client abandons therefore
 changes no configuration.
 
-In this protocol, the resource owner is the customer that owns the
-publisher's tenant, and the administrator acts for the customer. The
-administrator's approval is therefore the consent that the authorization
-server re-evaluates under
-{{Section 11.7 of I-D.ietf-oauth-deferred-token-response}}. The customer
-has no session at the authorization server. The end of a session of the
-requester or the administrator does not end the pending request.
-
 The error codes in
 {{Section 6.6 of I-D.ietf-oauth-deferred-token-response}} apply to
-polling requests. The authorization server returns the `access_denied`
-error code if approval is denied, or if tenant verification or a recheck
-fails, and MUST NOT reveal which check failed. If a server failure
-prevents a recheck or the commit, it responds with an HTTP 5xx status
-code, and the deferral code remains usable until it expires.
+polling requests. The following rules apply to the conditions defined in
+this document:
+
+* The authorization server returns the `access_denied` error code if
+  approval is denied, or if tenant verification or a recheck fails. It
+  MUST NOT reveal which check failed.
+* If a server failure prevents a recheck or the commit, the
+  authorization server responds with an HTTP 5xx status code, and the
+  deferral code remains usable until it expires.
+
+In this protocol, the resource owner is the customer that owns the
+publisher's tenant, and the administrator acts for the customer. This
+has the following consequences for
+{{Section 11.7 of I-D.ietf-oauth-deferred-token-response}}:
+
+* The administrator's approval is the consent that the authorization
+  server re-evaluates.
+* The customer has no session at the authorization server. The end of a
+  session of the requester or the administrator does not end the pending
+  request.
 
 If the approval at the application is no longer valid, the client MUST
 stop polling and SHOULD cancel the request as described in
-{{Section 8 of I-D.ietf-oauth-deferred-token-response}}. Deferral does
-not change the requirements for installation ({{install}}).
+{{Section 8 of I-D.ietf-oauth-deferred-token-response}}.
 
 # Tenant Configuration Endpoint {#read}
 
 The tenant configuration endpoint is a protected resource that returns
-the configuration the publisher committed, including the application
-origin that the publisher established. All services use this endpoint,
-even if the response contains only the members defined in
+the configuration that the publisher committed. All services use this
+endpoint, even if the response contains only the members defined in
 {{config-response}}.
 
 ## Configuration Request {#config-request}
@@ -1166,38 +1172,43 @@ not contain supported authentication information
 
 ## Installation {#install}
 
-The application commits by installing the verified configuration. The
-application either installs the configuration immediately or first
-obtains an administrator's confirmation.
+The application commits by installing the verified configuration.
 
 If the service permits immediate installation ({{profiles}}), the
 application MAY install the configuration while processing the
-configuration response, based on the approval obtained before the pushed
-authorization request, if that approval is still valid.
+configuration response, provided that the approval obtained before the
+pushed authorization request is still valid.
 
 In all other cases, the application MUST obtain an administrator's
 confirmation of the request and the verified result before installation.
 This includes any delay of installation, even by queuing it. The
-administrator who confirms can differ from the one who approved the
-service, but MUST have the authority to configure it. The application
-MUST actively authenticate that administrator for the confirmation,
-unless the administrator is the requester and the token response was not
-deferred ({{deferral}}).
-The application can also choose to obtain confirmation, for example
-after a lengthy authorization. After confirmation, if the service
-requires it or the access token has expired, the application MUST repeat
-the configuration request and verify that the result is unchanged. If
-the access token has expired, the application first obtains another one
-({{access}}).
+application can also choose to obtain confirmation, for example after a
+lengthy authorization. The following requirements apply to a
+confirmation:
 
-The application MUST discard a canceled transaction. Before
-installation, the application MUST recheck the authority under which the
-service was approved, tenant correspondence, the referenced metadata,
-and conflicts with existing configuration, and MUST commit atomically.
-The metadata check covers every approved or confirmed identifier,
-endpoint, and tenant assignment ({{approval}}) and does not by itself
-require another configuration request. If a check fails, the application
-does not install the configuration.
+* The administrator who confirms can differ from the one who approved
+  the service, but MUST have the authority to configure it.
+* The application MUST actively authenticate that administrator for the
+  confirmation, unless the administrator is the requester and the token
+  response was not deferred ({{deferral}}).
+* After confirmation, if the service requires it or the access token has
+  expired, the application MUST repeat the configuration request and
+  verify that the result is unchanged. If the access token has expired,
+  the application first obtains another one ({{access}}).
+
+Before installation, with or without confirmation, the application MUST
+recheck the following:
+
+* The authority under which the service was approved.
+* Tenant correspondence.
+* The referenced metadata, for every approved or confirmed identifier,
+  endpoint, and tenant assignment ({{approval}}). This check does not by
+  itself require another configuration request.
+* Conflicts with existing configuration.
+
+If a check fails, the application does not install the configuration.
+The application MUST commit atomically and MUST discard a canceled
+transaction.
 
 # Connection Assertions {#access}
 
