@@ -1091,7 +1091,8 @@ class ConnectionAssertions(unittest.TestCase):
         self.publisher = self.claims(self.issuer, "A17", self.server, "P42")
 
     def claims(self, iss, tenant, aud, aud_tenant):
-        return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant, aud=aud, aud_tenant=aud_tenant,
+        return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant,
+                    aud=aud, aud_tenant=aud_tenant, resource=aud + "/tenant-configuration",
                     iat=1000, exp=1300, jti="1", jkt="caller-key")
 
     def issue(self, recipient, claims, *, key=None, proof="caller-key",
@@ -1119,6 +1120,7 @@ class ConnectionAssertions(unittest.TestCase):
                 or (key or trusted) != trusted
                 or claims["sub"] != claims["tenant"]
                 or claims["sub"] == claims["iss"] or claims["aud"] != own
+                or not isinstance(claims.get("resource"), str)
                 or claims["jkt"] != proof
                 or claims["iat"] > self.NOW + self.SKEW
                 or claims["exp"] <= self.NOW - self.SKEW
@@ -1126,12 +1128,15 @@ class ConnectionAssertions(unittest.TestCase):
             return "invalid_grant"
         if recipient == "publisher" and (tenant, detail["type"]) not in self.permitted:
             return "invalid_grant"
-        if (resource or endpoint) != endpoint:
+        # The caller repeats the signed value unless a test changes it.
+        if (resource or claims["resource"]) != claims["resource"]:
+            return "invalid_target"
+        if claims["resource"] != endpoint:
             return "invalid_target"
         if (claims["iss"], claims["jti"]) in self.seen:
             return "invalid_grant"
         self.seen.add((claims["iss"], claims["jti"]))
-        return resource or endpoint, caller, detail["type"], proof
+        return claims["resource"], caller, detail["type"], proof
 
     def test_either_provider_can_call(self):
         self.assertEqual(self.issue("publisher", self.app),
@@ -1211,6 +1216,22 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertEqual(self.issue("publisher", dict(claims, jti="2")), "invalid_grant")
         self.assertEqual(self.issue("publisher", self.app,
                                     resource="https://login.example/users"), "invalid_target")
+
+    def test_signed_resource_limits_the_request(self):
+        users = "https://login.example/users"
+        # The redeeming component cannot replace the resource the signer chose.
+        self.assertEqual(self.issue("publisher", dict(self.app, resource=users),
+                                    resource=self.READ), "invalid_target")
+        self.assertEqual(self.issue("publisher", self.app, resource=self.READ + "/"),
+                         "invalid_target")
+        # Signing a resource does not make the service allow it.
+        self.assertEqual(self.issue("publisher", dict(self.app, resource=users)),
+                         "invalid_target")
+        for value in (None, [self.READ], [self.READ, users]):
+            with self.subTest(value=value):
+                self.assertEqual(self.issue("publisher", dict(self.app, resource=value),
+                                            resource=self.READ), "invalid_grant")
+        self.assertEqual(self.issue("publisher", self.app, resource=self.READ)[0], self.READ)
 
     def test_disabled_connection_or_withdrawn_permission(self):
         self.permitted.clear()

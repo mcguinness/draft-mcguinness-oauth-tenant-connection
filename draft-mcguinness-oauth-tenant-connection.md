@@ -1339,6 +1339,10 @@ The JWT contains the following claims:
 `aud_tenant`
 : REQUIRED. The recipient's tenant identifier.
 
+`resource`
+: REQUIRED. The URL of the one protected resource at the recipient that
+  the caller will access ({{RFC8707}}), as a single string.
+
 `authorization_details`
 : REQUIRED. The complete `authorization_details` array approved for the
   connection ({{RFC9396}}), unchanged. This claim limits the assertion
@@ -1364,7 +1368,8 @@ the `tenant` claim identifies the issuing side's tenant and the
 `aud_tenant` claim identifies the receiving side's tenant. In the
 authorization details object, `tenant` always identifies the publisher's
 tenant ({{details}}). When the application is the caller, the two values
-are therefore exchanged.
+are therefore exchanged. The `resource` claim also has the meaning
+defined there, but this document requires it and permits only one value.
 
 The following is an example of the claims that Payroll signs to call the
 identity provider in the example in {{overview-example}}:
@@ -1376,6 +1381,7 @@ identity provider in the example in {{overview-example}}:
   "tenant": "P42",
   "aud": "https://login.example",
   "aud_tenant": "A17",
+  "resource": "https://login.example/tenant-configuration",
   "authorization_details": [
     {
       "type": "urn:ietf:params:oauth:tenant-connection:saml",
@@ -1406,14 +1412,15 @@ identified in the `cnf` claim and with the following parameters:
 : REQUIRED. The connection assertion.
 
 `resource`
-: REQUIRED. The URL of one protected resource at the recipient
+: REQUIRED. The value of the `resource` claim in the assertion
   ({{RFC8707}}).
 
 The caller MUST NOT include the `authorization_details`, `scope`, or
 `client_id` parameter or separate client authentication. A DPoP proof
-does not protect the integrity of these parameters
-({{Section 11.7 of RFC9449}}). The signature on the assertion
-authenticates the caller. The connection authorizes the caller to use
+does not protect the integrity of the request parameters
+({{Section 11.7 of RFC9449}}), so the assertion contains the requested
+resource. The signature on the assertion authenticates the caller. The
+connection authorizes the caller to use
 this grant type, so the grant type does not need to be registered for
 the client.
 
@@ -1436,14 +1443,16 @@ complete the following checks before issuing an access token:
    * The `aud` claim is the authorization server's own issuer
      identifier.
    * The `cnf` claim contains only the `jkt` member.
+   * The `resource` claim is a single string.
 
 4. The `iat` value is not in the future, and the `exp` value has not
    passed, allowing for clock skew. The `exp` value is later than the
    `iat` value by at most 300 seconds, regardless of clock skew.
 5. If the application is the caller, the client still has permission for
    its tenant and the service type ({{client}}).
-6. The specification that defines the service allows the caller to
-   access the requested `resource`.
+6. The `resource` parameter exactly matches the `resource` claim
+   ({{Section 6.2.1 of RFC3986}}), and the specification that defines
+   the service allows the caller to access that resource.
 7. The `jti` value has not already been accepted from this `iss`. The
    check and the recording of the value are atomic.
 
@@ -1481,8 +1490,9 @@ to the conditions defined in this document:
   the `invalid_grant` error code in {{token-error}} also applies here.
 
 `invalid_target`
-: The assertion is valid, but the service does not allow the caller to
-  access the requested `resource`.
+: The assertion is valid, but the `resource` parameter does not match
+  the `resource` claim, or the service does not allow the caller to
+  access that resource.
 
 If the authorization server is unable to complete a check because of a
 server failure, it responds with an HTTP 5xx status code.
@@ -2524,6 +2534,10 @@ One key can sign for many tenants. The signature then proves which
 provider acted, and that provider alone determines the tenant. Each
 provider MUST sign an assertion only when acting for the tenant named in
 it and MUST prevent one tenant from causing it to sign for another.
+
+The component that signs an assertion can differ from the one that
+redeems it. The `resource` claim prevents the redeeming component from
+using the assertion for a resource that the signer did not choose.
 
 An attacker who obtains a signing key can use every connection that
 relies on the key until the peer stops trusting it. The attacker cannot

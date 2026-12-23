@@ -266,6 +266,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(set(request), {"grant_type", "assertion", "resource"})
         self.assertEqual(request["grant_type"], JWT_POP)
         self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
+        self.assertEqual(claims["resource"], request["resource"])
         self.assertEqual(claims["authorization_details"], self.saml)
 
     def test_assertion_media_type(self):
