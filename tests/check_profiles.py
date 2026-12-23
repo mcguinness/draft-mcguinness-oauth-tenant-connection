@@ -1294,10 +1294,23 @@ class CompetingSetups(unittest.TestCase):
         self.installed = {}  # Application tenant -> [method, state]
         self.pending = {}  # Setup name -> (application tenant, method)
         self.publisher = {}  # Application tenant -> method
+        self.now = 0
+
+    @staticmethod
+    def may_commit(now, issued, lifetime=600):
+        # The publisher checks this at commit, not only when it accepts the request.
+        return now <= issued + lifetime
+
+    @staticmethod
+    def safe_after(received, lifetime=600):
+        # The application knows only when it received the code.
+        return received + lifetime
 
     # Every setup uses issuer login.example, publisher tenant A17 and one client,
     # so any two of them compete.
     def start(self, name, aud_tenant, method):
+        self.pending = {k: v for k, v in self.pending.items()
+                        if not isinstance(v, int) or self.now <= v}
         if self.installed or self.pending:
             return False
         self.pending[name] = (aud_tenant, method)
@@ -1305,7 +1318,7 @@ class CompetingSetups(unittest.TestCase):
 
     def redeem(self, name):
         # The application rechecks before it sends the request.
-        if self.pending.get(name) is None or self.installed:
+        if not isinstance(self.pending.get(name), tuple) or self.installed:
             return False
         aud_tenant, method = self.pending[name]
         self.publisher[aud_tenant] = method
@@ -1315,10 +1328,10 @@ class CompetingSetups(unittest.TestCase):
         aud_tenant, method = self.pending.pop(name)
         self.installed[aud_tenant] = [method, "active"]
 
-    def discard(self, name, *, can_still_commit=False):
+    def discard(self, name, *, safe_after=None):
         # A discarded setup is never installed, but can still block others.
-        if can_still_commit:
-            self.pending[name] = None
+        if safe_after is not None:
+            self.pending[name] = safe_after
         else:
             del self.pending[name]
 
@@ -1358,11 +1371,25 @@ class CompetingSetups(unittest.TestCase):
 
     def test_setup_with_an_unknown_outcome_stays_pending(self):
         self.start("first", "P42", "saml")
-        self.discard("first", can_still_commit=True)
+        # The publisher issued the code at 0. The application received it at 5.
+        self.discard("first", safe_after=self.safe_after(5))
         self.assertFalse(self.redeem("first"))
+        for self.now, started in ((600, False), (605, False), (606, True)):
+            with self.subTest(now=self.now):
+                self.assertEqual(self.start("second", "P42", "oidc"), started)
+                self.assertFalse(started and self.may_commit(self.now, issued=0))
+
+    def test_canceling_the_deferral_code_ends_the_wait(self):
+        self.start("first", "P42", "saml")
+        self.discard("first", safe_after=self.safe_after(5, lifetime=259200))
         self.assertFalse(self.start("second", "P42", "oidc"))
-        self.discard("first")
+        self.discard("first")  # The deferral code was canceled.
         self.assertTrue(self.start("second", "P42", "oidc"))
+
+    def test_publisher_checks_the_deadline_at_commit(self):
+        # The request is accepted at 599, but the rechecks finish at 601.
+        self.assertTrue(self.may_commit(599, issued=0))
+        self.assertFalse(self.may_commit(601, issued=0))
 
 
 class ReplaceUninstalled(unittest.TestCase):
@@ -1370,7 +1397,7 @@ class ReplaceUninstalled(unittest.TestCase):
 
     PAIR = ("https://payroll.example", "P42", "https://login.example", "A17")
     LEFTOVER = {"pair": PAIR, "client": CLIENT, "terms": ("saml", "sp/1"),
-                "state": "active", "origin": "profile"}
+                "acs": "acs/A", "state": "active", "origin": "profile"}
 
     @staticmethod
     def commit(configs, new, *, replacement_approved=True, reported_installed=False,
@@ -1381,6 +1408,7 @@ class ReplaceUninstalled(unittest.TestCase):
         if existing:
             old = existing[0]
             replaceable = (len(existing) == 1 and old["state"] == "active"
+                           and old["terms"] != new["terms"]
                            and old["origin"] == "profile" and old["client"] == new["client"]
                            and replacement_approved and may_remove
                            and not reported_installed)
@@ -1408,6 +1436,11 @@ class ReplaceUninstalled(unittest.TestCase):
                        {"may_remove": False}, {"may_establish": False}):
             with self.subTest(change=change), self.assertRaises(PermissionError):
                 self.commit([self.LEFTOVER], new, **change)
+
+    def test_changed_endpoint_with_the_same_details_is_a_conflict(self):
+        # The application can send these details while the connection is installed.
+        with self.assertRaises(PermissionError):
+            self.commit([self.LEFTOVER], dict(self.LEFTOVER, acs="acs/B"))
 
     def test_failed_commit_and_other_tenants_are_unaffected(self):
         new = dict(self.LEFTOVER, terms=("oidc",))

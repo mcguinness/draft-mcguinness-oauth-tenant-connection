@@ -1769,11 +1769,16 @@ The application MUST NOT start a setup while a competing setup is
 pending. It MUST check this and record the new setup as pending
 atomically. A setup is pending until the application installs the
 configuration, or until the application discards the setup and the
-publisher can no longer commit it. While a token request or polling
-request is outstanding or its outcome is unknown, the publisher can
-commit the setup until the authorization code or deferral code expires
-or is canceled. The application MUST NOT install the configuration of a
-discarded setup.
+publisher can no longer commit it. The application MUST NOT install the
+configuration of a discarded setup.
+
+The publisher MUST NOT commit a setup more than 600 seconds after it
+issues the authorization code or, if it defers the token response, after
+the deferral code expires. While a token request or polling request is
+outstanding or its outcome is unknown, a discarded setup remains pending
+for the same time, measured from when the application received the
+authorization code or deferral code. Canceling the deferral code ends
+this wait.
 
 A new setup by the same client with the same authorization details
 ({{recovery}}) does not compete with the earlier setup. The application
@@ -1783,9 +1788,10 @@ discards the earlier one.
 
 The publisher can have an active connection that the application does
 not have, for example because setup stopped before installation. An
-identical retry reuses it. For any other request between the same
-tenants, the publisher MAY replace it when it commits the new
-connection, if all of the following conditions are met:
+identical retry reuses it. If a request between the same tenants has
+different authorization details, the publisher MAY replace the
+connection when it commits the new one, if all of the following
+conditions are met:
 
 * The existing connection is active, was established as described in this
   section for the same client and the same four identity values, and is
@@ -1797,7 +1803,9 @@ connection, if all of the following conditions are met:
 
 The application does not send such a request while it has, or can still
 install, another SSO configuration between the two tenants
-({{sso-concurrent}}), but the publisher cannot verify this.
+({{sso-concurrent}}), but the publisher cannot verify this. A request
+with the same authorization details does not indicate this, so a changed
+endpoint remains a configuration conflict ({{retry}}).
 
 The publisher MUST replace the connection atomically. The requirements
 for removal in {{disable}} and {{sso-disable}} apply to the existing
