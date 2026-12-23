@@ -366,6 +366,24 @@ class EvidenceReuse(unittest.TestCase):
             self.assertEqual(side.records, {(self.tenants, new): "login"})
 
 
+class CustomerContact(unittest.TestCase):
+    """The person who confirms a tenant is not the administrator being checked."""
+
+    @staticmethod
+    def may_confirm(contact, administrators, person_of):
+        # Compare the people the provider has identified, not accounts.
+        return person_of[contact] not in {person_of[a] for a in administrators}
+
+    def test_contact_is_a_different_person(self):
+        person_of = {"msp@acme": "Kim", "kim@msp": "Kim", "it@acme": "Lee", "sec@acme": "Ana"}
+        self.assertTrue(self.may_confirm("sec@acme", ["kim@msp"], person_of))
+        self.assertFalse(self.may_confirm("kim@msp", ["kim@msp"], person_of))
+        # Another account of the same person.
+        self.assertFalse(self.may_confirm("msp@acme", ["kim@msp"], person_of))
+        # Advance approval: neither the approver nor the completing administrator.
+        self.assertFalse(self.may_confirm("it@acme", ["it@acme", "kim@msp"], person_of))
+
+
 class OidcApproval(unittest.TestCase):
     """Use the registered sign-in callback and a trusted per-tenant mapping."""
 

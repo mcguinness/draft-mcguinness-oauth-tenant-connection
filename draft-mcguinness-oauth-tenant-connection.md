@@ -494,7 +494,9 @@ At first contact, a provider MUST verify the peer tenant through a
 trusted directory that is independent of the peer or through a
 previously verified customer contact for its own tenant. The customer
 contact checks the operator and the tenant directly with the peer,
-outside the initiating browser.
+outside the initiating browser. The provider MUST NOT rely on a customer
+contact whom it has identified as an administrator who approves or
+completes the setup, even if that person uses a different account.
 
 # Administrator Authorization {#approval}
 
@@ -898,8 +900,10 @@ verify that the application designated that authorization server for
 `aud_tenant`. If the authorization server is outside the application
 origin, the publisher uses a trusted mapping, or independently confirms
 the application, tenant, and authorization server with a previously
-verified customer contact. This confirms only the designation. Tenant
-correspondence still requires verification as described in {{evidence}}.
+verified customer contact. The restriction in {{contact}} on who can be
+the customer contact also applies here. This confirms only the
+designation. Tenant correspondence still requires verification as
+described in {{evidence}}.
 
 The application MUST ensure that each `aud_tenant` value identifies
 exactly one application tenant under that issuer identifier, across all
@@ -1557,7 +1561,10 @@ section describes additional considerations for tenant connections.
 An administrator employed by a managed service provider can have valid
 credentials for unrelated customers at both providers. Independent
 verification ({{evidence}}) helps detect a request that connects tenants
-of different customers. The permission check at the PAR endpoint
+of different customers. A check with a customer contact does not help if
+the contact is the same person. A provider rejects a contact whom it has
+identified as the administrator ({{contact}}), but it cannot always
+detect that two accounts belong to one person. The permission check at the PAR endpoint
 ({{par}}) prevents a client from acting for a tenant that it is not
 authorized to represent.
 
@@ -1930,15 +1937,15 @@ In this variation, neither provider has a record for the peer tenant.
 The providers rely on first contact ({{contact}}):
 
 1. Payroll actively authenticates the administrator and obtains
-   approval. It asks the contact it verified for `P42` when Acme
-   subscribed whether `A17` at `https://login.example` belongs to
-   Acme. The contact checks directly with the identity provider
-   outside the initiating browser.
+   approval. It asks the customer contact it verified for `P42` when
+   Acme subscribed, who is not the administrator, whether `A17` at
+   `https://login.example` belongs to Acme. The customer contact checks
+   directly with the identity provider outside the initiating browser.
 2. If the check succeeds, Payroll pushes the request shown above.
    Otherwise it sends no request.
 3. The identity provider actively authenticates the administrator.
-   Before approval, it confirms through its verified contact for
-   `A17` that `P42` at Payroll belongs to Acme. On failure, it
-   returns the `access_denied` error code and does
-   not commit any configuration.
+   Before approval, it confirms through its verified customer contact
+   for `A17`, who is also not the administrator, that `P42` at Payroll
+   belongs to Acme. On failure, it returns the `access_denied` error
+   code and does not commit any configuration.
 4. The administrator approves SAML sign-in at the identity provider.
