@@ -1628,6 +1628,10 @@ tenants can have several connections.<a href="#section-1.2-3.14.1" class="pilcro
 </dd>
         <dd class="break"></dd>
 </dl>
+<p id="section-1.2-4">The application and the publisher are roles in one connection. A provider
+can be the application in one connection and the publisher in another.
+The roles do not depend on which provider initiates setup
+(<a href="#initiation" class="auto internal xref">Section 7.1</a>).<a href="#section-1.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1797,7 +1801,8 @@ Prefix matching is prohibited.<a href="#section-3-2.2.1" class="pilcrow">¶</a><
           <p id="section-3-2.8.1"><span class="bcp14">OPTIONAL</span> unless the service requires it. The issuer identifier
 (<span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>), an HTTPS URL, of the authorization server that accepts
 grants for the application tenant (<a href="#app-as" class="auto internal xref">Section 10.1</a>). If this member is
-absent, the publisher cannot use connection assertions.<a href="#section-3-2.8.1" class="pilcrow">¶</a></p>
+absent, the publisher cannot use connection assertions. If it is
+present, the authorization server is not required to accept them.<a href="#section-3-2.8.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -2957,7 +2962,11 @@ application origins.<a href="#section-10.1-6" class="pilcrow">¶</a></p>
 defined in <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span> and <span class="bcp14">MUST</span> verify that the issuer identifier
 matches exactly. The publisher <span class="bcp14">MUST NOT</span> send an assertion unless
 <code>grant_types_supported</code> includes the <code>jwt-pop</code> grant type and
-<code>jwt_grant_cnf_methods_supported</code> includes <code>jkt</code>.<a href="#section-10.1-7" class="pilcrow">¶</a></p>
+<code>jwt_grant_cnf_methods_supported</code> includes <code>jkt</code>. For example, an
+authorization server that accepts only workload authorization grants
+(<a href="#workload-grants" class="auto internal xref">Section 13.5</a>) does not include these values. Advertising these
+values does not by itself authorize the publisher to use connection
+assertions for a particular connection.<a href="#section-10.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion">
@@ -3215,9 +3224,9 @@ expired.<a href="#section-10.6-4" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-10.7-1">The application can read the publisher's tenant configuration endpoint
 at any time while the connection is active. The publisher can likewise
-read the application's tenant configuration endpoint if the metadata of
-the application's authorization server contains the
-<code>tenant_configuration_endpoint</code> parameter.<a href="#section-10.7-1" class="pilcrow">¶</a></p>
+read the application's tenant configuration endpoint if the application
+accepts connection assertions and its authorization server metadata
+contains the <code>tenant_configuration_endpoint</code> parameter.<a href="#section-10.7-1" class="pilcrow">¶</a></p>
 <p id="section-10.7-2">The caller sends a configuration request to the recipient's endpoint,
 and the recipient processes it and responds as defined in
 <a href="#config-request" class="auto internal xref">Section 9.1</a>, <a href="#config-response" class="auto internal xref">Section 9.2</a>, and <a href="#config-error" class="auto internal xref">Section 9.3</a>. The
@@ -4048,21 +4057,29 @@ being replaced.<a href="#section-13.6-4" class="pilcrow">¶</a></p>
 specifies the following information:<a href="#section-14-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-14-2.1">
-          <p id="section-14-2.1.1">A distinct authorization details type, and the members of the
-authorization details object and the configuration response.<a href="#section-14-2.1.1" class="pilcrow">¶</a></p>
+          <p id="section-14-2.1.1">Which provider is the application and which is the publisher.<a href="#section-14-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-14-2.2">
-          <p id="section-14-2.2.1">Any resources and operations, other than reading the tenant
-configuration endpoint, that each provider can access using a
-connection assertion (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-14-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-14-2.2.1">A distinct authorization details type.<a href="#section-14-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-14-2.3">
-          <p id="section-14-2.3.1">The required evidence and administrator permissions, and whether the
-service permits first contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-14-2.3.1" class="pilcrow">¶</a></p>
+          <p id="section-14-2.3.1">The members of the authorization details object, which convey the
+application's settings to the publisher, and the members of the
+configuration response, which convey the publisher's settings to the
+application.<a href="#section-14-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-14-2.4">
-          <p id="section-14-2.4.1">The effects of disablement on the service, sessions, and credentials,
-and any restrictions on restoration.<a href="#section-14-2.4.1" class="pilcrow">¶</a></p>
+          <p id="section-14-2.4.1">Any resources and operations, other than reading the tenant
+configuration endpoint, that each provider can access using a
+connection assertion (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-14-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-14-2.5">
+          <p id="section-14-2.5.1">The required evidence and administrator permissions, and whether the
+service permits first contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-14-2.5.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-14-2.6">
+          <p id="section-14-2.6.1">The effects of disablement on the service, sessions, and credentials,
+and any restrictions on restoration.<a href="#section-14-2.6.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-14-3">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
