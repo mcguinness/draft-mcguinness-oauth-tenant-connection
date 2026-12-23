@@ -1360,11 +1360,12 @@ Table of Contents
 12.1.  Existing SSO Configurations
 
    These services establish SSO between two tenants that do not already
-   have it.  An SSO configuration is any SAML 2.0 or OpenID Connect
-   configuration between two tenants.  The term includes the connections
-   established as described in this section, configurations created
-   manually or by another profile, and disabled configurations
-   (Section 11.4).  It does not include password login.
+   have it.  An SSO configuration is a configuration that enables single
+   sign-on between two tenants, including configurations that use SAML
+   2.0 or OpenID Connect.  The term includes the connections established
+   as described in this section, configurations created manually or by
+   another profile, and disabled configurations (Section 11.4).  It does
+   not include password login.
 
    For either service, each provider MUST reject setup if an SSO
    configuration already exists between the two tenants.  The only
