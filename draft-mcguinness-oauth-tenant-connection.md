@@ -1941,12 +1941,18 @@ The application can still have an SSO configuration that the identity
 provider has removed ({{state}}). The identity provider therefore
 MUST NOT use the issuer, the service provider entity identifier, and an
 ACS location of a removed configuration together in a configuration for
-another publisher tenant, unless it has verified one of the following:
+a different publisher tenant or application tenant, unless it has
+verified one of the following:
 
-* The application would reject the other tenant's assertions for the
-  removed configuration, for example because they are signed with a key
-  that the metadata for the removed configuration never lists.
-* The application no longer has the configuration.
+* The application would reject the assertions of the new configuration
+  for the removed one, for example because they are signed with a key
+  that is not in the metadata for the removed configuration. This MUST
+  remain true when either configuration's keys are rotated.
+* The application no longer has the removed configuration.
+
+To apply this rule, the identity provider only needs to retain the two
+tenants, these three values, and any restriction on signing keys. It can
+delete the rest of the removed configuration.
 
 ## OpenID Connect {#oidc}
 
