@@ -4069,6 +4069,26 @@ requirement applies even to configurations established outside this
 protocol. If tenants that share an issuer and signing key cannot be
 isolated in this way, each tenant needs a distinct issuer, signing key,
 or other independently verified routing value.<a href="#section-12.2.5-4" class="pilcrow">¶</a></p>
+<p id="section-12.2.5-5">The application can still have an SSO configuration that the identity
+provider has removed (<a href="#state" class="auto internal xref">Section 15.6</a>). The identity provider therefore
+<span class="bcp14">MUST NOT</span> use the issuer, the service provider entity identifier, and an
+ACS location of a removed configuration together in a configuration for
+a different publisher tenant or application tenant, unless it has
+verified one of the following:<a href="#section-12.2.5-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.2.5-6.1">
+              <p id="section-12.2.5-6.1.1">The application would reject the assertions of the new configuration
+for the removed one, for example because they are signed with a key
+that is not in the metadata for the removed configuration. This <span class="bcp14">MUST</span>
+remain true when either configuration's keys are rotated.<a href="#section-12.2.5-6.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.2.5-6.2">
+              <p id="section-12.2.5-6.2.1">The application no longer has the removed configuration.<a href="#section-12.2.5-6.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-12.2.5-7">To apply this rule, the identity provider only needs to retain the two
+tenants, these three values, and any restriction on signing keys. It can
+delete the rest of the removed configuration.<a href="#section-12.2.5-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
