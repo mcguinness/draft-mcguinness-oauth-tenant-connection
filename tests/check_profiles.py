@@ -917,7 +917,7 @@ class ConnectionAssertions(unittest.TestCase):
 
 
 class SingleSignOn(unittest.TestCase):
-    """An SSO configuration is any SAML or OIDC configuration a party holds for the pair."""
+    """An SSO configuration is any configuration that enables SSO between the pair."""
 
     @staticmethod
     def may_set_up(configs, peer, terms):
@@ -941,6 +941,12 @@ class SingleSignOn(unittest.TestCase):
         self.assertTrue(self.may_set_up([committed], "A17", ("oidc", dict(detail))))
         changed = dict(detail, authorization_server="https://payroll.example/as")
         self.assertFalse(self.may_set_up([committed], "A17", ("oidc", changed)))
+
+    def test_configuration_using_another_protocol_blocks_setup(self):
+        other = ("A17", ("another protocol",), "manual")
+        for method in ("saml", "oidc"):
+            self.assertFalse(self.may_set_up([other], "A17", (method,)))
+            self.assertTrue(self.may_set_up([other], "A66", (method,)))
 
     def test_disabled_configuration_blocks_both_methods(self):
         disabled = ("A17", ("saml",), "disabled")

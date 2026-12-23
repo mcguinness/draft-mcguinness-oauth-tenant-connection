@@ -1289,8 +1289,9 @@ permit first contact ({{contact}}).
 ## Existing SSO Configurations {#sso-configurations}
 
 These services establish SSO between two tenants that do not already
-have it. An SSO configuration is any SAML 2.0 or OpenID Connect
-configuration between two tenants. The term includes the connections
+have it. An SSO configuration is a configuration that enables single
+sign-on between two tenants, including configurations that use SAML 2.0
+or OpenID Connect. The term includes the connections
 established as described in this section, configurations created
 manually or by another profile, and disabled configurations
 ({{disable}}). It does not include password login.
