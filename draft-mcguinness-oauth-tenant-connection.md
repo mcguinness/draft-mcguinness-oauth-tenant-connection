@@ -342,19 +342,15 @@ reassign them. A tenant identifier is an opaque string to the peer. The
 two providers assign identifiers independently, so `tenant` and
 `aud_tenant` can have the same value.
 
-Connection assertions ({{assertion}}) carry both tenant identifiers, the
-client identifier, and the publisher's issuer identifier as JWT claims.
-Each of these values MUST therefore be a StringOrURI value
-({{Section 2 of RFC7519}}). A provider whose internal tenant identifier
-does not qualify can assign another one for use in this protocol.
+The client identifier, the publisher's issuer identifier, `tenant`, and
+`aud_tenant` MUST each be a StringOrURI value
+({{Section 2 of RFC7519}}), because each can appear as an issuer or
+subject in a connection assertion ({{assertion}}).
 
 The value of `aud_tenant` MUST differ from the client identifier, and
 the value of `tenant` MUST differ from the publisher's issuer
-identifier. Otherwise, the `iss` and `sub` claims of a connection
-assertion could be equal, as they are in a client assertion (Section 9
-of {{OIDC-CORE}}), and a recipient could accept one as the other. A
-provider with a single tenant therefore needs a tenant identifier that
-is not its issuer identifier.
+identifier. These requirements ensure that the `iss` and `sub` claims of
+a connection assertion differ ({{assertion-security}}).
 
 The client verifies these conditions before sending the pushed
 authorization request, and the authorization server rejects a request

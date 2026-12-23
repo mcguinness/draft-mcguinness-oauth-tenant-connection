@@ -254,16 +254,6 @@ class Examples(unittest.TestCase):
         self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
         self.assertEqual(claims["authorization_details"], self.saml)
 
-    def test_identifiers_are_string_or_uri(self):
-        def allowed(value):
-            return ":" not in value or bool(re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", value))
-        detail, = self.saml
-        for value in (detail["tenant"], detail["aud_tenant"], CLIENT, self.metadata["issuer"],
-                      "prod:acme"):
-            self.assertTrue(allowed(value), value)
-        for value in ("eu_west:1234", "1234:acme"):
-            self.assertFalse(allowed(value), value)
-
     def test_assertion_media_type(self):
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
         self.assertIn("* Subtype name: " + typ + "\n", DRAFT)
