@@ -1422,7 +1422,8 @@ identified in the `cnf` claim and with the following parameters:
 
 `resource`
 : REQUIRED. The value of the `resource` claim in the assertion
-  ({{RFC8707}}).
+  ({{RFC8707}}). The request MUST contain exactly one `resource`
+  parameter, although {{RFC8707}} permits several.
 
 The caller MUST NOT include the `authorization_details`, `scope`, or
 `client_id` parameter or separate client authentication. A DPoP proof
@@ -1486,9 +1487,10 @@ as defined in {{Section 5.2 of RFC6749}} and
 to the conditions defined in this document:
 
 `invalid_request`
-: A required parameter is missing, or the request contains the
-  `authorization_details`, `scope`, or `client_id` parameter or client
-  authentication.
+: A required parameter is missing, the request contains more than one
+  `resource` parameter, even with identical values, or the request
+  contains the `authorization_details`, `scope`, or `client_id`
+  parameter or client authentication.
 
 `invalid_dpop_proof`
 : The DPoP proof is invalid.
