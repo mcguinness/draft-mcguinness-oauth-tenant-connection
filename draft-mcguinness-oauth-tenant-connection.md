@@ -1115,9 +1115,9 @@ request that uses the Bearer authentication scheme.
 
 The resource server MUST validate the access token, its audience and
 expiration, the underlying grant, and the DPoP proof. It MUST select the
-configuration solely from the grant and MUST reject a request in which
-the client attempts to select a configuration. A request does not change
-the publisher's configuration.
+configuration solely from the grant and MUST reject a request whose
+target URI contains a query component. A request does not change the
+publisher's configuration.
 
 ## Configuration Response {#config-response}
 
@@ -1154,7 +1154,7 @@ defined in {{Section 7.1 of RFC9449}}. The following HTTP status codes
 and error codes apply to the conditions defined in this document:
 
 400 `invalid_request`
-: The client attempted to select a configuration.
+: The target URI of the request contains a query component.
 
 401 `invalid_token`
 : The access token is invalid, expired, or revoked, or is bound to a
