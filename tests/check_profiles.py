@@ -1287,6 +1287,171 @@ class SingleSignOn(unittest.TestCase):
         self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
 
 
+class CompetingSetups(unittest.TestCase):
+    """Both providers run. The publisher commits only while handling a request."""
+
+    def setUp(self):
+        self.installed = {}  # Application tenant -> [method, state]
+        self.pending = {}  # Setup name -> (application tenant, method)
+        self.publisher = {}  # Application tenant -> method
+        self.now = 0
+
+    @staticmethod
+    def may_commit(now, issued, lifetime=600):
+        # The publisher checks this at commit, not only when it accepts the request.
+        return now <= issued + lifetime
+
+    @staticmethod
+    def safe_after(received, lifetime=600):
+        # The application knows only when it received the code.
+        return received + lifetime
+
+    # Every setup uses issuer login.example, publisher tenant A17 and one client,
+    # so any two of them compete.
+    def start(self, name, aud_tenant, method):
+        self.pending = {k: v for k, v in self.pending.items()
+                        if not isinstance(v, int) or self.now <= v}
+        if self.installed or self.pending:
+            return False
+        self.pending[name] = (aud_tenant, method)
+        return True
+
+    def redeem(self, name):
+        # The application rechecks before it sends the request.
+        if not isinstance(self.pending.get(name), tuple) or self.installed:
+            return False
+        aud_tenant, method = self.pending[name]
+        self.publisher[aud_tenant] = method
+        return True
+
+    def install(self, name):
+        aud_tenant, method = self.pending.pop(name)
+        self.installed[aud_tenant] = [method, "active"]
+
+    def discard(self, name, *, safe_after=None):
+        # A discarded setup is never installed, but can still block others.
+        if safe_after is not None:
+            self.pending[name] = safe_after
+        else:
+            del self.pending[name]
+
+    def agree(self):
+        active = {t: m for t, (m, state) in self.installed.items() if state == "active"}
+        return active == self.publisher
+
+    def test_deferred_setup_cannot_outlive_another_tenants_configuration(self):
+        self.assertTrue(self.start("deferred", "P99", "oidc"))
+        self.assertFalse(self.start("other", "P42", "oidc"))
+        # After P99 is discarded, P42 completes. The publisher then removes it.
+        self.discard("deferred")
+        self.assertTrue(self.start("other", "P42", "oidc"))
+        self.assertTrue(self.redeem("other"))
+        self.install("other")
+        self.installed["P42"][1] = "disabled"
+        del self.publisher["P42"]
+        self.assertFalse(self.redeem("deferred"))
+        self.assertFalse(self.start("again", "P99", "oidc"))
+        # Re-enabling P42 does not make sign-in work through P99.
+        self.installed["P42"][1] = "active"
+        self.assertEqual(self.publisher, {})
+
+    def test_setup_awaiting_confirmation_blocks_the_other_method(self):
+        self.assertTrue(self.start("first", "P42", "saml"))
+        self.assertTrue(self.redeem("first"))
+        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.install("first")
+        self.assertFalse(self.redeem("second"))
+        self.assertTrue(self.agree())
+
+    def test_configuration_created_while_a_setup_is_pending(self):
+        self.assertTrue(self.start("deferred", "P42", "oidc"))
+        self.installed["P42"] = ["saml", "active"]  # Created manually.
+        self.assertFalse(self.redeem("deferred"))
+        self.assertEqual(self.publisher, {})
+
+    def test_setup_with_an_unknown_outcome_stays_pending(self):
+        self.start("first", "P42", "saml")
+        # The publisher issued the code at 0. The application received it at 5.
+        self.discard("first", safe_after=self.safe_after(5))
+        self.assertFalse(self.redeem("first"))
+        for self.now, started in ((600, False), (605, False), (606, True)):
+            with self.subTest(now=self.now):
+                self.assertEqual(self.start("second", "P42", "oidc"), started)
+                self.assertFalse(started and self.may_commit(self.now, issued=0))
+
+    def test_canceling_the_deferral_code_ends_the_wait(self):
+        self.start("first", "P42", "saml")
+        self.discard("first", safe_after=self.safe_after(5, lifetime=259200))
+        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.discard("first")  # The deferral code was canceled.
+        self.assertTrue(self.start("second", "P42", "oidc"))
+
+    def test_publisher_checks_the_deadline_at_commit(self):
+        # The request is accepted at 599, but the rechecks finish at 601.
+        self.assertTrue(self.may_commit(599, issued=0))
+        self.assertFalse(self.may_commit(601, issued=0))
+
+
+class ReplaceUninstalled(unittest.TestCase):
+    """The publisher replaces its own leftover connection, with explicit approval."""
+
+    PAIR = ("https://payroll.example", "P42", "https://login.example", "A17")
+    LEFTOVER = {"pair": PAIR, "client": CLIENT, "terms": ("saml", "sp/1"),
+                "acs": "acs/A", "state": "active", "origin": "profile"}
+
+    @staticmethod
+    def commit(configs, new, *, replacement_approved=True, reported_installed=False,
+               may_remove=True, may_establish=True, available=True):
+        if not may_establish:
+            raise PermissionError
+        existing = [c for c in configs if c["pair"] == new["pair"]]
+        if existing:
+            old = existing[0]
+            replaceable = (len(existing) == 1 and old["state"] == "active"
+                           and old["terms"] != new["terms"]
+                           and old["origin"] == "profile" and old["client"] == new["client"]
+                           and replacement_approved and may_remove
+                           and not reported_installed)
+            if not replaceable:
+                raise PermissionError
+        if not available:
+            raise OSError  # Nothing changes if the commit fails.
+        return [c for c in configs if c not in existing] + [new]
+
+    def test_new_terms_or_method_replace_the_leftover(self):
+        for terms in (("saml", "sp/2"), ("oidc",)):
+            with self.subTest(terms=terms):
+                new = dict(self.LEFTOVER, terms=terms)
+                self.assertEqual(self.commit([self.LEFTOVER], new), [new])
+
+    def test_what_cannot_be_replaced(self):
+        new = dict(self.LEFTOVER, terms=("oidc",))
+        manual = dict(self.LEFTOVER, origin="manual")
+        for configs in ([manual], [self.LEFTOVER, manual],
+                        [dict(self.LEFTOVER, state="disabled")],
+                        [dict(self.LEFTOVER, client="another")]):
+            with self.subTest(configs=configs), self.assertRaises(PermissionError):
+                self.commit(configs, new)
+        for change in ({"replacement_approved": False}, {"reported_installed": True},
+                       {"may_remove": False}, {"may_establish": False}):
+            with self.subTest(change=change), self.assertRaises(PermissionError):
+                self.commit([self.LEFTOVER], new, **change)
+
+    def test_changed_endpoint_with_the_same_details_is_a_conflict(self):
+        # The application can send these details while the connection is installed.
+        with self.assertRaises(PermissionError):
+            self.commit([self.LEFTOVER], dict(self.LEFTOVER, acs="acs/B"))
+
+    def test_failed_commit_and_other_tenants_are_unaffected(self):
+        new = dict(self.LEFTOVER, terms=("oidc",))
+        configs = [self.LEFTOVER]
+        with self.assertRaises(OSError):
+            self.commit(configs, new, available=False)
+        self.assertEqual(configs, [self.LEFTOVER])
+        other = dict(self.LEFTOVER, pair=self.PAIR[:3] + ("A66",))
+        self.assertEqual(self.commit([other], new), [other, new])
+
+
 class PublisherSamlIsolation(unittest.TestCase):
     """Only the configuration's publisher tenant can yield assertions accepted for it."""
 
@@ -1388,6 +1553,56 @@ class AccountBindings(unittest.TestCase):
         del self.configs[2]
         config_id = self.set_up("A66", {"k9"})
         self.assertIsNone(self.sign_in(config_id, "bob", "k9"))
+
+
+class ReenableSso(unittest.TestCase):
+    """The same disabled configuration returns with its bindings after fresh checks."""
+
+    CHECKS = ("established_here", "authenticated", "authorized", "decided", "evidence",
+              "independent_contact", "client_permitted", "unchanged", "no_conflict")
+
+    def setUp(self):
+        self.config = {"state": "active", "bindings": {"alice": "account-7"},
+                       "tokens": {"t1"}}
+
+    def disable(self):
+        self.config.update(state="disabled", tokens=set())
+
+    def reenable(self, **failed):
+        checks = {**dict.fromkeys(self.CHECKS, True), **failed}
+        if self.config["state"] != "disabled" or not all(checks.values()):
+            raise PermissionError
+        self.config["state"] = "active"
+
+    def sign_in(self, subject, *, peer_active=True):
+        # Each provider needs its own active configuration.
+        if self.config["state"] != "active" or not peer_active:
+            return None
+        return self.config["bindings"].get(subject)
+
+    def test_bindings_return_with_the_same_configuration(self):
+        self.disable()
+        self.assertIsNone(self.sign_in("alice"))
+        self.reenable()
+        self.assertEqual(self.sign_in("alice"), "account-7")
+        self.assertEqual(self.config["tokens"], set())
+
+    def test_each_failed_check_leaves_it_disabled(self):
+        self.disable()
+        for check in self.CHECKS:
+            with self.subTest(check=check), self.assertRaises(PermissionError):
+                self.reenable(**{check: False})
+            self.assertEqual(self.config["state"], "disabled")
+
+    def test_removed_configuration_cannot_be_reenabled(self):
+        self.config["state"] = "removed"
+        with self.assertRaises(PermissionError):
+            self.reenable()
+
+    def test_reenabling_does_not_restore_the_peer(self):
+        self.disable()
+        self.reenable()
+        self.assertIsNone(self.sign_in("alice", peer_active=False))
 
 
 class AcsAttribution(unittest.TestCase):
@@ -1901,6 +2116,41 @@ class SharedSignInValues(unittest.TestCase):
             key = (result["issuer"], client, tenant)
             self.assertEqual(self.add(configs, key, aud_tenant),
                              allowed == "Yes")
+
+    @staticmethod
+    def ambiguous_saml(records, new):
+        # Disabled configurations count, so their state is not considered.
+        return any(r["aud_tenant"] != new["aud_tenant"] and r["idp"] == new["idp"]
+                   and r["sp"] == new["sp"] and set(r["acs"]) & set(new["acs"])
+                   for r in records)
+
+    def test_publisher_rejects_an_ambiguous_saml_configuration(self):
+        shared, own = "https://payroll.example/acs", "https://payroll.example/acs/P99"
+        record = {"aud_tenant": "P42", "idp": "https://login.example/saml/A17",
+                  "sp": "https://payroll.example/sp", "acs": [shared], "state": "active"}
+        new = dict(record, aud_tenant="P99", acs=[own, shared])
+        for state in ("active", "disabled"):
+            with self.subTest(state=state):
+                self.assertTrue(self.ambiguous_saml([dict(record, state=state)], new))
+        for change in ({"acs": [own]}, {"sp": "https://payroll.example/sp/P99"},
+                       {"idp": "https://login.example/saml/A66"}, {"aud_tenant": "P42"}):
+            with self.subTest(change=change):
+                self.assertFalse(self.ambiguous_saml([record], dict(new, **change)))
+
+    def test_disabling_at_the_publisher_stops_sign_in(self):
+        # P42 is committed. Setup for P99 with the same client must not be.
+        key = ("https://login.example", "payroll", "A17")
+        publisher = {}  # (key, application tenant) -> state
+        for aud_tenant in ("P42", "P99"):
+            if self.add({k: t for k, t in publisher}, key, aud_tenant):
+                publisher[key, aud_tenant] = "active"
+        self.assertEqual(list(publisher), [(key, "P42")])
+        publisher[key, "P42"] = "disabled"
+        # The check before a sign-in code does not know the application tenant.
+        self.assertFalse(any(k == key and state == "active"
+                             for (k, _), state in publisher.items()))
+        # A disabled configuration still blocks another application tenant.
+        self.assertFalse(self.add({k: t for k, t in publisher}, key, "P99"))
 
     def test_saml_shared_audience_and_location(self):
         a17 = "https://login.example/saml/A17"

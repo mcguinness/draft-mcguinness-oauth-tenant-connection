@@ -1641,10 +1641,11 @@ this decision during administrator authorization ({{approval}}). The
 decision takes effect when the provider commits. The provider MUST NOT
 treat approval alone as lifting the prohibition.
 
-Restoration requires a new setup and does not resume canceled work.
-Unless the service requires prior removal, the provider MUST replace the
-disabled record atomically when it commits. If the commit fails, the
-record remains disabled.
+Restoration does not resume canceled work. It requires a new setup,
+unless the service permits a provider to re-enable a disabled record
+({{sso-enable}}). Unless the service requires prior removal, the
+provider MUST replace the disabled record atomically when it commits the
+new setup. If the commit fails, the record remains disabled.
 
 ## Metadata Changes {#metadata-refresh}
 
@@ -1709,14 +1710,20 @@ or OpenID Connect. The term includes the following:
 It does not include password login.
 
 For either service, each provider MUST reject setup if an SSO
-configuration already exists between the two tenants. The only exception
-is an identical retry ({{retry}}) of an active connection that was
-established as described in this section. The exception applies to every
-check, even if only the publisher has committed the connection. The
-checks occur at the following times:
+configuration already exists between the two tenants. The only
+exceptions are the following:
 
-* The application checks before sending the pushed authorization request
-  and again before installation.
+* An identical retry ({{retry}}) of an active connection that was
+  established as described in this section. This exception applies to
+  every check, even if only the publisher has committed the connection.
+* At the publisher, the replacement of a connection that is not installed
+  at the application ({{sso-replace}}).
+
+The checks occur at the following times:
+
+* The application checks before sending the pushed authorization request,
+  before redeeming the authorization code, before each polling request
+  ({{deferral}}), and before installation.
 * The publisher checks at the authorization endpoint and again when it
   commits. If an SSO configuration prevents setup, the publisher returns
   one of the following error codes:
@@ -1737,12 +1744,72 @@ metadata, ACS locations, or an OAuth client identifier ({{client}}).
 Each validated assertion or ID Token still selects exactly one SSO
 configuration:
 
-* The application MUST reject a configuration that would let one
-  assertion or ID Token select several SSO configurations, including
-  disabled ones.
+* Each provider MUST reject a configuration that would let one assertion
+  or ID Token select several SSO configurations, including disabled
+  ones. Otherwise, disabling one of them at the publisher might not stop
+  sign-in, because another would still match.
 * When the application initiates sign-in for a specific application
   tenant, it MUST reject an assertion or ID Token that selects an SSO
   configuration of another application tenant.
+
+### Competing Setups {#sso-concurrent}
+
+Each provider checks only its own SSO configurations, so competing
+setups could leave the two providers with different ones. The publisher
+commits only while it processes a request from the application. The
+application therefore prevents this by running competing setups one at a
+time. Two setups compete if they are for one of the following:
+
+* The same two tenants, with either service.
+* Different application tenants, with the same issuer identifier, the
+  same publisher tenant, and the same client identifier (OpenID Connect)
+  or service provider entity identifier (SAML).
+
+The application MUST NOT start a setup while a competing setup is
+pending. It MUST check this and record the new setup as pending
+atomically. A setup is pending until the application installs the
+configuration, or until the application discards the setup and the
+publisher can no longer commit it. The application MUST NOT install the
+configuration of a discarded setup.
+
+The publisher MUST NOT commit a setup more than 600 seconds after it
+issues the authorization code or, if it defers the token response, after
+the deferral code expires. While a token request or polling request is
+outstanding or its outcome is unknown, a discarded setup remains pending
+for the same time, measured from when the application received the
+authorization code or deferral code. Canceling the deferral code ends
+this wait.
+
+A new setup by the same client with the same authorization details
+({{recovery}}) does not compete with the earlier setup. The application
+discards the earlier one.
+
+### Replacing a Connection That Is Not Installed {#sso-replace}
+
+The publisher can have an active connection that the application does
+not have, for example because setup stopped before installation. An
+identical retry reuses it. If a request between the same tenants has
+different authorization details, the publisher MAY replace the
+connection when it commits the new one, if all of the following
+conditions are met:
+
+* The existing connection is active, was established as described in this
+  section for the same client and the same four identity values, and is
+  the only SSO configuration between the two tenants.
+* The administrator has authority over both the existing and the new
+  service, and explicitly approves the replacement ({{approval}}).
+* The publisher has not learned from the application's configuration that
+  the existing connection is installed ({{access-read}}).
+
+The application does not send such a request while it has, or can still
+install, another SSO configuration between the two tenants
+({{sso-concurrent}}), but the publisher cannot verify this. A request
+with the same authorization details does not indicate this, so a changed
+endpoint remains a configuration conflict ({{retry}}).
+
+The publisher MUST replace the connection atomically. The requirements
+for removal in {{disable}} and {{sso-disable}} apply to the existing
+connection, but do not cancel the new setup.
 
 ## SAML 2.0 {#saml}
 
@@ -1965,8 +2032,29 @@ subject to their own revocation rules.
 
 A disabled SSO configuration still exists ({{sso-configurations}}). It
 therefore prevents setup of both services defined in this section until
-a local administrator removes it. Removal does not lift the prohibition
-created by disablement, even for the other service.
+a local administrator removes or re-enables it. Removal does not lift
+the prohibition created by disablement, even for the other service.
+
+### Re-enabling Single Sign-On {#sso-enable}
+
+A provider MAY allow a local administrator to re-enable a disabled SSO
+configuration that was established as described in this section. The
+provider MUST first do the following:
+
+* Actively authenticate the administrator, verify the administrator's
+  authority to configure the service, and obtain an explicit decision to
+  re-enable the configuration. The decision also lifts the prohibition
+  created by disablement.
+* Recheck tenant correspondence, including the restriction on customer
+  contacts ({{contact}}), and conflicts with other SSO configurations.
+* At the publisher, verify that the client still has permission
+  ({{client}}).
+* Verify that the recorded identifiers, endpoints, and tenant
+  assignments are unchanged, except as a metadata refresh permits
+  ({{metadata-refresh}}).
+
+Re-enabling does not restore invalidated grants or access tokens, or
+change the state at the other provider.
 
 ## Existing Accounts {#accounts}
 
@@ -1996,9 +2084,8 @@ configuration affect existing bindings as follows:
   later is new, even between the same tenants and with the same
   identifiers. Existing accounts have to be linked again before their
   users can sign in through it.
-* Disabling an SSO configuration at the application has the same result
-  as removal, because restoration requires removal and a new setup
-  ({{sso-disable}}).
+* If the application disables an SSO configuration, its bindings do not
+  authorize sign-in until it is re-enabled ({{sso-enable}}).
 
 Account creation and the assignment of privileges require independent
 policy.
@@ -2260,7 +2347,8 @@ specifies the following information:
 * The required evidence and administrator permissions, and whether the
   service permits first contact ({{contact}}).
 * The effects of disablement on the service, sessions, and credentials,
-  and any restrictions on restoration.
+  whether a provider can re-enable a disabled record, and any other
+  restrictions on restoration.
 
 A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the prohibitions in
@@ -2417,6 +2505,10 @@ the email address of another person's account at the application
 (Section 5.7 of {{OIDC-CORE}}). If a new SSO configuration caused
 existing accounts to be linked automatically, the attacker could take
 over that account. The requirements in {{accounts}} prevent this.
+
+Re-enabling an SSO configuration makes its account bindings usable
+again. After a suspected compromise, operators are advised to review the
+bindings first, because an attacker might have added some.
 
 ## Workload Trust {#workload-security}
 
