@@ -1310,7 +1310,9 @@ Table of Contents
    Verified key rotation and the other changes that a metadata refresh
    can make (Section 14.1) preserve the match.  Any other changed
    identifier or endpoint is a configuration conflict, even when the
-   authorization details object is unchanged.
+   authorization details object is unchanged.  Registered redirect URIs
+   are not part of the approved configuration and do not affect whether
+   a retry is identical.
 
    After an identical retry is approved, each provider MUST reuse its
    active record if one is present.  The publisher returns the
@@ -1586,11 +1588,12 @@ Table of Contents
 
    Each sign-in uses the authorization code flow with PKCE and client
    authentication.  Before issuing an authorization code for sign-in,
-   the publisher MUST verify that an active route exists for the client
-   identifier and the user's tenant, and that the redirect_uri parameter
-   of the Authentication Request exactly matches a redirect URI in the
-   trusted client registration.  Otherwise, the publisher MUST NOT issue
-   an authorization code.
+   the publisher MUST verify that an active OpenID Connect route exists
+   for its issuer identifier, the client identifier, and the user's
+   tenant.  It MUST also verify that the redirect_uri parameter of the
+   Authentication Request exactly matches a redirect URI in the trusted
+   client registration.  Otherwise, the publisher MUST NOT issue an
+   authorization code.
 
    The client MUST use the issuer identifier verified during setup as
    the Issuer Identifier for the OpenID Provider on this route.  The
@@ -1756,8 +1759,9 @@ Table of Contents
    identifier, tenant assignment, or selector, without a new
    authorization.  SAML endpoints, including ACS locations, are
    therefore fixed.  The client registration governs redirect URIs
-   (Section 4.1), and a change to them does not require a new
-   authorization.
+   (Section 4.1).  They are not part of the approved configuration, and
+   a change to them does not require a new authorization.  The redirect
+   URI used for setup remains bound to that transaction (Section 8.1).
 
 14.2.  Browser and Token Security
 

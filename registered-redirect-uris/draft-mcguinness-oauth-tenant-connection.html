@@ -2981,7 +2981,9 @@ referenced metadata, match the record.<a href="#section-11.3-2.3.1" class="pilcr
 <p id="section-11.3-3">Verified key rotation and the other changes that a metadata refresh can
 make (<a href="#tenant-substitution" class="auto internal xref">Section 14.1</a>) preserve the match. Any other changed
 identifier or endpoint is a configuration conflict, even when the
-authorization details object is unchanged.<a href="#section-11.3-3" class="pilcrow">¶</a></p>
+authorization details object is unchanged. Registered redirect URIs are
+not part of the approved configuration and do not affect whether a retry
+is identical.<a href="#section-11.3-3" class="pilcrow">¶</a></p>
 <p id="section-11.3-4">After an identical retry is approved, each provider <span class="bcp14">MUST</span> reuse its
 active record if one is present. The publisher returns the configuration
 that it committed, even if the application never installed it. A
@@ -3330,11 +3332,12 @@ make any decision to attribute an existing route to another tenant
           </h4>
 <p id="section-12.3.5-1">Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher <span class="bcp14">MUST</span> verify that an active route exists for the client
-identifier and the user's tenant, and that the <code>redirect_uri</code> parameter
-of the Authentication Request exactly matches a redirect URI in the
-trusted client registration. Otherwise, the publisher <span class="bcp14">MUST NOT</span> issue an
-authorization code.<a href="#section-12.3.5-1" class="pilcrow">¶</a></p>
+publisher <span class="bcp14">MUST</span> verify that an active OpenID Connect route exists for its
+issuer identifier, the client identifier, and the user's tenant. It <span class="bcp14">MUST</span>
+also verify that the <code>redirect_uri</code> parameter of the Authentication
+Request exactly matches a redirect URI in the trusted client
+registration. Otherwise, the publisher <span class="bcp14">MUST NOT</span> issue an authorization
+code.<a href="#section-12.3.5-1" class="pilcrow">¶</a></p>
 <p id="section-12.3.5-2">The client <span class="bcp14">MUST</span> use the issuer identifier verified during setup as the
 Issuer Identifier for the OpenID Provider on this route. The client
 validates discovery metadata and ID Tokens as defined in
@@ -3543,8 +3546,10 @@ approved for the connection.<a href="#section-14.1-5" class="pilcrow">¶</a></p>
 <p id="section-14.1-6">A metadata refresh <span class="bcp14">MUST NOT</span> change any other endpoint, or any
 identifier, tenant assignment, or selector, without a new authorization.
 SAML endpoints, including ACS locations, are therefore fixed. The client
-registration governs redirect URIs (<a href="#client" class="auto internal xref">Section 4.1</a>), and a change to them
-does not require a new authorization.<a href="#section-14.1-6" class="pilcrow">¶</a></p>
+registration governs redirect URIs (<a href="#client" class="auto internal xref">Section 4.1</a>). They are not part of
+the approved configuration, and a change to them does not require a new
+authorization. The redirect URI used for setup remains bound to that
+transaction (<a href="#token-request" class="auto internal xref">Section 8.1</a>).<a href="#section-14.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="browser">
