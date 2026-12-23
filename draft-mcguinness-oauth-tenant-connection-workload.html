@@ -1329,8 +1329,9 @@ prohibited, so each provider needs ownership evidence.<a href="#section-2.2-1" c
 <p id="section-2.2-2">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
 establish workload trust between the specified workload and application
 tenants. Common ownership alone is insufficient. A provider <span class="bcp14">MAY</span> require
-additional evidence of the assignment under local policy. A sign-in
-route establishes neither workload trust nor authority to approve it.<a href="#section-2.2-2" class="pilcrow">¶</a></p>
+additional evidence of the assignment under local policy. A single
+sign-on (SSO) configuration establishes neither workload trust nor
+authority to approve it.<a href="#section-2.2-2" class="pilcrow">¶</a></p>
 <p id="section-2.2-3">The publisher <span class="bcp14">MUST</span> verify the receiving authorization server as
 described in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-10.1" class="relref">Section 10.1</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>. In the example, the
 publisher's trusted operator information for Payroll maps <code>P42</code> to
@@ -1520,12 +1521,11 @@ issuer identifiers.<a href="#section-4.4-1" class="pilcrow">¶</a></p>
       <h2 id="name-registration-management">
 <a href="#section-5" class="section-number selfRef">5. </a><a href="#name-registration-management" class="section-name selfRef">Registration Management</a>
       </h2>
-<p id="section-5-1">Each provider can disable a registration locally
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-11.4" class="relref">Section 11.4</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>). The publisher stops issuing
-grants for a registration that it disables. The receiving authorization
-server <span class="bcp14">MUST</span> check the status of the registration for every grant and
-reject grants for registrations that the application has disabled. Other
-registrations and sign-in routes are unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-1">Each provider can disable a registration locally (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-11.4" class="relref">Section 11.4</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>). The publisher stops issuing grants for a
+registration that it disables. The receiving authorization server <span class="bcp14">MUST</span>
+check the status of the registration for every grant and reject grants
+for registrations that the application has disabled. Other registrations
+and SSO configurations are unaffected.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <p id="section-5-2">A provider <span class="bcp14">MUST NOT</span> reactivate a disabled registration automatically.
 Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-tenant-connection#section-11.5" class="relref">Section 11.5</a> of [<a href="#TENANT-CONNECTION" class="cite xref">TENANT-CONNECTION</a>]</span>) and a

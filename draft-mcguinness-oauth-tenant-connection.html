@@ -16,9 +16,9 @@ independently verifies tenant correspondence and authorizes the
 requested service. The protocol uses Rich Authorization Requests and a
 protected configuration resource. After setup, either provider can use
 a JWT authorization grant to obtain access tokens for the connection. 
-       This document defines authorization details types for initial sign-in
-using SAML 2.0 and OpenID Connect. Additional specifications can
-define other services. 
+       This document defines authorization details types for single sign-on
+using SAML 2.0 and OpenID Connect. Additional specifications can define
+other services. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="federation" name="keyword">
@@ -1100,9 +1100,9 @@ independently verifies tenant correspondence and authorizes the
 requested service. The protocol uses Rich Authorization Requests and a
 protected configuration resource. After setup, either provider can use
 a JWT authorization grant to obtain access tokens for the connection.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
-<p id="section-abstract-3">This document defines authorization details types for initial sign-in
-using SAML 2.0 and OpenID Connect. Additional specifications can
-define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">This document defines authorization details types for single sign-on
+using SAML 2.0 and OpenID Connect. Additional specifications can define
+other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-discussion-venues">
@@ -1302,13 +1302,13 @@ define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
-            <p id="section-toc.1-1.12.1"><a href="#section-12" class="auto internal xref">12</a>. <a href="#name-initial-sign-in" class="internal xref">Initial Sign-In</a></p>
+            <p id="section-toc.1-1.12.1"><a href="#section-12" class="auto internal xref">12</a>. <a href="#name-single-sign-on" class="internal xref">Single Sign-On</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1">
-                <p id="section-toc.1-1.12.2.1.1"><a href="#section-12.1" class="auto internal xref">12.1</a>.  <a href="#name-sign-in-routes" class="internal xref">Sign-In Routes</a></p>
+                <p id="section-toc.1-1.12.2.1.1"><a href="#section-12.1" class="auto internal xref">12.1</a>.  <a href="#name-existing-sso-configurations" class="internal xref">Existing SSO Configurations</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.2">
-                <p id="section-toc.1-1.12.2.2.1"><a href="#section-12.2" class="auto internal xref">12.2</a>.  <a href="#name-saml-20-sign-in" class="internal xref">SAML 2.0 Sign-In</a></p>
+                <p id="section-toc.1-1.12.2.2.1"><a href="#section-12.2" class="auto internal xref">12.2</a>.  <a href="#name-saml-20" class="internal xref">SAML 2.0</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.2.2.1">
                     <p id="section-toc.1-1.12.2.2.2.1.1"><a href="#section-12.2.1" class="auto internal xref">12.2.1</a>.  <a href="#name-authorization-details-2" class="internal xref">Authorization Details</a></p>
@@ -1328,7 +1328,7 @@ define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
                 </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.3">
-                <p id="section-toc.1-1.12.2.3.1"><a href="#section-12.3" class="auto internal xref">12.3</a>.  <a href="#name-openid-connect-sign-in" class="internal xref">OpenID Connect Sign-In</a></p>
+                <p id="section-toc.1-1.12.2.3.1"><a href="#section-12.3" class="auto internal xref">12.3</a>.  <a href="#name-openid-connect" class="internal xref">OpenID Connect</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.3.2.1">
                     <p id="section-toc.1-1.12.2.3.2.1.1"><a href="#section-12.3.1" class="auto internal xref">12.3.1</a>.  <a href="#name-authorization-details-3" class="internal xref">Authorization Details</a></p>
@@ -1348,7 +1348,7 @@ define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
                 </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.4">
-                <p id="section-toc.1-1.12.2.4.1"><a href="#section-12.4" class="auto internal xref">12.4</a>.  <a href="#name-disabling-sign-in-routes" class="internal xref">Disabling Sign-In Routes</a></p>
+                <p id="section-toc.1-1.12.2.4.1"><a href="#section-12.4" class="auto internal xref">12.4</a>.  <a href="#name-disabling-single-sign-on" class="internal xref">Disabling Single Sign-On</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.5">
                 <p id="section-toc.1-1.12.2.5.1"><a href="#section-12.5" class="auto internal xref">12.5</a>.  <a href="#name-existing-accounts" class="internal xref">Existing Accounts</a></p>
@@ -1410,7 +1410,7 @@ define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18">
-            <p id="section-toc.1-1.18.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-example-of-saml-sign-in-set" class="internal xref">Example of SAML Sign-In Setup</a></p>
+            <p id="section-toc.1-1.18.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-example-of-single-sign-on-s" class="internal xref">Example of Single Sign-On Setup Using SAML</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.1">
                 <p id="section-toc.1-1.18.2.1.1"><a href="#appendix-A.1" class="auto internal xref">A.1</a>.  <a href="#name-pushed-authorization-request" class="internal xref">Pushed Authorization Request</a></p>
@@ -1449,8 +1449,8 @@ define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
       </h2>
 <p id="section-1-1">Organizations commonly use services from several providers, each of
 which represents the organization as a separate tenant. Enabling a
-service between two of these tenants, such as single sign-on from an
-identity provider to an application, requires the two providers to
+service between two of these tenants, such as single sign-on (SSO) from
+an identity provider to an application, requires the two providers to
 exchange identifiers, metadata, and keys. It also requires each provider
 to determine that the tenants belong to the same customer and that an
 administrator has authorized the service.<a href="#section-1-1" class="pilcrow">¶</a></p>
@@ -1465,7 +1465,7 @@ code grant to establish a connection, which is a trust relationship for
 one service between two tenants. The two providers are called the
 application and the publisher. The application operates the OAuth
 client. The publisher, which is the identity provider when the service
-is sign-in, operates the authorization server and publishes the
+is SSO, operates the authorization server and publishes the
 configuration of the service. The protocol has the following
 characteristics:<a href="#section-1-3" class="pilcrow">¶</a></p>
 <ul class="normal">
@@ -1493,11 +1493,10 @@ for the application. Neither provider needs to retain a long-lived
 credential issued by the other.<a href="#section-1-4.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-1-5">This document defines authorization details types for initial sign-in
-using SAML 2.0 and OpenID Connect (<a href="#signin" class="auto internal xref">Section 12</a>). Other specifications can
-define additional services (<a href="#profiles" class="auto internal xref">Section 13</a>). <a href="#lifecycle" class="auto internal xref">Section 11</a> describes how
-providers recover from failures and disable, remove, and restore
-connections.<a href="#section-1-5" class="pilcrow">¶</a></p>
+<p id="section-1-5">This document defines authorization details types for SSO using SAML 2.0
+and OpenID Connect (<a href="#sso" class="auto internal xref">Section 12</a>). Other specifications can define additional
+services (<a href="#profiles" class="auto internal xref">Section 13</a>). <a href="#lifecycle" class="auto internal xref">Section 11</a> describes how providers recover
+from failures and disable, remove, and restore connections.<a href="#section-1-5" class="pilcrow">¶</a></p>
 <p id="section-1-6">The FastFed handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) combines the
 establishment of a relationship between providers with the configuration
 of services. In contrast, this protocol authorizes each service
@@ -1505,7 +1504,7 @@ separately, and allows providers to reuse evidence of tenant
 correspondence within its original scope.<a href="#section-1-6" class="pilcrow">¶</a></p>
 <p id="section-1-7">The discovery of a peer provider from an email address or domain, the
 establishment of trust between the operators of the two providers, the
-migration of existing sign-in configurations, and account continuity are
+migration of existing SSO configurations, and account continuity are
 outside the scope of this document.<a href="#section-1-7" class="pilcrow">¶</a></p>
 <div id="requirements-notation-and-conventions">
 <section id="section-1.1">
@@ -1999,7 +1998,7 @@ check.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <p id="section-5.2-1">A provider <span class="bcp14">MAY</span> reuse a setup check while local policy accepts it. The
 provider <span class="bcp14">MUST NOT</span> reuse the check for a different identity value,
 service type, or purpose. The purpose is the use for which the check was
-made, such as initial sign-in. This restriction applies even if the
+made, such as establishing SSO. This restriction applies even if the
 result is later recorded in a directory, an onboarding record, or a
 federation. A check with a customer contact, or with a directory that is
 not authoritative for tenant ownership, is always a setup check.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
@@ -2053,10 +2052,10 @@ different accounts at the two providers.<a href="#section-6-1" class="pilcrow">�
 <p id="section-6-2">Each provider <span class="bcp14">MUST</span> actively authenticate the administrator during setup.
 The application does so after setup starts, and the publisher does so
 after accepting the pushed authorization request. An existing session
-alone is insufficient. A provider that uses single sign-on <span class="bcp14">MUST</span> verify
-that the identity provider reauthenticated the administrator after that
-event, for example using the <code>max_age</code> parameter and the <code>auth_time</code>
-claim (Section 3.1.2.1 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-6-2" class="pilcrow">¶</a></p>
+alone is insufficient. A provider that uses SSO <span class="bcp14">MUST</span> verify that the
+identity provider reauthenticated the administrator after that event,
+for example using the <code>max_age</code> parameter and the <code>auth_time</code> claim
+(Section 3.1.2.1 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-6-2" class="pilcrow">¶</a></p>
 <p id="section-6-3">Each provider <span class="bcp14">MUST</span> verify that the administrator has authority to
 configure the service and <span class="bcp14">MUST</span> obtain the administrator's approval for
 it. The approval identifies the signed-in account, both providers and
@@ -2070,12 +2069,11 @@ it, including those in referenced metadata. If a later check in the same
 transaction finds that one of these values has changed, the provider
 <span class="bcp14">MUST</span> stop the transaction, even if the metadata URL is unchanged.
 Verified key rotation alone does not require a new approval.<a href="#section-6-4" class="pilcrow">¶</a></p>
-<p id="section-6-5">Initial sign-in using OpenID Connect permits an application
-administrator to approve the request in advance (<a href="#advance" class="auto internal xref">Section 12.3.4</a>). An
-advance approval satisfies the requirements in this section for
-authority and approval at the application. The administrator who
-completes setup still authenticates at both providers and needs
-authority at the publisher.<a href="#section-6-5" class="pilcrow">¶</a></p>
+<p id="section-6-5">SSO using OpenID Connect permits an application administrator to approve
+the request in advance (<a href="#advance" class="auto internal xref">Section 12.3.4</a>). An advance approval satisfies the
+requirements in this section for authority and approval at the
+application. The administrator who completes setup still authenticates
+at both providers and needs authority at the publisher.<a href="#section-6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="authorization">
@@ -2139,7 +2137,7 @@ single form parameter.<a href="#section-7.1-2.14.1" class="pilcrow">¶</a></p>
 </dl>
 <p id="section-7.1-3">The client <span class="bcp14">MUST NOT</span> include the <code>scope</code> or <code>resource</code> parameter. A setup
 request is therefore not an OpenID Connect Authentication Request, even
-if it establishes a route for sign-in using OpenID Connect.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+if it establishes SSO using OpenID Connect.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
 <p id="section-7.1-4">At both the PAR endpoint and the token endpoint, the client <span class="bcp14">MUST</span>
 authenticate using <code>private_key_jwt</code> (<span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span>, <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>,
 <span>[<a href="#RFC10070" class="cite xref">RFC10070</a>]</span>). Each request uses a new, short-lived client assertion
@@ -2630,11 +2628,12 @@ matches exactly. The publisher <span class="bcp14">MUST NOT</span> send an asser
 <span class="bcp14">MUST</span> be set to <code>oauth-tenant-connection+jwt</code>, and the <code>alg</code> JOSE header
 parameter <span class="bcp14">MUST</span> identify an asymmetric digital signature algorithm.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
 <p id="section-10.2-2">Callers and recipients <span class="bcp14">MUST</span> support the <code>RS256</code> algorithm for signing
-and verifying connection assertions, respectively. This is the algorithm that <span><a href="https://rfc-editor.org/rfc/rfc7523#section-5" class="relref">Section 5</a> of [<a href="#RFC7523" class="cite xref">RFC7523</a>]</span> makes
-mandatory to implement for JWT authorization grants. The <code>jwt-pop</code> grant
-type uses the processing rules of <span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span> but does not itself select
-an algorithm. Providers <span class="bcp14">MAY</span> agree to use another asymmetric algorithm,
-such as <code>ES256</code>, and are not required to enable <code>RS256</code> in a deployment.<a href="#section-10.2-2" class="pilcrow">¶</a></p>
+and verifying connection assertions, respectively. This is the algorithm
+that <span><a href="https://rfc-editor.org/rfc/rfc7523#section-5" class="relref">Section 5</a> of [<a href="#RFC7523" class="cite xref">RFC7523</a>]</span> makes mandatory to implement for JWT
+authorization grants. The <code>jwt-pop</code> grant type uses the processing rules
+of <span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span> but does not itself select an algorithm. Providers <span class="bcp14">MAY</span>
+agree to use another asymmetric algorithm, such as <code>ES256</code>, and are not
+required to enable <code>RS256</code> in a deployment.<a href="#section-10.2-2" class="pilcrow">¶</a></p>
 <p id="section-10.2-3">The JWT contains the following claims:<a href="#section-10.2-3" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-10.2-4">
           <dt id="section-10.2-4.1"><code>iss</code></dt>
@@ -3029,29 +3028,33 @@ record remains disabled.<a href="#section-11.5-2" class="pilcrow">¶</a></p>
 </div>
 </section>
 </div>
-<div id="signin">
+<div id="sso">
 <section id="section-12">
-      <h2 id="name-initial-sign-in">
-<a href="#section-12" class="section-number selfRef">12. </a><a href="#name-initial-sign-in" class="section-name selfRef">Initial Sign-In</a>
+      <h2 id="name-single-sign-on">
+<a href="#section-12" class="section-number selfRef">12. </a><a href="#name-single-sign-on" class="section-name selfRef">Single Sign-On</a>
       </h2>
-<p id="section-12-1">This section defines two services for initial sign-in, one using SAML
-2.0 and one using OpenID Connect. Support for each service is <span class="bcp14">OPTIONAL</span>.
-The publisher acts as the identity provider. Both services permit first
-contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-12-1" class="pilcrow">¶</a></p>
-<div id="routes">
+<p id="section-12-1">This section defines two services for single sign-on (SSO), one using
+SAML 2.0 and one using OpenID Connect. Support for each service is
+<span class="bcp14">OPTIONAL</span>. The publisher acts as the identity provider. Both services
+permit first contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-12-1" class="pilcrow">¶</a></p>
+<div id="sso-configurations">
 <section id="section-12.1">
-        <h3 id="name-sign-in-routes">
-<a href="#section-12.1" class="section-number selfRef">12.1. </a><a href="#name-sign-in-routes" class="section-name selfRef">Sign-In Routes</a>
+        <h3 id="name-existing-sso-configurations">
+<a href="#section-12.1" class="section-number selfRef">12.1. </a><a href="#name-existing-sso-configurations" class="section-name selfRef">Existing SSO Configurations</a>
         </h3>
-<p id="section-12.1-1">A sign-in route is a SAML 2.0 or OpenID Connect configuration between
-two tenants. The term includes manual configurations and disabled routes
-(<a href="#disable" class="auto internal xref">Section 11.4</a>), but not password login.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
-<p id="section-12.1-2">For either service, each provider <span class="bcp14">MUST</span> reject setup if a sign-in route
-already connects the two tenants. The only exception is an identical
-retry (<a href="#retry" class="auto internal xref">Section 11.3</a>) of an active route that was established as described
-in this section. The exception applies to every check, even if only the
-publisher has committed the route. The checks occur at the following
-times:<a href="#section-12.1-2" class="pilcrow">¶</a></p>
+<p id="section-12.1-1">These services establish SSO between two tenants that do not already
+have it. An SSO configuration is a configuration that enables single
+sign-on between two tenants, including configurations that use SAML 2.0
+or OpenID Connect. The term includes the connections
+established as described in this section, configurations created
+manually or by another profile, and disabled configurations
+(<a href="#disable" class="auto internal xref">Section 11.4</a>). It does not include password login.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
+<p id="section-12.1-2">For either service, each provider <span class="bcp14">MUST</span> reject setup if an SSO
+configuration already exists between the two tenants. The only exception
+is an identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>) of an active connection that was
+established as described in this section. The exception applies to every
+check, even if only the publisher has committed the connection. The
+checks occur at the following times:<a href="#section-12.1-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.1-3.1">
             <p id="section-12.1-3.1.1">The application checks before sending the pushed authorization request
@@ -3059,32 +3062,35 @@ and again before installation.<a href="#section-12.1-3.1.1" class="pilcrow">¶</
 </li>
           <li class="normal" id="section-12.1-3.2">
             <p id="section-12.1-3.2.1">The publisher checks at the authorization endpoint and again when the
-authorization code is redeemed. If a route prevents setup, the
-publisher returns the <code>access_denied</code> error code at the authorization
-endpoint or the <code>invalid_grant</code> error code at the token endpoint.<a href="#section-12.1-3.2.1" class="pilcrow">¶</a></p>
+authorization code is redeemed. If an SSO configuration prevents
+setup, the publisher returns the <code>access_denied</code> error code at the
+authorization endpoint or the <code>invalid_grant</code> error code at the token
+endpoint.<a href="#section-12.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-12.1-4">Each provider identifies the peer tenant of an existing route by the
-tenant and entity identifiers recorded for the route. If those
-identifiers are inconclusive, the provider treats the route as a match
-unless the local administrator confirms that it belongs to another
-tenant. A route to a third tenant does not by itself prevent setup.<a href="#section-12.1-4" class="pilcrow">¶</a></p>
+<p id="section-12.1-4">Each provider identifies the peer tenant of an existing SSO
+configuration by the tenant and entity identifiers recorded for it. If
+those identifiers are inconclusive, the provider treats the
+configuration as a match unless the local administrator confirms that it
+belongs to another tenant. An SSO configuration with a third tenant does
+not by itself prevent setup.<a href="#section-12.1-4" class="pilcrow">¶</a></p>
 <p id="section-12.1-5">Application tenants <span class="bcp14">MAY</span> share a SAML service provider entity identifier,
 metadata, assertion consumer service (ACS) locations, or an OAuth client
 identifier (<a href="#client" class="auto internal xref">Section 4.1</a>). Each validated assertion or ID Token still
-selects exactly one route. The application <span class="bcp14">MUST</span> reject a configuration
-in which one assertion or ID Token could select multiple routes,
-including disabled routes. When the application initiates sign-in for a
-specific application tenant, it <span class="bcp14">MUST</span> reject an assertion or ID Token
-that selects a route for another application tenant.<a href="#section-12.1-5" class="pilcrow">¶</a></p>
-<p id="section-12.1-6">Other profiles that install sign-in routes are subject
-to <a href="#signin-lifecycle" class="auto internal xref">Section 12.4</a> and <a href="#profiles" class="auto internal xref">Section 13</a>.<a href="#section-12.1-6" class="pilcrow">¶</a></p>
+selects exactly one SSO configuration. The application <span class="bcp14">MUST</span> reject a
+configuration that would let one assertion or ID Token select several
+SSO configurations, including disabled ones. When the application
+initiates sign-in for a specific application tenant, it <span class="bcp14">MUST</span> reject an
+assertion or ID Token that selects an SSO configuration of another
+application tenant.<a href="#section-12.1-5" class="pilcrow">¶</a></p>
+<p id="section-12.1-6">Other profiles that establish SSO are subject to <a href="#sso-disable" class="auto internal xref">Section 12.4</a> and
+<a href="#profiles" class="auto internal xref">Section 13</a>.<a href="#section-12.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="saml">
 <section id="section-12.2">
-        <h3 id="name-saml-20-sign-in">
-<a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-saml-20-sign-in" class="section-name selfRef">SAML 2.0 Sign-In</a>
+        <h3 id="name-saml-20">
+<a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-saml-20" class="section-name selfRef">SAML 2.0</a>
         </h3>
 <p id="section-12.2-1">This service is identified by the type
 <code>urn:ietf:params:oauth:tenant-connection:saml</code>. The application acts as
@@ -3134,8 +3140,8 @@ metadata document.<a href="#section-12.2.2-2.4.1" class="pilcrow">¶</a></p>
             <dd style="margin-left: 1.5em" id="section-12.2.2-2.6">
               <p id="section-12.2.2-2.6.1"><span class="bcp14">REQUIRED</span>. A nonempty array of distinct strings, each of which is the
 exact HTTPS URL of an ACS location. The array <span class="bcp14">MUST</span> contain every
-location that the identity provider registered for this route and no
-others. The order <span class="bcp14">MUST</span> be the same in every response.<a href="#section-12.2.2-2.6.1" class="pilcrow">¶</a></p>
+location that the identity provider registered for this connection and
+no others. The order <span class="bcp14">MUST</span> be the same in every response.<a href="#section-12.2.2-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
@@ -3173,8 +3179,8 @@ has verified for the requested application tenant. It <span class="bcp14">MUST</
 each location to that tenant using tenant-specific metadata or trusted
 operator information. Metadata is tenant-specific if its URL serves only
 that application tenant. The identity provider establishes this from
-trusted operator information, such as documentation of a separate URL for
-each tenant, or by including the URL in a setup check
+trusted operator information, such as documentation of a separate URL
+for each tenant, or by including the URL in a setup check
 (<a href="#setup-checks" class="auto internal xref">Section 5.2</a>). Neither the presence of the URL in the request nor a
 tenant identifier within the URL is sufficient.<a href="#section-12.2.4-1" class="pilcrow">¶</a></p>
 <p id="section-12.2.4-2">Service provider metadata can list several ACS
@@ -3186,9 +3192,9 @@ setup fails because of insufficient evidence (<a href="#evidence" class="auto in
 metadata. The application <span class="bcp14">MUST</span> verify that its metadata lists each
 location in <code>acs_locations</code> and that the location serves the requested
 application tenant. Otherwise, the application <span class="bcp14">MUST</span> reject the response.
-The application <span class="bcp14">MUST</span> request and accept assertions for this route only
-at the returned locations.<a href="#section-12.2.4-3" class="pilcrow">¶</a></p>
-<p id="section-12.2.4-4">The identity provider <span class="bcp14">MUST</span> send assertions for this route only to a
+The application <span class="bcp14">MUST</span> request and accept assertions for this connection
+only at the returned locations.<a href="#section-12.2.4-3" class="pilcrow">¶</a></p>
+<p id="section-12.2.4-4">The identity provider <span class="bcp14">MUST</span> send assertions for this connection only to a
 registered location. This requirement applies whether the location is
 determined by a URL or an index in the authentication request or by the
 default in the metadata (Section 3.4.1 of <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>). For example,
@@ -3205,26 +3211,26 @@ does not send an assertion.<a href="#section-12.2.4-4" class="pilcrow">¶</a></p
 <p id="section-12.2.5-1">At sign-in, the application <span class="bcp14">MUST</span> validate the assertion as defined in
 <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span> and identify exactly one tenant using the issuer, the
 service provider audience, and the receiving location that matches the
-validated recipient. The metadata URL does not select a route. Values
-can be shared only while the issuer, service provider audience, and
-receiving location together select one route. An issuer that serves two
-application tenants therefore needs a distinct audience or receiving
-location for each.<a href="#section-12.2.5-1" class="pilcrow">¶</a></p>
+validated recipient. The metadata URL does not select an SSO
+configuration. Values can be shared only while the issuer, service
+provider audience, and receiving location together select one SSO
+configuration. An issuer that serves two application tenants therefore
+needs a distinct audience or receiving location for each.<a href="#section-12.2.5-1" class="pilcrow">¶</a></p>
 <p id="section-12.2.5-2">The identity provider <span class="bcp14">MUST</span> ensure that only the publisher tenant
-authorized for a sign-in route can cause it to issue assertions that the
-application would accept for that route. This requirement applies even
-to configurations established outside this protocol. If tenants that
-share an issuer and signing key cannot be isolated in this way, each
-tenant needs a distinct issuer, signing key, or other independently
-verified routing value.<a href="#section-12.2.5-2" class="pilcrow">¶</a></p>
+authorized for an SSO configuration can cause it to issue assertions
+that the application would accept for that configuration. This
+requirement applies even to configurations established outside this
+protocol. If tenants that share an issuer and signing key cannot be
+isolated in this way, each tenant needs a distinct issuer, signing key,
+or other independently verified routing value.<a href="#section-12.2.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="oidc">
 <section id="section-12.3">
-        <h3 id="name-openid-connect-sign-in">
-<a href="#section-12.3" class="section-number selfRef">12.3. </a><a href="#name-openid-connect-sign-in" class="section-name selfRef">OpenID Connect Sign-In</a>
+        <h3 id="name-openid-connect">
+<a href="#section-12.3" class="section-number selfRef">12.3. </a><a href="#name-openid-connect" class="section-name selfRef">OpenID Connect</a>
         </h3>
 <p id="section-12.3-1">This service is identified by the type
 <code>urn:ietf:params:oauth:tenant-connection:oidc</code>. The authenticated client
@@ -3290,8 +3296,8 @@ installation (<a href="#install" class="auto internal xref">Section 9.4</a>).<a 
 <a href="#section-12.3.4" class="section-number selfRef">12.3.4. </a><a href="#name-advance-approval" class="section-name selfRef">Advance Approval</a>
           </h4>
 <p id="section-12.3.4-1">An application administrator <span class="bcp14">MAY</span> approve a request in advance so that
-another administrator can complete setup. Only initial sign-in using
-OpenID Connect supports this option. The following requirements apply:<a href="#section-12.3.4-1" class="pilcrow">¶</a></p>
+another administrator can complete setup. Only SSO using OpenID Connect
+supports this option. The following requirements apply:<a href="#section-12.3.4-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-12.3.4-2">
 <li id="section-12.3.4-2.1">
               <p id="section-12.3.4-2.1.1">The application <span class="bcp14">MUST</span> bind the approval to the requested type and all
@@ -3315,14 +3321,15 @@ code, and before installation.<a href="#section-12.3.4-2.3.1" class="pilcrow">¶
             <li id="section-12.3.4-2.4">
               <p id="section-12.3.4-2.4.1">The application <span class="bcp14">MUST</span> install the configuration while processing the
 configuration response. Otherwise, it does not install the
-configuration. An identical retry can recover a route that the
+configuration. An identical retry can recover a connection that the
 publisher committed (<a href="#retry" class="auto internal xref">Section 11.3</a>).<a href="#section-12.3.4-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
 <p id="section-12.3.4-3">An advance approval authorizes only the completion of the approved
 setup. An application administrator with the necessary authority <span class="bcp14">MUST</span>
-make any decision to attribute an existing route to another tenant
-(<a href="#routes" class="auto internal xref">Section 12.1</a>) or to lift a prohibition on setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-12.3.4-3" class="pilcrow">¶</a></p>
+make any decision to attribute an existing SSO configuration to another
+tenant (<a href="#sso-configurations" class="auto internal xref">Section 12.1</a>) or to lift a prohibition on setup
+(<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-12.3.4-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="oidc-processing">
@@ -3332,25 +3339,25 @@ make any decision to attribute an existing route to another tenant
           </h4>
 <p id="section-12.3.5-1">Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher <span class="bcp14">MUST</span> verify that an active OpenID Connect route exists for its
-issuer identifier, the client identifier, and the user's tenant. It <span class="bcp14">MUST</span>
-also verify that the <code>redirect_uri</code> parameter of the Authentication
-Request exactly matches a redirect URI in the trusted client
-registration. Otherwise, the publisher <span class="bcp14">MUST NOT</span> issue an authorization
-code.<a href="#section-12.3.5-1" class="pilcrow">¶</a></p>
+publisher <span class="bcp14">MUST</span> verify that an active SSO configuration that uses OpenID
+Connect exists for its issuer identifier, the client identifier, and the
+user's tenant. It <span class="bcp14">MUST</span> also verify that the <code>redirect_uri</code> parameter of
+the Authentication Request exactly matches a redirect URI in the trusted
+client registration. Otherwise, the publisher <span class="bcp14">MUST NOT</span> issue an
+authorization code.<a href="#section-12.3.5-1" class="pilcrow">¶</a></p>
 <p id="section-12.3.5-2">The client <span class="bcp14">MUST</span> use the issuer identifier verified during setup as the
-Issuer Identifier for the OpenID Provider on this route. The client
-validates discovery metadata and ID Tokens as defined in
+Issuer Identifier for the OpenID Provider for this connection. The
+client validates discovery metadata and ID Tokens as defined in
 <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> and <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>. Each ID Token issued for sign-in
 <span class="bcp14">MUST</span> contain a stable <code>tenant</code> claim (Section 2.2 of
 <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>) whose value equals the approved <code>tenant</code>. The
 client rejects an ID Token in which this claim is missing, does not
 identify a specific tenant, or does not match.<a href="#section-12.3.5-2" class="pilcrow">¶</a></p>
 <p id="section-12.3.5-3">The issuer identifier, client identifier, and publisher tenant <span class="bcp14">MUST</span>
-together identify one route. A publisher tenant therefore needs a
-different client identifier for each application tenant. A different
-redirect URI alone is not sufficient. The following table shows the
-result of several requests made in order at one issuer:<a href="#section-12.3.5-3" class="pilcrow">¶</a></p>
+together identify one SSO configuration. A publisher tenant therefore
+needs a different client identifier for each application tenant. A
+different redirect URI alone is not sufficient. The following table
+shows the result of several requests made in order at one issuer:<a href="#section-12.3.5-3" class="pilcrow">¶</a></p>
 <table class="center" id="table-4">
             <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
@@ -3400,22 +3407,23 @@ result of several requests made in order at one issuer:<a href="#section-12.3.5-
 </div>
 </section>
 </div>
-<div id="signin-lifecycle">
+<div id="sso-disable">
 <section id="section-12.4">
-        <h3 id="name-disabling-sign-in-routes">
-<a href="#section-12.4" class="section-number selfRef">12.4. </a><a href="#name-disabling-sign-in-routes" class="section-name selfRef">Disabling Sign-In Routes</a>
+        <h3 id="name-disabling-single-sign-on">
+<a href="#section-12.4" class="section-number selfRef">12.4. </a><a href="#name-disabling-single-sign-on" class="section-name selfRef">Disabling Single Sign-On</a>
         </h3>
-<p id="section-12.4-1">When a provider disables or removes a route, new sign-ins through that
-route stop locally. The provider <span class="bcp14">MUST</span> cancel pending sign-in setup and
-apply any prohibition on new setup to all sign-in methods for the same
-two tenants, including routes installed by other profiles. Existing
-sessions and credentials remain subject to their own revocation rules.<a href="#section-12.4-1" class="pilcrow">¶</a></p>
-<p id="section-12.4-2">A disabled route is still a sign-in route (<a href="#routes" class="auto internal xref">Section 12.1</a>). It therefore
-prevents setup of both services defined in this section until a local
-administrator removes it. Removal does not lift the prohibition created
-by disablement. For example, after a disabled SAML route is removed,
-setup of OpenID Connect sign-in still requires an administrator to
-explicitly lift the prohibition.<a href="#section-12.4-2" class="pilcrow">¶</a></p>
+<p id="section-12.4-1">When a provider disables or removes an SSO configuration, new sign-ins
+that use it stop locally. The provider <span class="bcp14">MUST</span> cancel pending setup of SSO
+between the same two tenants and apply any prohibition on new setup to
+all methods of SSO between them, including SSO configurations
+established by other profiles. Existing sessions and credentials remain
+subject to their own revocation rules.<a href="#section-12.4-1" class="pilcrow">¶</a></p>
+<p id="section-12.4-2">A disabled SSO configuration still exists (<a href="#sso-configurations" class="auto internal xref">Section 12.1</a>). It
+therefore prevents setup of both services defined in this section until
+a local administrator removes it. Removal does not lift the prohibition
+created by disablement. For example, after a disabled SAML connection is
+removed, setup of SSO using OpenID Connect still requires an
+administrator to explicitly lift the prohibition.<a href="#section-12.4-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="accounts">
@@ -3424,27 +3432,28 @@ explicitly lift the prohibition.<a href="#section-12.4-2" class="pilcrow">¶</a>
 <a href="#section-12.5" class="section-number selfRef">12.5. </a><a href="#name-existing-accounts" class="section-name selfRef">Existing Accounts</a>
         </h3>
 <p id="section-12.5-1">Setup does not change how an existing account is identified, and a new
-route <span class="bcp14">MUST NOT</span> by itself authorize the linking of an existing account.
-Only linking adds an account binding. Linking requires proof of account
-ownership or an assignment by an application administrator who is
-authorized to manage the identity bindings of that account.<a href="#section-12.5-1" class="pilcrow">¶</a></p>
-<p id="section-12.5-2">An account binding established through one route <span class="bcp14">MUST NOT</span> authorize
-sign-in through another route unless the application independently
-establishes the binding for that route. An identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>)
-or a change that a metadata refresh can make (<a href="#tenant-substitution" class="auto internal xref">Section 14.1</a>)
-preserves the route. Key rotation <span class="bcp14">MUST NOT</span> change approved entity
-identifiers or ACS locations. A route that is set up
-after the application removes the earlier route is a new route, even
-between the same tenants.<a href="#section-12.5-2" class="pilcrow">¶</a></p>
-<p id="section-12.5-3">If the application removes a sign-in route, existing accounts therefore
-have to be linked again before their users can sign in through a newly
-established route, even if no identifier changed. Disabling a route at
-the application has the same result, because restoration requires removal
-and a new setup (<a href="#signin-lifecycle" class="auto internal xref">Section 12.4</a>). An authorized application
-administrator can assign the bindings of several accounts in one
-operation.<a href="#section-12.5-3" class="pilcrow">¶</a></p>
-<p id="section-12.5-4">If only the publisher removes the route, the application reuses its
-active route in an identical retry, and the account bindings are
+SSO configuration <span class="bcp14">MUST NOT</span> by itself authorize the linking of an
+existing account. Only linking adds an account binding. Linking requires
+proof of account ownership or an assignment by an application
+administrator who is authorized to manage the identity bindings of that
+account.<a href="#section-12.5-1" class="pilcrow">¶</a></p>
+<p id="section-12.5-2">An account binding established through one SSO configuration <span class="bcp14">MUST NOT</span>
+authorize sign-in through another unless the application independently
+establishes the binding for that other configuration. An identical retry
+(<a href="#retry" class="auto internal xref">Section 11.3</a>) or a change that a metadata refresh can make
+(<a href="#tenant-substitution" class="auto internal xref">Section 14.1</a>) preserves the SSO configuration. Key rotation
+<span class="bcp14">MUST NOT</span> change approved entity identifiers or ACS locations. An SSO
+configuration that is set up after the application removes the earlier
+one is a new configuration, even between the same tenants.<a href="#section-12.5-2" class="pilcrow">¶</a></p>
+<p id="section-12.5-3">If the application removes an SSO configuration, existing accounts
+therefore have to be linked again before their users can sign in through
+a newly established one, even if no identifier changed. Disabling an SSO
+configuration at the application has the same result, because
+restoration requires removal and a new setup (<a href="#sso-disable" class="auto internal xref">Section 12.4</a>). An
+authorized application administrator can assign the bindings of several
+accounts in one operation.<a href="#section-12.5-3" class="pilcrow">¶</a></p>
+<p id="section-12.5-4">If only the publisher removes the connection, the application reuses its
+active connection in an identical retry, and the account bindings are
 preserved.<a href="#section-12.5-4" class="pilcrow">¶</a></p>
 <p id="section-12.5-5">Account creation and the assignment of privileges require independent
 policy.<a href="#section-12.5-5" class="pilcrow">¶</a></p>
@@ -3478,8 +3487,9 @@ service permits first contact (<a href="#contact" class="auto internal xref">Sec
 and any restrictions on restoration.<a href="#section-13-2.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-13-3">A profile that installs sign-in routes <span class="bcp14">MUST</span> specify how existing routes
-are handled and <span class="bcp14">MUST</span> apply the prohibitions in <a href="#signin-lifecycle" class="auto internal xref">Section 12.4</a>.<a href="#section-13-3" class="pilcrow">¶</a></p>
+<p id="section-13-3">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
+configurations are handled and <span class="bcp14">MUST</span> apply the prohibitions in
+<a href="#sso-disable" class="auto internal xref">Section 12.4</a>.<a href="#section-13-3" class="pilcrow">¶</a></p>
 <p id="section-13-4">A profile <span class="bcp14">MAY</span> permit immediate installation only if the configuration
 response contains just the four identity values. Without explicit
 permission, the application obtains confirmation as described in
@@ -3512,9 +3522,9 @@ verification (<a href="#evidence" class="auto internal xref">Section 5</a>) help
 of different customers. A check with a customer contact does not help if
 the contact is the same person. A provider rejects a contact whom it has
 identified as the administrator (<a href="#contact" class="auto internal xref">Section 5.3</a>), but it cannot always
-detect that two accounts belong to one person. The permission check at the PAR endpoint
-(<a href="#par" class="auto internal xref">Section 7.1</a>) prevents a client from acting for a tenant that it is not
-authorized to represent.<a href="#section-14.1-1" class="pilcrow">¶</a></p>
+detect that two accounts belong to one person. The permission check at
+the PAR endpoint (<a href="#par" class="auto internal xref">Section 7.1</a>) prevents a client from acting for a tenant
+that it is not authorized to represent.<a href="#section-14.1-1" class="pilcrow">¶</a></p>
 <p id="section-14.1-2">A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider <span class="bcp14">MUST</span> verify
 operator assignments, including independent verification of values
@@ -3535,7 +3545,7 @@ requirements for the role in which the server is used:<a href="#section-14.1-3" 
 <a href="#app-as" class="auto internal xref">Section 10.1</a>.<a href="#section-14.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-14.1-4.3">
-            <p id="section-14.1-4.3.1">For the OpenID Provider on a sign-in route, the requirements in
+            <p id="section-14.1-4.3.1">For an OpenID Provider used for SSO, the requirements in
 <a href="#oidc-processing" class="auto internal xref">Section 12.3.5</a>.<a href="#section-14.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
@@ -3572,7 +3582,7 @@ client <span class="bcp14">MUST</span> therefore bind each authorization respons
 the transaction that it initiated. It <span class="bcp14">MUST NOT</span> process a response to a
 setup request as a sign-in response, or a sign-in response as a response
 to a setup request.<a href="#section-14.2-2" class="pilcrow">¶</a></p>
-<p id="section-14.2-3">Approval of sign-in using OpenID Connect does not limit which registered
+<p id="section-14.2-3">Approval of SSO using OpenID Connect does not limit which registered
 redirect URI the client uses. Every redirect URI in the client
 registration is trusted for every tenant that the client represents,
 including one that is registered after approval. A deployment that needs
@@ -3650,10 +3660,9 @@ directly.<a href="#section-14.5-2" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-14.6-1">An attacker who controls a tenant at an identity provider could assert
 the email address of another person's account at the application
-(Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). If a new sign-in route caused existing
-accounts to be linked automatically, the attacker could take over that
-account. The requirements in <a href="#accounts" class="auto internal xref">Section 12.5</a> prevent a route from having
-this effect.<a href="#section-14.6-1" class="pilcrow">¶</a></p>
+(Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). If a new SSO configuration caused
+existing accounts to be linked automatically, the attacker could take
+over that account. The requirements in <a href="#accounts" class="auto internal xref">Section 12.5</a> prevent this.<a href="#section-14.6-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3664,7 +3673,7 @@ this effect.<a href="#section-14.6-1" class="pilcrow">¶</a></p>
 <a href="#section-15" class="section-number selfRef">15. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
       </h2>
 <p id="section-15-1">The use of PAR keeps tenant identifiers out of the authorization request
-URL. Setup of sign-in requires no user identifiers, and configuration
+URL. Setup of SSO requires no user identifiers, and configuration
 responses require no lists of users or workloads.<a href="#section-15-1" class="pilcrow">¶</a></p>
 <p id="section-15-2">Tenant identifiers can nevertheless reveal which customers use a
 provider and allow a customer to be correlated across providers.
@@ -3692,7 +3701,7 @@ values are provisional.<a href="#section-16.1-1" class="pilcrow">¶</a></p>
             <p id="section-16.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:saml</code><a href="#section-16.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-16.1-2.2">
-            <p id="section-16.1-2.2.1">Common Name: Tenant Connection Authorization for SAML Sign-In<a href="#section-16.1-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-16.1-2.2.1">Common Name: Tenant Connection Authorization for SAML Single Sign-On<a href="#section-16.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-16.1-2.3">
             <p id="section-16.1-2.3.1">Change Controller: IETF<a href="#section-16.1-2.3.1" class="pilcrow">¶</a></p>
@@ -3706,7 +3715,8 @@ values are provisional.<a href="#section-16.1-1" class="pilcrow">¶</a></p>
             <p id="section-16.1-3.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:oidc</code><a href="#section-16.1-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-16.1-3.2">
-            <p id="section-16.1-3.2.1">Common Name: Tenant Connection Authorization for OpenID Connect Sign-In<a href="#section-16.1-3.2.1" class="pilcrow">¶</a></p>
+            <p id="section-16.1-3.2.1">Common Name: Tenant Connection Authorization for OpenID Connect Single
+Sign-On<a href="#section-16.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="compact" id="section-16.1-3.3">
             <p id="section-16.1-3.3.1">Change Controller: IETF<a href="#section-16.1-3.3.1" class="pilcrow">¶</a></p>
@@ -3953,14 +3963,14 @@ McGuinness, public@karlmcguinness.com<a href="#section-16.3-2.12.1" class="pilcr
 </div>
 <div id="example">
 <section id="appendix-A">
-      <h2 id="name-example-of-saml-sign-in-set">
-<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-example-of-saml-sign-in-set" class="section-name selfRef">Example of SAML Sign-In Setup</a>
+      <h2 id="name-example-of-single-sign-on-s">
+<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-example-of-single-sign-on-s" class="section-name selfRef">Example of Single Sign-On Setup Using SAML</a>
       </h2>
 <p id="appendix-A-1">This appendix is non-normative. It shows the complete exchange for the
 example in <a href="#overview-example" class="auto internal xref">Section 2.1</a>. Payroll uses a client registered for
 <code>P42</code> and SAML service provider values specific to <code>P42</code>. <a href="#client" class="auto internal xref">Section 4.1</a> and
-<a href="#routes" class="auto internal xref">Section 12.1</a> describe how these values can be shared.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
-<p id="appendix-A-2">Neither provider has a sign-in route between these tenants. Each
+<a href="#sso-configurations" class="auto internal xref">Section 12.1</a> describe how these values can be shared.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+<p id="appendix-A-2">Neither provider has an SSO configuration between these tenants. Each
 provider combines its own customer record with independent onboarding
 evidence for the peer tenant (<a href="#evidence" class="auto internal xref">Section 5</a>). For example, the
 publisher's records establish that Acme owns both <code>A17</code> at the publisher
@@ -3974,8 +3984,8 @@ values exclude the added whitespace.<a href="#appendix-A-3" class="pilcrow">¶</
         <h3 id="name-pushed-authorization-request">
 <a href="#appendix-A.1" class="section-number selfRef">A.1. </a><a href="#name-pushed-authorization-request" class="section-name selfRef">Pushed Authorization Request</a>
         </h3>
-<p id="appendix-A.1-1">Payroll authenticates Acme's administrator and obtains approval for SAML
-sign-in. It sends the array in <a href="#overview-example" class="auto internal xref">Section 2.1</a> as a single form
+<p id="appendix-A.1-1">Payroll authenticates Acme's administrator and obtains approval for SSO
+using SAML. It sends the array in <a href="#overview-example" class="auto internal xref">Section 2.1</a> as a single form
 parameter.<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-A.1-2">
 <pre>
@@ -4031,8 +4041,8 @@ GET /authorize
 Host: login.example
 </pre><a href="#appendix-A.2-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.2-3">The authorization server authenticates the administrator of <code>A17</code>.
-The administrator approves SAML sign-in for Payroll tenant <code>P42</code>.<a href="#appendix-A.2-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.2-3">The authorization server authenticates the administrator of <code>A17</code>. The
+administrator approves SSO using SAML for Payroll tenant <code>P42</code>.<a href="#appendix-A.2-3" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-A.2-4">
 <pre>
 HTTP/1.1 302 Found
@@ -4069,7 +4079,7 @@ grant_type=authorization_code
   &amp;client_assertion=EXAMPLE_TOKEN_ASSERTION
 </pre><a href="#appendix-A.3-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.3-3">The authorization server commits the route and issues an access
+<p id="appendix-A.3-3">The authorization server commits the connection and issues an access
 token.<a href="#appendix-A.3-3" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-A.3-4">
 <pre>
@@ -4130,10 +4140,11 @@ Cache-Control: no-store
 }
 </pre><a href="#appendix-A.4-4" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.4-5">Payroll checks both tenant identities and the ACS location, verifies
-the identity provider's SAML metadata, and obtains local confirmation.
-The access token has not expired, so Payroll installs the route without
-repeating the configuration request if the local checks still succeed.<a href="#appendix-A.4-5" class="pilcrow">¶</a></p>
+<p id="appendix-A.4-5">Payroll checks both tenant identities and the ACS location, verifies the
+identity provider's SAML metadata, and obtains local confirmation. The
+access token has not expired, so Payroll installs the configuration
+without repeating the configuration request if the local checks still
+succeed.<a href="#appendix-A.4-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="later-access">
@@ -4160,8 +4171,8 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
 <p id="appendix-A.5-3">The authorization server finds the active connection, verifies the
 signature with the client's registered keys, and issues a token as
 before. Payroll reads the configuration endpoint and compares the result
-with its route. If an administrator at the identity provider had
-disabled the connection, the server would return <code>invalid_grant</code>.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p>
+with its service record. If an administrator at the identity provider
+had disabled the connection, the server would return <code>invalid_grant</code>.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="error-response">
@@ -4212,7 +4223,7 @@ belongs to Acme. On failure, it returns the <code>access_denied</code> error
 code and does not commit any configuration.<a href="#appendix-A.7-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="appendix-A.7-2.4">
-            <p id="appendix-A.7-2.4.1">The administrator approves SAML sign-in at the identity provider.<a href="#appendix-A.7-2.4.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.7-2.4.1">The administrator approves SSO using SAML at the identity provider.<a href="#appendix-A.7-2.4.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
 </section>
