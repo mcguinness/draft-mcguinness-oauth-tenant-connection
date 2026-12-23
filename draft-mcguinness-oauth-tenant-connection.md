@@ -42,7 +42,6 @@ normative:
   I-D.ietf-oauth-client-id-metadata-document:
   I-D.mcguinness-oauth-jwt-grant-pop:
   I-D.carleton-workload-authz-grant:
-  I-D.ietf-oauth-identity-assertion-authz-grant:
   OIDC-ENTERPRISE:
     title: "OpenID Connect Enterprise Extensions 1.0 - draft 01"
     target: "https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html"
@@ -85,6 +84,7 @@ normative:
 informative:
   RFC6755:
   RFC6838:
+  I-D.ietf-oauth-identity-assertion-authz-grant:
   FASTFED:
     title: "FastFed Core 1.0 - draft 03"
     target: "https://openid.net/specs/fastfed-core-1_0.html"
