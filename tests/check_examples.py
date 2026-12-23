@@ -37,6 +37,7 @@ OVERVIEW = section("overview")
 OIDC = section("oidc")
 WORKLOAD = section("workload")
 ACCESS = section("access")
+INITIATION = section("initiation")
 JWT_POP = "urn:ietf:params:oauth:grant-type:jwt-pop"
 
 
@@ -172,6 +173,27 @@ class Examples(unittest.TestCase):
         self.assertEqual(client["token_endpoint_auth_signing_alg"], "ES256")
         self.assertIn(client["token_endpoint_auth_signing_alg"],
                       self.metadata["token_endpoint_auth_signing_alg_values_supported"])
+
+    def test_setup_initiation_request(self):
+        block, = re.findall(r"~~~ http-message\n(.*?)\n~~~", INITIATION, re.S)
+        # Unfold the request target. The version stands on its own line.
+        start, fields, body = message(block.replace("\n  HTTP/1.1", " HTTP/1.1"))
+        method, target, version = start.split()
+        self.assertEqual((method, version, body), ("GET", "HTTP/1.1", ""))
+        registered = urlsplit(self.registration["initiate_tenant_connection_uri"])
+        self.assertEqual((registered.scheme, registered.netloc, registered.query,
+                          registered.fragment), ("https", fields["Host"], "", ""))
+        self.assertEqual(f"https://{registered.netloc}", self.sign_in["application"])
+        self.assertEqual(urlsplit(target).path, registered.path)
+        # With only iss, the request looks the same as a login initiation request.
+        self.assertNotEqual(self.registration["initiate_tenant_connection_uri"],
+                            self.registration["initiate_login_uri"])
+        detail, = self.saml
+        self.assertEqual(form(urlsplit(target).query), {
+            "iss": self.metadata["issuer"], "tenant": detail["tenant"], "type": detail["type"]})
+        defined = re.findall(r"^`(\w+)`\n: ", INITIATION, re.M)
+        self.assertEqual(defined, ["iss", "tenant", "type"])
+        self.assertIn("* Client Metadata Name: `initiate_tenant_connection_uri`\n", DRAFT)
 
     def test_pushed_request_and_callback(self):
         self.assertEqual(self.par["response_type"], "code")

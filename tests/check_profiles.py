@@ -522,6 +522,127 @@ class TransactionPurpose(unittest.TestCase):
                 self.assertFalse(self.accepts(used, "s1", purpose))
 
 
+class PublisherInitiatedSetup(unittest.TestCase):
+    """The request suggests an issuer, a tenant and a service. Nothing more."""
+
+    IDP = "https://login.example"
+    SAML, OIDC = TYPE_PREFIX + "saml", TYPE_PREFIX + "oidc"
+
+    def setUp(self):
+        self.fetched = []
+        self.issuers = {self.IDP: "several", self.IDP + "/A17": "A17"}
+        # Payroll's own records of which customer owns each tenant.
+        self.owners = {"P42": "acme", (self.IDP, "A17"): "acme",
+                       (self.IDP + "/A17", "A17"): "acme",
+                       (self.IDP + "/A17", "A18"): "acme",
+                       (self.IDP, "X66"): "mallory"}
+
+    def verify_issuer(self, issuer, tenant):
+        # A per-tenant issuer is trusted only for the tenant assigned to it.
+        if issuer not in self.issuers or self.issuers[issuer] not in ("several", tenant):
+            raise PermissionError
+
+    def start(self, params, admin, *, approved_in_advance=None):
+        """Return the terms for the pushed request, or refuse."""
+        names = [name for name, _ in params]
+        if any(names.count(name) > 1 for name in ("iss", "tenant", "type")):
+            raise ValueError
+        values = {name: value for name, value in params if value}
+        if "iss" not in values:
+            raise ValueError
+        if not admin.get("authenticated_after_request"):
+            raise PermissionError
+        terms = {"iss": values["iss"],
+                 "tenant": values.get("tenant", admin.get("tenant")),
+                 "type": values.get("type", admin.get("type")),
+                 "aud_tenant": admin["aud_tenant"]}
+        if terms["type"] not in (self.SAML, self.OIDC):
+            raise PermissionError
+        self.verify_issuer(terms["iss"], terms["tenant"])
+        self.fetched.append(terms["iss"])
+        owner = self.owners.get((terms["iss"], terms["tenant"]))
+        if not owner or owner != self.owners.get(terms["aud_tenant"]):
+            raise PermissionError
+        if approved_in_advance is not None:
+            if terms != approved_in_advance:
+                raise PermissionError
+        elif not admin.get("approves"):
+            raise PermissionError
+        return terms
+
+    ADMIN = {"authenticated_after_request": True, "approves": True, "aud_tenant": "P42"}
+
+    def request(self, **changes):
+        values = dict({"iss": self.IDP, "tenant": "A17", "type": self.SAML}, **changes)
+        return [(name, value) for name, value in values.items() if value is not None]
+
+    def test_request_prefills_the_terms(self):
+        self.assertEqual(self.start(self.request(), self.ADMIN), {
+            "iss": self.IDP, "tenant": "A17", "type": self.SAML, "aud_tenant": "P42"})
+
+    def test_untrusted_issuer_is_never_contacted(self):
+        with self.assertRaises(PermissionError):
+            self.start(self.request(iss="https://attacker.example"), self.ADMIN)
+        self.assertEqual(self.fetched, [])
+
+    def test_tenant_of_another_customer_is_refused(self):
+        # The administrator approves, but Payroll's own records do not match.
+        with self.assertRaises(PermissionError):
+            self.start(self.request(tenant="X66"), self.ADMIN)
+
+    def test_administrator_authenticates_and_approves_at_the_application(self):
+        for missing in ("authenticated_after_request", "approves"):
+            with self.subTest(missing=missing), self.assertRaises(PermissionError):
+                self.start(self.request(), dict(self.ADMIN, **{missing: False}))
+
+    def test_request_cannot_choose_the_application_tenant(self):
+        self.owners["P43"] = "acme"
+        terms = self.start(self.request(aud_tenant="P43", redirect_uri="https://x.example"),
+                           self.ADMIN)
+        self.assertEqual(terms["aud_tenant"], "P42")
+        self.assertNotIn("redirect_uri", terms)
+
+    def test_absent_and_unsupported_values(self):
+        chosen = dict(self.ADMIN, tenant="A17", type=self.OIDC)
+        self.assertEqual(self.start(self.request(tenant=None, type=None), chosen)["type"],
+                         self.OIDC)
+        with self.assertRaises(PermissionError):
+            self.start(self.request(type=TYPE_PREFIX + "workload"), chosen)
+        for params in (self.request(iss=None), self.request() + [("tenant", "X66")]):
+            with self.subTest(params=params), self.assertRaises(ValueError):
+                self.start(params, self.ADMIN)
+
+    def test_parameter_without_a_value_is_treated_as_omitted(self):
+        chosen = dict(self.ADMIN, tenant="A17", type=self.OIDC)
+        self.assertEqual(self.start(self.request(tenant="", type=""), chosen),
+                         self.start(self.request(tenant=None, type=None), chosen))
+        for params in (self.request(iss=""), self.request() + [("tenant", "")]):
+            with self.subTest(params=params), self.assertRaises(ValueError):
+                self.start(params, self.ADMIN)
+
+    def test_per_tenant_issuer_is_verified_with_the_supplied_tenant(self):
+        request = self.request(iss=self.IDP + "/A17", tenant=None)
+        terms = self.start(request, dict(self.ADMIN, tenant="A17"))
+        self.assertEqual((terms["iss"], terms["tenant"]), (self.IDP + "/A17", "A17"))
+        self.fetched.clear()
+        with self.assertRaises(PermissionError):  # Same customer, wrong assignment.
+            self.start(request, dict(self.ADMIN, tenant="A18"))
+        self.assertEqual(self.fetched, [])
+
+    def test_issuer_is_not_contacted_before_authentication(self):
+        with self.assertRaises(PermissionError):
+            self.start(self.request(), dict(self.ADMIN, authenticated_after_request=False))
+        self.assertEqual(self.fetched, [])
+
+    def test_request_cannot_change_an_advance_approval(self):
+        approved = {"iss": self.IDP, "tenant": "A17", "type": self.OIDC, "aud_tenant": "P42"}
+        admin = dict(self.ADMIN, approves=False)
+        self.assertEqual(self.start(self.request(type=self.OIDC), admin,
+                                    approved_in_advance=approved), approved)
+        with self.assertRaises(PermissionError):
+            self.start(self.request(), admin, approved_in_advance=approved)
+
+
 class AdvanceApproval(unittest.TestCase):
     """Another application administrator approves an OIDC configuration in advance."""
 
