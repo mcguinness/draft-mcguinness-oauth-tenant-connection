@@ -1836,6 +1836,25 @@ class MetadataRoles(unittest.TestCase):
         # A capability. It does not authorize assertions for any connection.
         return all(value in metadata.get(name, ()) for name, value in cls.ASSERTIONS.items())
 
+    @classmethod
+    def may_start(cls, metadata, server=None):
+        # The publisher needs keys only to sign assertions for the named server.
+        return (cls.valid("publisher", metadata["issuer"], metadata)
+                and ("jwks_uri" in metadata or server is None
+                     or not cls.can_receive_assertions(server)))
+
+    def test_publisher_needs_keys_only_to_sign_assertions(self):
+        publisher = fixture("authorization-server-metadata.json")
+        without = {k: v for k, v in publisher.items() if k != "jwks_uri"}
+        workload_only = {"grant_types_supported":
+                         ["urn:ietf:params:oauth:grant-type:jwt-bearer"]}
+        for server in (None, workload_only):
+            with self.subTest(server=server):
+                self.assertTrue(self.may_start(without, server))
+        accepts = {name: [value] for name, value in self.ASSERTIONS.items()}
+        self.assertFalse(self.may_start(without, accepts))
+        self.assertTrue(self.may_start(publisher, accepts))
+
     def test_each_role_has_its_own_requirements(self):
         publisher = fixture("authorization-server-metadata.json")
         issuer = publisher["issuer"]
@@ -2095,6 +2114,20 @@ class WorkloadIssuer(unittest.TestCase):
                 self.assertIsNone(self.accept(result, self.metadata(issuer)))
         self.assertEqual(self.fetched, [])
 
+    def test_only_current_keys_of_the_workload_issuer_verify_grants(self):
+        issuer, workload = self.result["issuer"], self.result["workload_issuer"]
+        published = {issuer + "/jwks": {"setup"}, workload + "/jwks": {"w1"}}
+        source = self.accept(self.result, self.metadata(issuer) | self.metadata(workload))
+
+        def verifies(key):
+            return key in published[source[1]]
+
+        self.assertTrue(verifies("w1"))
+        self.assertFalse(verifies("setup"))
+        published[workload + "/jwks"] = {"w2"}  # Rotation leaves the source unchanged.
+        self.assertEqual([verifies(key) for key in ("w1", "w2", "setup")],
+                         [False, True, False])
+
     def test_metadata_must_match_and_name_a_key_source(self):
         issuer = self.result["workload_issuer"]
         other = self.metadata(issuer, issuer=self.result["issuer"])
@@ -2107,6 +2140,7 @@ class WorkloadResumption(unittest.TestCase):
 
     TERMS = {"tenant": "B9", "aud_tenant": "P42",
              "authorization_server": "https://as.payroll.example"}
+    WORKLOAD_ISSUER = "https://workloads.build.example"
 
     @staticmethod
     def overlaps(a, b):
@@ -2114,21 +2148,25 @@ class WorkloadResumption(unittest.TestCase):
         return (a["tenant"], a["aud_tenant"]) == (b["tenant"], b["aud_tenant"])
 
     def approve(self, registrations, client, terms, *, fresh, verified,
-                permitted=True):
+                permitted=True, workload_issuer=WORKLOAD_ISSUER):
         if not (fresh and verified and permitted):
             raise PermissionError
+        # The response, not the request, supplies the workload issuer.
         identical = [r for r in registrations
-                     if r["client"] == client and r["terms"] == terms]
+                     if r["client"] == client and r["terms"] == terms
+                     and r["workload_issuer"] == workload_issuer]
         if any(self.overlaps(r["terms"], terms)
                for r in registrations if r not in identical):
             raise PermissionError
         if any(r["state"] == "active" for r in identical):
             return registrations  # An identical retry reuses the active record.
         kept = [r for r in registrations if r not in identical]
-        return kept + [{"client": client, "terms": terms, "state": "active"}]
+        return kept + [{"client": client, "terms": terms, "state": "active",
+                        "workload_issuer": workload_issuer}]
 
     def test_identical_retry_reuses_active_registration(self):
-        active = {"client": "payroll", "terms": self.TERMS, "state": "active"}
+        active = {"client": "payroll", "terms": self.TERMS, "state": "active",
+                  "workload_issuer": self.WORKLOAD_ISSUER}
         after = self.approve([active], "payroll", dict(self.TERMS), fresh=True, verified=True)
         self.assertEqual(len(after), 1)
         self.assertIs(after[0], active)
@@ -2136,8 +2174,22 @@ class WorkloadResumption(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.approve([active], "payroll", other, fresh=True, verified=True)
 
+    def test_changed_workload_issuer_requires_removal(self):
+        changed = dict(fresh=True, verified=True,
+                       workload_issuer="https://workloads2.build.example")
+        for state in ("active", "suspended"):
+            with self.subTest(state=state):
+                existing = {"client": "payroll", "terms": self.TERMS, "state": state,
+                            "workload_issuer": self.WORKLOAD_ISSUER}
+                with self.assertRaises(PermissionError):
+                    self.approve([existing], "payroll", dict(self.TERMS), **changed)
+                self.assertEqual(existing["state"], state)
+        after, = self.approve([], "payroll", self.TERMS, **changed)
+        self.assertEqual(after["workload_issuer"], changed["workload_issuer"])
+
     def test_conflicting_registration_prevents_replacement(self):
-        suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended"}
+        suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended",
+                     "workload_issuer": self.WORKLOAD_ISSUER}
         other = dict(suspended, client="another", state="active")
         with self.assertRaises(PermissionError):
             self.approve([suspended, other], "payroll", self.TERMS,
@@ -2146,15 +2198,16 @@ class WorkloadResumption(unittest.TestCase):
 
     def test_fresh_approval_replaces_identical_suspended_registration(self):
         suspended = [{"client": "payroll", "terms": self.TERMS,
-                      "state": "suspended"}]
+                      "state": "suspended", "workload_issuer": self.WORKLOAD_ISSUER}]
         for fresh, verified, permitted in [(True, False, True), (False, True, True),
                                            (True, True, False)]:
             with self.assertRaises(PermissionError):
                 self.approve(suspended, "payroll", self.TERMS, fresh=fresh,
                              verified=verified, permitted=permitted)
         replaced = self.approve(suspended, "payroll", self.TERMS, fresh=True, verified=True)
-        self.assertEqual(replaced, [{"client": "payroll",
-                                     "terms": self.TERMS, "state": "active"}])
+        self.assertEqual(replaced, [{"client": "payroll", "terms": self.TERMS,
+                                     "state": "active",
+                                     "workload_issuer": self.WORKLOAD_ISSUER}])
         with self.assertRaises(PermissionError):
             self.approve(suspended, "payroll-2", self.TERMS, fresh=True, verified=True)
         other = dict(self.TERMS, authorization_server="https://as2.example")

@@ -499,7 +499,7 @@ and MUST abort setup if any of these checks fails:
 | `token_endpoint_auth_methods_supported` | Includes `private_key_jwt` |
 | `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
 | `dpop_signing_alg_values_supported` | A supported algorithm |
-| `jwks_uri` | Present, if the request will contain the `authorization_server` member |
+| `jwks_uri` | Present, if the request will name an `authorization_server` that accepts connection assertions |
 
 Setup does not require the publisher to accept connection assertions
 ({{access}}). The client MUST NOT send a connection assertion unless
@@ -2556,6 +2556,11 @@ subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
+
+The application can verify who operates the workload issuer, but relies
+on the publisher to ensure that `tenant` identifies the same tenant
+there ({{workload-response}}). If it does not, workloads of another
+customer could obtain access.
 
 The following rules keep workload trust separate from other uses:
 
