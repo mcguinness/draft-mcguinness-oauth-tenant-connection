@@ -1162,8 +1162,15 @@ class IdenticalRetry(unittest.TestCase):
     REFRESHABLE = {"keys", "jwks_uri", "token_endpoint"}
 
     @classmethod
-    def identical(cls, record, retry):
-        return all(record[k] == retry[k] for k in record if k not in cls.REFRESHABLE)
+    def identical(cls, record, retry, *, verified_outside_origin=()):
+        # A changed endpoint matches only if a metadata refresh could make the change.
+        moved = {k: retry[k] for k in cls.REFRESHABLE | {"issuer"}}
+        try:
+            current = cls.refresh(record, moved,
+                                  verified_outside_origin=verified_outside_origin)
+        except ValueError:
+            return False
+        return current == retry
 
     @staticmethod
     def may_continue(approved, current):
@@ -1197,6 +1204,10 @@ class IdenticalRetry(unittest.TestCase):
                 self.refresh(self.record, bad)
         self.refresh(self.record, {"issuer": issuer, "jwks_uri": outside},
                      verified_outside_origin=(outside,))
+        retry = dict(self.record, jwks_uri=outside)
+        self.assertFalse(self.identical(self.record, retry))
+        self.assertTrue(self.identical(self.record, retry,
+                                       verified_outside_origin=(outside,)))
 
     def test_changed_acs_behind_unchanged_metadata_url(self):
         retry = dict(self.record, acs=("https://payroll.example/acs/new",))
