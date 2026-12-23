@@ -425,11 +425,14 @@ class DesignatedServer(unittest.TestCase):
 
     @classmethod
     def accepted(cls, server, aud_tenant, *, may_designate=True, mapping=None, serves=None):
+        same_origin = urlsplit(server)[:2] == urlsplit(cls.ORIGIN)[:2]
+        mapped = (mapping or {}).get(aud_tenant) == server
+        designated = mapped or (same_origin and may_designate)
         # `serves` is trusted operator information: one tenant, or "several".
-        if urlsplit(server)[:2] == urlsplit(cls.ORIGIN)[:2]:
-            return may_designate and (serves or {}).get(server) in (aud_tenant, "several")
-        # A trusted mapping covers the tenant, so it also shows the assignment.
-        return (mapping or {}).get(aud_tenant) == server
+        # A trusted mapping covers the tenant, so it also shows the assignment,
+        # unless other operator information contradicts it.
+        assigned_to = (serves or {}).get(server, aud_tenant if mapped else None)
+        return designated and assigned_to in (aud_tenant, "several")
 
     def test_same_origin_issuer_of_another_tenant(self):
         p42, p99, shared = (self.ORIGIN + path for path in ("/as/P42", "/as/P99", "/as"))
@@ -441,6 +444,20 @@ class DesignatedServer(unittest.TestCase):
         self.assertFalse(self.accepted(p42, "P42"))
         # The operator has to authorize the client to designate a server.
         self.assertFalse(self.accepted(shared, "P42", serves=serves, may_designate=False))
+
+    def test_same_origin_server_with_a_trusted_mapping(self):
+        shared, p99 = self.ORIGIN + "/as", self.ORIGIN + "/as/P99"
+        serves = {shared: "several", p99: "P99"}
+        # The mapping replaces the client's missing authority to designate.
+        self.assertTrue(self.accepted(shared, "P42", serves=serves, may_designate=False,
+                                      mapping={"P42": shared}))
+        # A mapping for another tenant or another server does not.
+        for mapping in ({"P99": shared}, {"P42": p99}):
+            self.assertFalse(self.accepted(shared, "P42", serves=serves, may_designate=False,
+                                           mapping=mapping))
+        # The server's tenant assignment is still checked.
+        self.assertFalse(self.accepted(p99, "P42", serves=serves, may_designate=False,
+                                       mapping={"P42": p99}))
 
     def test_other_origin_needs_a_trusted_mapping(self):
         server = "https://as.payroll.example"
