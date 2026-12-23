@@ -1486,15 +1486,16 @@ class IdenticalRetry(unittest.TestCase):
                        "acs": ("https://payroll.example/acs/old",), "keys": ("k1",),
                        "issuer": "https://login.example",
                        "jwks_uri": "https://login.example/jwks",
-                       "token_endpoint": "https://login.example/token"}
+                       "token_endpoint": "https://login.example/token",
+                       "sso_location": "https://login.example/saml/sso"}
 
     # What a metadata refresh can change once a connection is established.
-    REFRESHABLE = {"keys", "jwks_uri", "token_endpoint"}
+    REFRESHABLE = {"keys", "jwks_uri", "token_endpoint", "sso_location"}
 
     @classmethod
     def identical(cls, record, retry, *, verified_outside_origin=()):
         # A changed endpoint matches only if a metadata refresh could make the change.
-        moved = {k: retry[k] for k in cls.REFRESHABLE | {"issuer"}}
+        moved = {k: retry[k] for k in cls.REFRESHABLE | {"issuer"} if k in retry}
         try:
             current = cls.refresh(record, moved,
                                   verified_outside_origin=verified_outside_origin)
@@ -1510,16 +1511,27 @@ class IdenticalRetry(unittest.TestCase):
     def refresh(cls, record, metadata, *, verified_outside_origin=()):
         if metadata["issuer"] != record["issuer"]:
             raise ValueError("issuer")
-        for name in ("jwks_uri", "token_endpoint"):
-            url = metadata.get(name, record[name])
-            if (url != record[name] and url not in verified_outside_origin
+        for name in cls.REFRESHABLE - {"keys"}:
+            url = metadata.get(name, record.get(name))
+            if (url != record.get(name) and url not in verified_outside_origin
                     and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
                 raise ValueError(name)
         if not set(metadata) <= cls.REFRESHABLE | {"issuer"}:
             raise ValueError("fixed value")
         return dict(record, **metadata)
 
-    def test_refresh_moves_oauth_endpoints_only(self):
+    def test_identity_provider_moves_its_sso_location(self):
+        moved = dict(self.record, sso_location="https://login.example/saml/v2/sso")
+        self.assertTrue(self.identical(self.record, moved))
+        outside = dict(self.record, sso_location="https://sso.example/saml")
+        self.assertFalse(self.identical(self.record, outside))
+        self.assertTrue(self.identical(
+            self.record, outside, verified_outside_origin=(outside["sso_location"],)))
+        # The entity identifier and ACS locations stay fixed.
+        self.assertFalse(self.identical(self.record, dict(moved, entity_id="other")))
+        self.assertFalse(self.identical(self.record, dict(moved, acs=("other",))))
+
+    def test_refresh_moves_permitted_endpoints_only(self):
         issuer = self.record["issuer"]
         moved = self.refresh(self.record, {"issuer": issuer,
                                            "jwks_uri": issuer + "/keys/2",
@@ -1574,7 +1586,8 @@ class IdenticalRetry(unittest.TestCase):
         for change in ({"entity_id": "https://payroll.example/sp/other"},
                        {"acs": ("https://payroll.example/acs/new",)},
                        {"jwks_uri": "https://login.example/keys/2"},
-                       {"token_endpoint": "https://login.example/v2/token"}):
+                       {"token_endpoint": "https://login.example/v2/token"},
+                       {"sso_location": "https://login.example/saml/v2/sso"}):
             with self.subTest(change=change):
                 self.assertFalse(self.may_continue(approved, dict(approved, **change)))
         self.assertTrue(self.may_continue(approved, dict(approved, keys=("k2",))))

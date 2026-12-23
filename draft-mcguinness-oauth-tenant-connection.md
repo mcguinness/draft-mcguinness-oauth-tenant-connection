@@ -1663,15 +1663,20 @@ make the following changes:
     matches exactly and a `jwks_uri` value.
 
   A profile specifies the requirements for any other role.
+* A refresh of a SAML identity provider's metadata MAY also change the
+  locations of its single sign-on service (Section 2.4.3 of
+  {{SAML2-METADATA}}), if the metadata is obtained from the approved
+  `idp_metadata_uri` and passes the checks in {{saml-validation}} for
+  the approved `idp_entity_id` and tenant.
 
 A changed value outside the peer's origin still requires independent
 verification.
 
 A metadata refresh MUST NOT change any other endpoint, or any identifier
-or tenant assignment, without a new authorization. SAML endpoints,
-including ACS locations, are therefore fixed. A metadata refresh MUST
-NOT expand the resources or operations that were approved for the
-connection.
+or tenant assignment, without a new authorization. All other SAML
+endpoints, including ACS locations, are therefore fixed. A metadata
+refresh MUST NOT expand the resources or operations that were approved
+for the connection.
 
 The client registration governs redirect URIs ({{client}}). They are not
 part of the approved configuration, and a change to them does not
@@ -1771,7 +1776,7 @@ additional members:
   no others. The order has no meaning, but it MUST be the same in every
   response, because arrays are compared in order ({{details}}).
 
-### Metadata Validation
+### Metadata Validation {#saml-validation}
 
 The publisher validates the service provider's metadata when it verifies
 tenant correspondence ({{evidence}}). The application validates the
