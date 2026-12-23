@@ -1537,6 +1537,13 @@ identifiers, ACS locations, or redirect URIs. A
 route that is set up after removal is a new route, even between the same
 tenants.
 
+Disabling a route is therefore not a temporary pause. Because
+restoration requires removal and a new setup ({{signin-lifecycle}}),
+existing accounts have to be linked again before their users can sign in
+through the new route, even if no identifier changed. An authorized
+application administrator can assign the bindings of several accounts in
+one operation.
+
 Account creation and the assignment of privileges require independent
 policy.
 
