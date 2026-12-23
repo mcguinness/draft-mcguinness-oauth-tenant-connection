@@ -246,7 +246,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.wag[0]["authorization_server"], "https://as.payroll.example")
         self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
 
-    def test_initial_sign_in(self):
+    def test_sso_configuration(self):
         app, issuer = self.sign_in["application"], self.sign_in["issuer"]
         self.assertEqual(issuer, self.metadata["issuer"])
         self.assertEqual(urlsplit(CLIENT).netloc, urlsplit(app).netloc)

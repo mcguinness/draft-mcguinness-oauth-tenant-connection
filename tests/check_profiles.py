@@ -92,7 +92,7 @@ class Provider:
                 or (key in self.disabled and not lift)
                 or not self.eligible(tenants, service, purpose, administrators)):
             raise PermissionError
-        # Both sign-in methods require removal of a disabled route first.
+        # Both SSO methods require removal of a disabled configuration first.
         affected = self.affected(key)
         if service in ("saml", "oidc") and affected.intersection(self.records):
             if key in self.disabled or key not in self.records:
@@ -133,7 +133,7 @@ class EvidenceReuse(unittest.TestCase):
     def setUp(self):
         _, result = examples(OVERVIEW)
         self.tenants = Tenants(**{k: result[k] for k in Tenants.__annotations__})
-        self.sign_in = ("saml", "initial sign-in")
+        self.sign_in = ("saml", "single sign-on")
         self.trust = ("workload", "workload trust")
         self.scope = frozenset([self.sign_in, self.trust])
         self.evidence = Evidence(self.tenants, "onboarding", self.scope,
@@ -180,7 +180,7 @@ class EvidenceReuse(unittest.TestCase):
 
     def test_first_contact_limited_to_tenants_service_and_purpose(self):
         for service in ("saml", "oidc"):
-            request = (service, "initial sign-in")
+            request = (service, "single sign-on")
             first = Evidence(self.tenants, "first contact", frozenset([request]),
                              verified_by="independent")
             self.assertTrue(first.covers(self.tenants, *request))
@@ -278,7 +278,7 @@ class EvidenceReuse(unittest.TestCase):
                       "service record"):
             unverified = replace(federation, verified_by=basis)
             self.assertFalse(unverified.covers(self.tenants, *self.sign_in))
-        # A route re-verified by a contact check stays first contact.
+        # An SSO configuration re-verified by a contact check stays first contact.
         recreated = replace(federation, scope=self.scope,
                             verified_by="first contact")
         self.assertFalse(recreated.covers(self.tenants, *self.sign_in))
@@ -382,11 +382,11 @@ class EvidenceReuse(unittest.TestCase):
 
     def test_sign_in_prohibition_survives_removal_and_change_of_method(self):
         for old, new in (("saml", "oidc"), ("oidc", "saml")):
-            scope = frozenset([(old, "initial sign-in"), (new, "initial sign-in")])
+            scope = frozenset([(old, "single sign-on"), (new, "single sign-on")])
             side = Provider(replace(self.evidence, scope=scope))
-            args = (self.tenants, new, "initial sign-in", "login", {new})
+            args = (self.tenants, new, "single sign-on", "login", {new})
             pending = side.approve(*args)
-            side.commit(side.approve(self.tenants, old, "initial sign-in", "login", {old}))
+            side.commit(side.approve(self.tenants, old, "single sign-on", "login", {old}))
             key = (self.tenants, old)
             side.disable(key)
             with self.assertRaises(PermissionError):
@@ -457,49 +457,49 @@ class OidcApproval(unittest.TestCase):
         (self.detail,), _ = examples(OIDC)
         self.issuer = "https://login.example/A17"
         self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}
-        self.route = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
+        self.config = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
                           client_id=self.registration["client_id"])
 
     @staticmethod
-    def may_issue_code(active_routes, issuer, registration, tenant, redirect_uri):
-        # The route decides whether to sign in; the registration decides where to return.
-        return (("oidc", issuer, registration["client_id"], tenant) in active_routes
+    def may_issue_code(active_configs, issuer, registration, tenant, redirect_uri):
+        # The configuration decides whether to sign in; the registration decides where to return.
+        return (("oidc", issuer, registration["client_id"], tenant) in active_configs
                 and redirect_uri in registration["redirect_uris"])
 
-    def may_push(self, route, approval):
-        return (self.issuers.get(route["tenant"]) == route["issuer"]
-                and route == approval)
+    def may_push(self, config, approval):
+        return (self.issuers.get(config["tenant"]) == config["issuer"]
+                and config == approval)
 
-    def test_approval_covers_every_route_value_before_par(self):
-        self.assertTrue(self.may_push(self.route, self.route.copy()))
-        for field in self.route:
+    def test_approval_covers_every_configuration_value_before_par(self):
+        self.assertTrue(self.may_push(self.config, self.config.copy()))
+        for field in self.config:
             with self.subTest(field=field):
-                approval = self.route.copy()
+                approval = self.config.copy()
                 del approval[field]
-                self.assertFalse(self.may_push(self.route, approval))
-                self.assertFalse(self.may_push(self.route, dict(self.route, **{field: "other"})))
+                self.assertFalse(self.may_push(self.config, approval))
+                self.assertFalse(self.may_push(self.config, dict(self.config, **{field: "other"})))
 
     def test_approval_cannot_establish_issuer_assignment(self):
-        wrong = dict(self.route, issuer=self.issuers["A66"])
+        wrong = dict(self.config, issuer=self.issuers["A66"])
         self.assertFalse(self.may_push(wrong, wrong.copy()))
 
-    def test_sign_in_needs_an_active_route_and_a_registered_callback(self):
+    def test_sign_in_needs_an_active_configuration_and_a_registered_callback(self):
         client, new = self.registration, "https://payroll.example/eu/callback"
         issuer = "https://login.example"
-        route = ("oidc", issuer, client["client_id"], "A17")
+        config = ("oidc", issuer, client["client_id"], "A17")
         for uri in client["redirect_uris"]:
-            self.assertTrue(self.may_issue_code({route}, issuer, client, "A17", uri))
-        self.assertFalse(self.may_issue_code({route}, issuer, client, "A17", new))
-        # A registration change applies to the route without a new setup.
+            self.assertTrue(self.may_issue_code({config}, issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code({config}, issuer, client, "A17", new))
+        # A registration change applies to the configuration without a new setup.
         changed = dict(client, redirect_uris=[new])
-        self.assertTrue(self.may_issue_code({route}, issuer, changed, "A17", new))
-        # A registered callback does not replace the route.
+        self.assertTrue(self.may_issue_code({config}, issuer, changed, "A17", new))
+        # A registered callback does not replace the configuration.
         uri = client["redirect_uris"][0]
-        self.assertFalse(self.may_issue_code({route}, issuer, client, "A66", uri))
-        self.assertFalse(self.may_issue_code({route}, self.issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code({config}, issuer, client, "A66", uri))
+        self.assertFalse(self.may_issue_code({config}, self.issuer, client, "A17", uri))
         self.assertFalse(self.may_issue_code(set(), issuer, client, "A17", uri))
-        # Neither does a SAML route for the same client and tenants.
-        saml = {("saml", *route[1:])}
+        # Neither does a SAML configuration for the same client and tenants.
+        saml = {("saml", *config[1:])}
         self.assertFalse(self.may_issue_code(saml, issuer, client, "A17", uri))
 
 
@@ -523,7 +523,7 @@ class TransactionPurpose(unittest.TestCase):
 
 
 class AdvanceApproval(unittest.TestCase):
-    """Another application administrator approves an OIDC route in advance."""
+    """Another application administrator approves an OIDC configuration in advance."""
 
     def setUp(self):
         (detail,), _ = examples(OIDC)
@@ -557,7 +557,7 @@ class AdvanceApproval(unittest.TestCase):
     def test_approval_checked_before_par_redemption_and_installation(self):
         self.assertEqual(self.steps(None), ["par", "redeem", "install"])
         self.assertEqual(self.steps("par"), [])
-        # No redemption, so the publisher commits no route.
+        # No redemption, so the publisher commits no configuration.
         self.assertEqual(self.steps("redeem"), ["par"])
         self.assertEqual(self.steps("install"), ["par", "redeem"])
 
@@ -585,11 +585,11 @@ class AdvanceApproval(unittest.TestCase):
     @staticmethod
     def may_decide(permissions, decision, approval):
         # Approval in advance confers no other decision at the application.
-        return decision in ("lift prohibition", "confirm route owner") and \
+        return decision in ("lift prohibition", "confirm configuration owner") and \
             "configure" in permissions
 
     def test_approval_confers_no_other_decisions(self):
-        for decision in ("lift prohibition", "confirm route owner"):
+        for decision in ("lift prohibition", "confirm configuration owner"):
             with self.subTest(decision=decision):
                 self.assertFalse(self.may_decide(set(), decision, self.approval))
                 self.assertTrue(self.may_decide({"configure"}, decision, self.approval))
@@ -916,16 +916,16 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertEqual(self.issue("publisher", self.app), "invalid_grant")
 
 
-class InitialSignIn(unittest.TestCase):
-    """A route is any SAML or OIDC configuration a party holds for the pair."""
+class SingleSignOn(unittest.TestCase):
+    """An SSO configuration is any configuration that enables SSO between the pair."""
 
     @staticmethod
-    def may_set_up(routes, peer, terms):
-        # Only a route this profile committed with identical terms is reused.
-        return all(route == (peer, terms, "profile")
-                   for route in routes if route[0] == peer)
+    def may_set_up(configs, peer, terms):
+        # Only an SSO configuration this profile committed with identical terms is reused.
+        return all(config == (peer, terms, "profile")
+                   for config in configs if config[0] == peer)
 
-    def test_existing_route_blocks_either_protocol(self):
+    def test_existing_configuration_blocks_either_protocol(self):
         terms = ("saml", "https://payroll.example/sp/P42")
         committed = ("A17", terms, "profile")
         self.assertTrue(self.may_set_up([], "A17", ("oidc",)))
@@ -942,95 +942,101 @@ class InitialSignIn(unittest.TestCase):
         changed = dict(detail, authorization_server="https://payroll.example/as")
         self.assertFalse(self.may_set_up([committed], "A17", ("oidc", changed)))
 
-    def test_disabled_route_blocks_both_methods(self):
+    def test_configuration_using_another_protocol_blocks_setup(self):
+        other = ("A17", ("another protocol",), "manual")
+        for method in ("saml", "oidc"):
+            self.assertFalse(self.may_set_up([other], "A17", (method,)))
+            self.assertTrue(self.may_set_up([other], "A66", (method,)))
+
+    def test_disabled_configuration_blocks_both_methods(self):
         disabled = ("A17", ("saml",), "disabled")
         for method in ("saml", "oidc"):
             self.assertFalse(self.may_set_up([disabled], "A17", (method,)))
 
-    def test_manual_route_is_never_adopted(self):
+    def test_manual_configuration_is_never_adopted(self):
         manual = ("A17", ("saml", "https://payroll.example/sp/P42"), "manual")
         self.assertFalse(self.may_set_up([manual], "A17", manual[1]))
         self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
 
 
 class PublisherSamlIsolation(unittest.TestCase):
-    """Only the route's publisher tenant can yield assertions accepted for it."""
+    """Only the configuration's publisher tenant can yield assertions accepted for it."""
 
     ISSUER = "https://login.example/saml"  # shared by A17 and A66
     AUDIENCE = "https://payroll.example/sp"
     ACS = "https://payroll.example/acs"
 
     @staticmethod
-    def accepted_for(routes, issuer, audience, acs, key):
-        # The routes whose checks an assertion from this configuration passes.
-        return [r for r in routes
+    def accepted_for(configs, issuer, audience, acs, key):
+        # The configurations whose checks an assertion from this configuration passes.
+        return [r for r in configs
                 if (r["issuer"], r["audience"], r["acs"]) == (issuer, audience, acs)
                 and key in r["keys"]]
 
-    def may_configure(self, routes, tenant, issuer, audience, acs, key):
+    def may_configure(self, configs, tenant, issuer, audience, acs, key):
         # Applies to every configuration, including a manual one.
         return all(r["tenant"] == tenant for r in
-                   self.accepted_for(routes, issuer, audience, acs, key))
+                   self.accepted_for(configs, issuer, audience, acs, key))
 
-    def test_manual_configuration_cannot_mimic_another_tenants_route(self):
-        routes = [{"tenant": "A17", "issuer": self.ISSUER,
+    def test_manual_configuration_cannot_mimic_another_tenants_configuration(self):
+        configs = [{"tenant": "A17", "issuer": self.ISSUER,
                    "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
         values = (self.AUDIENCE, self.ACS)
         self.assertFalse(
-            self.may_configure(routes, "A66", self.ISSUER, *values, "k1"))
+            self.may_configure(configs, "A66", self.ISSUER, *values, "k1"))
         self.assertTrue(
-            self.may_configure(routes, "A17", self.ISSUER, *values, "k1"))
-        # A distinct issuer or signing key yields assertions the route rejects.
+            self.may_configure(configs, "A17", self.ISSUER, *values, "k1"))
+        # A distinct issuer or signing key yields assertions the configuration rejects.
         self.assertTrue(self.may_configure(
-            routes, "A66", self.ISSUER + "/A66", *values, "k1"))
+            configs, "A66", self.ISSUER + "/A66", *values, "k1"))
         self.assertTrue(
-            self.may_configure(routes, "A66", self.ISSUER, *values, "k2"))
+            self.may_configure(configs, "A66", self.ISSUER, *values, "k2"))
 
 
-class RouteBindings(unittest.TestCase):
-    """An account binding authorizes sign-in only through its own route."""
+class AccountBindings(unittest.TestCase):
+    """An account binding authorizes sign-in only through its own configuration."""
 
     def setUp(self):
-        self.routes = {1: {"tenant": "A17", "keys": {"k1"}},
+        self.configs = {1: {"tenant": "A17", "keys": {"k1"}},
                        2: {"tenant": "A66", "keys": {"k9"}}}
         self.bindings = {(1, "alice"): "account-7"}
-        self.next_route_id = 3
+        self.next_config_id = 3
 
-    def sign_in(self, route_id, subject, key):
-        route = self.routes.get(route_id)
-        if route is None or key not in route["keys"]:
+    def sign_in(self, config_id, subject, key):
+        config = self.configs.get(config_id)
+        if config is None or key not in config["keys"]:
             return None
-        # Bindings are keyed by route; the subject keeps its own meaning.
-        return self.bindings.get((route_id, subject))
+        # Bindings are keyed by configuration; the subject keeps its own meaning.
+        return self.bindings.get((config_id, subject))
 
-    def rotate(self, route_id, key):
-        # A verified key rotation keeps the same route.
-        self.routes[route_id]["keys"] = {key}
+    def rotate(self, config_id, key):
+        # A verified key rotation keeps the same configuration.
+        self.configs[config_id]["keys"] = {key}
 
     def set_up(self, tenant, keys):
-        # A new setup is a new route, even between the same tenants.
+        # A new setup is a new configuration, even between the same tenants.
         # Identifiers are never reused, even after removal.
-        route_id = self.next_route_id
-        self.next_route_id += 1
-        self.routes[route_id] = {"tenant": tenant, "keys": set(keys)}
-        return route_id
+        config_id = self.next_config_id
+        self.next_config_id += 1
+        self.configs[config_id] = {"tenant": tenant, "keys": set(keys)}
+        return config_id
 
     def finish_setup(self, tenant, keys):
-        # The application reuses an active route and otherwise creates one.
-        for route_id, route in self.routes.items():
-            if route["tenant"] == tenant:
-                return route_id
+        # The application reuses an active configuration and otherwise creates one.
+        for config_id, config in self.configs.items():
+            if config["tenant"] == tenant:
+                return config_id
         return self.set_up(tenant, keys)
 
-    def test_relinking_depends_on_who_removed_the_route(self):
-        # Only the publisher removed its route; the application still has one.
-        route_id = self.finish_setup("A17", {"k1"})
-        self.assertEqual(self.sign_in(route_id, "alice", "k1"), "account-7")
-        del self.routes[1]
-        route_id = self.finish_setup("A17", {"k1"})
-        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+    def test_relinking_depends_on_who_removed_the_configuration(self):
+        # Only the publisher removed its configuration; the application still has one.
+        config_id = self.finish_setup("A17", {"k1"})
+        self.assertEqual(self.sign_in(config_id, "alice", "k1"), "account-7")
+        del self.configs[1]
+        config_id = self.finish_setup("A17", {"k1"})
+        self.assertIsNone(self.sign_in(config_id, "alice", "k1"))
 
-    def test_same_name_id_through_another_route(self):
+    def test_same_name_id_through_another_configuration(self):
         self.assertEqual(self.sign_in(1, "alice", "k1"), "account-7")
         self.assertIsNone(self.sign_in(2, "alice", "k9"))
 
@@ -1038,22 +1044,22 @@ class RouteBindings(unittest.TestCase):
         self.rotate(1, "k2")
         self.assertEqual(self.sign_in(1, "alice", "k2"), "account-7")
 
-    def test_recreated_route_inherits_no_bindings(self):
-        del self.routes[1]
-        route_id = self.set_up("A17", {"k1"})
-        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+    def test_recreated_configuration_inherits_no_bindings(self):
+        del self.configs[1]
+        config_id = self.set_up("A17", {"k1"})
+        self.assertIsNone(self.sign_in(config_id, "alice", "k1"))
 
-    def test_recreated_only_route_inherits_no_bindings(self):
-        self.routes.clear()
-        route_id = self.set_up("A17", {"k1"})
-        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+    def test_recreated_only_configuration_inherits_no_bindings(self):
+        self.configs.clear()
+        config_id = self.set_up("A17", {"k1"})
+        self.assertIsNone(self.sign_in(config_id, "alice", "k1"))
 
-    def test_recreated_latest_route_inherits_no_bindings(self):
+    def test_recreated_latest_configuration_inherits_no_bindings(self):
         self.bindings[(2, "bob")] = "account-9"
         self.assertEqual(self.sign_in(2, "bob", "k9"), "account-9")
-        del self.routes[2]
-        route_id = self.set_up("A66", {"k9"})
-        self.assertIsNone(self.sign_in(route_id, "bob", "k9"))
+        del self.configs[2]
+        config_id = self.set_up("A66", {"k9"})
+        self.assertIsNone(self.sign_in(config_id, "bob", "k9"))
 
 
 class AcsAttribution(unittest.TestCase):
@@ -1481,14 +1487,14 @@ class WorkloadResumption(unittest.TestCase):
 
 
 class SharedSignInValues(unittest.TestCase):
-    """Only the values compared at sign-in select a route."""
+    """Only the values compared at sign-in select an SSO configuration."""
 
     @staticmethod
-    def add(routes, key, aud_tenant):
+    def add(configs, key, aud_tenant):
         # A key that already selects another application tenant is ambiguous.
-        if routes.get(key, aud_tenant) != aud_tenant:
+        if configs.get(key, aud_tenant) != aud_tenant:
             return False
-        routes[key] = aud_tenant
+        configs[key] = aud_tenant
         return True
 
     def test_oidc_example_table(self):
@@ -1496,10 +1502,10 @@ class SharedSignInValues(unittest.TestCase):
         rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| (Yes|No)",
                           OIDC, re.M)
         self.assertEqual(len(rows), 4)
-        routes = {}
+        configs = {}
         for tenant, aud_tenant, client, allowed in rows:
             key = (result["issuer"], client, tenant)
-            self.assertEqual(self.add(routes, key, aud_tenant),
+            self.assertEqual(self.add(configs, key, aud_tenant),
                              allowed == "Yes")
 
     def test_saml_shared_audience_and_location(self):
@@ -1507,23 +1513,23 @@ class SharedSignInValues(unittest.TestCase):
         a66 = "https://login.example/saml/A66"
         audience = "https://payroll.example/sp"
         acs = "https://payroll.example/acs"
-        routes = {}
-        self.assertTrue(self.add(routes, (a17, audience, acs), "P42"))
-        self.assertTrue(self.add(routes, (a66, audience, acs), "P99"))
-        # A third route with the same issuer, audience and location.
-        self.assertFalse(self.add(routes, (a17, audience, acs), "P77"))
-        self.assertTrue(self.add(routes, (a17, audience, acs + "/P77"),
+        configs = {}
+        self.assertTrue(self.add(configs, (a17, audience, acs), "P42"))
+        self.assertTrue(self.add(configs, (a66, audience, acs), "P99"))
+        # A third configuration with the same issuer, audience and location.
+        self.assertFalse(self.add(configs, (a17, audience, acs), "P77"))
+        self.assertTrue(self.add(configs, (a17, audience, acs + "/P77"),
                                  "P77"))
 
     @staticmethod
-    def sign_in(routes, key, intended=None):
-        # Select the route, then compare it with the tenant sign-in started for.
-        selected = routes.get(key)
+    def sign_in(configs, key, intended=None):
+        # Select the configuration, then compare it with the tenant sign-in started for.
+        selected = configs.get(key)
         if selected is None or intended not in (None, selected):
             return None
         return selected
 
-    def test_sign_in_through_another_tenants_route(self):
+    def test_sign_in_through_another_tenants_configuration(self):
         _, result = examples(OIDC)
         rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| Yes", OIDC, re.M)
         oidc = {(result["issuer"], client, tenant): aud_tenant
@@ -1532,12 +1538,12 @@ class SharedSignInValues(unittest.TestCase):
         a66 = "https://login.example/saml/A66"
         saml = {("https://login.example/saml/A17", audience, acs): "P42",
                 (a66, audience, acs): "P99"}
-        for name, routes, key in (("oidc", oidc, (result["issuer"], "payroll", "A66")),
+        for name, configs, key in (("oidc", oidc, (result["issuer"], "payroll", "A66")),
                                   ("saml", saml, (a66, audience, acs))):
             with self.subTest(protocol=name):
-                self.assertIsNone(self.sign_in(routes, key, intended="P42"))
-                self.assertEqual(self.sign_in(routes, key, intended="P99"), "P99")
-                self.assertEqual(self.sign_in(routes, key), "P99")
+                self.assertIsNone(self.sign_in(configs, key, intended="P42"))
+                self.assertEqual(self.sign_in(configs, key, intended="P99"), "P99")
+                self.assertEqual(self.sign_in(configs, key), "P99")
 
 
 if __name__ == "__main__":

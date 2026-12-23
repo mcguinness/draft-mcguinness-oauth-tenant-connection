@@ -114,8 +114,9 @@ prohibited, so each provider needs ownership evidence.
 Each provider MUST verify that the administrator is authorized to
 establish workload trust between the specified workload and application
 tenants. Common ownership alone is insufficient. A provider MAY require
-additional evidence of the assignment under local policy. A sign-in
-route establishes neither workload trust nor authority to approve it.
+additional evidence of the assignment under local policy. A single
+sign-on (SSO) configuration establishes neither workload trust nor
+authority to approve it.
 
 The publisher MUST verify the receiving authorization server as
 described in {{Section 10.1 of TENANT-CONNECTION}}. In the example, the
@@ -264,12 +265,12 @@ issuer identifiers.
 
 # Registration Management
 
-Each provider can disable a registration locally
-({{Section 11.4 of TENANT-CONNECTION}}). The publisher stops issuing
-grants for a registration that it disables. The receiving authorization
-server MUST check the status of the registration for every grant and
-reject grants for registrations that the application has disabled. Other
-registrations and sign-in routes are unaffected.
+Each provider can disable a registration locally ({{Section 11.4 of
+TENANT-CONNECTION}}). The publisher stops issuing grants for a
+registration that it disables. The receiving authorization server MUST
+check the status of the registration for every grant and reject grants
+for registrations that the application has disabled. Other registrations
+and SSO configurations are unaffected.
 
 A provider MUST NOT reactivate a disabled registration automatically.
 Replacement of a disabled registration requires an explicit decision to

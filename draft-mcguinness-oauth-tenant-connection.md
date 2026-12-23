@@ -104,9 +104,9 @@ requested service. The protocol uses Rich Authorization Requests and a
 protected configuration resource. After setup, either provider can use
 a JWT authorization grant to obtain access tokens for the connection.
 
-This document defines authorization details types for initial sign-in
-using SAML 2.0 and OpenID Connect. Additional specifications can
-define other services.
+This document defines authorization details types for single sign-on
+using SAML 2.0 and OpenID Connect. Additional specifications can define
+other services.
 
 --- middle
 
@@ -114,8 +114,8 @@ define other services.
 
 Organizations commonly use services from several providers, each of
 which represents the organization as a separate tenant. Enabling a
-service between two of these tenants, such as single sign-on from an
-identity provider to an application, requires the two providers to
+service between two of these tenants, such as single sign-on (SSO) from
+an identity provider to an application, requires the two providers to
 exchange identifiers, metadata, and keys. It also requires each provider
 to determine that the tenants belong to the same customer and that an
 administrator has authorized the service.
@@ -132,7 +132,7 @@ code grant to establish a connection, which is a trust relationship for
 one service between two tenants. The two providers are called the
 application and the publisher. The application operates the OAuth
 client. The publisher, which is the identity provider when the service
-is sign-in, operates the authorization server and publishes the
+is SSO, operates the authorization server and publishes the
 configuration of the service. The protocol has the following
 characteristics:
 
@@ -155,11 +155,10 @@ characteristics:
   for the application. Neither provider needs to retain a long-lived
   credential issued by the other.
 
-This document defines authorization details types for initial sign-in
-using SAML 2.0 and OpenID Connect ({{signin}}). Other specifications can
-define additional services ({{profiles}}). {{lifecycle}} describes how
-providers recover from failures and disable, remove, and restore
-connections.
+This document defines authorization details types for SSO using SAML 2.0
+and OpenID Connect ({{sso}}). Other specifications can define additional
+services ({{profiles}}). {{lifecycle}} describes how providers recover
+from failures and disable, remove, and restore connections.
 
 The FastFed handshake (Section 7.2 of {{FASTFED}}) combines the
 establishment of a relationship between providers with the configuration
@@ -169,7 +168,7 @@ correspondence within its original scope.
 
 The discovery of a peer provider from an email address or domain, the
 establishment of trust between the operators of the two providers, the
-migration of existing sign-in configurations, and account continuity are
+migration of existing SSO configurations, and account continuity are
 outside the scope of this document.
 
 ## Requirements Notation and Conventions
@@ -490,7 +489,7 @@ check.
 A provider MAY reuse a setup check while local policy accepts it. The
 provider MUST NOT reuse the check for a different identity value,
 service type, or purpose. The purpose is the use for which the check was
-made, such as initial sign-in. This restriction applies even if the
+made, such as establishing SSO. This restriction applies even if the
 result is later recorded in a directory, an onboarding record, or a
 federation. A check with a customer contact, or with a directory that is
 not authoritative for tenant ownership, is always a setup check.
@@ -538,10 +537,10 @@ different accounts at the two providers.
 Each provider MUST actively authenticate the administrator during setup.
 The application does so after setup starts, and the publisher does so
 after accepting the pushed authorization request. An existing session
-alone is insufficient. A provider that uses single sign-on MUST verify
-that the identity provider reauthenticated the administrator after that
-event, for example using the `max_age` parameter and the `auth_time`
-claim (Section 3.1.2.1 of {{OIDC-CORE}}).
+alone is insufficient. A provider that uses SSO MUST verify that the
+identity provider reauthenticated the administrator after that event,
+for example using the `max_age` parameter and the `auth_time` claim
+(Section 3.1.2.1 of {{OIDC-CORE}}).
 
 Each provider MUST verify that the administrator has authority to
 configure the service and MUST obtain the administrator's approval for
@@ -558,12 +557,11 @@ transaction finds that one of these values has changed, the provider
 MUST stop the transaction, even if the metadata URL is unchanged.
 Verified key rotation alone does not require a new approval.
 
-Initial sign-in using OpenID Connect permits an application
-administrator to approve the request in advance ({{advance}}). An
-advance approval satisfies the requirements in this section for
-authority and approval at the application. The administrator who
-completes setup still authenticates at both providers and needs
-authority at the publisher.
+SSO using OpenID Connect permits an application administrator to approve
+the request in advance ({{advance}}). An advance approval satisfies the
+requirements in this section for authority and approval at the
+application. The administrator who completes setup still authenticates
+at both providers and needs authority at the publisher.
 
 # Authorization Request {#authorization}
 
@@ -607,7 +605,7 @@ following parameters:
 
 The client MUST NOT include the `scope` or `resource` parameter. A setup
 request is therefore not an OpenID Connect Authentication Request, even
-if it establishes a route for sign-in using OpenID Connect.
+if it establishes SSO using OpenID Connect.
 
 At both the PAR endpoint and the token endpoint, the client MUST
 authenticate using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}},
@@ -971,11 +969,12 @@ MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
 parameter MUST identify an asymmetric digital signature algorithm.
 
 Callers and recipients MUST support the `RS256` algorithm for signing
-and verifying connection assertions, respectively. This is the algorithm that {{Section 5 of RFC7523}} makes
-mandatory to implement for JWT authorization grants. The `jwt-pop` grant
-type uses the processing rules of {{RFC7523}} but does not itself select
-an algorithm. Providers MAY agree to use another asymmetric algorithm,
-such as `ES256`, and are not required to enable `RS256` in a deployment.
+and verifying connection assertions, respectively. This is the algorithm
+that {{Section 5 of RFC7523}} makes mandatory to implement for JWT
+authorization grants. The `jwt-pop` grant type uses the processing rules
+of {{RFC7523}} but does not itself select an algorithm. Providers MAY
+agree to use another asymmetric algorithm, such as `ES256`, and are not
+required to enable `RS256` in a deployment.
 
 The JWT contains the following claims:
 
@@ -1280,52 +1279,59 @@ Unless the service requires prior removal, the provider MUST replace the
 disabled record atomically when it commits. If the commit fails, the
 record remains disabled.
 
-# Initial Sign-In {#signin}
+# Single Sign-On {#sso}
 
-This section defines two services for initial sign-in, one using SAML
-2.0 and one using OpenID Connect. Support for each service is OPTIONAL.
-The publisher acts as the identity provider. Both services permit first
-contact ({{contact}}).
+This section defines two services for single sign-on (SSO), one using
+SAML 2.0 and one using OpenID Connect. Support for each service is
+OPTIONAL. The publisher acts as the identity provider. Both services
+permit first contact ({{contact}}).
 
-## Sign-In Routes {#routes}
+## Existing SSO Configurations {#sso-configurations}
 
-A sign-in route is a SAML 2.0 or OpenID Connect configuration between
-two tenants. The term includes manual configurations and disabled routes
-({{disable}}), but not password login.
+These services establish SSO between two tenants that do not already
+have it. An SSO configuration is a configuration that enables single
+sign-on between two tenants, including configurations that use SAML 2.0
+or OpenID Connect. The term includes the connections
+established as described in this section, configurations created
+manually or by another profile, and disabled configurations
+({{disable}}). It does not include password login.
 
-For either service, each provider MUST reject setup if a sign-in route
-already connects the two tenants. The only exception is an identical
-retry ({{retry}}) of an active route that was established as described
-in this section. The exception applies to every check, even if only the
-publisher has committed the route. The checks occur at the following
-times:
+For either service, each provider MUST reject setup if an SSO
+configuration already exists between the two tenants. The only exception
+is an identical retry ({{retry}}) of an active connection that was
+established as described in this section. The exception applies to every
+check, even if only the publisher has committed the connection. The
+checks occur at the following times:
 
 * The application checks before sending the pushed authorization request
   and again before installation.
 * The publisher checks at the authorization endpoint and again when the
-  authorization code is redeemed. If a route prevents setup, the
-  publisher returns the `access_denied` error code at the authorization
-  endpoint or the `invalid_grant` error code at the token endpoint.
+  authorization code is redeemed. If an SSO configuration prevents
+  setup, the publisher returns the `access_denied` error code at the
+  authorization endpoint or the `invalid_grant` error code at the token
+  endpoint.
 
-Each provider identifies the peer tenant of an existing route by the
-tenant and entity identifiers recorded for the route. If those
-identifiers are inconclusive, the provider treats the route as a match
-unless the local administrator confirms that it belongs to another
-tenant. A route to a third tenant does not by itself prevent setup.
+Each provider identifies the peer tenant of an existing SSO
+configuration by the tenant and entity identifiers recorded for it. If
+those identifiers are inconclusive, the provider treats the
+configuration as a match unless the local administrator confirms that it
+belongs to another tenant. An SSO configuration with a third tenant does
+not by itself prevent setup.
 
 Application tenants MAY share a SAML service provider entity identifier,
 metadata, assertion consumer service (ACS) locations, or an OAuth client
 identifier ({{client}}). Each validated assertion or ID Token still
-selects exactly one route. The application MUST reject a configuration
-in which one assertion or ID Token could select multiple routes,
-including disabled routes. When the application initiates sign-in for a
-specific application tenant, it MUST reject an assertion or ID Token
-that selects a route for another application tenant.
+selects exactly one SSO configuration. The application MUST reject a
+configuration that would let one assertion or ID Token select several
+SSO configurations, including disabled ones. When the application
+initiates sign-in for a specific application tenant, it MUST reject an
+assertion or ID Token that selects an SSO configuration of another
+application tenant.
 
-Other profiles that install sign-in routes are subject
-to {{signin-lifecycle}} and {{profiles}}.
+Other profiles that establish SSO are subject to {{sso-disable}} and
+{{profiles}}.
 
-## SAML 2.0 Sign-In {#saml}
+## SAML 2.0 {#saml}
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:saml`. The application acts as
@@ -1358,8 +1364,8 @@ additional members:
 `acs_locations`
 : REQUIRED. A nonempty array of distinct strings, each of which is the
   exact HTTPS URL of an ACS location. The array MUST contain every
-  location that the identity provider registered for this route and no
-  others. The order MUST be the same in every response.
+  location that the identity provider registered for this connection and
+  no others. The order MUST be the same in every response.
 
 ### Metadata Validation
 
@@ -1388,8 +1394,8 @@ has verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or trusted
 operator information. Metadata is tenant-specific if its URL serves only
 that application tenant. The identity provider establishes this from
-trusted operator information, such as documentation of a separate URL for
-each tenant, or by including the URL in a setup check
+trusted operator information, such as documentation of a separate URL
+for each tenant, or by including the URL in a setup check
 ({{setup-checks}}). Neither the presence of the URL in the request nor a
 tenant identifier within the URL is sufficient.
 
@@ -1403,10 +1409,10 @@ The registered locations can be a subset of the locations in the
 metadata. The application MUST verify that its metadata lists each
 location in `acs_locations` and that the location serves the requested
 application tenant. Otherwise, the application MUST reject the response.
-The application MUST request and accept assertions for this route only
-at the returned locations.
+The application MUST request and accept assertions for this connection
+only at the returned locations.
 
-The identity provider MUST send assertions for this route only to a
+The identity provider MUST send assertions for this connection only to a
 registered location. This requirement applies whether the location is
 determined by a URL or an index in the authentication request or by the
 default in the metadata (Section 3.4.1 of {{SAML2-CORE}}). For example,
@@ -1419,21 +1425,21 @@ does not send an assertion.
 At sign-in, the application MUST validate the assertion as defined in
 {{SAML2-CORE}} and identify exactly one tenant using the issuer, the
 service provider audience, and the receiving location that matches the
-validated recipient. The metadata URL does not select a route. Values
-can be shared only while the issuer, service provider audience, and
-receiving location together select one route. An issuer that serves two
-application tenants therefore needs a distinct audience or receiving
-location for each.
+validated recipient. The metadata URL does not select an SSO
+configuration. Values can be shared only while the issuer, service
+provider audience, and receiving location together select one SSO
+configuration. An issuer that serves two application tenants therefore
+needs a distinct audience or receiving location for each.
 
 The identity provider MUST ensure that only the publisher tenant
-authorized for a sign-in route can cause it to issue assertions that the
-application would accept for that route. This requirement applies even
-to configurations established outside this protocol. If tenants that
-share an issuer and signing key cannot be isolated in this way, each
-tenant needs a distinct issuer, signing key, or other independently
-verified routing value.
+authorized for an SSO configuration can cause it to issue assertions
+that the application would accept for that configuration. This
+requirement applies even to configurations established outside this
+protocol. If tenants that share an issuer and signing key cannot be
+isolated in this way, each tenant needs a distinct issuer, signing key,
+or other independently verified routing value.
 
-## OpenID Connect Sign-In {#oidc}
+## OpenID Connect {#oidc}
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:oidc`. The authenticated client
@@ -1483,8 +1489,8 @@ installation ({{install}}).
 ### Advance Approval {#advance}
 
 An application administrator MAY approve a request in advance so that
-another administrator can complete setup. Only initial sign-in using
-OpenID Connect supports this option. The following requirements apply:
+another administrator can complete setup. Only SSO using OpenID Connect
+supports this option. The following requirements apply:
 
 1. The application MUST bind the approval to the requested type and all
    the values listed in {{oidc-approval}}, limit its lifetime, and allow
@@ -1501,28 +1507,29 @@ OpenID Connect supports this option. The following requirements apply:
    code, and before installation.
 4. The application MUST install the configuration while processing the
    configuration response. Otherwise, it does not install the
-   configuration. An identical retry can recover a route that the
+   configuration. An identical retry can recover a connection that the
    publisher committed ({{retry}}).
 
 An advance approval authorizes only the completion of the approved
 setup. An application administrator with the necessary authority MUST
-make any decision to attribute an existing route to another tenant
-({{routes}}) or to lift a prohibition on setup ({{restoration}}).
+make any decision to attribute an existing SSO configuration to another
+tenant ({{sso-configurations}}) or to lift a prohibition on setup
+({{restoration}}).
 
 ### Authentication Request and ID Token Processing {#oidc-processing}
 
 Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher MUST verify that an active OpenID Connect route exists for its
-issuer identifier, the client identifier, and the user's tenant. It MUST
-also verify that the `redirect_uri` parameter of the Authentication
-Request exactly matches a redirect URI in the trusted client
-registration. Otherwise, the publisher MUST NOT issue an authorization
-code.
+publisher MUST verify that an active SSO configuration that uses OpenID
+Connect exists for its issuer identifier, the client identifier, and the
+user's tenant. It MUST also verify that the `redirect_uri` parameter of
+the Authentication Request exactly matches a redirect URI in the trusted
+client registration. Otherwise, the publisher MUST NOT issue an
+authorization code.
 
 The client MUST use the issuer identifier verified during setup as the
-Issuer Identifier for the OpenID Provider on this route. The client
-validates discovery metadata and ID Tokens as defined in
+Issuer Identifier for the OpenID Provider for this connection. The
+client validates discovery metadata and ID Tokens as defined in
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Each ID Token issued for sign-in
 MUST contain a stable `tenant` claim (Section 2.2 of
 {{OIDC-ENTERPRISE}}) whose value equals the approved `tenant`. The
@@ -1530,10 +1537,10 @@ client rejects an ID Token in which this claim is missing, does not
 identify a specific tenant, or does not match.
 
 The issuer identifier, client identifier, and publisher tenant MUST
-together identify one route. A publisher tenant therefore needs a
-different client identifier for each application tenant. A different
-redirect URI alone is not sufficient. The following table shows the
-result of several requests made in order at one issuer:
+together identify one SSO configuration. A publisher tenant therefore
+needs a different client identifier for each application tenant. A
+different redirect URI alone is not sufficient. The following table
+shows the result of several requests made in order at one issuer:
 
 | Publisher tenant | Application tenant | Client | Allowed |
 | --- | --- | --- | --- |
@@ -1542,48 +1549,50 @@ result of several requests made in order at one issuer:
 | A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
 | A17 | P99 | `payroll-P99` | Yes |
 
-## Disabling Sign-In Routes {#signin-lifecycle}
+## Disabling Single Sign-On {#sso-disable}
 
-When a provider disables or removes a route, new sign-ins through that
-route stop locally. The provider MUST cancel pending sign-in setup and
-apply any prohibition on new setup to all sign-in methods for the same
-two tenants, including routes installed by other profiles. Existing
-sessions and credentials remain subject to their own revocation rules.
+When a provider disables or removes an SSO configuration, new sign-ins
+that use it stop locally. The provider MUST cancel pending setup of SSO
+between the same two tenants and apply any prohibition on new setup to
+all methods of SSO between them, including SSO configurations
+established by other profiles. Existing sessions and credentials remain
+subject to their own revocation rules.
 
-A disabled route is still a sign-in route ({{routes}}). It therefore
-prevents setup of both services defined in this section until a local
-administrator removes it. Removal does not lift the prohibition created
-by disablement. For example, after a disabled SAML route is removed,
-setup of OpenID Connect sign-in still requires an administrator to
-explicitly lift the prohibition.
+A disabled SSO configuration still exists ({{sso-configurations}}). It
+therefore prevents setup of both services defined in this section until
+a local administrator removes it. Removal does not lift the prohibition
+created by disablement. For example, after a disabled SAML connection is
+removed, setup of SSO using OpenID Connect still requires an
+administrator to explicitly lift the prohibition.
 
 ## Existing Accounts {#accounts}
 
 Setup does not change how an existing account is identified, and a new
-route MUST NOT by itself authorize the linking of an existing account.
-Only linking adds an account binding. Linking requires proof of account
-ownership or an assignment by an application administrator who is
-authorized to manage the identity bindings of that account.
+SSO configuration MUST NOT by itself authorize the linking of an
+existing account. Only linking adds an account binding. Linking requires
+proof of account ownership or an assignment by an application
+administrator who is authorized to manage the identity bindings of that
+account.
 
-An account binding established through one route MUST NOT authorize
-sign-in through another route unless the application independently
-establishes the binding for that route. An identical retry ({{retry}})
-or a change that a metadata refresh can make ({{tenant-substitution}})
-preserves the route. Key rotation MUST NOT change approved entity
-identifiers or ACS locations. A route that is set up
-after the application removes the earlier route is a new route, even
-between the same tenants.
+An account binding established through one SSO configuration MUST NOT
+authorize sign-in through another unless the application independently
+establishes the binding for that other configuration. An identical retry
+({{retry}}) or a change that a metadata refresh can make
+({{tenant-substitution}}) preserves the SSO configuration. Key rotation
+MUST NOT change approved entity identifiers or ACS locations. An SSO
+configuration that is set up after the application removes the earlier
+one is a new configuration, even between the same tenants.
 
-If the application removes a sign-in route, existing accounts therefore
-have to be linked again before their users can sign in through a newly
-established route, even if no identifier changed. Disabling a route at
-the application has the same result, because restoration requires removal
-and a new setup ({{signin-lifecycle}}). An authorized application
-administrator can assign the bindings of several accounts in one
-operation.
+If the application removes an SSO configuration, existing accounts
+therefore have to be linked again before their users can sign in through
+a newly established one, even if no identifier changed. Disabling an SSO
+configuration at the application has the same result, because
+restoration requires removal and a new setup ({{sso-disable}}). An
+authorized application administrator can assign the bindings of several
+accounts in one operation.
 
-If only the publisher removes the route, the application reuses its
-active route in an identical retry, and the account bindings are
+If only the publisher removes the connection, the application reuses its
+active connection in an identical retry, and the account bindings are
 preserved.
 
 Account creation and the assignment of privileges require independent
@@ -1604,8 +1613,9 @@ specifies the following information:
 * The effects of disablement on the service, sessions, and credentials,
   and any restrictions on restoration.
 
-A profile that installs sign-in routes MUST specify how existing routes
-are handled and MUST apply the prohibitions in {{signin-lifecycle}}.
+A profile that establishes SSO MUST specify how existing SSO
+configurations are handled and MUST apply the prohibitions in
+{{sso-disable}}.
 
 A profile MAY permit immediate installation only if the configuration
 response contains just the four identity values. Without explicit
@@ -1634,9 +1644,9 @@ verification ({{evidence}}) helps detect a request that connects tenants
 of different customers. A check with a customer contact does not help if
 the contact is the same person. A provider rejects a contact whom it has
 identified as the administrator ({{contact}}), but it cannot always
-detect that two accounts belong to one person. The permission check at the PAR endpoint
-({{par}}) prevents a client from acting for a tenant that it is not
-authorized to represent.
+detect that two accounts belong to one person. The permission check at
+the PAR endpoint ({{par}}) prevents a client from acting for a tenant
+that it is not authorized to represent.
 
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
@@ -1654,7 +1664,7 @@ requirements for the role in which the server is used:
   {{discovery}}.
 * For the application's authorization server, the requirements in
   {{app-as}}.
-* For the OpenID Provider on a sign-in route, the requirements in
+* For an OpenID Provider used for SSO, the requirements in
   {{oidc-processing}}.
 
 A profile specifies the requirements for any other role. A changed value
@@ -1689,7 +1699,7 @@ the transaction that it initiated. It MUST NOT process a response to a
 setup request as a sign-in response, or a sign-in response as a response
 to a setup request.
 
-Approval of sign-in using OpenID Connect does not limit which registered
+Approval of SSO using OpenID Connect does not limit which registered
 redirect URI the client uses. Every redirect URI in the client
 registration is trusted for every tenant that the client represents,
 including one that is registered after approval. A deployment that needs
@@ -1755,15 +1765,14 @@ directly.
 
 An attacker who controls a tenant at an identity provider could assert
 the email address of another person's account at the application
-(Section 5.7 of {{OIDC-CORE}}). If a new sign-in route caused existing
-accounts to be linked automatically, the attacker could take over that
-account. The requirements in {{accounts}} prevent a route from having
-this effect.
+(Section 5.7 of {{OIDC-CORE}}). If a new SSO configuration caused
+existing accounts to be linked automatically, the attacker could take
+over that account. The requirements in {{accounts}} prevent this.
 
 # Privacy Considerations
 
 The use of PAR keeps tenant identifiers out of the authorization request
-URL. Setup of sign-in requires no user identifiers, and configuration
+URL. Setup of SSO requires no user identifiers, and configuration
 responses require no lists of users or workloads.
 
 Tenant identifiers can nevertheless reveal which customers use a
@@ -1783,13 +1792,14 @@ values are provisional.
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:saml`
-* Common Name: Tenant Connection Authorization for SAML Sign-In
+* Common Name: Tenant Connection Authorization for SAML Single Sign-On
 * Change Controller: IETF
 * Specification Document(s): {{saml}} of this document
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:oidc`
-* Common Name: Tenant Connection Authorization for OpenID Connect Sign-In
+* Common Name: Tenant Connection Authorization for OpenID Connect Single
+  Sign-On
 * Change Controller: IETF
 * Specification Document(s): {{oidc}} of this document
 
@@ -1834,14 +1844,14 @@ assertion without the `application/` prefix.
 
 --- back
 
-# Example of SAML Sign-In Setup {#example}
+# Example of Single Sign-On Setup Using SAML {#example}
 
 This appendix is non-normative. It shows the complete exchange for the
 example in {{overview-example}}. Payroll uses a client registered for
 `P42` and SAML service provider values specific to `P42`. {{client}} and
-{{routes}} describe how these values can be shared.
+{{sso-configurations}} describe how these values can be shared.
 
-Neither provider has a sign-in route between these tenants. Each
+Neither provider has an SSO configuration between these tenants. Each
 provider combines its own customer record with independent onboarding
 evidence for the peer tenant ({{evidence}}). For example, the
 publisher's records establish that Acme owns both `A17` at the publisher
@@ -1854,8 +1864,8 @@ values exclude the added whitespace.
 
 ## Pushed Authorization Request
 
-Payroll authenticates Acme's administrator and obtains approval for SAML
-sign-in. It sends the array in {{overview-example}} as a single form
+Payroll authenticates Acme's administrator and obtains approval for SSO
+using SAML. It sends the array in {{overview-example}} as a single form
 parameter.
 
 ~~~
@@ -1906,8 +1916,8 @@ GET /authorize
 Host: login.example
 ~~~
 
-The authorization server authenticates the administrator of `A17`.
-The administrator approves SAML sign-in for Payroll tenant `P42`.
+The authorization server authenticates the administrator of `A17`. The
+administrator approves SSO using SAML for Payroll tenant `P42`.
 
 ~~~
 HTTP/1.1 302 Found
@@ -1939,7 +1949,7 @@ grant_type=authorization_code
   &client_assertion=EXAMPLE_TOKEN_ASSERTION
 ~~~
 
-The authorization server commits the route and issues an access
+The authorization server commits the connection and issues an access
 token.
 
 ~~~
@@ -1995,10 +2005,11 @@ Cache-Control: no-store
 }
 ~~~
 
-Payroll checks both tenant identities and the ACS location, verifies
-the identity provider's SAML metadata, and obtains local confirmation.
-The access token has not expired, so Payroll installs the route without
-repeating the configuration request if the local checks still succeed.
+Payroll checks both tenant identities and the ACS location, verifies the
+identity provider's SAML metadata, and obtains local confirmation. The
+access token has not expired, so Payroll installs the configuration
+without repeating the configuration request if the local checks still
+succeed.
 
 ## Later Access
 
@@ -2021,8 +2032,8 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
 The authorization server finds the active connection, verifies the
 signature with the client's registered keys, and issues a token as
 before. Payroll reads the configuration endpoint and compares the result
-with its route. If an administrator at the identity provider had
-disabled the connection, the server would return `invalid_grant`.
+with its service record. If an administrator at the identity provider
+had disabled the connection, the server would return `invalid_grant`.
 
 ## Error Response
 
@@ -2057,4 +2068,4 @@ The providers rely on first contact ({{contact}}):
    for `A17`, who is also not the administrator, that `P42` at Payroll
    belongs to Acme. On failure, it returns the `access_denied` error
    code and does not commit any configuration.
-4. The administrator approves SAML sign-in at the identity provider.
+4. The administrator approves SSO using SAML at the identity provider.
