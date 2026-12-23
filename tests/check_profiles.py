@@ -5,7 +5,7 @@ import unittest
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from check_examples import CLIENT, OIDC, OVERVIEW, TYPE_PREFIX, WORKLOAD, examples, fixture
+from check_examples import CLIENT, OIDC, OVERVIEW, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,8 @@ class Evidence:
             return False
         if (self.made_for_setup or "first contact" in (self.source, self.verified_by)
                 or (self.source == "directory" and not self.authoritative)):
-            return service in ("saml", "oidc") and self.scope == {(service, purpose)}
+            return (service in ("saml", "oidc", "scim")
+                    and self.scope == {(service, purpose)})
         return (service, purpose) in self.scope
 
 
@@ -189,6 +190,9 @@ class EvidenceReuse(unittest.TestCase):
             self.assertFalse(first.covers(self.tenants, other, request[1]))
             self.assertFalse(first.covers(replace(self.tenants, tenant="A66"), *request))
             self.assertFalse(replace(first, current=False).covers(self.tenants, *request))
+        provisioning = ("scim", "user provisioning")
+        self.assertTrue(Evidence(self.tenants, "first contact", frozenset([provisioning]),
+                                 verified_by="independent").covers(self.tenants, *provisioning))
         workload = Evidence(self.tenants, "first contact", frozenset([self.trust]),
                             verified_by="independent",
                             workload_assignment=True)
@@ -682,7 +686,7 @@ class SeparateApproval(unittest.TestCase):
                 and approval["authority"])
 
     def test_every_service_allows_another_administrator(self):
-        for service in ("saml", "oidc", "workload"):
+        for service in ("saml", "oidc", "scim", "workload"):
             with self.subTest(service=service):
                 terms = dict(self.TERMS, type=TYPE_PREFIX + service)
                 self.assertTrue(self.valid(self.approve(terms), terms, now=10))
@@ -1867,6 +1871,90 @@ class MetadataRoles(unittest.TestCase):
                 without = {k: v for k, v in publisher.items() if k != name}
                 self.assertFalse(self.can_receive_assertions(without))
                 self.assertTrue(self.valid("publisher", publisher["issuer"], without))
+
+
+class UserProvisioning(unittest.TestCase):
+    """The identity provider is the application and calls the publisher's SCIM service."""
+
+    def setUp(self):
+        (self.detail,), self.result = examples(SCIM)
+        self.base = self.result["scim_base_uri"]
+        self.issuer = self.result["issuer"]
+        self.operated = {self.base}  # From trusted operator information.
+        self.users = {("P42", "u1"): {"userName": "ana"}, ("P99", "u9"): {"userName": "bo"}}
+        self.connection = dict(tenant="P42", state="active")
+
+    def may_push(self, metadata):
+        return ("urn:ietf:params:oauth:grant-type:jwt-pop" in metadata.get("grant_types", ())
+                and "jkt" in metadata.get("cnf_methods", ()))
+
+    def accept(self, base):
+        url, issuer = urlsplit(base), urlsplit(self.issuer)
+        if url.scheme != "https" or url.username or set("?#") & set(base):
+            return False
+        return (url.scheme, url.netloc) == (issuer.scheme, issuer.netloc) or base in self.operated
+
+    def token(self, resource):
+        # The publisher decides which resources an assertion can name.
+        config = self.issuer + "/tenant-configuration"
+        if self.connection["state"] != "active":
+            return "invalid_grant"
+        if resource not in (config, self.base):
+            return "invalid_target"
+        return dict(resource=resource, connection=self.connection, jkt="key")
+
+    def update(self, token, tenant, user, change, *, scheme="DPoP", proof="key"):
+        """Return the HTTP status code of a SCIM request."""
+        if (scheme != "DPoP" or proof != token["jkt"] or token["resource"] != self.base
+                or token["connection"]["state"] != "active"):
+            return 401
+        # The connection determines the tenant, whatever the request names.
+        if tenant != token["connection"]["tenant"] or (tenant, user) not in self.users:
+            return 404
+        self.users[tenant, user].update(change)
+        return 200
+
+    def test_publisher_must_accept_connection_assertions(self):
+        supported = {"grant_types": ["urn:ietf:params:oauth:grant-type:jwt-pop"],
+                     "cnf_methods": ["jkt"]}
+        self.assertTrue(self.may_push(supported))
+        for name in supported:
+            with self.subTest(missing=name):
+                self.assertFalse(self.may_push({k: v for k, v in supported.items() if k != name}))
+
+    def test_base_uri(self):
+        self.assertTrue(self.accept(self.base))
+        self.assertTrue(self.accept(self.issuer + "/scim/v2"))
+        for base in ("https://other.example/scim", "http://payroll.example/scim/v2/P42",
+                     self.issuer + "/scim?tenant=P42", self.issuer + "/scim#x",
+                     self.issuer.replace("//", "//user@") + "/scim"):
+            with self.subTest(base=base):
+                self.operated = {self.base, base} if "@" in base else {self.base}
+                self.assertFalse(self.accept(base))
+
+    def test_token_for_one_resource(self):
+        self.assertEqual(self.token("https://payroll.example/scim/v2/P99"), "invalid_target")
+        args = ("P42", "u1", {"active": False})
+        self.assertEqual(self.update(self.token(self.base), *args), 200)
+        reading = self.token(self.issuer + "/tenant-configuration")
+        self.assertEqual(self.update(reading, *args), 401)
+
+    def test_requests_need_proof_and_stay_in_the_tenant(self):
+        token = self.token(self.base)
+        change = {"active": False}
+        self.assertEqual(self.update(token, "P42", "u1", change,
+                                     scheme="Bearer"), 401)
+        self.assertEqual(self.update(token, "P42", "u1", change,
+                                     proof="other"), 401)
+        self.assertEqual(self.update(token, "P99", "u9", change), 404)
+        self.assertEqual(self.users["P99", "u9"], {"userName": "bo"})
+
+    def test_disabling_stops_requests_and_keeps_users(self):
+        token, before = self.token(self.base), {k: dict(v) for k, v in self.users.items()}
+        self.connection["state"] = "disabled"
+        self.assertEqual(self.update(token, "P42", "u1", {"active": False}), 401)
+        self.assertEqual(self.token(self.base), "invalid_grant")
+        self.assertEqual(self.users, before)
 
 
 class SharedRecipient(unittest.TestCase):

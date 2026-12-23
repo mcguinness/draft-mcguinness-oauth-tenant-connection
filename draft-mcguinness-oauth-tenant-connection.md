@@ -11,6 +11,7 @@ keyword:
  - federation
  - SAML
  - OpenID Connect
+ - SCIM
  - workload identity
  - bootstrap
  - OAuth
@@ -27,6 +28,8 @@ normative:
   RFC7519:
   RFC7523:
   RFC7636:
+  RFC7643:
+  RFC7644:
   RFC8259:
   RFC8414:
   RFC8707:
@@ -110,8 +113,10 @@ authorization grant to obtain access tokens for the connection, if the
 other provider supports it.
 
 This document defines authorization details types for single sign-on
-using SAML 2.0 and OpenID Connect, and for registering workload identity
-providers. Additional specifications can define other services.
+using SAML 2.0 and OpenID Connect, for provisioning users with the
+System for Cross-domain Identity Management (SCIM), and for registering
+workload identity providers. Additional specifications can define other
+services.
 
 --- middle
 
@@ -145,7 +150,8 @@ roles:
 * The application operates the OAuth client.
 * The publisher operates the authorization server and publishes the
   configuration of the service. For SSO, the publisher is the identity
-  provider. For workloads, it operates the workload identity provider.
+  provider. For user provisioning, it is the provider that receives the
+  users. For workloads, it operates the workload identity provider.
 
 The protocol has the following characteristics:
 
@@ -169,10 +175,10 @@ The protocol has the following characteristics:
   an authorization server for the application. Neither provider needs to
   retain a long-lived credential issued by the other.
 
-This document defines three optional services: SSO using SAML 2.0, SSO
-using OpenID Connect ({{sso}}), and registration of a workload identity
-provider ({{workload}}). Other specifications can define additional
-services ({{profiles}}).
+This document defines four optional services: SSO using SAML 2.0, SSO
+using OpenID Connect ({{sso}}), user provisioning using SCIM ({{scim}}),
+and registration of a workload identity provider ({{workload}}). Other
+specifications can define additional services ({{profiles}}).
 
 The FastFed handshake (Section 7.2 of {{FASTFED}}) combines the
 establishment of a relationship between providers with the configuration
@@ -231,8 +237,9 @@ Connection
 
 The application and the publisher are roles in one connection. A
 provider can be the application in one connection and the publisher in
-another. The roles do not depend on which provider initiates setup
-({{initiation}}).
+another. For example, an identity provider is the publisher for SSO and
+the application for user provisioning ({{scim}}). The roles do not
+depend on which provider initiates setup ({{initiation}}).
 
 # Protocol Overview {#overview}
 
@@ -502,7 +509,8 @@ and MUST abort setup if any of these checks fails:
 | `jwks_uri` | Present, if the request will contain the `authorization_server` member |
 
 Setup does not require the publisher to accept connection assertions
-({{access}}). The client MUST NOT send a connection assertion unless
+({{access}}), unless the service requires this, as in {{scim-access}}.
+The client MUST NOT send a connection assertion unless
 `grant_types_supported` includes the `jwt-pop` grant type and
 `jwt_grant_cnf_methods_supported` includes `jkt`.
 
@@ -1224,7 +1232,8 @@ it without an administrator. The provider signs a JWT for its own
 tenant, called a connection assertion, and presents it to the other
 provider's authorization server using the `jwt-pop` grant type
 ({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}). Support for
-connection assertions is OPTIONAL for both providers.
+connection assertions is OPTIONAL for both providers, unless the service
+requires it.
 
 A provider can use them only if the other provider's authorization
 server meets the metadata requirements in {{discovery}} or {{app-as}}.
@@ -2090,6 +2099,130 @@ configuration affect existing bindings as follows:
 Account creation and the assignment of privileges require independent
 policy.
 
+# User Provisioning {#scim}
+
+This section defines a service that lets one provider create and manage
+users and groups at another using SCIM ({{RFC7643}}, {{RFC7644}}).
+Support for this service is OPTIONAL. It permits first contact
+({{contact}}).
+
+The application is the SCIM client, and the publisher is the SCIM
+service provider. If an identity provider supplies the users, the roles
+are the reverse of those for SSO between the same two tenants:
+
+| Service | Application | Publisher |
+| --- | --- | --- |
+| SSO | Payroll (`P42`) | Identity provider (`A17`) |
+| User provisioning | Identity provider (`A17`) | Payroll (`P42`) |
+
+The two connections are independent. Neither one requires the other or
+grants authority for it.
+
+## Authorization Details {#scim-details}
+
+This service is identified by the type
+`urn:ietf:params:oauth:tenant-connection:scim`. The authorization
+details object contains only the members defined in {{details}}. In the
+following example of the decoded `authorization_details` parameter,
+Acme's identity provider requests access to Payroll:
+
+~~~ json
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-connection:scim",
+    "tenant": "P42",
+    "aud_tenant": "A17"
+  }
+]
+~~~
+
+## Administrator Authority {#scim-approval}
+
+In addition to the requirements in {{approval}}, each provider MUST
+verify the following:
+
+* At the publisher, the administrator has authority to manage the users
+  and groups of `tenant`.
+* At the application, the administrator has authority to disclose the
+  users and groups of `aud_tenant` to the publisher.
+
+## Configuration Response {#scim-response}
+
+The configuration response ({{config-response}}) contains the following
+additional member:
+
+`scim_base_uri`
+: REQUIRED. A string containing the base URI of the SCIM service
+  provider for `tenant` ({{Section 1.3 of RFC7644}}). The value is an
+  absolute HTTPS URL and MUST NOT contain user information, a query
+  component, or a fragment component.
+
+The following is an example of the content of the response:
+
+~~~ json
+{
+  "type": "urn:ietf:params:oauth:tenant-connection:scim",
+  "application": "https://login.example",
+  "aud_tenant": "A17",
+  "issuer": "https://as.payroll.example",
+  "tenant": "P42",
+  "scim_base_uri": "https://payroll.example/scim/v2/P42"
+}
+~~~
+
+If the origin of the base URI differs from that of `issuer`, the
+application MUST verify, using trusted operator information that is
+independent of the response, that the publisher's operator operates the
+base URI. Otherwise, the application MUST reject the response. A change
+to the base URI requires a new authorization.
+
+This service does not permit immediate installation ({{install}}).
+
+## Access to the SCIM Service Provider {#scim-access}
+
+The application obtains access tokens for SCIM requests using connection
+assertions ({{access}}). The publisher MUST accept them. Before sending
+the pushed authorization request, the application MUST verify that the
+publisher's metadata contains the values that {{discovery}} requires for
+connection assertions. Otherwise, it MUST abort setup.
+
+The value of the `resource` parameter in the token request
+({{assertion-request}}) is the exact `scim_base_uri` value. The access
+token is valid for the SCIM endpoints under that URI
+({{Section 3.2 of RFC7644}}), but not for the tenant configuration
+endpoint. The application MUST NOT send a SCIM request before it has
+installed the configuration.
+
+For each SCIM request, the publisher MUST do the following:
+
+* Verify the access token and its DPoP proof ({{Section 7 of RFC9449}}).
+  It MUST NOT accept the access token as a bearer token.
+* Restrict the request to the users, groups, and other resources of the
+  `tenant` of the connection, whatever the request URI or content
+  identifies. The base URI can serve several tenants
+  ({{Section 6 of RFC7644}}).
+
+The publisher can further restrict the operations and attributes that it
+permits. The connection gives the publisher no access to users or groups
+at the application.
+
+## Provisioned Accounts {#scim-accounts}
+
+Creating or updating a user does not link the account to an identity
+used for SSO. Linking requires the same proof or assignment as for any
+other account ({{accounts}}). For example, an administrator can assign
+all accounts provisioned through a connection by specifying that their
+`externalId` attribute contains the subject identifier used for SSO.
+
+## Disabling Provisioning {#scim-disable}
+
+When a provider disables or removes the connection, the application
+stops sending SCIM requests, or the publisher rejects them
+({{disable}}). This does not delete, deactivate, or change users,
+groups, or sessions, and does not affect SSO. A disabled connection
+cannot be re-enabled. Restoration requires a new setup
+({{restoration}}).
+
 # Workload Identity Provider Registration {#workload}
 
 This section defines a service that registers a workload identity
@@ -2510,6 +2643,22 @@ Re-enabling an SSO configuration makes its account bindings usable
 again. After a suspected compromise, operators are advised to review the
 bindings first, because an attacker might have added some.
 
+## User Provisioning {#scim-security}
+
+An application that provisions users can create accounts, change group
+memberships, and replace attributes that are used for account recovery,
+such as an email address. An attacker who obtains a key that signs its
+connection assertions can do the same without an administrator, until
+the publisher disables the connection or stops trusting the key.
+Publishers SHOULD permit only the operations and attributes that the
+service needs. They SHOULD prevent changes to privileged accounts, and to
+accounts that were not provisioned through the connection, unless an
+administrator explicitly permits them.
+
+While provisioning is disabled, the publisher does not learn that a user
+has left, and the user's account remains active. Operators are advised
+to deactivate such accounts by other means.
+
 ## Workload Trust {#workload-security}
 
 {{Section 10 of I-D.carleton-workload-authz-grant}} describes the risk
@@ -2556,6 +2705,10 @@ terms and the evidence needed for audit, and discard transaction secrets
 after use. Tenant identifiers and sign-in endpoints are disclosed only
 to the parties that administer the connection.
 
+After setup, user provisioning ({{scim}}) transfers personal data. The
+application SHOULD send only the users, groups, and attributes that the
+publisher needs.
+
 A setup initiation request ({{initiation}}) can disclose the publisher's
 tenant to the application, in a URL, before setup begins. The `tenant`
 parameter identifies the tenant directly, but the publisher can omit it.
@@ -2589,6 +2742,12 @@ values are provisional.
   Sign-On
 * Change Controller: IETF
 * Specification Document(s): {{oidc}} of this document
+
+{: spacing="compact"}
+* URN: `urn:ietf:params:oauth:tenant-connection:scim`
+* Common Name: Tenant Connection Authorization for User Provisioning
+* Change Controller: IETF
+* Specification Document(s): {{scim}} of this document
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:workload`
