@@ -1180,9 +1180,10 @@ conditions are met:
 * The verified identifiers and endpoints, including those from
   referenced metadata, match the record.
 
-Verified key rotation ({{tenant-substitution}}) preserves the match. A
-changed identifier or endpoint is a configuration conflict, even when
-the authorization details object is unchanged.
+Verified key rotation and the other changes that a metadata refresh can
+make ({{tenant-substitution}}) preserve the match. Any other changed
+identifier or endpoint is a configuration conflict, even when the
+authorization details object is unchanged.
 
 After an identical retry is approved, each provider MUST reuse its
 active record if one is present. The publisher returns the configuration
@@ -1511,8 +1512,9 @@ authorized to manage the identity bindings of that account.
 An account binding established through one route MUST NOT authorize
 sign-in through another route unless the application independently
 establishes the binding for that route. An identical retry ({{retry}})
-or a verified key rotation preserves the route. Key rotation MUST NOT
-change approved entity identifiers, ACS locations, or redirect URIs. A
+or a change that a metadata refresh can make ({{tenant-substitution}})
+preserves the route. Key rotation MUST NOT change approved entity
+identifiers, ACS locations, or redirect URIs. A
 route that is set up after removal is a new route, even between the same
 tenants.
 
@@ -1571,9 +1573,19 @@ authorized to represent.
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
 operator assignments, including independent verification of values
-outside the peer's origin. A metadata refresh MAY rotate verified keys.
-It MUST NOT change identifiers, endpoints, redirect URIs, tenant
-assignments, or selectors without a new authorization.
+outside the peer's origin.
+
+After a connection is established, a metadata refresh MAY rotate
+verified keys. A refresh of authorization server or OpenID Provider
+metadata MAY also change the `jwks_uri` value and the endpoints that the
+metadata contains, if the metadata is obtained for the same issuer
+identifier and validated as described in {{discovery}}. A changed value
+outside the peer's origin still requires independent verification.
+
+A metadata refresh MUST NOT change any other endpoint, or any
+identifier, redirect URI, tenant assignment, or selector, without a new
+authorization. SAML endpoints, including ACS locations, are therefore
+fixed.
 
 ## Browser and Token Security {#browser}
 

@@ -3,6 +3,7 @@
 import re
 import unittest
 from dataclasses import dataclass, replace
+from urllib.parse import urlsplit
 
 from check_examples import CLIENT, OIDC, OVERVIEW, TYPE_PREFIX, WORKLOAD, examples, fixture
 
@@ -1073,12 +1074,50 @@ class IdenticalRetry(unittest.TestCase):
         (detail,), _ = examples(OVERVIEW)
         self.record = {"details": detail, "client": CLIENT,
                        "entity_id": detail["sp_entity_id"],
-                       "acs": ("https://payroll.example/acs/old",), "keys": ("k1",)}
+                       "acs": ("https://payroll.example/acs/old",), "keys": ("k1",),
+                       "issuer": "https://login.example",
+                       "jwks_uri": "https://login.example/jwks",
+                       "token_endpoint": "https://login.example/token"}
+
+    # What a metadata refresh can change once a connection is established.
+    REFRESHABLE = {"keys", "jwks_uri", "token_endpoint"}
+
+    @classmethod
+    def identical(cls, record, retry):
+        return all(record[k] == retry[k] for k in record if k not in cls.REFRESHABLE)
 
     @staticmethod
-    def identical(record, retry):
-        # Verified keys may rotate. Identifiers and endpoints may not change.
-        return all(record[k] == retry[k] for k in record if k != "keys")
+    def may_continue(approved, current):
+        return all(approved[k] == current[k] for k in approved if k != "keys")
+
+    @classmethod
+    def refresh(cls, record, metadata, *, verified_outside_origin=()):
+        if metadata["issuer"] != record["issuer"]:
+            raise ValueError("issuer")
+        for name in ("jwks_uri", "token_endpoint"):
+            url = metadata.get(name, record[name])
+            if (url != record[name] and url not in verified_outside_origin
+                    and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
+                raise ValueError(name)
+        if not set(metadata) <= cls.REFRESHABLE | {"issuer"}:
+            raise ValueError("fixed value")
+        return dict(record, **metadata)
+
+    def test_refresh_moves_oauth_endpoints_only(self):
+        issuer = self.record["issuer"]
+        moved = self.refresh(self.record, {"issuer": issuer,
+                                           "jwks_uri": issuer + "/keys/2",
+                                           "token_endpoint": issuer + "/v2/token"})
+        self.assertEqual(moved["jwks_uri"], issuer + "/keys/2")
+        self.assertTrue(self.identical(self.record, moved))
+        outside = "https://keys.example/jwks"
+        for bad in ({"issuer": "https://other.example"},
+                    {"issuer": issuer, "jwks_uri": outside},
+                    {"issuer": issuer, "acs": ("https://payroll.example/acs/new",)}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.refresh(self.record, bad)
+        self.refresh(self.record, {"issuer": issuer, "jwks_uri": outside},
+                     verified_outside_origin=(outside,))
 
     def test_changed_acs_behind_unchanged_metadata_url(self):
         retry = dict(self.record, acs=("https://payroll.example/acs/new",))
@@ -1086,13 +1125,15 @@ class IdenticalRetry(unittest.TestCase):
         self.assertFalse(self.identical(self.record, retry))
 
     def test_change_between_approval_and_commit(self):
-        # The same comparison applies within one transaction.
+        # Within one transaction, only verified keys can change.
         approved = dict(self.record)
         for change in ({"entity_id": "https://payroll.example/sp/other"},
-                       {"acs": ("https://payroll.example/acs/new",)}):
+                       {"acs": ("https://payroll.example/acs/new",)},
+                       {"jwks_uri": "https://login.example/keys/2"},
+                       {"token_endpoint": "https://login.example/v2/token"}):
             with self.subTest(change=change):
-                self.assertFalse(self.identical(approved, dict(approved, **change)))
-        self.assertTrue(self.identical(approved, dict(approved, keys=("k2",))))
+                self.assertFalse(self.may_continue(approved, dict(approved, **change)))
+        self.assertTrue(self.may_continue(approved, dict(approved, keys=("k2",))))
 
     def test_verified_key_rotation_keeps_retry_identical(self):
         self.assertTrue(self.identical(self.record, dict(self.record)))

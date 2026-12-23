@@ -192,6 +192,11 @@ following values together:
 * For the target, the issuer identifier of the receiving authorization
   server and the exact application tenant.
 
+The application can update the stored `jwks_uri` value when the metadata
+of the same workload issuer changes, as described in
+{{Section 14.1 of TENANT-CONNECTION}}. The other values do not change
+without a new authorization.
+
 ## Grant Contents
 
 The workload identity provider MUST include the approved application
