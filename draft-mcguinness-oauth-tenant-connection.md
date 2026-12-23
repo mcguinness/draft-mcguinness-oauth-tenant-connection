@@ -2261,16 +2261,20 @@ For each SCIM request, the publisher MUST do the following:
   for this connection. Approval of the service alone does not permit
   them:
 
-  * Creating, changing, or deleting a privileged account or group,
+  * Creating, changing, or deleting an account or group that is
+    privileged before the operation or would be privileged after it,
     including a change to the membership of a privileged group.
   * Changing or deleting an account that was not provisioned through
     this connection.
 
 In a bulk request ({{Section 3.7 of RFC7644}}), the publisher MUST apply
 these requirements to each operation. The publisher determines which
-accounts and groups are privileged, and can further restrict the
-operations and attributes that it permits. The connection gives the
-publisher no access to users or groups at the application.
+accounts and groups are privileged. It MUST consider the effects of
+changes to attributes, such as `roles` and `entitlements`, and to group
+memberships, including nested and dynamically calculated ones
+({{Section 4.1.2 of RFC7643}}). It can further restrict the operations
+and attributes that it permits. The connection gives the publisher no
+access to users or groups at the application.
 
 ## Provisioned Accounts {#scim-accounts}
 
@@ -2291,6 +2295,10 @@ assignment that uses a SCIM attribute:
 * The value MUST NOT be used to bind an account if several accounts
   provisioned through the connection have it. SCIM does not ensure that
   `externalId` values are unique ({{Section 3.1 of RFC7643}}).
+* The assignment MUST NOT bind a subject that is already bound to
+  another account through the same SSO configuration, however that
+  binding was established. An exception requires a separate decision by
+  the administrator.
 * A later change to the attribute MUST NOT add, change, or move the
   binding of an account that is already bound. Such a change requires
   new proof or a new assignment.

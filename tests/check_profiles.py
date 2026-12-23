@@ -1970,6 +1970,7 @@ class UserProvisioning(unittest.TestCase):
                       ("P42", "u2"): dict(source=other),
                       ("P99", "u9"): dict(source=other)}
         self.privileged_groups = {"admins"}
+        self.members = {"admins": {"operators"}}  # operators is nested in admins.
         self.permitted = set()  # Explicit decisions by an administrator.
 
     def accept(self, base):
@@ -1995,19 +1996,34 @@ class UserProvisioning(unittest.TestCase):
             return 401
         return self.operate(token["connection"], tenant, "Users", user, change)
 
+    def privileged_group(self, name, members):
+        # Direct and indirect members of a privileged group are privileged too.
+        return (name in self.privileged_groups
+                or any(name in nested and self.privileged_group(parent, members)
+                       for parent, nested in members.items()))
+
+    def privileged_account(self, name, account):
+        return bool(account.get("privileged") or "admin" in account.get("roles", ())
+                    or self.privileged_group(name, self.members))
+
     def operate(self, connection, tenant, kind, name, change):
         # The connection determines the tenant, whatever the request names.
         if tenant != connection["tenant"]:
             return 404
         if kind == "Groups":
-            allowed = name not in self.privileged_groups or "privileged" in self.permitted
-            return 200 if allowed else 403
+            grants = change.get("privileged") or self.privileged_group(name, self.members)
+            if grants and "privileged" not in self.permitted:
+                return 403
+            self.members.setdefault(name, set()).update(change.get("members", ()))
+            return 200
         if kind != "Users":
             return 403
         account = self.users.get((tenant, name))
         if account is None:
             return 404
-        if account.get("privileged") and "privileged" not in self.permitted:
+        states = account, {**account, **change}  # Before and after the change.
+        if (any(self.privileged_account(name, state) for state in states)
+                and "privileged" not in self.permitted):
             return 403
         if account["source"] is not connection and "other accounts" not in self.permitted:
             return 403
@@ -2042,13 +2058,40 @@ class UserProvisioning(unittest.TestCase):
                 self.assertEqual([self.operate(self.connection, *operation)
                                   for operation in operations], expected)
 
+    def test_becoming_privileged_needs_permission(self):
+        operations = [
+            ("P42", "Users", "u1", {"roles": ["admin"]}),
+            ("P42", "Users", "u1", {"privileged": True}),
+            ("P42", "Users", "u1", {"roles": ["staff"]}),
+            ("P42", "Groups", "staff", {"privileged": True}),
+            ("P42", "Groups", "staff", {"members": {"u1"}}),
+            # The change is to an ordinary group that is nested in a privileged one.
+            ("P42", "Groups", "operators", {"members": {"u1"}}),
+        ]
+        self.assertEqual(self.bulk(self.connection, operations), [403, 403, 200, 403, 200, 403])
+        self.assertEqual(self.users["P42", "u1"]["roles"], ["staff"])
+        self.assertNotIn("operators", self.members)
+        self.permitted = {"privileged"}
+        self.assertEqual(self.bulk(self.connection, operations), [200] * 6)
+        # Each source of privilege protects the account, also from losing it.
+        self.permitted = set()
+        for state, members in (({"privileged": True}, {}), ({"roles": ["admin"]}, {}),
+                               ({}, {"admins": {"operators"}, "operators": {"u1"}})):
+            with self.subTest(state=state):
+                self.users["P42", "u1"] = dict(source=self.connection, **state)
+                self.members = members
+                lose = {"privileged": False, "roles": []}
+                self.assertEqual(
+                    self.operate(self.connection, "P42", "Users", "u1", lose), 403)
+
     @staticmethod
     def bind(bindings, accounts, connection, assignment):
         """Bind unbound accounts of the assigned connection by their externalId."""
         values = [a["externalId"] for a in accounts.values() if a["source"] is connection]
         for name, account in accounts.items():
             if (account["source"] is connection and assignment["connection"] is connection
-                    and name not in bindings and values.count(account["externalId"]) == 1):
+                    and name not in bindings and values.count(account["externalId"]) == 1
+                    and (assignment["sso"], account["externalId"]) not in bindings.values()):
                 bindings[name] = (assignment["sso"], account["externalId"])
 
     def test_attribute_change_never_moves_a_binding(self):
@@ -2063,6 +2106,17 @@ class UserProvisioning(unittest.TestCase):
         accounts["u1"]["externalId"] = "s9"
         self.bind(bindings, accounts, self.connection, assignment)
         self.assertEqual(bindings, {"u1": ("A17-P42", "s1")})
+        # The old value is unique again, but its subject is still bound to u1.
+        accounts["u5"] = dict(source=self.connection, externalId="s1")
+        self.bind(bindings, accounts, self.connection, assignment)
+        self.assertNotIn("u5", bindings)
+        # The way in which the subject was bound does not matter.
+        proven = {"u4": ("A17-P42", "s1")}
+        self.bind(proven, accounts, self.connection, assignment)
+        self.assertNotIn("u5", proven)
+        # Another SSO configuration has its own subjects.
+        self.bind(bindings, accounts, self.connection, dict(assignment, sso="A66-P42"))
+        self.assertEqual(bindings["u5"], ("A66-P42", "s1"))
         other = dict(self.connection)
         self.bind(fresh := {}, accounts, self.connection, dict(assignment, connection=other))
         self.assertEqual(fresh, {})
