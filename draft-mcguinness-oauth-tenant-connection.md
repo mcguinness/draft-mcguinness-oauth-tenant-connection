@@ -105,8 +105,9 @@ This document defines a protocol, using OAuth 2.0, for establishing
 service-specific trust relationships between tenants. Each provider
 independently verifies tenant correspondence and authorizes the
 requested service. The protocol uses Rich Authorization Requests and a
-protected configuration resource. After setup, either provider can use
-a JWT authorization grant to obtain access tokens for the connection.
+protected configuration resource. After setup, a provider can use a JWT
+authorization grant to obtain access tokens for the connection, if the
+other provider supports it.
 
 This document defines authorization details types for single sign-on
 using SAML 2.0 and OpenID Connect, and for registering workload identity
@@ -161,12 +162,12 @@ The protocol has the following characteristics:
   resource ({{read}}). The access token is bound to a key with
   Demonstrating Proof of Possession (DPoP) {{RFC9449}}.
 
-* After the connection is established, either provider can obtain an
-  access token for it by presenting a signed JSON Web Token (JWT)
-  {{RFC7519}} as an authorization grant ({{access}}). The publisher can
-  do so only if the approved request identifies an authorization server
-  for the application. Neither provider needs to retain a long-lived
-  credential issued by the other.
+* After the connection is established, a provider can obtain an access
+  token for it by presenting a signed JSON Web Token (JWT) {{RFC7519}}
+  as an authorization grant ({{access}}), if the other provider supports
+  this. The publisher can do so only if the approved request identifies
+  an authorization server for the application. Neither provider needs to
+  retain a long-lived credential issued by the other.
 
 This document defines three optional services: SSO using SAML 2.0, SSO
 using OpenID Connect ({{sso}}), and registration of a workload identity
@@ -498,9 +499,12 @@ and MUST abort setup if any of these checks fails:
 | `token_endpoint_auth_methods_supported` | Includes `private_key_jwt` |
 | `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
 | `dpop_signing_alg_values_supported` | A supported algorithm |
-| `grant_types_supported` | Includes the `jwt-pop` grant type ({{access}}) |
-| `jwt_grant_cnf_methods_supported` | Includes `jkt` |
 | `jwks_uri` | Present, if the request will contain the `authorization_server` member |
+
+Setup does not require the publisher to accept connection assertions
+({{access}}). The client MUST NOT send a connection assertion unless
+`grant_types_supported` includes the `jwt-pop` grant type and
+`jwt_grant_cnf_methods_supported` includes `jkt`.
 
 # Tenant Verification {#evidence}
 
@@ -1194,7 +1198,10 @@ confirmation:
 * After confirmation, if the service requires it or the access token has
   expired, the application MUST repeat the configuration request and
   verify that the result is unchanged. If the access token has expired,
-  the application first obtains another one ({{access}}).
+  the application first obtains another one ({{access}}). If it cannot,
+  it starts a new authorization ({{recovery}}). Confirmation that can
+  take longer than the lifetime of the access token therefore depends on
+  a publisher that accepts connection assertions.
 
 Before installation, with or without confirmation, the application MUST
 recheck the following:
@@ -1212,11 +1219,18 @@ transaction.
 
 # Connection Assertions {#access}
 
-While a connection is active, either provider can obtain an access token
-for it without an administrator. The provider signs a JWT for its own
+While a connection is active, a provider can obtain an access token for
+it without an administrator. The provider signs a JWT for its own
 tenant, called a connection assertion, and presents it to the other
 provider's authorization server using the `jwt-pop` grant type
-({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}).
+({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}). Support for
+connection assertions is OPTIONAL for both providers.
+
+A provider can use them only if the other provider's authorization
+server meets the metadata requirements in {{discovery}} or {{app-as}}.
+Meeting these requirements does not show that the server accepts
+connection assertions, because it can support the same values for
+another grant profile.
 
 In this section, the caller is the provider that signs the assertion,
 and the recipient is the other provider. The connection determines how
@@ -1481,7 +1495,8 @@ expired.
 ## Reading the Configuration of a Connection {#access-read}
 
 The application can read the publisher's tenant configuration endpoint
-at any time while the connection is active. The publisher can likewise
+at any time while the connection is active, if the publisher accepts
+connection assertions. The publisher can likewise
 read the application's tenant configuration endpoint if the application
 accepts connection assertions and its authorization server metadata
 contains the `tenant_configuration_endpoint` parameter.
@@ -1566,8 +1581,9 @@ The client recovers from an interrupted setup as follows:
   token expires before installation, the client can obtain another
   access token using a connection assertion ({{access}}). Installation
   is then deferred and requires confirmation ({{install}}). If the
-  assertion is rejected or deferral is not permitted, the client starts
-  a new authorization with the same authorization details.
+  publisher does not accept connection assertions, the assertion is
+  rejected, or deferral is not permitted, the client starts a new
+  authorization with the same authorization details.
 
 ## Identical Retries {#retry}
 

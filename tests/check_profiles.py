@@ -940,7 +940,7 @@ class Installation(unittest.TestCase):
 
     @staticmethod
     def install(details, expected, read, confirm, *, deferred=False, expired=False,
-                local_checks=True):
+                renewable=True, local_checks=True):
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
             raise PermissionError
@@ -950,6 +950,8 @@ class Installation(unittest.TestCase):
         immediate = oidc and not deferred
         if not immediate and not confirm(result):
             raise PermissionError
+        if expired and not renewable:
+            raise PermissionError  # Another access token needs a new authorization.
         workload = details[0]["type"] == TYPE_PREFIX + "workload"
         if (expired or workload) and (immediate or read() != result):
             raise PermissionError  # Immediate installation permits no later read.
@@ -1017,6 +1019,22 @@ class Installation(unittest.TestCase):
                     self.install(details, expected, lambda: next(reads), lambda _: True,
                                  expired=field != "issuer")
 
+
+    def test_late_confirmation_without_connection_assertions(self):
+        for example in (OVERVIEW, WORKLOAD):
+            details, result, *_ = examples(example)
+            expected = self.common(details, result)
+            with self.subTest(type=details[0]["type"]):
+                events = []
+                read = lambda: events.append("GET") or result
+                confirm = lambda _: events.append("confirm") or True
+                with self.assertRaises(PermissionError):
+                    self.install(details, expected, read, confirm, expired=True,
+                                 renewable=False)
+                self.assertEqual(events, ["GET", "confirm"])
+                # Confirmation before the access token expires is sufficient.
+                self.assertEqual(self.install(details, expected, read, confirm,
+                                              renewable=False), result)
 
     def test_reordered_acs_locations_are_a_changed_result(self):
         details, result = examples(OVERVIEW)
@@ -1582,10 +1600,8 @@ class MetadataRoles(unittest.TestCase):
 
     @classmethod
     def valid(cls, role, issuer, metadata):
-        if metadata.get("issuer") != issuer or not cls.PRESENT[role] <= set(metadata):
-            return False
-        # Only the publisher must accept connection assertions.
-        return role != "publisher" or cls.can_receive_assertions(metadata)
+        # No role has to accept connection assertions.
+        return metadata.get("issuer") == issuer and cls.PRESENT[role] <= set(metadata)
 
     @classmethod
     def can_receive_assertions(cls, metadata):
@@ -1622,7 +1638,7 @@ class MetadataRoles(unittest.TestCase):
             with self.subTest(name=name):
                 without = {k: v for k, v in publisher.items() if k != name}
                 self.assertFalse(self.can_receive_assertions(without))
-                self.assertFalse(self.valid("publisher", publisher["issuer"], without))
+                self.assertTrue(self.valid("publisher", publisher["issuer"], without))
 
 
 class SharedRecipient(unittest.TestCase):
