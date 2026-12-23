@@ -221,6 +221,11 @@ Connection
 : A trust relationship for one approved service between two tenants. Two
   tenants can have several connections.
 
+The application and the publisher are roles in one connection. A provider
+can be the application in one connection and the publisher in another.
+The roles do not depend on which provider initiates setup
+({{initiation}}).
+
 # Protocol Overview {#overview}
 
 The process of establishing a connection is called setup. {{fig-flow}}
@@ -344,7 +349,8 @@ strings, and any members defined for the service:
 : OPTIONAL unless the service requires it. The issuer identifier
   ({{RFC8414}}), an HTTPS URL, of the authorization server that accepts
   grants for the application tenant ({{app-as}}). If this member is
-  absent, the publisher cannot use connection assertions.
+  absent, the publisher cannot use connection assertions. If it is
+  present, the authorization server is not required to accept them.
 
 Both providers MUST control their tenant identifiers and MUST NOT
 reassign them. A tenant identifier is an opaque string to the peer. The
@@ -1218,7 +1224,11 @@ The publisher obtains the metadata of the authorization server as
 defined in {{RFC8414}} and MUST verify that the issuer identifier
 matches exactly. The publisher MUST NOT send an assertion unless
 `grant_types_supported` includes the `jwt-pop` grant type and
-`jwt_grant_cnf_methods_supported` includes `jkt`.
+`jwt_grant_cnf_methods_supported` includes `jkt`. For example, an
+authorization server that accepts only workload authorization grants
+({{workload-grants}}) does not include these values. Advertising these
+values does not by itself authorize the publisher to use connection
+assertions for a particular connection.
 
 ## Assertion Format {#assertion}
 
@@ -1404,9 +1414,9 @@ expired.
 
 The application can read the publisher's tenant configuration endpoint
 at any time while the connection is active. The publisher can likewise
-read the application's tenant configuration endpoint if the metadata of
-the application's authorization server contains the
-`tenant_configuration_endpoint` parameter.
+read the application's tenant configuration endpoint if the application
+accepts connection assertions and its authorization server metadata
+contains the `tenant_configuration_endpoint` parameter.
 
 The caller sends a configuration request to the recipient's endpoint,
 and the recipient processes it and responds as defined in
@@ -2071,8 +2081,12 @@ being replaced.
 A profile of this document can define an additional service. The profile
 specifies the following information:
 
-* A distinct authorization details type, and the members of the
-  authorization details object and the configuration response.
+* Which provider is the application and which is the publisher.
+* A distinct authorization details type.
+* The members of the authorization details object, which convey the
+  application's settings to the publisher, and the members of the
+  configuration response, which convey the publisher's settings to the
+  application.
 * Any resources and operations, other than reading the tenant
   configuration endpoint, that each provider can access using a
   connection assertion ({{access}}).
