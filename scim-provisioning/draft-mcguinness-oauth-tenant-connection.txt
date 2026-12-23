@@ -603,10 +603,11 @@ Table of Contents
    |                                                |algorithm           |
    +------------------------------------------------+--------------------+
    |jwks_uri                                        |Present, if the     |
-   |                                                |request will contain|
-   |                                                |the                 |
+   |                                                |request will name an|
    |                                                |authorization_server|
-   |                                                |member              |
+   |                                                |that accepts        |
+   |                                                |connection          |
+   |                                                |assertions          |
    +------------------------------------------------+--------------------+
 
                                   Table 1
@@ -1480,6 +1481,10 @@ Table of Contents
 
    aud_tenant  REQUIRED.  The recipient's tenant identifier.
 
+   resource  REQUIRED.  The URL of the one protected resource at the
+      recipient that the caller will access ([RFC8707]), as a single
+      string.
+
    authorization_details  REQUIRED.  The complete authorization_details
       array approved for the connection ([RFC9396]), unchanged.  This
       claim limits the assertion to one connection.
@@ -1500,7 +1505,9 @@ Table of Contents
    aud_tenant claim identifies the receiving side's tenant.  In the
    authorization details object, tenant always identifies the
    publisher's tenant (Section 3).  When the application is the caller,
-   the two values are therefore exchanged.
+   the two values are therefore exchanged.  The resource claim also has
+   the meaning defined there, but this document requires it and permits
+   only one value.
 
    The following is an example of the claims that Payroll signs to call
    the identity provider in the example in Section 2.1:
@@ -1511,6 +1518,7 @@ Table of Contents
      "tenant": "P42",
      "aud": "https://login.example",
      "aud_tenant": "A17",
+     "resource": "https://login.example/tenant-configuration",
      "authorization_details": [
        {
          "type": "urn:ietf:params:oauth:tenant-connection:saml",
@@ -1538,13 +1546,14 @@ Table of Contents
 
    assertion  REQUIRED.  The connection assertion.
 
-   resource  REQUIRED.  The URL of one protected resource at the
-      recipient ([RFC8707]).
+   resource  REQUIRED.  The value of the resource claim in the assertion
+      ([RFC8707]).
 
    The caller MUST NOT include the authorization_details, scope, or
    client_id parameter or separate client authentication.  A DPoP proof
-   does not protect the integrity of these parameters (Section 11.7 of
-   [RFC9449]).  The signature on the assertion authenticates the caller.
+   does not protect the integrity of the request parameters
+   (Section 11.7 of [RFC9449]), so the assertion contains the requested
+   resource.  The signature on the assertion authenticates the caller.
    The connection authorizes the caller to use this grant type, so the
    grant type does not need to be registered for the client.
 
@@ -1572,6 +1581,8 @@ Table of Contents
 
        *  The cnf claim contains only the jkt member.
 
+       *  The resource claim is a single string.
+
    4.  The iat value is not in the future, and the exp value has not
        passed, allowing for clock skew.  The exp value is later than the
        iat value by at most 300 seconds, regardless of clock skew.
@@ -1579,8 +1590,9 @@ Table of Contents
    5.  If the application is the caller, the client still has permission
        for its tenant and the service type (Section 4.1).
 
-   6.  The specification that defines the service allows the caller to
-       access the requested resource.
+   6.  The resource parameter exactly matches the resource claim
+       (Section 6.2.1 of [RFC3986]), and the specification that defines
+       the service allows the caller to access that resource.
 
    7.  The jti value has not already been accepted from this iss.  The
        check and the recording of the value are atomic.
@@ -1616,8 +1628,9 @@ Table of Contents
       permission.  The restriction on the invalid_grant error code in
       Section 8.3 also applies here.
 
-   invalid_target  The assertion is valid, but the service does not
-      allow the caller to access the requested resource.
+   invalid_target  The assertion is valid, but the resource parameter
+      does not match the resource claim, or the service does not allow
+      the caller to access that resource.
 
    If the authorization server is unable to complete a check because of
    a server failure, it responds with an HTTP 5xx status code.
@@ -1829,7 +1842,8 @@ Table of Contents
       approved idp_entity_id and tenant.
 
    A changed value outside the peer's origin still requires independent
-   verification.
+   verification.  For the metadata of a workload identity provider, this
+   is the origin of the workload issuer.
 
    A metadata refresh MUST NOT change any other endpoint, or any
    identifier or tenant assignment, without a new authorization.  All
@@ -2104,6 +2118,25 @@ Table of Contents
    isolated in this way, each tenant needs a distinct issuer, signing
    key, or other independently verified routing value.
 
+   The application can still have an SSO configuration that the identity
+   provider has removed (Section 16.6).  The identity provider therefore
+   MUST NOT use the issuer, the service provider entity identifier, and
+   an ACS location of a removed configuration together in a
+   configuration for a different publisher tenant or application tenant,
+   unless it has verified one of the following:
+
+   *  The application would reject the assertions of the new
+      configuration for the removed one, for example because they are
+      signed with a key that is not in the metadata for the removed
+      configuration.  This MUST remain true when either configuration's
+      keys are rotated.
+
+   *  The application no longer has the removed configuration.
+
+   To apply this rule, the identity provider only needs to retain the
+   two tenants, these three values, and any restriction on signing keys.
+   It can delete the rest of the removed configuration.
+
 12.3.  OpenID Connect
 
    This service is identified by the type urn:ietf:params:oauth:tenant-
@@ -2168,10 +2201,20 @@ Table of Contents
    The client validates discovery metadata and ID Tokens as defined in
    [OIDC-DISCOVERY] and [OIDC-CORE].
 
-   Each ID Token issued for sign-in MUST contain a stable tenant claim
-   (Section 2.2 of [OIDC-ENTERPRISE]) whose value equals the approved
-   tenant.  The client rejects an ID Token in which this claim is
-   missing, does not identify a specific tenant, or does not match.
+   Each ID Token issued for sign-in MUST contain the following claims:
+
+   tenant  The approved tenant value, as a stable identifier of a
+      specific tenant (Section 2.2 of [OIDC-ENTERPRISE]).
+
+   aud_tenant  The approved aud_tenant value, as a string.  It has the
+      same meaning as in a connection assertion (Section 10.2).
+
+   The client MUST reject an ID Token if either claim is missing or does
+   not match the SSO configuration that the ID Token selects.  The
+   aud_tenant claim does not select the configuration.  It reveals a
+   difference between the providers, for example if only the publisher
+   removed a configuration and then created one for another application
+   tenant with the same client identifier.
 
    The issuer identifier, client identifier, and publisher tenant MUST
    together identify one SSO configuration.  A publisher tenant
@@ -2298,7 +2341,8 @@ Table of Contents
                                  Table 5
 
    The two connections are independent.  Neither one requires the other
-   or grants authority for it.
+   or grants authority for it, and a setup check made for one is not
+   evidence for the other (Section 5).
 
 13.1.  Authorization Details
 
@@ -2335,7 +2379,9 @@ Table of Contents
    scim_base_uri  REQUIRED.  A string containing the base URI of the
       SCIM service provider for tenant (Section 1.3 of [RFC7644]).  The
       value is an absolute HTTPS URL and MUST NOT contain user
-      information, a query component, or a fragment component.
+      information, a query component, or a fragment component.  It MUST
+      differ from the tenant_configuration_endpoint value of the
+      publisher (Section 4.2).
 
    The following is an example of the content of the response:
 
@@ -2365,12 +2411,19 @@ Table of Contents
    Section 4.2 requires for connection assertions.  Otherwise, it MUST
    abort setup.
 
-   The value of the resource parameter in the token request
-   (Section 10.3) is the exact scim_base_uri value.  The access token is
-   valid for the SCIM endpoints under that URI (Section 3.2 of
-   [RFC7644]), but not for the tenant configuration endpoint.  The
-   application MUST NOT send a SCIM request before it has installed the
-   configuration.
+   The value of the resource claim in the assertion (Section 10.2) is
+   the exact scim_base_uri value.  The access token is valid for the
+   SCIM endpoints under that URI (Section 3.2 of [RFC7644]).  The
+   publisher MUST NOT accept it at the tenant configuration endpoint,
+   and MUST NOT accept an access token for that endpoint in a SCIM
+   request.  The application MUST NOT send a SCIM request before it has
+   installed the configuration.
+
+   An access token is valid for at most 300 seconds (Section 8.2).
+   During a long synchronization, the application obtains further access
+   tokens, each with a new assertion.  If the publisher rejects a SCIM
+   request because the access token has expired, the application can
+   repeat that request with a new one.
 
    For each SCIM request, the publisher MUST do the following:
 
@@ -2378,23 +2431,56 @@ Table of Contents
       [RFC9449]).  It MUST NOT accept the access token as a bearer
       token.
 
-   *  Restrict the request to the users, groups, and other resources of
-      the tenant of the connection, whatever the request URI or content
-      identifies.  The base URI can serve several tenants (Section 6 of
-      [RFC7644]).
+   *  Restrict the request to the tenant of the connection, whatever the
+      request URI or content identifies.  The base URI can serve several
+      tenants (Section 6 of [RFC7644]).
 
-   The publisher can further restrict the operations and attributes that
-   it permits.  The connection gives the publisher no access to users or
-   groups at the application.
+   *  Permit only operations on users and groups (Section 4 of
+      [RFC7643]) and retrieval from the service provider configuration
+      endpoints (Section 4 of [RFC7644]).  Access to any other resource
+      type requires a separately defined service.
+
+   *  Reject the following changes, unless an administrator with
+      authority over the affected accounts and groups has explicitly
+      permitted them for this connection.  Approval of the service alone
+      does not permit them:
+
+      -  Creating, changing, or deleting a privileged account or group,
+         including a change to the membership of a privileged group.
+
+      -  Changing or deleting an account that was not provisioned
+         through this connection.
+
+   In a bulk request (Section 3.7 of [RFC7644]), the publisher MUST
+   apply these requirements to each operation.  The publisher determines
+   which accounts and groups are privileged, and can further restrict
+   the operations and attributes that it permits.  The connection gives
+   the publisher no access to users or groups at the application.
 
 13.5.  Provisioned Accounts
 
    Creating or updating a user does not link the account to an identity
    used for SSO.  Linking requires the same proof or assignment as for
-   any other account (Section 12.5).  For example, an administrator can
-   assign all accounts provisioned through a connection by specifying
-   that their externalId attribute contains the subject identifier used
-   for SSO.
+   any other account (Section 12.5).  The administrator who makes an
+   assignment is the one at the provider that has the accounts.  That
+   provider is the publisher in the provisioning connection, but the
+   application in the SSO connection.
+
+   An assignment can cover all accounts provisioned through a
+   connection, for example by specifying that their externalId attribute
+   contains the subject identifier used for SSO.  The following
+   requirements apply to an assignment that uses a SCIM attribute:
+
+   *  The assignment MUST identify both the provisioning connection and
+      the SSO configuration to which it applies.
+
+   *  The value MUST NOT be used to bind an account if several accounts
+      provisioned through the connection have it.  SCIM does not ensure
+      that externalId values are unique (Section 3.1 of [RFC7643]).
+
+   *  A later change to the attribute MUST NOT add, change, or move the
+      binding of an account that is already bound.  Such a change
+      requires new proof or a new assignment.
 
 13.6.  Disabling Provisioning
 
@@ -2483,23 +2569,48 @@ Table of Contents
 
 14.3.  Configuration Response
 
-   The configuration response contains only the five members defined in
-   Section 9.2.  The following is an example of the content of the
-   response:
+   The configuration response (Section 9.2) contains the following
+   additional member:
+
+   workload_issuer  REQUIRED.  A string containing the issuer
+      identifier, an HTTPS URL, of the workload identity provider that
+      signs grants for tenant.  This is the workload issuer.  It can be
+      the same as issuer.
+
+   The following is an example of the content of the response:
 
    {
      "type": "urn:ietf:params:oauth:tenant-connection:workload",
      "application": "https://payroll.example",
      "aud_tenant": "P42",
      "issuer": "https://build.example",
-     "tenant": "B9"
+     "tenant": "B9",
+     "workload_issuer": "https://workloads.build.example"
    }
 
-   The issuer member also identifies the workload issuer.  This service
-   does not support a workload issuer that differs from the issuer of
-   the publisher's authorization server, such as a separate issuer for
-   each cluster, because setup verifies the operator and tenant only for
-   the publisher's issuer.
+   The publisher MUST return a workload issuer only if tenant identifies
+   the same tenant at that issuer as at issuer.
+
+   If the workload issuer differs from issuer, the application MUST
+   verify, before it retrieves metadata from the workload issuer, that
+   the publisher's operator also operates the workload issuer.  The
+   publisher cannot vouch for the tenant identifiers of another
+   operator.  The application MUST use trusted operator information that
+   is independent of the response.  This information can cover several
+   issuers, for example all issuers at an origin that the operator uses
+   only for its own workload issuers.  If the verification fails, the
+   application MUST reject the response.
+
+   The application retrieves the metadata of the workload issuer using
+   the procedure in Section 4.2, including the fallback to OpenID
+   Connect discovery.  The issuer value in the metadata MUST exactly
+   match workload_issuer, and the metadata MUST contain the jwks_uri
+   parameter.  The other requirements in Section 4.2 do not apply to
+   this metadata.
+
+   Each connection has one workload issuer.  This service does not
+   support several issuers for one workload tenant, such as a separate
+   issuer for each cluster.
 
 14.4.  Installation
 
@@ -2514,8 +2625,8 @@ Table of Contents
    Each registration binds a source to a target:
 
    *  The source consists of the verified workload issuer, the jwks_uri
-      value from its authorization server metadata, the workload tenant,
-      and whether the issuer is a verified per-tenant issuer.
+      value from its metadata, the workload tenant, and whether the
+      workload issuer is a verified per-tenant issuer.
 
    *  The target consists of the issuer identifier of the application's
       authorization server and the exact application tenant.
@@ -2537,8 +2648,8 @@ Table of Contents
       issuer only to the approved tenant and that the issuer has never
       signed grants for another tenant.
 
-   *  The application verified the assignment as described in
-      Section 4.2.
+   *  The application verified the assignment of the exact workload
+      issuer as described for per-tenant issuers in Section 4.2.
 
    Otherwise, the application validates grants as for a multi-tenant
    issuer.  Neither the configuration response nor a grant without a
@@ -2547,6 +2658,9 @@ Table of Contents
 14.5.  Workload Authorization Grants
 
 14.5.1.  Grant Contents
+
+   The iss claim of every signed grant for the registration MUST be the
+   workload issuer.
 
    The workload identity provider MUST include the approved workload
    tenant as the tenant claim (Section 2.2 of [OIDC-ENTERPRISE]) in
@@ -2577,7 +2691,7 @@ Table of Contents
    omitted:
 
    {
-     "iss": "https://build.example",
+     "iss": "https://workloads.build.example",
      "tenant": "B9",
      "aud": "https://as.payroll.example",
      "aud_tenant": "P42"
@@ -2646,8 +2760,9 @@ Table of Contents
    registration cannot otherwise be replaced.
 
    To replace a disabled registration at commit, the client,
-   authorization details, issuer, and authorization server MUST all
-   remain unchanged.  Otherwise, the registration is removed first.
+   authorization details, issuer, workload issuer, and authorization
+   server MUST all remain unchanged.  Otherwise, the registration is
+   removed first.
 
    The application MUST reject a registration if a grant could also
    match another active or disabled registration, other than the
@@ -2670,7 +2785,10 @@ Table of Contents
 
    *  Any resources and operations, other than reading the tenant
       configuration endpoint, that each provider can access using a
-      connection assertion (Section 10).
+      connection assertion (Section 10).  Each protected resource MUST
+      have its own resource identifier, which differs from the URL of
+      the tenant configuration endpoint.  An access token for one MUST
+      NOT be accepted at another.
 
    *  The required evidence and administrator permissions, and whether
       the service permits first contact (Section 5.3).
@@ -2800,6 +2918,10 @@ Table of Contents
    in it and MUST prevent one tenant from causing it to sign for
    another.
 
+   The component that signs an assertion can differ from the one that
+   redeems it.  The resource claim prevents the redeeming component from
+   using the assertion for a resource that the signer did not choose.
+
    An attacker who obtains a signing key can use every connection that
    relies on the key until the peer stops trusting it.  The attacker
    cannot create or change a connection using the key (Section 10).
@@ -2855,11 +2977,10 @@ Table of Contents
    recovery, such as an email address.  An attacker who obtains a key
    that signs its connection assertions can do the same without an
    administrator, until the publisher disables the connection or stops
-   trusting the key.  Publishers SHOULD permit only the operations and
-   attributes that the service needs.  They SHOULD prevent changes to
-   privileged accounts, and to accounts that were not provisioned
-   through the connection, unless an administrator explicitly permits
-   them.
+   trusting the key.  The changes remain after the connection ends.  The
+   restrictions in Section 13.4 protect privileged accounts and accounts
+   from other sources.  Publishers SHOULD also permit only the
+   operations and attributes that the service needs.
 
    While provisioning is disabled, the publisher does not learn that a
    user has left, and the user's account remains active.  Operators are
@@ -2881,6 +3002,11 @@ Table of Contents
    any user noticing.  For this reason, each provider authorizes the
    specific pair of tenants and can require evidence of the permitted
    assignment.
+
+   The application can verify who operates the workload issuer, but
+   relies on the publisher to ensure that tenant identifies the same
+   tenant there (Section 14.3).  If it does not, workloads of another
+   customer could obtain access.
 
    The following rules keep workload trust separate from other uses:
 

@@ -2129,7 +2129,7 @@ and <span class="bcp14">MUST</span> abort setup if any of these checks fails:<a 
               <td class="text-left" rowspan="1" colspan="1">
                 <code>jwks_uri</code>
 </td>
-              <td class="text-left" rowspan="1" colspan="1">Present, if the request will contain the <code>authorization_server</code> member</td>
+              <td class="text-left" rowspan="1" colspan="1">Present, if the request will name an <code>authorization_server</code> that accepts connection assertions</td>
             </tr>
           </tbody>
         </table>
@@ -3290,34 +3290,40 @@ server, as a single string.<a href="#section-10.2-4.8.1" class="pilcrow">¶</a><
             <p id="section-10.2-4.10.1"><span class="bcp14">REQUIRED</span>. The recipient's tenant identifier.<a href="#section-10.2-4.10.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-10.2-4.11"><code>authorization_details</code></dt>
+<dt id="section-10.2-4.11"><code>resource</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.2-4.12">
-            <p id="section-10.2-4.12.1"><span class="bcp14">REQUIRED</span>. The complete <code>authorization_details</code> array approved for the
-connection (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>), unchanged. This claim limits the assertion
-to one connection.<a href="#section-10.2-4.12.1" class="pilcrow">¶</a></p>
+            <p id="section-10.2-4.12.1"><span class="bcp14">REQUIRED</span>. The URL of the one protected resource at the recipient that
+the caller will access (<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>), as a single string.<a href="#section-10.2-4.12.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-10.2-4.13"><code>iat</code></dt>
+<dt id="section-10.2-4.13"><code>authorization_details</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.2-4.14">
-            <p id="section-10.2-4.14.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion was issued.<a href="#section-10.2-4.14.1" class="pilcrow">¶</a></p>
+            <p id="section-10.2-4.14.1"><span class="bcp14">REQUIRED</span>. The complete <code>authorization_details</code> array approved for the
+connection (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>), unchanged. This claim limits the assertion
+to one connection.<a href="#section-10.2-4.14.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-10.2-4.15"><code>exp</code></dt>
+<dt id="section-10.2-4.15"><code>iat</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.2-4.16">
-            <p id="section-10.2-4.16.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion expires. This time <span class="bcp14">MUST</span> be
-within 300 seconds of issuance.<a href="#section-10.2-4.16.1" class="pilcrow">¶</a></p>
+            <p id="section-10.2-4.16.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion was issued.<a href="#section-10.2-4.16.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-10.2-4.17"><code>jti</code></dt>
+<dt id="section-10.2-4.17"><code>exp</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.2-4.18">
-            <p id="section-10.2-4.18.1"><span class="bcp14">REQUIRED</span>. A unique identifier for the assertion.<a href="#section-10.2-4.18.1" class="pilcrow">¶</a></p>
+            <p id="section-10.2-4.18.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion expires. This time <span class="bcp14">MUST</span> be
+within 300 seconds of issuance.<a href="#section-10.2-4.18.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-10.2-4.19"><code>cnf</code></dt>
+<dt id="section-10.2-4.19"><code>jti</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.2-4.20">
-            <p id="section-10.2-4.20.1"><span class="bcp14">REQUIRED</span>. The confirmation claim. It contains only the <code>jkt</code> member,
+            <p id="section-10.2-4.20.1"><span class="bcp14">REQUIRED</span>. A unique identifier for the assertion.<a href="#section-10.2-4.20.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-10.2-4.21"><code>cnf</code></dt>
+          <dd style="margin-left: 1.5em" id="section-10.2-4.22">
+            <p id="section-10.2-4.22.1"><span class="bcp14">REQUIRED</span>. The confirmation claim. It contains only the <code>jkt</code> member,
 whose value is the thumbprint of the caller's DPoP key
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-2.1" class="relref">Section 2.1</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>).<a href="#section-10.2-4.20.1" class="pilcrow">¶</a></p>
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-2.1" class="relref">Section 2.1</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>).<a href="#section-10.2-4.22.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -3326,7 +3332,8 @@ the <code>tenant</code> claim identifies the issuing side's tenant and the
 <code>aud_tenant</code> claim identifies the receiving side's tenant. In the
 authorization details object, <code>tenant</code> always identifies the publisher's
 tenant (<a href="#details" class="auto internal xref">Section 3</a>). When the application is the caller, the two values
-are therefore exchanged.<a href="#section-10.2-5" class="pilcrow">¶</a></p>
+are therefore exchanged. The <code>resource</code> claim also has the meaning
+defined there, but this document requires it and permits only one value.<a href="#section-10.2-5" class="pilcrow">¶</a></p>
 <p id="section-10.2-6">The following is an example of the claims that Payroll signs to call the
 identity provider in the example in <a href="#overview-example" class="auto internal xref">Section 2.1</a>:<a href="#section-10.2-6" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-10.2-7">
@@ -3337,6 +3344,7 @@ identity provider in the example in <a href="#overview-example" class="auto inte
   "tenant": "P42",
   "aud": "https://login.example",
   "aud_tenant": "A17",
+  "resource": "https://login.example/tenant-configuration",
   "authorization_details": [
     {
       "type": "urn:ietf:params:oauth:tenant-connection:saml",
@@ -3377,16 +3385,17 @@ identified in the <code>cnf</code> claim and with the following parameters:<a hr
           <dd class="break"></dd>
 <dt id="section-10.3-2.5"><code>resource</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.3-2.6">
-            <p id="section-10.3-2.6.1"><span class="bcp14">REQUIRED</span>. The URL of one protected resource at the recipient
+            <p id="section-10.3-2.6.1"><span class="bcp14">REQUIRED</span>. The value of the <code>resource</code> claim in the assertion
 (<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>).<a href="#section-10.3-2.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
 <p id="section-10.3-3">The caller <span class="bcp14">MUST NOT</span> include the <code>authorization_details</code>, <code>scope</code>, or
 <code>client_id</code> parameter or separate client authentication. A DPoP proof
-does not protect the integrity of these parameters
-(<span><a href="https://rfc-editor.org/rfc/rfc9449#section-11.7" class="relref">Section 11.7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). The signature on the assertion
-authenticates the caller. The connection authorizes the caller to use
+does not protect the integrity of the request parameters
+(<span><a href="https://rfc-editor.org/rfc/rfc9449#section-11.7" class="relref">Section 11.7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), so the assertion contains the requested
+resource. The signature on the assertion authenticates the caller. The
+connection authorizes the caller to use
 this grant type, so the grant type does not need to be registered for
 the client.<a href="#section-10.3-3" class="pilcrow">¶</a></p>
 </section>
@@ -3424,6 +3433,9 @@ identifier.<a href="#section-10.4-2.3.2.2.1" class="pilcrow">¶</a></p>
               <li class="normal" id="section-10.4-2.3.2.3">
                 <p id="section-10.4-2.3.2.3.1">The <code>cnf</code> claim contains only the <code>jkt</code> member.<a href="#section-10.4-2.3.2.3.1" class="pilcrow">¶</a></p>
 </li>
+              <li class="normal" id="section-10.4-2.3.2.4">
+                <p id="section-10.4-2.3.2.4.1">The <code>resource</code> claim is a single string.<a href="#section-10.4-2.3.2.4.1" class="pilcrow">¶</a></p>
+</li>
             </ul>
 </li>
           <li id="section-10.4-2.4">
@@ -3436,8 +3448,9 @@ passed, allowing for clock skew. The <code>exp</code> value is later than the
 its tenant and the service type (<a href="#client" class="auto internal xref">Section 4.1</a>).<a href="#section-10.4-2.5.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-10.4-2.6">
-            <p id="section-10.4-2.6.1">The specification that defines the service allows the caller to
-access the requested <code>resource</code>.<a href="#section-10.4-2.6.1" class="pilcrow">¶</a></p>
+            <p id="section-10.4-2.6.1">The <code>resource</code> parameter exactly matches the <code>resource</code> claim
+(<span><a href="https://rfc-editor.org/rfc/rfc3986#section-6.2.1" class="relref">Section 6.2.1</a> of [<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>), and the specification that defines
+the service allows the caller to access that resource.<a href="#section-10.4-2.6.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-10.4-2.7">
             <p id="section-10.4-2.7.1">The <code>jti</code> value has not already been accepted from this <code>iss</code>. The
@@ -3493,8 +3506,9 @@ the <code>invalid_grant</code> error code in <a href="#token-error" class="auto 
           <dd class="break"></dd>
 <dt id="section-10.6-2.7"><code>invalid_target</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.6-2.8">
-            <p id="section-10.6-2.8.1">The assertion is valid, but the service does not allow the caller to
-access the requested <code>resource</code>.<a href="#section-10.6-2.8.1" class="pilcrow">¶</a></p>
+            <p id="section-10.6-2.8.1">The assertion is valid, but the <code>resource</code> parameter does not match
+the <code>resource</code> claim, or the service does not allow the caller to
+access that resource.<a href="#section-10.6-2.8.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -3753,7 +3767,8 @@ the approved <code>idp_entity_id</code> and tenant.<a href="#section-11.6-2.3.1"
 </li>
         </ul>
 <p id="section-11.6-3">A changed value outside the peer's origin still requires independent
-verification.<a href="#section-11.6-3" class="pilcrow">¶</a></p>
+verification. For the metadata of a workload identity provider, this is
+the origin of the workload issuer.<a href="#section-11.6-3" class="pilcrow">¶</a></p>
 <p id="section-11.6-4">A metadata refresh <span class="bcp14">MUST NOT</span> change any other endpoint, or any identifier
 or tenant assignment, without a new authorization. All other SAML
 endpoints, including ACS locations, are therefore fixed. A metadata
@@ -4104,6 +4119,26 @@ requirement applies even to configurations established outside this
 protocol. If tenants that share an issuer and signing key cannot be
 isolated in this way, each tenant needs a distinct issuer, signing key,
 or other independently verified routing value.<a href="#section-12.2.5-4" class="pilcrow">¶</a></p>
+<p id="section-12.2.5-5">The application can still have an SSO configuration that the identity
+provider has removed (<a href="#state" class="auto internal xref">Section 16.6</a>). The identity provider therefore
+<span class="bcp14">MUST NOT</span> use the issuer, the service provider entity identifier, and an
+ACS location of a removed configuration together in a configuration for
+a different publisher tenant or application tenant, unless it has
+verified one of the following:<a href="#section-12.2.5-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.2.5-6.1">
+              <p id="section-12.2.5-6.1.1">The application would reject the assertions of the new configuration
+for the removed one, for example because they are signed with a key
+that is not in the metadata for the removed configuration. This <span class="bcp14">MUST</span>
+remain true when either configuration's keys are rotated.<a href="#section-12.2.5-6.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.2.5-6.2">
+              <p id="section-12.2.5-6.2.1">The application no longer has the removed configuration.<a href="#section-12.2.5-6.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-12.2.5-7">To apply this rule, the identity provider only needs to retain the two
+tenants, these three values, and any restriction on signing keys. It can
+delete the rest of the removed configuration.<a href="#section-12.2.5-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4195,15 +4230,32 @@ matches a redirect URI in the trusted client registration.<a href="#section-12.3
 Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
 <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> and <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>.<a href="#section-12.3.4-4" class="pilcrow">¶</a></p>
-<p id="section-12.3.4-5">Each ID Token issued for sign-in <span class="bcp14">MUST</span> contain a stable <code>tenant</code> claim
-(Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>) whose value equals the approved
-<code>tenant</code>. The client rejects an ID Token in which this claim is missing,
-does not identify a specific tenant, or does not match.<a href="#section-12.3.4-5" class="pilcrow">¶</a></p>
-<p id="section-12.3.4-6">The issuer identifier, client identifier, and publisher tenant <span class="bcp14">MUST</span>
+<p id="section-12.3.4-5">Each ID Token issued for sign-in <span class="bcp14">MUST</span> contain the following claims:<a href="#section-12.3.4-5" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-12.3.4-6">
+            <dt id="section-12.3.4-6.1"><code>tenant</code></dt>
+            <dd style="margin-left: 1.5em" id="section-12.3.4-6.2">
+              <p id="section-12.3.4-6.2.1">The approved <code>tenant</code> value, as a stable identifier of a specific
+tenant (Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>).<a href="#section-12.3.4-6.2.1" class="pilcrow">¶</a></p>
+</dd>
+            <dd class="break"></dd>
+<dt id="section-12.3.4-6.3"><code>aud_tenant</code></dt>
+            <dd style="margin-left: 1.5em" id="section-12.3.4-6.4">
+              <p id="section-12.3.4-6.4.1">The approved <code>aud_tenant</code> value, as a string. It has the same meaning
+as in a connection assertion (<a href="#assertion" class="auto internal xref">Section 10.2</a>).<a href="#section-12.3.4-6.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+</dl>
+<p id="section-12.3.4-7">The client <span class="bcp14">MUST</span> reject an ID Token if either claim is missing or does
+not match the SSO configuration that the ID Token selects. The
+<code>aud_tenant</code> claim does not select the configuration. It reveals a
+difference between the providers, for example if only the publisher
+removed a configuration and then created one for another application
+tenant with the same client identifier.<a href="#section-12.3.4-7" class="pilcrow">¶</a></p>
+<p id="section-12.3.4-8">The issuer identifier, client identifier, and publisher tenant <span class="bcp14">MUST</span>
 together identify one SSO configuration. A publisher tenant therefore
 needs a different client identifier for each application tenant. A
 different redirect URI alone is not sufficient. The following table
-shows the result of several requests made in order at one issuer:<a href="#section-12.3.4-6" class="pilcrow">¶</a></p>
+shows the result of several requests made in order at one issuer:<a href="#section-12.3.4-8" class="pilcrow">¶</a></p>
 <table class="center" id="table-4">
             <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
@@ -4390,7 +4442,8 @@ are the reverse of those for SSO between the same two tenants:<a href="#section-
         </tbody>
       </table>
 <p id="section-13-4">The two connections are independent. Neither one requires the other or
-grants authority for it.<a href="#section-13-4" class="pilcrow">¶</a></p>
+grants authority for it, and a setup check made for one is not evidence
+for the other (<a href="#evidence" class="auto internal xref">Section 5</a>).<a href="#section-13-4" class="pilcrow">¶</a></p>
 <div id="scim-details">
 <section id="section-13.1">
         <h3 id="name-authorization-details-4">
@@ -4446,7 +4499,9 @@ additional member:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
             <p id="section-13.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the base URI of the SCIM service
 provider for <code>tenant</code> (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-1.3" class="relref">Section 1.3</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). The value is an
 absolute HTTPS URL and <span class="bcp14">MUST NOT</span> contain user information, a query
-component, or a fragment component.<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
+component, or a fragment component. It <span class="bcp14">MUST</span> differ from the
+<code>tenant_configuration_endpoint</code> value of the publisher
+(<a href="#discovery" class="auto internal xref">Section 4.2</a>).<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -4481,28 +4536,57 @@ assertions (<a href="#access" class="auto internal xref">Section 10</a>). The pu
 the pushed authorization request, the application <span class="bcp14">MUST</span> verify that the
 publisher's metadata contains the values that <a href="#discovery" class="auto internal xref">Section 4.2</a> requires for
 connection assertions. Otherwise, it <span class="bcp14">MUST</span> abort setup.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
-<p id="section-13.4-2">The value of the <code>resource</code> parameter in the token request
-(<a href="#assertion-request" class="auto internal xref">Section 10.3</a>) is the exact <code>scim_base_uri</code> value. The access
-token is valid for the SCIM endpoints under that URI
-(<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.2" class="relref">Section 3.2</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>), but not for the tenant configuration
-endpoint. The application <span class="bcp14">MUST NOT</span> send a SCIM request before it has
-installed the configuration.<a href="#section-13.4-2" class="pilcrow">¶</a></p>
-<p id="section-13.4-3">For each SCIM request, the publisher <span class="bcp14">MUST</span> do the following:<a href="#section-13.4-3" class="pilcrow">¶</a></p>
+<p id="section-13.4-2">The value of the <code>resource</code> claim in the assertion (<a href="#assertion" class="auto internal xref">Section 10.2</a>) is
+the exact <code>scim_base_uri</code> value. The access token is valid for the SCIM
+endpoints under that URI (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.2" class="relref">Section 3.2</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). The publisher
+<span class="bcp14">MUST NOT</span> accept it at the tenant configuration endpoint, and <span class="bcp14">MUST NOT</span>
+accept an access token for that endpoint in a SCIM request. The
+application <span class="bcp14">MUST NOT</span> send a SCIM request before it has installed the
+configuration.<a href="#section-13.4-2" class="pilcrow">¶</a></p>
+<p id="section-13.4-3">An access token is valid for at most 300 seconds (<a href="#token-response" class="auto internal xref">Section 8.2</a>).
+During a long synchronization, the application obtains further access
+tokens, each with a new assertion. If the publisher rejects a SCIM
+request because the access token has expired, the application can repeat
+that request with a new one.<a href="#section-13.4-3" class="pilcrow">¶</a></p>
+<p id="section-13.4-4">For each SCIM request, the publisher <span class="bcp14">MUST</span> do the following:<a href="#section-13.4-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-13.4-4.1">
-            <p id="section-13.4-4.1.1">Verify the access token and its DPoP proof (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="relref">Section 7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).
-It <span class="bcp14">MUST NOT</span> accept the access token as a bearer token.<a href="#section-13.4-4.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-13.4-5.1">
+            <p id="section-13.4-5.1.1">Verify the access token and its DPoP proof (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="relref">Section 7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).
+It <span class="bcp14">MUST NOT</span> accept the access token as a bearer token.<a href="#section-13.4-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-13.4-4.2">
-            <p id="section-13.4-4.2.1">Restrict the request to the users, groups, and other resources of the
-<code>tenant</code> of the connection, whatever the request URI or content
-identifies. The base URI can serve several tenants
-(<span><a href="https://rfc-editor.org/rfc/rfc7644#section-6" class="relref">Section 6</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>).<a href="#section-13.4-4.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-13.4-5.2">
+            <p id="section-13.4-5.2.1">Restrict the request to the <code>tenant</code> of the connection, whatever the
+request URI or content identifies. The base URI can serve several
+tenants (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-6" class="relref">Section 6</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>).<a href="#section-13.4-5.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.4-5.3">
+            <p id="section-13.4-5.3.1">Permit only operations on users and groups (<span><a href="https://rfc-editor.org/rfc/rfc7643#section-4" class="relref">Section 4</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>)
+and retrieval from the service provider configuration endpoints
+(<span><a href="https://rfc-editor.org/rfc/rfc7644#section-4" class="relref">Section 4</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). Access to any other resource type requires
+a separately defined service.<a href="#section-13.4-5.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.4-5.4">
+            <p id="section-13.4-5.4.1">Reject the following changes, unless an administrator with authority
+over the affected accounts and groups has explicitly permitted them
+for this connection. Approval of the service alone does not permit
+them:<a href="#section-13.4-5.4.1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.4-5.4.2.1">
+                <p id="section-13.4-5.4.2.1.1">Creating, changing, or deleting a privileged account or group,
+including a change to the membership of a privileged group.<a href="#section-13.4-5.4.2.1.1" class="pilcrow">¶</a></p>
+</li>
+              <li class="normal" id="section-13.4-5.4.2.2">
+                <p id="section-13.4-5.4.2.2.1">Changing or deleting an account that was not provisioned through
+this connection.<a href="#section-13.4-5.4.2.2.1" class="pilcrow">¶</a></p>
+</li>
+            </ul>
 </li>
         </ul>
-<p id="section-13.4-5">The publisher can further restrict the operations and attributes that it
-permits. The connection gives the publisher no access to users or groups
-at the application.<a href="#section-13.4-5" class="pilcrow">¶</a></p>
+<p id="section-13.4-6">In a bulk request (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.7" class="relref">Section 3.7</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>), the publisher <span class="bcp14">MUST</span> apply
+these requirements to each operation. The publisher determines which
+accounts and groups are privileged, and can further restrict the
+operations and attributes that it permits. The connection gives the
+publisher no access to users or groups at the application.<a href="#section-13.4-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="scim-accounts">
@@ -4512,9 +4596,30 @@ at the application.<a href="#section-13.4-5" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-13.5-1">Creating or updating a user does not link the account to an identity
 used for SSO. Linking requires the same proof or assignment as for any
-other account (<a href="#accounts" class="auto internal xref">Section 12.5</a>). For example, an administrator can assign
-all accounts provisioned through a connection by specifying that their
-<code>externalId</code> attribute contains the subject identifier used for SSO.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+other account (<a href="#accounts" class="auto internal xref">Section 12.5</a>). The administrator who makes an assignment
+is the one at the provider that has the accounts. That provider is the
+publisher in the provisioning connection, but the application in the SSO
+connection.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+<p id="section-13.5-2">An assignment can cover all accounts provisioned through a connection,
+for example by specifying that their <code>externalId</code> attribute contains the
+subject identifier used for SSO. The following requirements apply to an
+assignment that uses a SCIM attribute:<a href="#section-13.5-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.5-3.1">
+            <p id="section-13.5-3.1.1">The assignment <span class="bcp14">MUST</span> identify both the provisioning connection and the
+SSO configuration to which it applies.<a href="#section-13.5-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.5-3.2">
+            <p id="section-13.5-3.2.1">The value <span class="bcp14">MUST NOT</span> be used to bind an account if several accounts
+provisioned through the connection have it. SCIM does not ensure that
+<code>externalId</code> values are unique (<span><a href="https://rfc-editor.org/rfc/rfc7643#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>).<a href="#section-13.5-3.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.5-3.3">
+            <p id="section-13.5-3.3.1">A later change to the attribute <span class="bcp14">MUST NOT</span> add, change, or move the
+binding of an account that is already bound. Such a change requires
+new proof or a new assignment.<a href="#section-13.5-3.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
 </section>
 </div>
 <div id="scim-disable">
@@ -4622,25 +4727,50 @@ polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>)
         <h3 id="name-configuration-response-5">
 <a href="#section-14.3" class="section-number selfRef">14.3. </a><a href="#name-configuration-response-5" class="section-name selfRef">Configuration Response</a>
         </h3>
-<p id="section-14.3-1">The configuration response contains only the five members defined in
-<a href="#config-response" class="auto internal xref">Section 9.2</a>. The following is an example of the content of the
-response:<a href="#section-14.3-1" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-14.3-2">
+<p id="section-14.3-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>) contains the following
+additional member:<a href="#section-14.3-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-14.3-2">
+          <dt id="section-14.3-2.1"><code>workload_issuer</code></dt>
+          <dd style="margin-left: 1.5em" id="section-14.3-2.2">
+            <p id="section-14.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the issuer identifier, an HTTPS URL, of
+the workload identity provider that signs grants for <code>tenant</code>. This
+is the workload issuer. It can be the same as <code>issuer</code>.<a href="#section-14.3-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-14.3-3">The following is an example of the content of the response:<a href="#section-14.3-3" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-14.3-4">
 <pre>
 {
   "type": "urn:ietf:params:oauth:tenant-connection:workload",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
-  "tenant": "B9"
+  "tenant": "B9",
+  "workload_issuer": "https://workloads.build.example"
 }
-</pre><a href="#section-14.3-2" class="pilcrow">¶</a>
+</pre><a href="#section-14.3-4" class="pilcrow">¶</a>
 </div>
-<p id="section-14.3-3">The <code>issuer</code> member also identifies the workload issuer. This service
-does not support a workload issuer that differs from the issuer of the
-publisher's authorization server, such as a separate issuer for each
-cluster, because setup verifies the operator and tenant only for the
-publisher's issuer.<a href="#section-14.3-3" class="pilcrow">¶</a></p>
+<p id="section-14.3-5">The publisher <span class="bcp14">MUST</span> return a workload issuer only if <code>tenant</code> identifies
+the same tenant at that issuer as at <code>issuer</code>.<a href="#section-14.3-5" class="pilcrow">¶</a></p>
+<p id="section-14.3-6">If the workload issuer differs from <code>issuer</code>, the application <span class="bcp14">MUST</span>
+verify, before it retrieves metadata from the workload issuer, that the
+publisher's operator also operates the workload issuer. The publisher
+cannot vouch for the tenant identifiers of another operator. The
+application <span class="bcp14">MUST</span> use trusted operator information that is independent of
+the response. This information can cover several issuers, for example
+all issuers at an origin that the operator uses only for its own
+workload issuers. If the verification fails, the application <span class="bcp14">MUST</span> reject
+the response.<a href="#section-14.3-6" class="pilcrow">¶</a></p>
+<p id="section-14.3-7">The application retrieves the metadata of the workload issuer using the
+procedure in <a href="#discovery" class="auto internal xref">Section 4.2</a>, including the fallback to OpenID Connect
+discovery. The <code>issuer</code> value in the metadata <span class="bcp14">MUST</span> exactly match
+<code>workload_issuer</code>, and the metadata <span class="bcp14">MUST</span> contain the <code>jwks_uri</code>
+parameter. The other requirements in <a href="#discovery" class="auto internal xref">Section 4.2</a> do not apply to this
+metadata.<a href="#section-14.3-7" class="pilcrow">¶</a></p>
+<p id="section-14.3-8">Each connection has one workload issuer. This service does not support
+several issuers for one workload tenant, such as a separate issuer for
+each cluster.<a href="#section-14.3-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-install">
@@ -4658,8 +4788,8 @@ in an issuer that the publisher has just withdrawn.<a href="#section-14.4-1" cla
 <ul class="normal">
 <li class="normal" id="section-14.4-3.1">
             <p id="section-14.4-3.1.1">The source consists of the verified workload issuer, the <code>jwks_uri</code>
-value from its authorization server metadata, the workload tenant, and
-whether the issuer is a verified per-tenant issuer.<a href="#section-14.4-3.1.1" class="pilcrow">¶</a></p>
+value from its metadata, the workload tenant, and whether the workload
+issuer is a verified per-tenant issuer.<a href="#section-14.4-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-14.4-3.2">
             <p id="section-14.4-3.2.1">The target consists of the issuer identifier of the application's
@@ -4688,7 +4818,8 @@ issuer only to the approved <code>tenant</code> and that the issuer has never
 signed grants for another tenant.<a href="#section-14.4-7.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-14.4-7.2">
-            <p id="section-14.4-7.2.1">The application verified the assignment as described in <a href="#discovery" class="auto internal xref">Section 4.2</a>.<a href="#section-14.4-7.2.1" class="pilcrow">¶</a></p>
+            <p id="section-14.4-7.2.1">The application verified the assignment of the exact workload issuer
+as described for per-tenant issuers in <a href="#discovery" class="auto internal xref">Section 4.2</a>.<a href="#section-14.4-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-14.4-8">Otherwise, the application validates grants as for a multi-tenant
@@ -4706,37 +4837,39 @@ issuer. Neither the configuration response nor a grant without a
           <h4 id="name-grant-contents">
 <a href="#section-14.5.1" class="section-number selfRef">14.5.1. </a><a href="#name-grant-contents" class="section-name selfRef">Grant Contents</a>
           </h4>
-<p id="section-14.5.1-1">The workload identity provider <span class="bcp14">MUST</span> include the approved workload tenant
+<p id="section-14.5.1-1">The <code>iss</code> claim of every signed grant for the registration <span class="bcp14">MUST</span> be the
+workload issuer.<a href="#section-14.5.1-1" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-2">The workload identity provider <span class="bcp14">MUST</span> include the approved workload tenant
 as the <code>tenant</code> claim (Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>) in every
 signed grant for the registration, unless the workload issuer is a
 per-tenant issuer (<a href="#workload-install" class="auto internal xref">Section 14.4</a>). The claim is <span class="bcp14">RECOMMENDED</span> for a
 per-tenant issuer, because an application that has not verified the
-assignment of the issuer rejects a grant without it.<a href="#section-14.5.1-1" class="pilcrow">¶</a></p>
-<p id="section-14.5.1-2">While a registration relies on a workload issuer, a <code>tenant</code> claim in
+assignment of the issuer rejects a grant without it.<a href="#section-14.5.1-2" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-3">While a registration relies on a workload issuer, a <code>tenant</code> claim in
 any grant that the issuer signs for the same authorization server <span class="bcp14">MUST</span>
 identify the tenant for which the grant is signed. The workload identity
 provider assigns the value and <span class="bcp14">MUST NOT</span> let a workload or a tenant
 choose it. The publisher <span class="bcp14">MUST NOT</span> use a per-tenant issuer for another
-tenant, even after the removal of all registrations that rely on it.<a href="#section-14.5.1-2" class="pilcrow">¶</a></p>
-<p id="section-14.5.1-3">The workload identity provider <span class="bcp14">MUST</span> include the approved application
+tenant, even after the removal of all registrations that rely on it.<a href="#section-14.5.1-3" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-4">The workload identity provider <span class="bcp14">MUST</span> include the approved application
 tenant as the <code>aud_tenant</code> claim in every signed grant for the
 registration, even if the application's authorization server has a
 single tenant. This requirement is stricter than
 <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>, which permits the
 claim to be omitted, and
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>, which
-uses it only for multi-tenant recipients.<a href="#section-14.5.1-3" class="pilcrow">¶</a></p>
-<p id="section-14.5.1-4">The following is an example of the claims that select the registration
-in <a href="#workload-response" class="auto internal xref">Section 14.3</a>. The other claims of the grant are omitted:<a href="#section-14.5.1-4" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-14.5.1-5">
+uses it only for multi-tenant recipients.<a href="#section-14.5.1-4" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-5">The following is an example of the claims that select the registration
+in <a href="#workload-response" class="auto internal xref">Section 14.3</a>. The other claims of the grant are omitted:<a href="#section-14.5.1-5" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-14.5.1-6">
 <pre>
 {
-  "iss": "https://build.example",
+  "iss": "https://workloads.build.example",
   "tenant": "B9",
   "aud": "https://as.payroll.example",
   "aud_tenant": "P42"
 }
-</pre><a href="#section-14.5.1-5" class="pilcrow">¶</a>
+</pre><a href="#section-14.5.1-6" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -4816,7 +4949,8 @@ lift the local prohibition and a new setup (<a href="#restoration" class="auto i
 issuer if the requirements in <a href="#workload-install" class="auto internal xref">Section 14.4</a> are met. An active
 registration cannot otherwise be replaced.<a href="#section-14.6-3" class="pilcrow">¶</a></p>
 <p id="section-14.6-4">To replace a disabled registration at commit, the client, authorization
-details, issuer, and authorization server <span class="bcp14">MUST</span> all remain unchanged.
+details, issuer, workload issuer, and authorization server <span class="bcp14">MUST</span> all
+remain unchanged.
 Otherwise, the registration is removed first.<a href="#section-14.6-4" class="pilcrow">¶</a></p>
 <p id="section-14.6-5">The application <span class="bcp14">MUST</span> reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -4850,7 +4984,10 @@ publisher's settings to the application.<a href="#section-15-2.4.1" class="pilcr
         <li class="normal" id="section-15-2.5">
           <p id="section-15-2.5.1">Any resources and operations, other than reading the tenant
 configuration endpoint, that each provider can access using a
-connection assertion (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-15-2.5.1" class="pilcrow">¶</a></p>
+connection assertion (<a href="#access" class="auto internal xref">Section 10</a>). Each protected resource <span class="bcp14">MUST</span> have
+its own resource identifier, which differs from the URL of the tenant
+configuration endpoint. An access token for one <span class="bcp14">MUST NOT</span> be accepted
+at another.<a href="#section-15-2.5.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-15-2.6">
           <p id="section-15-2.6.1">The required evidence and administrator permissions, and whether the
@@ -4988,9 +5125,12 @@ tenant identifier.<a href="#section-16.4-1" class="pilcrow">¶</a></p>
 provider acted, and that provider alone determines the tenant. Each
 provider <span class="bcp14">MUST</span> sign an assertion only when acting for the tenant named in
 it and <span class="bcp14">MUST</span> prevent one tenant from causing it to sign for another.<a href="#section-16.4-2" class="pilcrow">¶</a></p>
-<p id="section-16.4-3">An attacker who obtains a signing key can use every connection that
+<p id="section-16.4-3">The component that signs an assertion can differ from the one that
+redeems it. The <code>resource</code> claim prevents the redeeming component from
+using the assertion for a resource that the signer did not choose.<a href="#section-16.4-3" class="pilcrow">¶</a></p>
+<p id="section-16.4-4">An attacker who obtains a signing key can use every connection that
 relies on the key until the peer stops trusting it. The attacker cannot
-create or change a connection using the key (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-16.4-3" class="pilcrow">¶</a></p>
+create or change a connection using the key (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-16.4-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="ssrf">
@@ -5059,11 +5199,11 @@ bindings first, because an attacker might have added some.<a href="#section-16.7
 memberships, and replace attributes that are used for account recovery,
 such as an email address. An attacker who obtains a key that signs its
 connection assertions can do the same without an administrator, until
-the publisher disables the connection or stops trusting the key.
-Publishers <span class="bcp14">SHOULD</span> permit only the operations and attributes that the
-service needs. They <span class="bcp14">SHOULD</span> prevent changes to privileged accounts, and to
-accounts that were not provisioned through the connection, unless an
-administrator explicitly permits them.<a href="#section-16.8-1" class="pilcrow">¶</a></p>
+the publisher disables the connection or stops trusting the key. The
+changes remain after the connection ends. The restrictions in
+<a href="#scim-access" class="auto internal xref">Section 13.4</a> protect privileged accounts and accounts from other
+sources. Publishers <span class="bcp14">SHOULD</span> also permit only the operations and
+attributes that the service needs.<a href="#section-16.8-1" class="pilcrow">¶</a></p>
 <p id="section-16.8-2">While provisioning is disabled, the publisher does not learn that a user
 has left, and the user's account remains active. Operators are advised
 to deactivate such accounts by other means.<a href="#section-16.8-2" class="pilcrow">¶</a></p>
@@ -5086,28 +5226,32 @@ subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.<a href="#section-16.9-2" class="pilcrow">¶</a></p>
-<p id="section-16.9-3">The following rules keep workload trust separate from other uses:<a href="#section-16.9-3" class="pilcrow">¶</a></p>
+<p id="section-16.9-3">The application can verify who operates the workload issuer, but relies
+on the publisher to ensure that <code>tenant</code> identifies the same tenant
+there (<a href="#workload-response" class="auto internal xref">Section 14.3</a>). If it does not, workloads of another
+customer could obtain access.<a href="#section-16.9-3" class="pilcrow">¶</a></p>
+<p id="section-16.9-4">The following rules keep workload trust separate from other uses:<a href="#section-16.9-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-16.9-4.1">
-            <p id="section-16.9-4.1.1">The application's authorization server verifies the grant signature
+<li class="normal" id="section-16.9-5.1">
+            <p id="section-16.9-5.1.1">The application's authorization server verifies the grant signature
 using only keys obtained from the registered key source and validates
-the grant as described in <a href="#workload-validation" class="auto internal xref">Section 14.5.2</a>.<a href="#section-16.9-4.1.1" class="pilcrow">¶</a></p>
+the grant as described in <a href="#workload-validation" class="auto internal xref">Section 14.5.2</a>.<a href="#section-16.9-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-16.9-4.2">
-            <p id="section-16.9-4.2.1">The application never forwards the access token issued for setup to
-that server.<a href="#section-16.9-4.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-16.9-5.2">
+            <p id="section-16.9-5.2.1">The application never forwards the access token issued for setup to
+that server.<a href="#section-16.9-5.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-16.9-4.3">
-            <p id="section-16.9-4.3.1">A workload registration conveys no authority to issue user grants, and
+          <li class="normal" id="section-16.9-5.3">
+            <p id="section-16.9-5.3.1">A workload registration conveys no authority to issue user grants, and
 a connection assertion is not a workload grant
-(<a href="#assertion-security" class="auto internal xref">Section 16.4</a>).<a href="#section-16.9-4.3.1" class="pilcrow">¶</a></p>
+(<a href="#assertion-security" class="auto internal xref">Section 16.4</a>).<a href="#section-16.9-5.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-16.9-5">After a registration is disabled, the peer can continue to accept
+<p id="section-16.9-6">After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire. Access tokens, sessions, and
 credentials remain subject to their own expiration and revocation rules.
 Operators are advised to coordinate emergency removal directly with the
-peer (<a href="#state" class="auto internal xref">Section 16.6</a>).<a href="#section-16.9-5" class="pilcrow">¶</a></p>
+peer (<a href="#state" class="auto internal xref">Section 16.6</a>).<a href="#section-16.9-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
