@@ -24,7 +24,6 @@ author:
 normative:
   RFC3986:
   RFC6749:
-  RFC6750:
   RFC7519:
   RFC7523:
   RFC7636:
@@ -48,7 +47,7 @@ normative:
     author:
       - ins: D. Hardt
       - ins: K. McGuinness
-    date: false
+    date: 2025-09-25
   OIDC-CORE:
     title: "OpenID Connect Core 1.0 incorporating errata set 2"
     target: "https://openid.net/specs/openid-connect-core-1_0.html"
@@ -58,7 +57,7 @@ normative:
       - ins: M.B. Jones
       - ins: B. de Medeiros
       - ins: C. Mortimore
-    date: false
+    date: 2023-12-15
   OIDC-DISCOVERY:
     title: "OpenID Connect Discovery 1.0 incorporating errata set 2"
     target: "https://openid.net/specs/openid-connect-discovery-1_0.html"
@@ -67,7 +66,7 @@ normative:
       - ins: J. Bradley
       - ins: M.B. Jones
       - ins: E. Jay
-    date: false
+    date: 2023-12-15
   SAML2-CORE:
     title: "Assertions and Protocols for the OASIS Security Assertion Markup Language (SAML) V2.0"
     target: "https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf"
@@ -82,6 +81,7 @@ normative:
     date: 2005
 
 informative:
+  RFC6750:
   RFC6755:
   RFC6838:
   RFC7591:
@@ -917,7 +917,8 @@ even if the response contains only the four identity values.
 The client sends an HTTP GET request ({{RFC9110}}) to the URL in the
 `tenant_configuration_endpoint` metadata parameter. The request uses the
 DPoP authentication scheme and contains a new DPoP proof with the `ath`
-claim ({{Section 7 of RFC9449}}).
+claim ({{Section 7 of RFC9449}}). The resource server MUST reject a
+request that uses the Bearer authentication scheme.
 
 The resource server MUST validate the access token, its audience and
 expiration, the underlying grant, and the DPoP proof. It MUST select the
