@@ -918,17 +918,29 @@ identifies it.
 
 If the `authorization_server` member is present, the publisher MUST
 verify that the application designated that authorization server for
-`aud_tenant`. If the issuer identifier of the authorization server has
-the application origin, the authenticated pushed authorization request
-is sufficient, because the origin has only one operator and the client
-has permission for `aud_tenant` ({{client}}). If the authorization
-server is outside the application origin, the publisher uses a trusted
-mapping, or independently confirms
-the application, tenant, and authorization server with a previously
-verified customer contact. The restriction in {{contact}} on who can be
-the customer contact also applies here. This confirms only the
-designation. Tenant correspondence still requires verification as
-described in {{evidence}}.
+`aud_tenant`. The designation is established as follows:
+
+* If the issuer identifier of the authorization server has the
+  application origin, the authenticated pushed authorization request is
+  sufficient if the client's registration or the publisher's policy
+  records that the operator has authorized the client to designate
+  authorization servers ({{client}}).
+* Otherwise, the publisher uses a trusted mapping, or independently
+  confirms the application, tenant, and authorization server with a
+  previously verified customer contact. The restriction in {{contact}}
+  on who can be the customer contact also applies here.
+
+An origin can host several issuers. For a per-tenant issuer, the
+publisher MUST also verify, using trusted operator information or a
+confirmation by a customer contact, that the operator assigned that
+exact issuer identifier to `aud_tenant`. Neither the origin nor the
+pushed authorization request establishes this assignment. The publisher
+treats an issuer as a per-tenant issuer unless trusted operator
+information shows that it serves several tenants.
+
+These checks confirm only the designation and the assignment. Tenant
+correspondence still requires verification as described in
+{{evidence}}.
 
 The application MUST ensure that each `aud_tenant` value identifies
 exactly one application tenant under that issuer identifier, across all

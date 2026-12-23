@@ -385,6 +385,37 @@ class CustomerContact(unittest.TestCase):
         self.assertFalse(self.may_confirm("it@acme", ["it@acme", "kim@msp"], person_of))
 
 
+class DesignatedServer(unittest.TestCase):
+    """Which authorization server the publisher accepts for an application tenant."""
+
+    ORIGIN = "https://payroll.example"
+
+    @classmethod
+    def accepted(cls, server, aud_tenant, *, may_designate=True, mapping=None, serves=None):
+        # `serves` is trusted operator information: one tenant, or "several".
+        if urlsplit(server)[:2] == urlsplit(cls.ORIGIN)[:2]:
+            return may_designate and (serves or {}).get(server) in (aud_tenant, "several")
+        # A trusted mapping covers the tenant, so it also shows the assignment.
+        return (mapping or {}).get(aud_tenant) == server
+
+    def test_same_origin_issuer_of_another_tenant(self):
+        p42, p99, shared = (self.ORIGIN + path for path in ("/as/P42", "/as/P99", "/as"))
+        serves = {p42: "P42", p99: "P99", shared: "several"}
+        self.assertTrue(self.accepted(p42, "P42", serves=serves))
+        self.assertFalse(self.accepted(p99, "P42", serves=serves))
+        self.assertTrue(self.accepted(shared, "P42", serves=serves))
+        # Without operator information, the issuer might belong to another tenant.
+        self.assertFalse(self.accepted(p42, "P42"))
+        # The operator has to authorize the client to designate a server.
+        self.assertFalse(self.accepted(shared, "P42", serves=serves, may_designate=False))
+
+    def test_other_origin_needs_a_trusted_mapping(self):
+        server = "https://as.payroll.example"
+        self.assertTrue(self.accepted(server, "P42", mapping={"P42": server}))
+        self.assertFalse(self.accepted(server, "P99", mapping={"P42": server}))
+        self.assertFalse(self.accepted(server, "P42", serves={server: "several"}))
+
+
 class OidcApproval(unittest.TestCase):
     """Use the registered sign-in callback and a trusted per-tenant mapping."""
 
