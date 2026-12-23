@@ -84,6 +84,7 @@ normative:
 informative:
   RFC6755:
   RFC6838:
+  RFC7591:
   I-D.ietf-oauth-identity-assertion-authz-grant:
   FASTFED:
     title: "FastFed Core 1.0 - draft 03"
@@ -218,7 +219,8 @@ Connection
 The process of establishing a connection is called setup. {{fig-flow}}
 shows the protocol flow. Before the flow begins, the application
 verifies tenant correspondence ({{evidence}}) and obtains the
-administrator's approval ({{approval}}).
+administrator's approval ({{approval}}). The administrator can start at
+the application or follow a link from the publisher ({{initiation}}).
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -384,6 +386,16 @@ during partner onboarding. Neither a tenant identifier in the
 permission. A registration can restrict the client to specific services
 using the `authorization_details_types` client metadata parameter
 ({{Section 10 of RFC9396}}).
+
+This document defines the following client metadata parameter:
+
+`initiate_tenant_connection_uri`
+: OPTIONAL. The absolute HTTPS URL at which the application accepts
+  setup initiation requests from the publisher ({{initiation}}). The URL
+  MUST have the application origin and MUST NOT contain user
+  information, a query component, or a fragment component. The publisher
+  MUST obtain the URL from the trusted registration and verify that it
+  meets these requirements before it uses the URL.
 
 ## Authorization Server Metadata {#discovery}
 
@@ -574,10 +586,81 @@ The client uses the authorization code grant
 ({{Section 4.1 of RFC6749}}) with the security requirements of
 {{RFC9700}}.
 
-Either provider can initiate setup. A publisher initiates setup by
-inviting the administrator to open the application's known setup page.
-The invitation carries no authority ({{browser}}), and the application
-always constructs the authorization request.
+Either provider can initiate setup, but the application always
+constructs the authorization request.
+
+## Publisher-Initiated Setup {#initiation}
+
+A publisher can let an administrator start setup from the publisher's
+own user interface, for example from a list of applications. The
+publisher sends the browser to the application with a setup initiation
+request, which is modeled on the request that initiates login from a
+third party (Section 4 of {{OIDC-CORE}}). Support for this request is
+OPTIONAL. An application that supports it registers the
+`initiate_tenant_connection_uri` client metadata parameter ({{client}}).
+
+When the administrator chooses to connect the application, the publisher
+redirects the browser to the registered URL using the HTTP GET method.
+The publisher adds the following parameters to the query component of
+the URL using the `application/x-www-form-urlencoded` format:
+
+`iss`
+: REQUIRED. The issuer identifier of the publisher's authorization
+  server.
+
+`tenant`
+: OPTIONAL. The publisher's identifier for its tenant. The publisher
+  MUST NOT send the identifier of a tenant other than the one in which
+  the administrator is signed in.
+
+`type`
+: OPTIONAL. The authorization details type of the requested service
+  ({{details}}).
+
+In the following example, the identity provider asks Payroll to connect
+tenant `A17` for SSO using SAML. Line breaks are for display purposes
+only:
+
+~~~ http-message
+GET /connection/start?iss=https%3A%2F%2Flogin.example
+  &tenant=A17
+  &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Asaml
+  HTTP/1.1
+Host: payroll.example
+~~~
+
+The application MUST reject a request that omits the `iss` parameter or
+contains any of these parameters more than once. It MUST ignore
+parameters that it does not recognize.
+
+Anyone can create this request. It is therefore neither evidence of
+tenant correspondence nor an approval by the publisher, and its values
+are untrusted input, like values that the administrator enters at the
+application. The following requirements apply:
+
+1. The application MUST verify the `iss` value as described in
+   {{discovery}} before it retrieves metadata from that issuer or
+   redirects the browser to it.
+2. The application MUST verify the `tenant` value as described in
+   {{evidence}}. If the parameter is absent, the administrator provides
+   the value.
+3. The application MUST NOT select a different service in place of a
+   `type` value that it does not support. If the parameter is absent,
+   the administrator selects the service.
+4. The application MUST actively authenticate the administrator after it
+   receives the request. The administrator then selects the application
+   tenant. The application MUST NOT take the application tenant, client
+   identifier, or redirect URI from the request.
+5. The application MUST NOT send a pushed authorization request until
+   the administrator has approved the service ({{approval}}). If the
+   administrator completes a setup that was approved in advance
+   ({{advance}}), the request cannot change any approved value.
+
+Setup then continues as if the administrator had started at the
+application. The publisher performs all of its own checks after it
+accepts the pushed authorization request. These include authenticating
+the administrator again, even if the administrator started at the
+publisher.
 
 ## Pushed Authorization Request {#par}
 
@@ -1924,13 +2007,15 @@ transaction ({{token-request}}).
 
 ## Browser and Token Security {#browser}
 
-An unsolicited invitation can exploit an existing session to select
-another customer's tenant. The application MUST NOT allow an invitation
-to select the issuer, tenant, or redirect URI, or to silently replace a
-session. If the application already uses the publisher for administrator
-login, the invitation can initiate login as described in Section 4 of
-{{OIDC-CORE}}. This requires a known login issuer and an exact,
-preconfigured local `target_link_uri` value.
+An attacker can send an application administrator a setup initiation
+request ({{initiation}}) that names a publisher tenant controlled by the
+attacker. If setup succeeded, users of that tenant could sign in to the
+administrator's application tenant. The independent verification of
+tenant correspondence by the application prevents this. The request can
+only suggest an issuer, a tenant, and a service. The application MUST
+NOT let the request change an existing connection, a pending
+transaction, or a session, other than by authenticating the
+administrator.
 
 The client MUST bind the browser session, administrator, tenants,
 issuer, client identifier, redirect URI, PKCE code verifier, and
@@ -2053,6 +2138,12 @@ terms and the evidence needed for audit, and discard transaction secrets
 after use. Tenant identifiers and sign-in endpoints are disclosed only
 to the parties that administer the connection.
 
+A setup initiation request ({{initiation}}) carries the publisher's
+tenant identifier in a URL and discloses it to the application before
+setup begins. The publisher MUST send this request only when an
+administrator chooses to connect the application. The application SHOULD
+keep the parameters of the request out of logs and referrers.
+
 # IANA Considerations
 
 ## OAuth URI Registration
@@ -2092,6 +2183,20 @@ Until IANA registers it, the parameter name is provisional.
 * Metadata Description: URL of the tenant configuration endpoint
 * Change Controller: IESG
 * Specification Document(s): {{discovery}} and {{read}} of this document
+
+## OAuth Dynamic Client Registration Metadata Registration
+
+IANA is requested to register the following parameter in the "OAuth
+Dynamic Client Registration Metadata" registry established by
+{{RFC7591}}. Until IANA registers it, the parameter name is provisional.
+
+{: spacing="compact"}
+* Client Metadata Name: `initiate_tenant_connection_uri`
+* Client Metadata Description: URL at which the client accepts requests
+  to start the setup of a tenant connection
+* Change Controller: IESG
+* Specification Document(s): {{client}} and {{initiation}} of this
+  document
 
 ## Media Type Registration
 
