@@ -1629,7 +1629,8 @@ for a grant does not change during the lifetime of the grant.
 ## Restoration {#restoration}
 
 Disablement creates a local prohibition on new setup, which remains in
-effect after removal. While a prohibition applies, the provider MUST
+effect after removal. Removal of an active service record does not
+create a prohibition. While a prohibition applies, the provider MUST
 reject setup unless a local administrator who is authorized to configure
 the service explicitly lifts the prohibition. The provider MAY obtain
 this decision during administrator authorization ({{approval}}). The
