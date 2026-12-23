@@ -1937,6 +1937,17 @@ protocol. If tenants that share an issuer and signing key cannot be
 isolated in this way, each tenant needs a distinct issuer, signing key,
 or other independently verified routing value.
 
+The application can still have an SSO configuration that the identity
+provider has removed ({{state}}). The identity provider therefore
+MUST NOT use the issuer, the service provider entity identifier, and an
+ACS location of a removed configuration together in a configuration for
+another publisher tenant, unless it has verified one of the following:
+
+* The application would reject the other tenant's assertions for the
+  removed configuration, for example because they are signed with a key
+  that the metadata for the removed configuration never lists.
+* The application no longer has the configuration.
+
 ## OpenID Connect {#oidc}
 
 This service is identified by the type

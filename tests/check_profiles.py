@@ -1467,9 +1467,12 @@ class PublisherSamlIsolation(unittest.TestCase):
                 and key in r["keys"]]
 
     def may_configure(self, configs, tenant, issuer, audience, acs, key):
-        # Applies to every configuration, including a manual one.
+        # Applies to every configuration, including a manual one. A removed one
+        # counts until the application is known to have removed it too.
+        held = [r for r in configs
+                if r.get("state") != "removed" or not r.get("peer_removed")]
         return all(r["tenant"] == tenant for r in
-                   self.accepted_for(configs, issuer, audience, acs, key))
+                   self.accepted_for(held, issuer, audience, acs, key))
 
     def test_manual_configuration_cannot_mimic_another_tenants_configuration(self):
         configs = [{"tenant": "A17", "issuer": self.ISSUER,
@@ -1484,6 +1487,22 @@ class PublisherSamlIsolation(unittest.TestCase):
             configs, "A66", self.ISSUER + "/A66", *values, "k1"))
         self.assertTrue(
             self.may_configure(configs, "A66", self.ISSUER, *values, "k2"))
+
+    def test_removed_configuration_still_blocks_another_tenant(self):
+        application = [{"tenant": "A17", "aud_tenant": "P42", "issuer": self.ISSUER,
+                        "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
+        values = (self.ISSUER, self.AUDIENCE, self.ACS, "k1")
+        # The application would sign an A66 user in to P42.
+        selected, = self.accepted_for(application, *values)
+        self.assertEqual(selected["aud_tenant"], "P42")
+        removed = dict(application[0], state="removed")
+        self.assertFalse(self.may_configure([removed], "A66", *values))
+        self.assertTrue(self.may_configure([removed], "A17", *values))
+        self.assertTrue(self.may_configure([removed], "A66", *values[:2],
+                                           self.ACS + "/P99", "k1"))
+        self.assertTrue(self.may_configure([removed], "A66", *values[:3], "k2"))
+        self.assertTrue(self.may_configure([dict(removed, peer_removed=True)],
+                                           "A66", *values))
 
 
 class AccountBindings(unittest.TestCase):
