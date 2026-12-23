@@ -426,6 +426,7 @@ The client MUST verify that the metadata contains the following values:
 | `authorization_endpoint` | Present |
 | `token_endpoint` | Present |
 | `pushed_authorization_request_endpoint` | Present |
+| `tenant_configuration_endpoint` | Present, and meets the requirements in this section |
 | `authorization_details_types_supported` | Includes the requested type |
 | `authorization_response_iss_parameter_supported` | `true` |
 | `code_challenge_methods_supported` | Includes `S256` |
@@ -943,8 +944,11 @@ matches exactly. The publisher MUST NOT send an assertion unless
 
 A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
-parameter MUST identify an asymmetric digital signature algorithm. The
-JWT contains the following claims:
+parameter MUST identify an asymmetric digital signature algorithm.
+This document does not require support for a particular algorithm, so
+the caller needs to know which algorithms the recipient supports, for
+example from the recipient's documentation. The JWT contains the
+following claims:
 
 `iss`
 : REQUIRED. The caller's identifier for this connection.
