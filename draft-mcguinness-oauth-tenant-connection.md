@@ -967,10 +967,15 @@ matches exactly. The publisher MUST NOT send an assertion unless
 A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
 parameter MUST identify an asymmetric digital signature algorithm.
-This document does not require support for a particular algorithm, so
-the caller needs to know which algorithms the recipient supports, for
-example from the recipient's documentation. The JWT contains the
-following claims:
+
+Callers and recipients MUST support the `RS256` algorithm for signing
+and verifying connection assertions, respectively. This is the algorithm that {{Section 5 of RFC7523}} makes
+mandatory to implement for JWT authorization grants. The `jwt-pop` grant
+type uses the processing rules of {{RFC7523}} but does not itself select
+an algorithm. Providers MAY agree to use another asymmetric algorithm,
+such as `ES256`, and are not required to enable `RS256` in a deployment.
+
+The JWT contains the following claims:
 
 `iss`
 : REQUIRED. The caller's identifier for this connection.
