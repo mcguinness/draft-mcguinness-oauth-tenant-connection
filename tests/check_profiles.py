@@ -931,7 +931,7 @@ class Installation(unittest.TestCase):
         return {"type": details[0]["type"], **{k: result[k] for k in Tenants.__annotations__}}
 
     def test_response_for_another_service_is_refused(self):
-        # OIDC and workload responses differ only in type.
+        # The five common members differ only in type.
         workload, result, _ = examples(WORKLOAD)
         other = dict(result, type=self.oidc[0]["type"])
         with self.assertRaises(PermissionError):
@@ -1873,7 +1873,7 @@ class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider, self.grant = examples(WORKLOAD)
         self.assertEqual(self.grant, {
-            "iss": provider["issuer"], "aud": details[0]["authorization_server"],
+            "iss": provider["workload_issuer"], "aud": details[0]["authorization_server"],
             "tenant": provider["tenant"], "aud_tenant": details[0]["aud_tenant"],
         })
         self.registrations = [self.grant.copy()]
@@ -1960,11 +1960,12 @@ class ReceivingNamespace(unittest.TestCase):
 class IssuerAssignment(unittest.TestCase):
     """The tenant claim of multi-tenant and per-tenant workload issuers."""
 
-    ISSUER = "https://build.example"
+    ISSUER = "https://workloads.build.example"
 
     def setUp(self):
         _, provider, self.grant = examples(WORKLOAD)
-        self.registration = {"iss": provider["issuer"], "tenant": provider["tenant"]}
+        self.registration = {"iss": provider["workload_issuer"],
+                             "tenant": provider["tenant"]}
 
     @staticmethod
     def per_tenant(signed_for, issuer, tenant):
@@ -2033,6 +2034,58 @@ class IssuerAssignment(unittest.TestCase):
         self.assertTrue(self.may_sign(issuers, self.ISSUER, "B9"))
         self.assertFalse(self.may_sign(issuers, self.ISSUER, "B10"))
         self.assertTrue(self.may_sign(issuers, self.ISSUER + "/B10", "B10"))
+
+
+class WorkloadIssuer(unittest.TestCase):
+    """The response names the workload issuer but does not show who operates it."""
+
+    def setUp(self):
+        _, self.result, self.grant = examples(WORKLOAD)
+        self.operators = {self.result["issuer"]: "Build",
+                          self.result["workload_issuer"]: "Build",
+                          "https://other.example": "Other"}
+        self.fetched = []
+
+    def accept(self, result, metadata):
+        issuer = result["workload_issuer"]
+        operator = self.operators.get(issuer)
+        if issuer != result["issuer"] and (
+                operator is None or operator != self.operators[result["issuer"]]):
+            return None
+        self.fetched.append(issuer)
+        document = metadata.get(issuer, {})
+        if document.get("issuer") != issuer or "jwks_uri" not in document:
+            return None
+        return issuer, document["jwks_uri"]
+
+    @staticmethod
+    def metadata(url, **changes):
+        return {url: {"issuer": url, "jwks_uri": url + "/jwks", **changes}}
+
+    def test_separate_issuer_signs_the_grants(self):
+        issuer = self.result["workload_issuer"]
+        self.assertNotEqual(issuer, self.result["issuer"])
+        self.assertEqual(self.accept(self.result, self.metadata(issuer)),
+                         (issuer, issuer + "/jwks"))
+        self.assertEqual(self.grant["iss"], issuer)
+
+    def test_same_issuer_needs_no_further_operator_check(self):
+        issuer = self.result["issuer"]
+        result = dict(self.result, workload_issuer=issuer)
+        self.assertIsNotNone(self.accept(result, self.metadata(issuer)))
+
+    def test_issuer_of_another_operator_is_never_contacted(self):
+        for issuer in ("https://other.example", "https://unknown.example"):
+            with self.subTest(issuer=issuer):
+                result = dict(self.result, workload_issuer=issuer)
+                self.assertIsNone(self.accept(result, self.metadata(issuer)))
+        self.assertEqual(self.fetched, [])
+
+    def test_metadata_must_match_and_name_a_key_source(self):
+        issuer = self.result["workload_issuer"]
+        other = self.metadata(issuer, issuer=self.result["issuer"])
+        self.assertIsNone(self.accept(self.result, other))
+        self.assertIsNone(self.accept(self.result, {issuer: {"issuer": issuer}}))
 
 
 class WorkloadResumption(unittest.TestCase):

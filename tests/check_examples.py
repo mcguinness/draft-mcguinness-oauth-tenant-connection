@@ -121,7 +121,7 @@ class Examples(unittest.TestCase):
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [
             (self.wag, self.workload, "workload", BUILD, "B9",
-             {"authorization_server"}, set()),
+             {"authorization_server"}, {"workload_issuer"}),
             (self.saml, self.sign_in, "saml", DIRECTORY, "A17",
              {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri", "acs_locations"}),
             (self.oidc, self.oidc_result, "oidc", DIRECTORY, "A17",
