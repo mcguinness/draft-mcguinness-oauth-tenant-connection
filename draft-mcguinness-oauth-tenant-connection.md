@@ -1561,16 +1561,21 @@ sign-in through another route unless the application independently
 establishes the binding for that route. An identical retry ({{retry}})
 or a change that a metadata refresh can make ({{tenant-substitution}})
 preserves the route. Key rotation MUST NOT change approved entity
-identifiers, ACS locations, or redirect URIs. A
-route that is set up after removal is a new route, even between the same
-tenants.
+identifiers, ACS locations, or redirect URIs. A route that is set up
+after the application removes the earlier route is a new route, even
+between the same tenants.
 
-Disabling a route is therefore not a temporary pause. Because
-restoration requires removal and a new setup ({{signin-lifecycle}}),
-existing accounts have to be linked again before their users can sign in
-through the new route, even if no identifier changed. An authorized
-application administrator can assign the bindings of several accounts in
-one operation.
+If the application removes a sign-in route, existing accounts therefore
+have to be linked again before their users can sign in through a newly
+established route, even if no identifier changed. Disabling a route at
+the application has the same result, because restoration requires removal
+and a new setup ({{signin-lifecycle}}). An authorized application
+administrator can assign the bindings of several accounts in one
+operation.
+
+If only the publisher removes the route, the application reuses its
+active route in an identical retry, and the account bindings are
+preserved.
 
 Account creation and the assignment of privileges require independent
 policy.

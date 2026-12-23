@@ -308,6 +308,17 @@ class EvidenceReuse(unittest.TestCase):
         self.assertEqual(app.records, publisher.records)
         self.assertEqual(len(publisher.records), 1)
 
+    def test_setup_after_only_the_publisher_removed_its_record(self):
+        app, publisher = Provider(self.evidence), Provider(self.evidence)
+        args, key = (self.tenants, *self.sign_in, "login", {"saml"}), (self.tenants, "saml")
+        for side in (publisher, app):
+            side.commit(side.approve(*args))
+        publisher.disable(key)
+        publisher.remove(key)
+        app.commit(app.approve(*args))
+        publisher.commit(publisher.approve(*args, lift=True))
+        self.assertEqual(app.records, publisher.records)
+
     def test_recheck_before_commit(self):
         side = Provider(self.evidence)
         pending = side.approve(self.tenants, *self.trust, "build", self.build)
@@ -985,6 +996,21 @@ class RouteBindings(unittest.TestCase):
         self.next_route_id += 1
         self.routes[route_id] = {"tenant": tenant, "keys": set(keys)}
         return route_id
+
+    def finish_setup(self, tenant, keys):
+        # The application reuses an active route and otherwise creates one.
+        for route_id, route in self.routes.items():
+            if route["tenant"] == tenant:
+                return route_id
+        return self.set_up(tenant, keys)
+
+    def test_relinking_depends_on_who_removed_the_route(self):
+        # Only the publisher removed its route; the application still has one.
+        route_id = self.finish_setup("A17", {"k1"})
+        self.assertEqual(self.sign_in(route_id, "alice", "k1"), "account-7")
+        del self.routes[1]
+        route_id = self.finish_setup("A17", {"k1"})
+        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
 
     def test_same_name_id_through_another_route(self):
         self.assertEqual(self.sign_in(1, "alice", "k1"), "account-7")
