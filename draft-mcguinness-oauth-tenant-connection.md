@@ -1568,6 +1568,10 @@ a denied request. A failed authorization or token request requires a new
 transaction, except after a nonce challenge or while a deferred token
 response is pending ({{deferral}}).
 
+Error responses do not always identify the check that failed. A provider
+SHOULD show the reason for a failed setup to its own administrators who
+are authorized to configure the service, but not to the peer.
+
 The client recovers from an interrupted setup as follows:
 
 * If a configuration request is interrupted, the client can retry it
