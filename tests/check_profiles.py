@@ -1097,7 +1097,18 @@ class ConnectionAssertions(unittest.TestCase):
 
     def issue(self, recipient, claims, *, key=None, proof="caller-key",
               typ="oauth-tenant-connection+jwt", resource=None):
-        """Return the token's restrictions, or the error code."""
+        """Return the token's restrictions, or the error code.
+
+        The caller repeats the signed resource unless a test sets the parameter
+        to another value or to a list of values.
+        """
+        if resource is None:
+            resource = claims["resource"]
+        values = resource if isinstance(resource, list) else [resource]
+        # A parameter without a value is treated as omitted.
+        if len(values) != 1 or values[0] == "":
+            return "invalid_request"
+        resource, = values
         # The signed details select the connection.
         matches = [item for item in self.connections
                    if claims["authorization_details"] == [item["detail"]]]
@@ -1128,8 +1139,7 @@ class ConnectionAssertions(unittest.TestCase):
             return "invalid_grant"
         if recipient == "publisher" and (tenant, detail["type"]) not in self.permitted:
             return "invalid_grant"
-        # The caller repeats the signed value unless a test changes it.
-        if (resource or claims["resource"]) != claims["resource"]:
+        if resource != claims["resource"]:
             return "invalid_target"
         if claims["resource"] != endpoint:
             return "invalid_target"
@@ -1224,6 +1234,10 @@ class ConnectionAssertions(unittest.TestCase):
                                     resource=self.READ), "invalid_target")
         self.assertEqual(self.issue("publisher", self.app, resource=self.READ + "/"),
                          "invalid_target")
+        for values in ([self.READ, self.READ], [self.READ, users], [], [""], ""):
+            with self.subTest(values=values):
+                self.assertEqual(self.issue("publisher", self.app, resource=values),
+                                 "invalid_request")
         # Signing a resource does not make the service allow it.
         self.assertEqual(self.issue("publisher", dict(self.app, resource=users)),
                          "invalid_target")
