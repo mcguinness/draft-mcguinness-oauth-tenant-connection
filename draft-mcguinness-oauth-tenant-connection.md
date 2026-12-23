@@ -605,7 +605,9 @@ following parameters:
 : REQUIRED. The authorization details defined in {{details}}, as a
   single form parameter.
 
-The client MUST NOT include the `scope` or `resource` parameter.
+The client MUST NOT include the `scope` or `resource` parameter. A setup
+request is therefore not an OpenID Connect Authentication Request, even
+if it establishes a route for sign-in using OpenID Connect.
 
 At both the PAR endpoint and the token endpoint, the client MUST
 authenticate using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}},
@@ -1674,11 +1676,25 @@ preconfigured local `target_link_uri` value.
 
 The client MUST bind the browser session, administrator, tenants,
 issuer, client identifier, redirect URI, PKCE code verifier, and
-approved terms to the transaction. Both providers MUST protect local
-actions against request forgery, framing, and replay. Providers keep
-secrets and authorization responses out of logs, referrers, and
-third-party content. An endpoint other than the tenant configuration
-endpoint MUST NOT accept an access token issued for setup.
+approved terms to the transaction. The same client and redirect URI can
+serve both setup and sign-in, and both return an authorization code. The
+client MUST therefore bind each authorization response to the purpose of
+the transaction that it initiated. It MUST NOT process a response to a
+setup request as a sign-in response, or a sign-in response as a response
+to a setup request.
+
+Approval of sign-in using OpenID Connect does not limit which registered
+redirect URI the client uses. Every redirect URI in the client
+registration is trusted for every tenant that the client represents,
+including one that is registered after approval. A deployment that needs
+to separate the redirect URIs of application tenants can use a different
+client identifier for each tenant.
+
+Both providers MUST protect local actions against request forgery,
+framing, and replay. Providers keep secrets and authorization responses
+out of logs, referrers, and third-party content. An endpoint other than
+the tenant configuration endpoint MUST NOT accept an access token issued
+for setup.
 
 ## Connection Assertion Misuse {#assertion-security}
 

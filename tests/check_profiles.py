@@ -498,6 +498,25 @@ class OidcApproval(unittest.TestCase):
         self.assertFalse(self.may_issue_code(set(), client, "A17", uri))
 
 
+class TransactionPurpose(unittest.TestCase):
+    """One callback can serve setup and sign-in if the client tracks the purpose."""
+
+    @staticmethod
+    def accepts(transactions, state, handler):
+        # The purpose comes from the client's own transaction, used once.
+        return transactions.pop(state, None) == handler
+
+    def test_shared_callback_keeps_the_two_purposes_apart(self):
+        for purpose, other in (("setup", "sign-in"), ("sign-in", "setup")):
+            with self.subTest(purpose=purpose):
+                self.assertTrue(self.accepts({"s1": purpose}, "s1", purpose))
+                self.assertFalse(self.accepts({"s1": purpose}, "s1", other))
+                self.assertFalse(self.accepts({"s1": purpose}, "unknown", purpose))
+                used = {"s1": purpose}
+                self.accepts(used, "s1", purpose)
+                self.assertFalse(self.accepts(used, "s1", purpose))
+
+
 class AdvanceApproval(unittest.TestCase):
     """Another application administrator approves an OIDC route in advance."""
 
