@@ -383,14 +383,22 @@ using the `authorization_details_types` client metadata parameter
 ## Authorization Server Metadata {#discovery}
 
 The client starts setup with trusted information about the operator of
-the publisher, for example from an application catalog. An administrator
-can suggest an issuer identifier. Before retrieving metadata, the client
-MUST verify the exact issuer identifier, including any path, against
-trusted operator information that is independent of the browser. For a
-per-tenant issuer, the client MUST also verify that the operator
-assigned that exact issuer identifier to the requested `tenant`. Browser
-input, a matching hostname, and metadata retrieved from the suggested
-issuer cannot establish either binding, even in combination.
+the publisher, for example from an application catalog. After
+authenticating at the application, an administrator can suggest an
+issuer identifier and enter the publisher's identifier for the tenant.
+Both values are untrusted input. The client verifies the issuer
+identifier as described in this section and the tenant as described in
+{{evidence}}.
+
+Before retrieving metadata, the client MUST verify the exact issuer
+identifier, including any path, against trusted operator information
+that is independent of the browser. For a per-tenant issuer, the client
+MUST also verify that the operator assigned that exact issuer identifier
+to the requested `tenant`. If the service permits first contact, a check
+described in {{contact}} can establish this assignment if it covers both
+the exact issuer identifier and the tenant. Browser input, a matching
+hostname, and metadata retrieved from the suggested issuer cannot
+establish either binding, even in combination.
 
 The client MUST obtain authorization server metadata as defined in
 {{RFC8414}}. If an OpenID Provider responds with HTTP status code 404,
