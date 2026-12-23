@@ -594,12 +594,22 @@ Table of Contents
    approves or completes the setup, even if that person uses a different
    account.
 
+   This restriction applies each time that the provider relies on the
+   check, including when it reuses the check for a later request and
+   when it rechecks the evidence at commit.  For example, a contact who
+   confirmed the tenant for an earlier request can be the administrator
+   of a later one.  The earlier check is then no longer independent, and
+   the provider needs a new check with another contact or other
+   evidence.  A provider MUST retain enough information to identify the
+   customer contact for as long as it relies on the check.
+
    A check with a customer contact can take longer than an authorization
    request remains open.  The application completes its check before
    sending the pushed authorization request.  A publisher that cannot
    complete its check in time denies the authorization request with the
-   access_denied error code.  It can then complete the check and reuse
-   the result when the administrator starts setup again (Section 5.2).
+   access_denied error code.  It can then complete the check and,
+   subject to the same restriction, reuse the result when an
+   administrator starts setup again (Section 5.2).
 
 6.  Administrator Authorization
 
@@ -993,17 +1003,29 @@ Table of Contents
 
    If the authorization_server member is present, the publisher MUST
    verify that the application designated that authorization server for
-   aud_tenant.  If the issuer identifier of the authorization server has
-   the application origin, the authenticated pushed authorization
-   request is sufficient, because the origin has only one operator and
-   the client has permission for aud_tenant (Section 4.1).  If the
-   authorization server is outside the application origin, the publisher
-   uses a trusted mapping, or independently confirms the application,
-   tenant, and authorization server with a previously verified customer
-   contact.  The restriction in Section 5.3 on who can be the customer
-   contact also applies here.  This confirms only the designation.
-   Tenant correspondence still requires verification as described in
-   Section 5.
+   aud_tenant.  The designation is established as follows:
+
+   *  If the issuer identifier of the authorization server has the
+      application origin, the authenticated pushed authorization request
+      is sufficient if the client's registration or the publisher's
+      policy records that the operator has authorized the client to
+      designate authorization servers (Section 4.1).
+
+   *  Otherwise, the publisher uses a trusted mapping, or independently
+      confirms the application, tenant, and authorization server with a
+      previously verified customer contact.  The restriction in
+      Section 5.3 on who can be the customer contact also applies here.
+
+   An origin can host several issuers.  For a per-tenant issuer, the
+   publisher MUST also verify, using trusted operator information or a
+   confirmation by a customer contact, that the operator assigned that
+   exact issuer identifier to aud_tenant.  Neither the origin nor the
+   pushed authorization request establishes this assignment.  The
+   publisher treats an issuer as a per-tenant issuer unless trusted
+   operator information shows that it serves several tenants.
+
+   These checks confirm only the designation and the assignment.  Tenant
+   correspondence still requires verification as described in Section 5.
 
    The application MUST ensure that each aud_tenant value identifies
    exactly one application tenant under that issuer identifier, across
@@ -1020,10 +1042,17 @@ Table of Contents
    A connection assertion is a signed JWT.  The typ JOSE header
    parameter MUST be set to oauth-tenant-connection+jwt, and the alg
    JOSE header parameter MUST identify an asymmetric digital signature
-   algorithm.  This document does not require support for a particular
-   algorithm, so the caller needs to know which algorithms the recipient
-   supports, for example from the recipient's documentation.  The JWT
-   contains the following claims:
+   algorithm.
+
+   Callers and recipients MUST support the RS256 algorithm for signing
+   and verifying connection assertions, respectively.  This is the
+   algorithm that Section 5 of [RFC7523] makes mandatory to implement
+   for JWT authorization grants.  The jwt-pop grant type uses the
+   processing rules of [RFC7523] but does not itself select an
+   algorithm.  Providers MAY agree to use another asymmetric algorithm,
+   such as ES256, and are not required to enable RS256 in a deployment.
+
+   The JWT contains the following claims:
 
    iss  REQUIRED.  The caller's identifier for this connection.
 
@@ -1633,15 +1662,20 @@ Table of Contents
    (Section 11.3) or a change that a metadata refresh can make
    (Section 14.1) preserves the route.  Key rotation MUST NOT change
    approved entity identifiers, ACS locations, or redirect URIs.  A
-   route that is set up after removal is a new route, even between the
-   same tenants.
+   route that is set up after the application removes the earlier route
+   is a new route, even between the same tenants.
 
-   Disabling a route is therefore not a temporary pause.  Because
-   restoration requires removal and a new setup (Section 12.4), existing
-   accounts have to be linked again before their users can sign in
-   through the new route, even if no identifier changed.  An authorized
-   application administrator can assign the bindings of several accounts
-   in one operation.
+   If the application removes a sign-in route, existing accounts
+   therefore have to be linked again before their users can sign in
+   through a newly established route, even if no identifier changed.
+   Disabling a route at the application has the same result, because
+   restoration requires removal and a new setup (Section 12.4).  An
+   authorized application administrator can assign the bindings of
+   several accounts in one operation.
+
+   If only the publisher removes the route, the application reuses its
+   active route in an identical retry, and the account bindings are
+   preserved.
 
    Account creation and the assignment of privileges require independent
    policy.
@@ -1708,9 +1742,22 @@ Table of Contents
    verified keys.  A refresh of authorization server or OpenID Provider
    metadata MAY also change the jwks_uri value and the endpoints that
    the metadata contains, if the metadata is obtained for the same
-   issuer identifier and validated as described in Section 4.2.  A
-   changed value outside the peer's origin still requires independent
-   verification.
+   issuer identifier, its issuer value matches exactly, and it meets the
+   requirements for the role in which the server is used:
+
+   *  For the publisher's authorization server, the requirements in
+      Section 4.2.
+
+   *  For the application's authorization server, the requirements in
+      Section 10.1.
+
+   *  For the OpenID Provider on a sign-in route, the requirements in
+      Section 12.3.5.
+
+   A profile specifies the requirements for any other role.  A changed
+   value outside the peer's origin still requires independent
+   verification.  A metadata refresh MUST NOT expand the resources or
+   operations that were approved for the connection.
 
    A metadata refresh MUST NOT change any other endpoint, or any
    identifier, redirect URI, tenant assignment, or selector, without a
