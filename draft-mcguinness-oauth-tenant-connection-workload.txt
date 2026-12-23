@@ -4,8 +4,8 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        22 December 2026
-Expires: 25 June 2027
+Intended status: Standards Track                        23 December 2026
+Expires: 26 June 2027
 
 
        Workload Issuer Trust with Tenant Connection Authorization
@@ -40,7 +40,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 25 June 2027.
+   This Internet-Draft will expire on 26 June 2027.
 
 Copyright Notice
 
@@ -170,7 +170,7 @@ Table of Contents
    The application completes its checks before sending the pushed
    authorization request.  If a check by the publisher fails, the
    authorization endpoint returns the access_denied error code.  Both
-   providers repeat their checks before they commit.
+   providers recheck these requirements before they commit.
 
 3.  Configuration Response
 
@@ -191,8 +191,14 @@ Table of Contents
       claim for the approved tenant.  The application MUST reject a
       missing or unexpected selector.
 
-   The issuer member also identifies the workload issuer.  The following
-   is an example of the content of the response:
+   The issuer member also identifies the workload issuer.  This profile
+   does not support a workload issuer that differs from the issuer of
+   the publisher's authorization server, such as a separate issuer for
+   each cluster.  Setup verifies the operator and tenant only for the
+   publisher's issuer, so a different workload issuer would need its own
+   verification.
+
+   The following is an example of the content of the response:
 
    {
      "application": "https://payroll.example",
@@ -234,6 +240,12 @@ Table of Contents
 
    *  For the target, the issuer identifier of the receiving
       authorization server and the exact application tenant.
+
+   The application can update the stored jwks_uri value when the
+   metadata of the same workload issuer changes, as described in
+   Section 14.1 of [TENANT-CONNECTION].  For this purpose, the metadata
+   only needs an issuer value that matches exactly and a jwks_uri value.
+   The other values do not change without a new authorization.
 
 4.2.  Grant Contents
 
