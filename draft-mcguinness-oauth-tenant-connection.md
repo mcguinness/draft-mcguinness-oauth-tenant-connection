@@ -1642,11 +1642,10 @@ decision takes effect when the provider commits. The provider MUST NOT
 treat approval alone as lifting the prohibition.
 
 Restoration does not resume canceled work. It requires a new setup,
-unless the specification that defines the service permits a provider to
-re-enable a disabled record ({{sso-enable}}). In a new setup, unless the
-service requires prior removal, the provider MUST replace the disabled
-record atomically when it commits. If the commit fails, the record
-remains disabled.
+unless the service permits a provider to re-enable a disabled record
+({{sso-enable}}). Unless the service requires prior removal, the
+provider MUST replace the disabled record atomically when it commits the
+new setup. If the commit fails, the record remains disabled.
 
 ## Metadata Changes {#metadata-refresh}
 
@@ -1724,8 +1723,7 @@ The checks occur at the following times:
 
 * The application checks before sending the pushed authorization request,
   before redeeming the authorization code, before each polling request
-  ({{deferral}}), and before installation. It also applies the rules for
-  pending setups in {{sso-concurrent}}.
+  ({{deferral}}), and before installation.
 * The publisher checks at the authorization endpoint and again when it
   commits. If an SSO configuration prevents setup, the publisher returns
   one of the following error codes:
@@ -1746,83 +1744,64 @@ metadata, ACS locations, or an OAuth client identifier ({{client}}).
 Each validated assertion or ID Token still selects exactly one SSO
 configuration:
 
-* The application MUST reject a configuration that would let one
-  assertion or ID Token select several SSO configurations, including
-  disabled ones.
+* Each provider MUST reject a configuration that would let one assertion
+  or ID Token select several SSO configurations, including disabled
+  ones. Otherwise, disabling one of them at the publisher might not stop
+  sign-in, because another would still match.
 * When the application initiates sign-in for a specific application
   tenant, it MUST reject an assertion or ID Token that selects an SSO
   configuration of another application tenant.
 
 ### Competing Setups {#sso-concurrent}
 
-The checks at each provider cover only its own SSO configurations. If
-two setups compete, the providers could therefore commit different ones.
-The publisher commits only while it processes a token request or polling
-request, so the application can prevent this. Two setups compete in the
-following cases:
+Each provider checks only its own SSO configurations, so competing
+setups could leave the two providers with different ones. The publisher
+commits only while it processes a request from the application. The
+application therefore prevents this by running competing setups one at a
+time. Two setups compete if they are for one of the following:
 
-* They are for the same two tenants, using either service defined in
-  this section.
-* They are for different application tenants but for the same issuer
-  identifier and publisher tenant, and they use the same client
-  identifier with OpenID Connect or the same service provider entity
-  identifier with SAML.
+* The same two tenants, with either service.
+* Different application tenants, with the same issuer identifier, the
+  same publisher tenant, and the same client identifier (OpenID Connect)
+  or service provider entity identifier (SAML).
 
-The application MUST NOT start a setup that competes with a pending
-setup. It MUST make this check and record the new setup as pending
-atomically. A setup is pending from that time until one of the following
-occurs:
+The application MUST NOT start a setup while a competing setup is
+pending. It MUST check this and record the new setup as pending
+atomically. A setup is pending until the application installs the
+configuration, or until the application discards the setup and the
+publisher can no longer commit it. While a token request or polling
+request is outstanding or its outcome is unknown, the publisher can
+commit the setup until the authorization code or deferral code expires
+or is canceled. The application MUST NOT install the configuration of a
+discarded setup.
 
-* The application installs the configuration.
-* The application discards the setup, and the publisher can no longer
-  commit it. The application MUST NOT install the configuration of a
-  discarded setup.
-
-The publisher can still commit a setup while a token request or polling
-request is outstanding. If the outcome of a request is unknown, for
-example because the response was lost, a discarded setup remains pending
-until the authorization code or deferral code has expired or the
-deferral code has been canceled. {{Section 4.1.2 of RFC6749}} recommends
-a maximum lifetime of 10 minutes for an authorization code.
-
-A new setup by the same client with the same authorization details, such
-as one that recovers from a lost response ({{recovery}}), does not
-compete with the earlier setup. It takes the place of the earlier setup,
-whose configuration MUST NOT be installed.
+A new setup by the same client with the same authorization details
+({{recovery}}) does not compete with the earlier setup. The application
+discards the earlier one.
 
 ### Replacing a Connection That Is Not Installed {#sso-replace}
 
 The publisher can have an active connection that the application does
-not have, because setup stopped before installation or because the
-application removed its configuration. An identical retry ({{retry}})
-reuses that connection. If a new request is not identical, or is for the
-other service defined in this section, the publisher MAY replace the
-connection when it commits the new one, but only if all of the following
-conditions are met:
+not have, for example because setup stopped before installation. An
+identical retry reuses it. For any other request between the same
+tenants, the publisher MAY replace it when it commits the new
+connection, if all of the following conditions are met:
 
-* The existing connection is active and was established as described in
-  this section, for the same client and the same four identity values.
-* No other SSO configuration exists between the two tenants.
-* The administrator has the authority both to remove the existing
-  connection and to establish the new one. The publisher rechecks both
-  when it commits.
-* The publisher informs the administrator that approval of the request
-  replaces the existing connection, and the administrator explicitly
-  approves the replacement ({{approval}}).
+* The existing connection is active, was established as described in this
+  section for the same client and the same four identity values, and is
+  the only SSO configuration between the two tenants.
+* The administrator has authority over both the existing and the new
+  service, and explicitly approves the replacement ({{approval}}).
 * The publisher has not learned from the application's configuration that
   the existing connection is installed ({{access-read}}).
 
 The application does not send such a request while it has, or can still
 install, another SSO configuration between the two tenants
-({{sso-concurrent}}). The authenticated request therefore indicates that
-the existing connection is not installed. The publisher cannot verify
-this, so replacement also requires the administrator's approval.
+({{sso-concurrent}}), but the publisher cannot verify this.
 
-The publisher MUST remove the existing connection and establish the new
-one atomically. The requirements for removal in {{disable}} and
-{{sso-disable}} apply to the existing connection, except that the setup
-that replaces it is not canceled. If the commit fails, the existing
-connection remains active.
+The publisher MUST replace the connection atomically. The requirements
+for removal in {{disable}} and {{sso-disable}} apply to the existing
+connection, but do not cancel the new setup.
 
 ## SAML 2.0 {#saml}
 
@@ -1940,12 +1919,7 @@ values:
 The metadata URL does not select an SSO configuration. Values can be
 shared only while these three together select one SSO configuration. An
 issuer that serves two application tenants therefore needs a distinct
-audience or receiving location for each. Each provider MUST reject setup
-if the entity identifiers of both providers and an ACS location of the
-new configuration already identify an SSO configuration, including a
-disabled one, for another application tenant. The publisher checks this
-at the times listed in {{sso-configurations}} and returns the error
-codes listed there. The application checks this before installation.
+audience or receiving location for each.
 
 The identity provider MUST ensure that only the publisher tenant
 authorized for an SSO configuration can cause it to issue assertions
@@ -2027,18 +2001,10 @@ Each ID Token issued for sign-in MUST contain a stable `tenant` claim
 does not identify a specific tenant, or does not match.
 
 The issuer identifier, client identifier, and publisher tenant MUST
-together identify one SSO configuration. Each provider MUST reject setup
-if these three values already identify an SSO configuration, including a
-disabled one, for another application tenant. The providers check this
-at the times listed in {{sso-configurations}}, and the publisher returns
-the error codes listed there. If the publisher accepted both
-configurations, disabling one would not stop it from issuing codes,
-because the other would still match.
-
-A publisher tenant therefore needs a different client identifier for
-each application tenant. A different redirect URI alone is not
-sufficient. The following table shows the result of several requests
-made in order at one issuer:
+together identify one SSO configuration. A publisher tenant therefore
+needs a different client identifier for each application tenant. A
+different redirect URI alone is not sufficient. The following table
+shows the result of several requests made in order at one issuer:
 
 | Publisher tenant | Application tenant | Client | Allowed |
 | --- | --- | --- | --- |
@@ -2064,31 +2030,23 @@ the prohibition created by disablement, even for the other service.
 ### Re-enabling Single Sign-On {#sso-enable}
 
 A provider MAY allow a local administrator to re-enable a disabled SSO
-configuration that was established as described in this section. Before
-it re-enables the configuration, the provider MUST do the following:
+configuration that was established as described in this section. The
+provider MUST first do the following:
 
-* Actively authenticate the administrator, verify that the administrator
-  has authority to configure the service, and obtain an explicit
-  decision to re-enable this configuration. The decision also lifts the
-  prohibition created by disablement.
-* Recheck tenant correspondence ({{evidence}}). The restriction in
-  {{contact}} on who can be the customer contact also applies to this
-  administrator.
-* If the provider is the publisher, verify that the client still has
-  permission for the application tenant and the service ({{client}}).
-* Verify that the recorded client, identifiers, endpoints, and tenant
-  assignments are unchanged, except for changes that a metadata refresh
-  can make ({{metadata-refresh}}).
-* Recheck conflicts with other SSO configurations
-  ({{sso-configurations}}).
+* Actively authenticate the administrator, verify the administrator's
+  authority to configure the service, and obtain an explicit decision to
+  re-enable the configuration. The decision also lifts the prohibition
+  created by disablement.
+* Recheck tenant correspondence, including the restriction on customer
+  contacts ({{contact}}), and conflicts with other SSO configurations.
+* At the publisher, verify that the client still has permission
+  ({{client}}).
+* Verify that the recorded identifiers, endpoints, and tenant
+  assignments are unchanged, except as a metadata refresh permits
+  ({{metadata-refresh}}).
 
-If a check fails, the configuration remains disabled. A provider MUST
-NOT re-enable a configuration automatically. Grants and access tokens
-that were invalidated by disablement remain invalid.
-
-Re-enabling a configuration at one provider does not change the state at
-the other. If the other provider has disabled or removed its
-configuration, sign-in does not work until that provider restores it.
+Re-enabling does not restore invalidated grants or access tokens, or
+change the state at the other provider.
 
 ## Existing Accounts {#accounts}
 
@@ -2118,9 +2076,8 @@ configuration affect existing bindings as follows:
   later is new, even between the same tenants and with the same
   identifiers. Existing accounts have to be linked again before their
   users can sign in through it.
-* Disabling an SSO configuration at the application preserves its
-  bindings, but they do not authorize sign-in while it is disabled. They
-  apply again if the same configuration is re-enabled ({{sso-enable}}).
+* If the application disables an SSO configuration, its bindings do not
+  authorize sign-in until it is re-enabled ({{sso-enable}}).
 
 Account creation and the assignment of privileges require independent
 policy.
@@ -2525,8 +2482,7 @@ XML parsers disable external entities and references.
 A publisher can retain a configuration that the application never
 installed. A publisher that can read the application's configuration
 ({{access-read}}) can confirm installation, but cannot infer from a
-rejected assertion that the installation is missing. For SSO, a later
-setup can replace such a configuration ({{sso-replace}}).
+rejected assertion that the installation is missing.
 
 This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.
@@ -2542,11 +2498,9 @@ the email address of another person's account at the application
 existing accounts to be linked automatically, the attacker could take
 over that account. The requirements in {{accounts}} prevent this.
 
-An attacker who compromised an administrator or the identity provider
-before SSO was disabled might have added account bindings. Re-enabling
-the SSO configuration makes these bindings usable again. After a
-suspected compromise, operators are advised to review the bindings
-first, or to remove the configuration.
+Re-enabling an SSO configuration makes its account bindings usable
+again. After a suspected compromise, operators are advised to review the
+bindings first, because an attacker might have added some.
 
 ## Workload Trust {#workload-security}
 
