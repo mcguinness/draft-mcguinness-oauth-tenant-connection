@@ -3386,7 +3386,8 @@ identified in the <code>cnf</code> claim and with the following parameters:<a hr
 <dt id="section-10.3-2.5"><code>resource</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.3-2.6">
             <p id="section-10.3-2.6.1"><span class="bcp14">REQUIRED</span>. The value of the <code>resource</code> claim in the assertion
-(<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>).<a href="#section-10.3-2.6.1" class="pilcrow">¶</a></p>
+(<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>). The request <span class="bcp14">MUST</span> contain exactly one <code>resource</code>
+parameter, although <span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span> permits several.<a href="#section-10.3-2.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -3487,9 +3488,10 @@ to the conditions defined in this document:<a href="#section-10.6-1" class="pilc
 <span class="break"></span><dl class="dlParallel" id="section-10.6-2">
           <dt id="section-10.6-2.1"><code>invalid_request</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.6-2.2">
-            <p id="section-10.6-2.2.1">A required parameter is missing, or the request contains the
-<code>authorization_details</code>, <code>scope</code>, or <code>client_id</code> parameter or client
-authentication.<a href="#section-10.6-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-10.6-2.2.1">A required parameter is missing, the request contains more than one
+<code>resource</code> parameter, even with identical values, or the request
+contains the <code>authorization_details</code>, <code>scope</code>, or <code>client_id</code>
+parameter or client authentication.<a href="#section-10.6-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-10.6-2.3"><code>invalid_dpop_proof</code></dt>
@@ -4572,7 +4574,8 @@ for this connection. Approval of the service alone does not permit
 them:<a href="#section-13.4-5.4.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-13.4-5.4.2.1">
-                <p id="section-13.4-5.4.2.1.1">Creating, changing, or deleting a privileged account or group,
+                <p id="section-13.4-5.4.2.1.1">Creating, changing, or deleting an account or group that is
+privileged before the operation or would be privileged after it,
 including a change to the membership of a privileged group.<a href="#section-13.4-5.4.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-13.4-5.4.2.2">
@@ -4584,9 +4587,12 @@ this connection.<a href="#section-13.4-5.4.2.2.1" class="pilcrow">¶</a></p>
         </ul>
 <p id="section-13.4-6">In a bulk request (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.7" class="relref">Section 3.7</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>), the publisher <span class="bcp14">MUST</span> apply
 these requirements to each operation. The publisher determines which
-accounts and groups are privileged, and can further restrict the
-operations and attributes that it permits. The connection gives the
-publisher no access to users or groups at the application.<a href="#section-13.4-6" class="pilcrow">¶</a></p>
+accounts and groups are privileged. It <span class="bcp14">MUST</span> consider the effects of
+changes to attributes, such as <code>roles</code> and <code>entitlements</code>, and to group
+memberships, including nested and dynamically calculated ones
+(<span><a href="https://rfc-editor.org/rfc/rfc7643#section-4.1.2" class="relref">Section 4.1.2</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>). It can further restrict the operations
+and attributes that it permits. The connection gives the publisher no
+access to users or groups at the application.<a href="#section-13.4-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="scim-accounts">
@@ -4615,9 +4621,15 @@ provisioned through the connection have it. SCIM does not ensure that
 <code>externalId</code> values are unique (<span><a href="https://rfc-editor.org/rfc/rfc7643#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>).<a href="#section-13.5-3.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-13.5-3.3">
-            <p id="section-13.5-3.3.1">A later change to the attribute <span class="bcp14">MUST NOT</span> add, change, or move the
+            <p id="section-13.5-3.3.1">The assignment <span class="bcp14">MUST NOT</span> bind a subject that is already bound to
+another account through the same SSO configuration, however that
+binding was established. An exception requires a separate decision by
+the administrator.<a href="#section-13.5-3.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.5-3.4">
+            <p id="section-13.5-3.4.1">A later change to the attribute <span class="bcp14">MUST NOT</span> add, change, or move the
 binding of an account that is already bound. Such a change requires
-new proof or a new assignment.<a href="#section-13.5-3.3.1" class="pilcrow">¶</a></p>
+new proof or a new assignment.<a href="#section-13.5-3.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>

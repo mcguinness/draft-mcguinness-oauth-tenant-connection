@@ -1547,7 +1547,8 @@ Table of Contents
    assertion  REQUIRED.  The connection assertion.
 
    resource  REQUIRED.  The value of the resource claim in the assertion
-      ([RFC8707]).
+      ([RFC8707]).  The request MUST contain exactly one resource
+      parameter, although [RFC8707] permits several.
 
    The caller MUST NOT include the authorization_details, scope, or
    client_id parameter or separate client authentication.  A DPoP proof
@@ -1617,9 +1618,10 @@ Table of Contents
    [I-D.mcguinness-oauth-jwt-grant-pop].  The following error codes
    apply to the conditions defined in this document:
 
-   invalid_request  A required parameter is missing, or the request
-      contains the authorization_details, scope, or client_id parameter
-      or client authentication.
+   invalid_request  A required parameter is missing, the request
+      contains more than one resource parameter, even with identical
+      values, or the request contains the authorization_details, scope,
+      or client_id parameter or client authentication.
 
    invalid_dpop_proof  The DPoP proof is invalid.
 
@@ -2445,17 +2447,21 @@ Table of Contents
       permitted them for this connection.  Approval of the service alone
       does not permit them:
 
-      -  Creating, changing, or deleting a privileged account or group,
-         including a change to the membership of a privileged group.
+      -  Creating, changing, or deleting an account or group that is
+         privileged before the operation or would be privileged after
+         it, including a change to the membership of a privileged group.
 
       -  Changing or deleting an account that was not provisioned
          through this connection.
 
    In a bulk request (Section 3.7 of [RFC7644]), the publisher MUST
    apply these requirements to each operation.  The publisher determines
-   which accounts and groups are privileged, and can further restrict
-   the operations and attributes that it permits.  The connection gives
-   the publisher no access to users or groups at the application.
+   which accounts and groups are privileged.  It MUST consider the
+   effects of changes to attributes, such as roles and entitlements, and
+   to group memberships, including nested and dynamically calculated
+   ones (Section 4.1.2 of [RFC7643]).  It can further restrict the
+   operations and attributes that it permits.  The connection gives the
+   publisher no access to users or groups at the application.
 
 13.5.  Provisioned Accounts
 
@@ -2477,6 +2483,11 @@ Table of Contents
    *  The value MUST NOT be used to bind an account if several accounts
       provisioned through the connection have it.  SCIM does not ensure
       that externalId values are unique (Section 3.1 of [RFC7643]).
+
+   *  The assignment MUST NOT bind a subject that is already bound to
+      another account through the same SSO configuration, however that
+      binding was established.  An exception requires a separate
+      decision by the administrator.
 
    *  A later change to the attribute MUST NOT add, change, or move the
       binding of an account that is already bound.  Such a change
