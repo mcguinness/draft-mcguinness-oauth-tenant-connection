@@ -458,8 +458,12 @@ third tenant is not by itself a contradiction. If verification fails at
 the application, the application MUST stop before sending the pushed
 authorization request. The publisher verifies tenant correspondence
 before approval and MUST deny the authorization request with the
-`access_denied` error code if verification fails. Both providers MUST
-repeat the verification when they commit.
+`access_denied` error code if verification fails.
+
+Both providers MUST recheck the evidence when they commit. The recheck
+confirms that the evidence is still valid, that it covers the same
+identity values, and that no independently verified source contradicts
+it. It does not require another check with a customer contact.
 
 ## Ownership Evidence
 
@@ -471,7 +475,7 @@ as its own customer record and directory evidence for the peer tenant.
 Consulting ownership evidence during setup does not make it a setup
 check.
 
-## Setup Checks
+## Setup Checks {#setup-checks}
 
 A provider MAY reuse a setup check while local policy accepts it. The
 provider MUST NOT reuse the check for a different identity value,
@@ -497,6 +501,13 @@ contact checks the operator and the tenant directly with the peer,
 outside the initiating browser. The provider MUST NOT rely on a customer
 contact whom it has identified as an administrator who approves or
 completes the setup, even if that person uses a different account.
+
+A check with a customer contact can take longer than an authorization
+request remains open. The application completes its check before sending
+the pushed authorization request. A publisher that cannot complete its
+check in time denies the authorization request with the `access_denied`
+error code. It can then complete the check and reuse the result when the
+administrator starts setup again ({{setup-checks}}).
 
 # Administrator Authorization {#approval}
 

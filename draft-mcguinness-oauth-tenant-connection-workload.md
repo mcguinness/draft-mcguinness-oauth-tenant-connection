@@ -125,7 +125,7 @@ publisher's trusted operator information for Payroll maps `P42` to
 The application completes its checks before sending the pushed
 authorization request. If a check by the publisher fails, the
 authorization endpoint returns the `access_denied` error code. Both
-providers repeat their checks before they commit.
+providers recheck these requirements before they commit.
 
 # Configuration Response {#configuration}
 
