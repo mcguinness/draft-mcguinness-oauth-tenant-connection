@@ -1840,8 +1840,19 @@ class WorkloadResumption(unittest.TestCase):
         if any(self.overlaps(r["terms"], terms)
                for r in registrations if r not in identical):
             raise PermissionError
+        if any(r["state"] == "active" for r in identical):
+            return registrations  # An identical retry reuses the active record.
         kept = [r for r in registrations if r not in identical]
         return kept + [{"client": client, "terms": terms, "state": "active"}]
+
+    def test_identical_retry_reuses_active_registration(self):
+        active = {"client": "payroll", "terms": self.TERMS, "state": "active"}
+        after = self.approve([active], "payroll", dict(self.TERMS), fresh=True, verified=True)
+        self.assertEqual(len(after), 1)
+        self.assertIs(after[0], active)
+        other = dict(self.TERMS, authorization_server="https://as2.example")
+        with self.assertRaises(PermissionError):
+            self.approve([active], "payroll", other, fresh=True, verified=True)
 
     def test_conflicting_registration_prevents_replacement(self):
         suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended"}

@@ -2222,13 +2222,18 @@ are unaffected.
 Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition and a new setup ({{restoration}}).
 
-To replace an active or disabled registration at commit, the client,
-authorization details, issuer, and authorization server MUST all remain
-unchanged. Otherwise, the registration is removed first.
+In an identical retry, the application reuses its active registration
+({{retry}}). It can then record the issuer as a verified per-tenant
+issuer if the requirements in {{workload-install}} are met. An active
+registration cannot otherwise be replaced.
+
+To replace a disabled registration at commit, the client, authorization
+details, issuer, and authorization server MUST all remain unchanged.
+Otherwise, the registration is removed first.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
-being replaced.
+being reused or replaced.
 
 # Defining Additional Services {#profiles}
 
