@@ -117,13 +117,17 @@ providers. Additional specifications can define other services.
 # Introduction
 
 Organizations commonly use services from several providers, each of
-which represents the organization as a separate tenant. Enabling a
-service between two of these tenants, such as single sign-on (SSO) from
-an identity provider to an application or access to the application by
-workloads that run on another platform, requires the two providers to
-exchange identifiers, metadata, and keys. It also requires each provider
-to determine that the tenants belong to the same customer and that an
-administrator has authorized the service.
+which represents the organization as a separate tenant. Examples of a
+service between two of these tenants are single sign-on (SSO) from an
+identity provider to an application, and access to an application by
+workloads that run on another platform. Before such a service is
+enabled:
+
+* The two providers exchange identifiers, metadata, and keys.
+* Each provider determines that the two tenants belong to the same
+  customer.
+* Each provider determines that an administrator has authorized the
+  service.
 
 Registering an application as an OAuth 2.0 client {{RFC6749}} does not
 establish these facts. The registration identifies the application, but
@@ -134,12 +138,15 @@ one.
 
 This document defines a protocol that uses the OAuth 2.0 authorization
 code grant to establish a connection, which is a trust relationship for
-one service between two tenants. The two providers are called the
-application and the publisher. The application operates the OAuth
-client. The publisher operates the authorization server and publishes
-the configuration of the service. For SSO, the publisher is the identity
-provider. For workloads, it operates the workload identity provider. The
-protocol has the following characteristics:
+one service between two tenants. The two providers have the following
+roles:
+
+* The application operates the OAuth client.
+* The publisher operates the authorization server and publishes the
+  configuration of the service. For SSO, the publisher is the identity
+  provider. For workloads, it operates the workload identity provider.
+
+The protocol has the following characteristics:
 
 * The client identifies the service and both tenants using Rich
   Authorization Requests (RAR) {{RFC9396}} and sends the request using
@@ -147,11 +154,11 @@ protocol has the following characteristics:
 
 * Each provider independently verifies that the tenants belong to the
   same customer ({{evidence}}) and obtains the authorization of an
-  administrator ({{approval}}). The administrator can be someone other
-  than the person who requests the service.
+  administrator ({{approval}}), who can be someone other than the person
+  who requests the service.
 
 * The client retrieves the approved configuration from a protected
-  resource ({{read}}) using an access token that is bound to a key with
+  resource ({{read}}). The access token is bound to a key with
   Demonstrating Proof of Possession (DPoP) {{RFC9449}}.
 
 * After the connection is established, either provider can obtain an
@@ -161,12 +168,10 @@ protocol has the following characteristics:
   for the application. Neither provider needs to retain a long-lived
   credential issued by the other.
 
-This document defines authorization details types for three optional
-services: SSO using SAML 2.0, SSO using OpenID Connect ({{sso}}), and
-registration of a workload identity provider ({{workload}}). Other
-specifications can define additional
-services ({{profiles}}). {{lifecycle}} describes how providers recover
-from failures and disable, remove, and restore connections.
+This document defines three optional services: SSO using SAML 2.0, SSO
+using OpenID Connect ({{sso}}), and registration of a workload identity
+provider ({{workload}}). Other specifications can define additional
+services ({{profiles}}).
 
 The FastFed handshake (Section 7.2 of {{FASTFED}}) combines the
 establishment of a relationship between providers with the configuration
@@ -174,10 +179,11 @@ of services. In contrast, this protocol authorizes each service
 separately, and allows providers to reuse evidence of tenant
 correspondence within its original scope.
 
-The discovery of a peer provider from an email address or domain, the
-establishment of trust between the operators of the two providers, the
-migration of existing SSO configurations, and account continuity are
-outside the scope of this document.
+The following are outside the scope of this document:
+
+* Discovery of a peer provider from an email address or domain.
+* Establishment of trust between the operators of the two providers.
+* Migration of existing SSO configurations, and account continuity.
 
 ## Requirements Notation and Conventions
 
@@ -207,34 +213,33 @@ Tenant correspondence
 : The fact that two tenants belong to the same customer.
 
 Identity values
-: The four values that identify the two tenants: the application
-  origin ({{client}}), the application's tenant identifier
-  (`aud_tenant`), the publisher's authorization server issuer
-  identifier, and the publisher's tenant identifier (`tenant`).
+: The four values that identify the two tenants:
+
+  * the application origin ({{client}}),
+  * the application's tenant identifier (`aud_tenant`),
+  * the issuer identifier of the publisher's authorization server, and
+  * the publisher's tenant identifier (`tenant`).
 
 Requester
 : The person who carries out setup in the browser. The requester can
-  also be the administrator who approves the service at one or both
-  providers.
+  also be an administrator who approves the service ({{approval}}).
 
 Connection
 : A trust relationship for one approved service between two tenants. Two
   tenants can have several connections.
 
-The application and the publisher are roles in one connection. A provider
-can be the application in one connection and the publisher in another.
-The roles do not depend on which provider initiates setup
+The application and the publisher are roles in one connection. A
+provider can be the application in one connection and the publisher in
+another. The roles do not depend on which provider initiates setup
 ({{initiation}}).
 
 # Protocol Overview {#overview}
 
-The process of establishing a connection is called setup. {{fig-flow}}
-shows the protocol flow. Before the flow begins, the application
-verifies tenant correspondence ({{evidence}}) and obtains the
-administrator's approval ({{approval}}). The requester can start at
-the application or follow a link from the publisher ({{initiation}}). In
-both cases, the application completes its verification and obtains the
-approval before step (A).
+The process of establishing a connection is called setup. The requester
+starts setup at the application or follows a link from the publisher
+({{initiation}}). In both cases, the application verifies tenant
+correspondence ({{evidence}}) and obtains an administrator's approval
+({{approval}}) before step (A) in {{fig-flow}}.
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -274,8 +279,8 @@ approval before step (A).
    confirmation is required, an administrator confirms the result. The
    application then installs the configuration ({{install}}).
 
-After the connection is established, either provider can obtain further
-access tokens for it without an administrator ({{access}}).
+{{lifecycle}} describes how providers recover from failures and disable,
+remove, and restore connections.
 
 ## Example {#overview-example}
 
@@ -300,13 +305,15 @@ parameter in step (A):
 ]
 ~~~
 
-The identity provider verifies the tenants using its own records. Its
-operator information for Payroll shows that each metadata URL serves a
-single tenant. Before it asks for approval in step (B), the identity
-provider retrieves the metadata directly from `sp_metadata_uri`, not
-through the browser. It selects the ACS locations to register from that
-metadata ({{acs}}). The following example shows the configuration that
-Payroll receives in step (E):
+In step (B), the identity provider verifies the tenants using its own
+records. It retrieves the metadata directly from `sp_metadata_uri`, not
+through the browser. Its operator information for Payroll shows that
+each metadata URL serves a single tenant, so it selects the assertion
+consumer service (ACS) locations to register from that metadata
+({{acs}}). It then asks for approval.
+
+The following example shows the configuration that Payroll receives in
+step (E):
 
 ~~~ json
 {
@@ -321,10 +328,10 @@ Payroll receives in step (E):
 }
 ~~~
 
-Payroll verifies both tenant identities, the assertion consumer service
-location, and the identity provider's metadata. The administrator
-confirms the result, and Payroll installs the configuration if its local
-checks still succeed. {{example}} shows the complete HTTP exchange.
+Payroll verifies both tenant identities, the ACS location, and the
+identity provider's metadata. The administrator confirms the result, and
+Payroll installs the configuration if its local checks still succeed.
+{{example}} shows the complete HTTP exchange.
 
 # Authorization Details {#details}
 
@@ -337,7 +344,6 @@ strings, and any members defined for the service:
 `type`
 : REQUIRED. The authorization details type that identifies the service.
   Clients and authorization servers MUST compare the entire string.
-  Prefix matching is prohibited.
 
 `tenant`
 : REQUIRED. The publisher's identifier for its tenant.
@@ -354,18 +360,19 @@ strings, and any members defined for the service:
 
 Both providers MUST control their tenant identifiers and MUST NOT
 reassign them. A tenant identifier is an opaque string to the peer. The
-two providers assign identifiers independently, so `tenant` and
-`aud_tenant` can have the same value.
+`tenant` and `aud_tenant` members can have the same value.
 
 The client identifier, the publisher's issuer identifier, `tenant`, and
-`aud_tenant` MUST each be a StringOrURI value
-({{Section 2 of RFC7519}}), because each can appear as an issuer or
-subject in a connection assertion ({{assertion}}).
+`aud_tenant` provide the values of the `iss` and `sub` claims of
+connection assertions ({{assertion}}), which always differ from each
+other ({{assertion-security}}). The following restrictions therefore
+apply:
 
-The value of `aud_tenant` MUST differ from the client identifier, and
-the value of `tenant` MUST differ from the publisher's issuer
-identifier. These requirements ensure that the `iss` and `sub` claims of
-a connection assertion differ ({{assertion-security}}).
+* Each of these values MUST be a StringOrURI value
+  ({{Section 2 of RFC7519}}).
+* The value of `aud_tenant` MUST differ from the client identifier.
+* The value of `tenant` MUST differ from the publisher's issuer
+  identifier.
 
 The client verifies these conditions before sending the pushed
 authorization request, and the authorization server rejects a request
@@ -374,38 +381,44 @@ that does not satisfy them.
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response ({{config-response}}).
-Strings, including URIs, are compared exactly
-({{Section 6.2.1 of RFC3986}}). Arrays are compared in order, and JSON
-objects ({{RFC8259}}) are compared without regard to the order of their
-members.
+Values are compared as follows:
+
+* Strings, including URIs, are compared exactly
+  ({{Section 6.2.1 of RFC3986}}).
+* Arrays are compared in order.
+* JSON objects ({{RFC8259}}) are compared without regard to the order of
+  their members.
 
 # Client Registration and Authorization Server Metadata
 
 ## Client Registration {#client}
 
+The authorization server obtains the application origin, redirect URIs,
+and keys from a trusted registration. The application origin consists of
+the `https` scheme, the host in lowercase, and the port if it is not the
+default port, with no trailing slash.
+
 The authorization server MUST associate each client identifier with one
 verified application origin and one application operator. It MUST reject
 a client that can act for multiple operators and MUST NOT associate one
-origin with multiple operators. The application origin consists of the
-`https` scheme, the host in lowercase, and the port if it is not the
-default port, with no trailing slash.
+origin with multiple operators.
 
-The authorization server obtains the application origin, redirect URIs,
-and keys from a trusted registration. An authorization server that
-supports Client ID Metadata Documents
-({{I-D.ietf-oauth-client-id-metadata-document}}) MUST verify the origin
-before retrieving a document, require the exact document URL as the
-`client_id` value, and require that the redirect URIs and `jwks_uri`
-have the same origin.
+An authorization server that supports Client ID Metadata Documents
+({{I-D.ietf-oauth-client-id-metadata-document}}) MUST do the following:
+
+* Verify the origin before retrieving a document.
+* Require the exact document URL as the `client_id` value.
+* Require that the redirect URIs and `jwks_uri` have the same origin.
 
 A client identifier can serve one or more tenants at the same
 application origin. The authorization server MUST independently verify
 which tenants the operator permits each client to represent. A client
 has permission for a tenant only if the registration or the policy of
-the authorization server names that tenant or records that the operator
-has designated the client for every tenant that the operator assigns.
-The latter allows a publisher to admit an application once without
-configuring each pair of tenants in advance.
+the authorization server does one of the following:
+
+* It names that tenant.
+* It records that the operator has designated the client for every
+  tenant that the operator assigns.
 
 The authorization server obtains the operator's designation through a
 channel that it authenticates independently of the client, for example
@@ -434,29 +447,31 @@ MUST be distinct URLs.
 
 The client starts setup with trusted information about the operator of
 the publisher, for example from an application catalog. After
-authenticating at the application, the requester can suggest an
-issuer identifier and enter the publisher's identifier for the tenant.
-Both values are untrusted input. The client verifies the issuer
-identifier as described in this section and the tenant as described in
-{{evidence}}.
+authenticating at the application, the requester can suggest an issuer
+identifier and enter the publisher's identifier for the tenant. Both
+values are untrusted input. The client verifies them as described in
+this section and in {{evidence}}.
 
-Before retrieving metadata, the client MUST verify the exact issuer
-identifier, including any path, against trusted operator information
-that is independent of the browser. For a per-tenant issuer, the client
-MUST also verify that the operator assigned that exact issuer identifier
-to the requested `tenant`. If the service permits first contact, a check
-described in {{contact}} can establish this assignment if it covers both
-the exact issuer identifier and the tenant. Browser input, a matching
-hostname, and metadata retrieved from the suggested issuer cannot
-establish either binding, even in combination.
+Before retrieving metadata, the client MUST verify the following:
+
+* The exact issuer identifier, including any path, matches trusted
+  operator information that is independent of the browser.
+* For a per-tenant issuer, the operator assigned that exact issuer
+  identifier to the requested `tenant`. If the service permits first
+  contact, a check described in {{contact}} can establish this
+  assignment if it covers both the exact issuer identifier and the
+  tenant.
+
+Browser input, a matching hostname, and metadata retrieved from the
+suggested issuer cannot establish either fact, even in combination.
 
 The client MUST obtain authorization server metadata as defined in
 {{RFC8414}}. If an OpenID Provider responds with HTTP status code 404,
 the client MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for
 the same issuer identifier. No other response permits this fallback. The
 client MUST verify that the `issuer` value exactly matches the issuer
-identifier, and MUST use one metadata document for the entire
-transaction.
+identifier. It MUST use one metadata document, and only the endpoints in
+that document, for the entire transaction.
 
 This document defines the following authorization server metadata
 parameter:
@@ -468,7 +483,8 @@ parameter:
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
 
-The client MUST verify that the metadata contains the following values:
+The client MUST verify that the metadata contains the following values
+and MUST abort setup if any of these checks fails:
 
 | Parameter | Required value |
 | --- | --- |
@@ -484,11 +500,7 @@ The client MUST verify that the metadata contains the following values:
 | `dpop_signing_alg_values_supported` | A supported algorithm |
 | `grant_types_supported` | Includes the `jwt-pop` grant type ({{access}}) |
 | `jwt_grant_cnf_methods_supported` | Includes `jkt` |
-
-If the request will contain the `authorization_server` member, the
-`jwks_uri` parameter MUST also be present. The client MUST abort setup
-if any of these checks fails. It MUST use only endpoints from the
-verified metadata document for this transaction.
+| `jwks_uri` | Present, if the request will contain the `authorization_server` member |
 
 # Tenant Verification {#evidence}
 
@@ -505,20 +517,26 @@ validity of each source:
 | Setup check | That the two tenants correspond, checked for a particular setup | The same four identity values, service type, and purpose, while local policy accepts it |
 
 A provider MUST NOT substitute any of the following for independent
-verification: client permission ({{client}}), consent, client or browser
-input, an earlier approval or its result, or a service record
-({{lifecycle}}). Common ownership alone grants no authority for a
-service. Each provider MUST separately verify any other evidence that
-the service requires.
+verification:
+
+* client permission ({{client}}),
+* consent,
+* client or browser input,
+* an earlier approval or its result, or
+* a service record ({{lifecycle}}).
+
+Common ownership alone grants no authority for a service. Each provider
+MUST separately verify any other evidence that the service requires.
 
 Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
-third tenant is not by itself a contradiction. If verification fails at
-the application, the application MUST stop before sending the pushed
-authorization request. The publisher MUST verify tenant correspondence
-before it asks for approval, even if it defers the token response
-({{deferral}}). If verification fails, it MUST deny the request with the
-`access_denied` error code.
+third tenant is not by itself a contradiction.
+
+If verification fails at the application, the application MUST stop
+before sending the pushed authorization request. The publisher MUST
+verify tenant correspondence before it asks for approval, even if it
+defers the token response ({{deferral}}). If this verification fails, it
+MUST deny the request with the `access_denied` error code.
 
 Both providers MUST recheck the evidence when they commit. The recheck
 confirms that the evidence is still valid, that it covers the same
@@ -527,59 +545,69 @@ it. It does not require another check with a customer contact.
 
 ## Ownership Evidence
 
-Sources of ownership evidence include independent onboarding records,
-ownership that was verified independently when a federation was
-established, and a trusted directory that is independent of the peer and
-authoritative for tenant ownership. A provider can combine sources, such
-as its own customer record and directory evidence for the peer tenant.
-Consulting ownership evidence during setup does not make it a setup
-check.
+Sources of ownership evidence include the following:
+
+* Independent onboarding records.
+* Ownership that was verified independently when a federation was
+  established.
+* A trusted directory that is independent of the peer and authoritative
+  for tenant ownership.
+
+A provider can combine sources, such as its own customer record and
+directory evidence for the peer tenant. Consulting ownership evidence
+during setup does not make it a setup check.
 
 ## Setup Checks {#setup-checks}
+
+A check with a customer contact, or with a directory that is not
+authoritative for tenant ownership, is always a setup check.
 
 A provider MAY reuse a setup check while local policy accepts it. The
 provider MUST NOT reuse the check for a different identity value,
 service type, or purpose. The purpose is the use for which the check was
 made, such as establishing SSO. This restriction applies even if the
 result is later recorded in a directory, an onboarding record, or a
-federation. A check with a customer contact, or with a directory that is
-not authoritative for tenant ownership, is always a setup check.
+federation.
 
 ## First Contact {#contact}
 
 First contact is a setup in which a provider relies on a setup check
-because it has no ownership evidence for the peer tenant. A provider can
-do so only if the service permits first contact. For example, a
+because it has no ownership evidence for the peer tenant. For example, a
 publisher might know that a customer owns its own tenant but have no
-record of the customer's tenant at the application. {{first-contact}}
-shows an example.
+record of the customer's tenant at the application. A provider can rely
+on first contact only if the service permits it. {{first-contact}} shows
+an example.
 
-At first contact, a provider MUST verify the peer tenant through a
-trusted directory that is independent of the peer or through a
-previously verified customer contact for its own tenant. The customer
-contact checks the operator and the tenant directly with the peer,
-outside the initiating browser. The provider MUST NOT rely on a customer
-contact whom it has identified as the requester, or as an administrator
-who approves or confirms the setup, even if that person uses a different
-account.
+At first contact, a provider MUST verify the peer tenant through one of
+the following:
 
-This restriction applies each time that the provider relies on the
-check, including when it reuses the check for a later request and when
-it rechecks the evidence at commit. For example, a contact who confirmed
-the tenant for an earlier request can be the requester of a later one.
-The earlier check is then no longer independent, and the provider needs
-a new check with another contact or other evidence. A provider MUST
-retain enough information to identify the customer contact for as long
-as it relies on the check.
+* A trusted directory that is independent of the peer.
+* A previously verified customer contact for its own tenant. The
+  customer contact checks the operator and the tenant directly with the
+  peer, outside the initiating browser.
+
+The provider MUST NOT rely on a customer contact whom it has identified
+as the requester, or as an administrator who approves or confirms the
+setup, even if that person uses a different account. This restriction
+applies each time that the provider relies on the check, including when
+it reuses the check for a later request and when it rechecks the
+evidence at commit. For example, if a contact who confirmed the tenant
+for an earlier request is the requester of a later one, the provider
+needs a new check with another contact or other evidence. A provider
+MUST retain enough information to identify the customer contact for as
+long as it relies on the check.
 
 A check with a customer contact can take longer than an authorization
 request remains open. The application completes its check before sending
 the pushed authorization request. A publisher that cannot complete its
-check in time can defer the token response ({{deferral}}). If the client
-does not support deferral, the publisher denies the authorization
-request with the `access_denied` error code. It can then complete the
-check and, subject to the same restriction, reuse the result when setup
-starts again ({{setup-checks}}).
+check in time does one of the following:
+
+* If the client requested deferral in the pushed authorization request,
+  the publisher can defer the token response ({{deferral}}).
+* If the publisher does not defer the response, it denies the
+  authorization request with the `access_denied` error code. It can then
+  complete the check and, subject to the same restriction, reuse the
+  result when setup starts again ({{setup-checks}}).
 
 # Administrator Authorization {#approval}
 
@@ -588,22 +616,27 @@ can be that administrator at one provider, at both, or at neither. The
 requester uses one browser throughout the transaction, and can use
 different accounts at the two providers.
 
-Each provider MUST actively authenticate the requester during setup.
-The application does so after setup starts, and the publisher does so
-after accepting the pushed authorization request. An existing session
-alone is insufficient. A provider that uses SSO MUST verify that the
-identity provider reauthenticated the requester after that event,
-for example using the `max_age` parameter and the `auth_time` claim
+Each provider MUST actively authenticate the requester during setup. The
+application does so after setup starts, and the publisher does so after
+accepting the pushed authorization request. An existing session alone is
+insufficient. A provider that uses SSO MUST verify that the identity
+provider reauthenticated the requester after that event, for example
+using the `max_age` parameter and the `auth_time` claim
 (Section 3.1.2.1 of {{OIDC-CORE}}). Each provider MUST also verify that
 the requester is permitted to request the service for its tenant.
 
 Each provider MUST verify that the administrator has authority to
 configure the service and MUST obtain the administrator's approval for
-it. The approval identifies the signed-in account, both providers and
-tenants, the service, and the affected endpoints and connections. Each
-provider MUST inform the administrator which of its resources the peer
-can access for this service without further approval ({{access}}). The
-reuse of evidence ({{evidence}}) does not remove the need for approval.
+it, even if the provider reuses evidence ({{evidence}}). The approval
+identifies the following:
+
+* the signed-in account,
+* both providers and tenants,
+* the service, and
+* the affected endpoints and connections.
+
+Each provider MUST inform the administrator which of its resources the
+peer can access for this service without further approval ({{access}}).
 
 An approval, and any later confirmation ({{install}}), covers the
 identifiers, endpoints, and tenant assignments that were verified for
@@ -622,9 +655,12 @@ administrator is the requester:
    be revoked until the provider commits.
 3. The provider MUST verify that the approval remains valid, and that
    the administrator still has authority, before it commits. The
-   application also does so before sending the pushed authorization
-   request, before redeeming the authorization code, and before each
-   polling request ({{deferral}}).
+   application also does so at the following times:
+
+   * before sending the pushed authorization request,
+   * before redeeming the authorization code, and
+   * before each polling request ({{deferral}}).
+
 4. The approval authorizes only this setup. An administrator with the
    necessary authority MUST explicitly make any decision to attribute an
    existing SSO configuration to another tenant ({{sso-configurations}})
@@ -635,10 +671,9 @@ administrator is the requester:
 If the requester does not have the authority to approve the service at a
 provider, another administrator can approve it there. Local policy can
 also require this. The application obtains the approval before it sends
-the pushed authorization request, so this step needs no additional
-protocol. The publisher obtains the approval before it issues an
-authorization code or while the token response is deferred
-({{deferral}}).
+the pushed authorization request. The publisher obtains the approval
+before it issues an authorization code or while the token response is
+deferred ({{deferral}}).
 
 A provider where another administrator approves the service MUST
 actively authenticate the administrator for the approval and MUST
@@ -657,12 +692,12 @@ constructs the authorization request.
 
 ## Publisher-Initiated Setup {#initiation}
 
-A publisher can let the requester start setup from the publisher's
-own user interface, for example from a list of applications. The
-publisher sends the browser to the application with a setup initiation
-request, which is modeled on the request that initiates login from a
-third party (Section 4 of {{OIDC-CORE}}). Support for this request is
-OPTIONAL. An application that supports it registers the
+A publisher can let the requester start setup from the publisher's own
+user interface, for example from a list of applications. The publisher
+sends the browser to the application with a setup initiation request,
+which is modeled on the request that initiates login from a third party
+(Section 4 of {{OIDC-CORE}}). Support for this request is OPTIONAL. An
+application that supports it registers the
 `initiate_tenant_connection_uri` client metadata parameter ({{client}}).
 
 When the requester chooses to connect the application, the publisher
@@ -697,37 +732,41 @@ Host: payroll.example
 
 Anyone can create this request. It is therefore neither evidence of
 tenant correspondence nor an approval by the publisher, and its values
-are untrusted input, like values that the requester enters at the
-application. The application processes the request in the following
-order:
+are untrusted input. The application processes the request in the
+following order:
 
-1. The application validates the parameters. As in
-   {{Section 3.1 of RFC6749}}, it MUST treat a parameter without a value
-   as omitted and MUST ignore parameters that it does not recognize. It
-   MUST reject a request that omits the `iss` parameter or contains any
-   parameter defined in this section more than once.
+1. The application validates the parameters:
+
+   * It MUST treat a parameter without a value as omitted
+     ({{Section 3.1 of RFC6749}}) and MUST ignore parameters that it
+     does not recognize.
+   * It MUST reject a request that omits the `iss` parameter or contains
+     any parameter defined in this section more than once.
+
 2. The application MUST actively authenticate the requester after it
    receives the request ({{approval}}). The request does not affect how
    the requester authenticates, which can be through an existing SSO
    configuration. The application MUST NOT use the `iss` value to
    retrieve metadata or redirect the browser before the verification in
    step 4 succeeds.
+
 3. The requester selects the application tenant and provides the
    publisher tenant or the service if the request omits it. The
    application MUST NOT take the application tenant, client identifier,
    or redirect URI from the request. It MUST NOT select a different
    service in place of a `type` value that it does not support.
+
 4. The application MUST verify the issuer identifier as described in
    {{discovery}} and tenant correspondence as described in {{evidence}}.
-5. The application MUST NOT send a pushed authorization request until
-   an administrator has approved the service ({{approval}}). The request
+
+5. The application MUST NOT send a pushed authorization request until an
+   administrator has approved the service ({{approval}}). The request
    cannot change the values that an existing approval covers
    ({{separate-approval}}).
 
 Setup then continues as if the requester had started at the application.
 The publisher authenticates the requester again after it accepts the
-pushed authorization request ({{approval}}), even if the requester
-started at the publisher.
+pushed authorization request ({{approval}}).
 
 ## Pushed Authorization Request {#par}
 
@@ -777,11 +816,16 @@ The client MUST include a DPoP proof in the DPoP HTTP header field,
 using a key generated for this transaction. The proof binds the
 authorization code to that key ({{Section 10.1 of RFC9449}}).
 
-Before accepting the request, the authorization server MUST authenticate
-the client, validate the DPoP proof and the authorization details, and
-verify that the client has permission for the `aud_tenant` value and the
-requested type ({{client}}). The publisher verifies tenant
-correspondence later, at the authorization endpoint.
+Before accepting the request, the authorization server MUST do the
+following:
+
+* Authenticate the client.
+* Validate the DPoP proof and the authorization details.
+* Verify that the client has permission for the `aud_tenant` value and
+  the requested type ({{client}}).
+
+The publisher verifies tenant correspondence later, at the authorization
+endpoint.
 
 ## Pushed Authorization Error Response {#par-error}
 
@@ -819,14 +863,17 @@ that contain an authorization details type defined by this document or
 by a profile of it. For these requests, it MUST reject any attempt to
 override the pushed values.
 
-Before issuing an authorization code, the authorization server MUST
-authenticate the requester, verify that the requester is permitted to
-request the service ({{approval}}), and verify that the requester
-selected the requested `tenant`. It MUST also complete tenant
-verification ({{evidence}}) and obtain the administrator's approval,
-unless it defers the token response ({{deferral}}). In that case, only
-the approval and tenant verification, including any other confirmation
-that the service requires from a customer contact, can remain pending.
+Before issuing an authorization code, the authorization server MUST do
+the following:
+
+* Authenticate the requester and verify that the requester is permitted
+  to request the service ({{approval}}).
+* Verify that the requester selected the requested `tenant`.
+* Complete tenant verification ({{evidence}}) and obtain the
+  administrator's approval, unless it defers the token response
+  ({{deferral}}). In that case, only the approval and tenant
+  verification, including any other confirmation that the service
+  requires from a customer contact, can remain pending.
 
 The authorization server MUST bind the authorization code to the request
 and MUST NOT change any configuration before the code is redeemed.
@@ -840,11 +887,15 @@ apply to the conditions defined in this document:
   pushed parameter.
 
 `access_denied`
-: Approval was denied, the requester is not permitted to request the
-  service, no administrator with authority can approve it, the selected
-  tenant does not match the request, tenant verification failed
-  ({{evidence}}), a local prohibition applies ({{restoration}}), or the
-  request conflicts with existing configuration.
+: One of the following conditions applies:
+
+  * Approval was denied, or no administrator with authority can approve
+    the service.
+  * The requester is not permitted to request the service.
+  * The selected tenant does not match the request.
+  * Tenant verification failed ({{evidence}}).
+  * A local prohibition applies ({{restoration}}).
+  * The request conflicts with existing configuration.
 
 For both successful and error responses, the client MUST verify the
 `state` and `iss` ({{RFC9207}}) parameters against the initiating
@@ -920,8 +971,7 @@ A successful token response is defined in {{Section 5.1 of RFC6749}} and
   authorization server MUST NOT omit or modify the object.
 
 The authorization server MUST NOT issue a refresh token. The
-configuration is returned only by the tenant configuration endpoint, not
-in the token response.
+configuration is returned only by the tenant configuration endpoint.
 
 Before using the access token, the client MUST compare the `token_type`
 value case-insensitively and reject an incomplete or inconsistent
@@ -963,22 +1013,24 @@ to obtain approval from another administrator ({{separate-approval}}) or
 to complete a check with a customer contact ({{contact}}). The
 authorization server can then defer the token response as defined in
 {{I-D.ietf-oauth-deferred-token-response}}. Support is OPTIONAL for both
-the client and the authorization server. The
-`deferred_token_response_supported` metadata parameter indicates that
-the authorization server supports deferral.
+the client and the authorization server. An authorization server
+indicates support with the `deferred_token_response_supported` metadata
+parameter.
 
 A client that accepts a deferred token response MUST include the
 `completion_mode` parameter with the value `deferred` in both the pushed
-authorization request and the token request. If the pushed authorization
-request does not contain this value, the authorization server MUST
-complete tenant verification and approval before it issues an
-authorization code.
+authorization request and the token request. The value in the pushed
+authorization request determines when the authorization server can issue
+an authorization code:
 
-If the client accepts deferral, the authorization server MAY issue an
-authorization code while tenant verification or approval is pending. The
-code then shows only that the authenticated requester asked for the
-service. The authorization server MUST NOT issue a code if a check has
-already failed.
+* If the value is not present, the authorization server MUST complete
+  tenant verification and approval before it issues an authorization
+  code.
+* If the value is present, the authorization server MAY issue an
+  authorization code while tenant verification or approval is pending.
+  The code then shows only that the authenticated requester asked for
+  the service. The authorization server MUST NOT issue a code if a check
+  has already failed.
 
 When the client redeems such a code, the authorization server validates
 the request and consumes the code as described in {{token-request}}. If
@@ -1005,7 +1057,7 @@ Cache-Control: no-store
 The client polls the token endpoint as defined in
 {{Section 6.5 of I-D.ietf-oauth-deferred-token-response}}. Each polling
 request contains client authentication as described in {{par}} and a
-DPoP proof for the same key. Polling does not involve the browser.
+DPoP proof for the same key.
 
 The authorization server MUST NOT commit when the administrator approves
 the service. It commits only while processing a polling request that it
@@ -1015,33 +1067,38 @@ then perform the rechecks and the atomic commit described in
 ({{token-response}}). A request that the client abandons therefore
 changes no configuration.
 
-In this protocol, the resource owner is the customer that owns the
-publisher's tenant, and the administrator acts for the customer. The
-administrator's approval is therefore the consent that the authorization
-server re-evaluates under
-{{Section 11.7 of I-D.ietf-oauth-deferred-token-response}}. The customer
-has no session at the authorization server. The end of a session of the
-requester or the administrator does not end the pending request.
-
 The error codes in
 {{Section 6.6 of I-D.ietf-oauth-deferred-token-response}} apply to
-polling requests. The authorization server returns the `access_denied`
-error code if approval is denied, or if tenant verification or a recheck
-fails, and MUST NOT reveal which check failed. If a server failure
-prevents a recheck or the commit, it responds with an HTTP 5xx status
-code, and the deferral code remains usable until it expires.
+polling requests. The following rules apply to the conditions defined in
+this document:
+
+* The authorization server returns the `access_denied` error code if
+  approval is denied, or if tenant verification or a recheck fails. It
+  MUST NOT reveal which check failed.
+* If a server failure prevents a recheck or the commit, the
+  authorization server responds with an HTTP 5xx status code, and the
+  deferral code remains usable until it expires.
+
+In this protocol, the resource owner is the customer that owns the
+publisher's tenant, and the administrator acts for the customer. This
+has the following consequences for
+{{Section 11.7 of I-D.ietf-oauth-deferred-token-response}}:
+
+* The administrator's approval is the consent that the authorization
+  server re-evaluates.
+* The customer has no session at the authorization server. The end of a
+  session of the requester or the administrator does not end the pending
+  request.
 
 If the approval at the application is no longer valid, the client MUST
 stop polling and SHOULD cancel the request as described in
-{{Section 8 of I-D.ietf-oauth-deferred-token-response}}. Deferral does
-not change the requirements for installation ({{install}}).
+{{Section 8 of I-D.ietf-oauth-deferred-token-response}}.
 
 # Tenant Configuration Endpoint {#read}
 
 The tenant configuration endpoint is a protected resource that returns
-the configuration the publisher committed, including the application
-origin that the publisher established. All services use this endpoint,
-even if the response contains only the members defined in
+the configuration that the publisher committed. All services use this
+endpoint, even if the response contains only the members defined in
 {{config-response}}.
 
 ## Configuration Request {#config-request}
@@ -1115,38 +1172,43 @@ not contain supported authentication information
 
 ## Installation {#install}
 
-The application commits by installing the verified configuration. The
-application either installs the configuration immediately or first
-obtains an administrator's confirmation.
+The application commits by installing the verified configuration.
 
 If the service permits immediate installation ({{profiles}}), the
 application MAY install the configuration while processing the
-configuration response, based on the approval obtained before the pushed
-authorization request, if that approval is still valid.
+configuration response, provided that the approval obtained before the
+pushed authorization request is still valid.
 
 In all other cases, the application MUST obtain an administrator's
 confirmation of the request and the verified result before installation.
 This includes any delay of installation, even by queuing it. The
-administrator who confirms can differ from the one who approved the
-service, but MUST have the authority to configure it. The application
-MUST actively authenticate that administrator for the confirmation,
-unless the administrator is the requester and the token response was not
-deferred ({{deferral}}).
-The application can also choose to obtain confirmation, for example
-after a lengthy authorization. After confirmation, if the service
-requires it or the access token has expired, the application MUST repeat
-the configuration request and verify that the result is unchanged. If
-the access token has expired, the application first obtains another one
-({{access}}).
+application can also choose to obtain confirmation, for example after a
+lengthy authorization. The following requirements apply to a
+confirmation:
 
-The application MUST discard a canceled transaction. Before
-installation, the application MUST recheck the authority under which the
-service was approved, tenant correspondence, the referenced metadata,
-and conflicts with existing configuration, and MUST commit atomically.
-The metadata check covers every approved or confirmed identifier,
-endpoint, and tenant assignment ({{approval}}) and does not by itself
-require another configuration request. If a check fails, the application
-does not install the configuration.
+* The administrator who confirms can differ from the one who approved
+  the service, but MUST have the authority to configure it.
+* The application MUST actively authenticate that administrator for the
+  confirmation, unless the administrator is the requester and the token
+  response was not deferred ({{deferral}}).
+* After confirmation, if the service requires it or the access token has
+  expired, the application MUST repeat the configuration request and
+  verify that the result is unchanged. If the access token has expired,
+  the application first obtains another one ({{access}}).
+
+Before installation, with or without confirmation, the application MUST
+recheck the following:
+
+* The authority under which the service was approved.
+* Tenant correspondence.
+* The referenced metadata, for every approved or confirmed identifier,
+  endpoint, and tenant assignment ({{approval}}). This check does not by
+  itself require another configuration request.
+* Conflicts with existing configuration.
+
+If a check fails, the application does not install the configuration.
+The application MUST commit atomically and MUST discard a canceled
+transaction.
 
 # Connection Assertions {#access}
 
@@ -1171,17 +1233,17 @@ no administrator authority and is not evidence of tenant correspondence
 token obtained with one, to establish, change, or restore a connection
 or to lift a prohibition on setup ({{restoration}}).
 
+The service determines the resources that each provider can access
+({{profiles}}). Unless the specification that defines the service states
+otherwise, each provider can only read the other provider's tenant
+configuration endpoint ({{access-read}}).
+
 The recipient evaluates an assertion against the connection that is
 active when the assertion is presented. If a connection is removed and
 set up again with the same details, the recipient can accept an
 unexpired assertion that was signed before the removal. A service that
 restricts access to one particular authorization needs an additional
 binding, which the definition of the service specifies.
-
-The service determines the resources that each provider can access
-({{profiles}}). Unless the specification that defines the service states
-otherwise, each provider can only read the other provider's tenant
-configuration endpoint ({{access-read}}).
 
 ## Application Authorization Server {#app-as}
 
@@ -1194,27 +1256,30 @@ If the `authorization_server` member is present, the publisher MUST
 verify that the application designated that authorization server for
 `aud_tenant`. The designation is established as follows:
 
-* If the issuer identifier of the authorization server has the
-  application origin, the authenticated pushed authorization request is
-  sufficient if the client's registration or the publisher's policy
-  records that the operator has authorized the client to designate
-  authorization servers ({{client}}).
+* The authenticated pushed authorization request is sufficient if both
+  of the following conditions are met:
+
+  * The issuer identifier of the authorization server has the
+    application origin.
+  * The client's registration or the publisher's policy records that the
+    operator has authorized the client to designate authorization
+    servers ({{client}}).
+
 * Otherwise, the publisher uses a trusted mapping, or independently
   confirms the application, tenant, and authorization server with a
   previously verified customer contact. The restriction in {{contact}}
   on who can be the customer contact also applies here.
 
-An origin can host several issuers. For a per-tenant issuer, the
-publisher MUST also verify, using trusted operator information or a
-confirmation by a customer contact, that the operator assigned that
-exact issuer identifier to `aud_tenant`. Neither the origin nor the
-pushed authorization request establishes this assignment. The publisher
-treats an issuer as a per-tenant issuer unless trusted operator
-information shows that it serves several tenants.
+For a per-tenant issuer, the publisher MUST also verify, using trusted
+operator information or a confirmation by a customer contact, that the
+operator assigned that exact issuer identifier to `aud_tenant`. Neither
+the origin, which can host several issuers, nor the pushed authorization
+request establishes this assignment. The publisher treats an issuer as a
+per-tenant issuer unless trusted operator information shows that it
+serves several tenants.
 
-These checks confirm only the designation and the assignment. Tenant
-correspondence still requires verification as described in
-{{evidence}}.
+These checks do not replace the verification of tenant correspondence
+({{evidence}}).
 
 The application MUST ensure that each `aud_tenant` value identifies
 exactly one application tenant under that issuer identifier, across all
@@ -1236,13 +1301,11 @@ A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
 parameter MUST identify an asymmetric digital signature algorithm.
 
-Callers and recipients MUST support the `RS256` algorithm for signing
-and verifying connection assertions, respectively. This is the algorithm
-that {{Section 5 of RFC7523}} makes mandatory to implement for JWT
-authorization grants. The `jwt-pop` grant type uses the processing rules
-of {{RFC7523}} but does not itself select an algorithm. Providers MAY
-agree to use another asymmetric algorithm, such as `ES256`, and are not
-required to enable `RS256` in a deployment.
+Callers and recipients MUST support the `RS256` algorithm
+({{Section 5 of RFC7523}}) for signing and verifying connection
+assertions, respectively. Providers MAY agree to use another asymmetric
+algorithm, such as `ES256`, and are not required to enable `RS256` in a
+deployment.
 
 The JWT contains the following claims:
 
@@ -1352,9 +1415,14 @@ complete the following checks before issuing an access token:
    values serve only to select the connection.
 2. The signature is valid under the key source recorded for that
    connection. No other key source is used.
-3. The `sub` claim equals the `tenant` claim and differs from the `iss`
-   claim, the `aud` claim is the authorization server's own issuer
-   identifier, and the `cnf` claim contains only the `jkt` member.
+3. The claims meet the following conditions:
+
+   * The `sub` claim equals the `tenant` claim and differs from the
+     `iss` claim.
+   * The `aud` claim is the authorization server's own issuer
+     identifier.
+   * The `cnf` claim contains only the `jkt` member.
+
 4. The `iat` value is not in the future, and the `exp` value has not
    passed, allowing for clock skew. The `exp` value is later than the
    `iat` value by at most 300 seconds, regardless of clock skew.
@@ -1421,22 +1489,23 @@ contains the `tenant_configuration_endpoint` parameter.
 The caller sends a configuration request to the recipient's endpoint,
 and the recipient processes it and responds as defined in
 {{config-request}}, {{config-response}}, and {{config-error}}. The
-members of the response have the same meaning in both directions. In
-particular, `issuer` and `tenant` always identify the publisher and its
-tenant. The caller MUST verify that the `type` value and the four
-identity values match the connection. When the publisher is the caller,
-the requirements in {{install}} do not apply.
+recipient returns the following configuration:
 
-The publisher returns the configuration that it committed. The
-application returns exactly the members and values of the configuration
-that it installed. A successful response from the application therefore
-indicates to the publisher that the service is installed. The rejection
-of an assertion does not indicate why access failed
-({{assertion-error}}).
+* The publisher returns the configuration that it committed.
+* The application returns exactly the members and values of the
+  configuration that it installed. A successful response from the
+  application therefore indicates to the publisher that the service is
+  installed.
 
-The caller can compare the returned values with its own record. A match
-applies only to those values and does not indicate that the two
-providers hold equivalent configurations.
+The members have the same meaning in both directions: `issuer` and
+`tenant` always identify the publisher and its tenant. The caller MUST
+verify that the `type` value and the four identity values match the
+connection. When the publisher is the caller, the requirements in
+{{install}} do not apply.
+
+A match with the caller's own record applies only to the returned values
+and does not indicate that the two providers hold equivalent
+configurations.
 
 The application can use the response to complete an approved
 installation ({{recovery}}). Otherwise, the caller MUST NOT change its
@@ -1450,27 +1519,32 @@ a new authorization.
 A service record is the local record in which a provider stores its side
 of a connection. A service record is active or disabled, and a
 connection is active at a provider while its service record is active.
+The record also identifies the source of the peer's verification keys
+and any approved `authorization_server`.
 
 Each provider MUST maintain at most one active service record for each
 combination of `type` and the four identity values. Each provider MUST
-bind the record to the OAuth client that was authenticated during setup.
-A client identifier is local to the issuer identifier of the
-authorization server. The record also identifies the source of the
-peer's verification keys and any approved `authorization_server`.
+bind the record to the OAuth client that was authenticated during setup
+and MUST reject an attempt by a different client to replace the binding
+or to create a parallel record. A client identifier is local to the
+issuer identifier of the authorization server. Key rotation preserves
+the binding. A change of client requires removal of the connection and a
+new authorization.
 
-Each provider MUST reject an attempt by a different client to replace
-the binding or to create a parallel record. Key rotation preserves the
-binding. A change of client requires removal of the connection and a new
-authorization. Providers do not exchange local record identifiers.
-Neither a record identifier nor knowledge of the four identity values
-authenticates a caller.
+Providers do not exchange local record identifiers. Neither a record
+identifier nor knowledge of the four identity values authenticates a
+caller.
 
-The publisher commits when the authorization code is redeemed
-({{token-request}}) or, after a deferral, while processing a polling
-request ({{deferral}}). The application commits at installation
-({{install}}). A commit by one provider does not indicate that the other
-has committed. Each provider MUST recheck local status, client binding,
-and conflicts atomically with its change.
+The providers commit at different times:
+
+* The publisher commits when the authorization code is redeemed
+  ({{token-request}}) or, after a deferral, while processing a polling
+  request ({{deferral}}).
+* The application commits at installation ({{install}}).
+
+A commit by one provider does not indicate that the other has committed.
+Each provider MUST recheck local status, client binding, and conflicts
+atomically with its change.
 
 ## Recovery {#recovery}
 
@@ -1479,21 +1553,21 @@ a denied request. A failed authorization or token request requires a new
 transaction, except after a nonce challenge or while a deferred token
 response is pending ({{deferral}}).
 
-If a configuration request is interrupted, the client can retry it with
-a new DPoP proof until the access token expires.
+The client recovers from an interrupted setup as follows:
 
-If the token response is lost, including a response to a polling
-request, the client starts a new authorization with the same
-authorization details. The client MUST NOT use a connection assertion to
-complete the transaction, because the publisher might have rejected the
-authorization code while an earlier connection remained active.
-
-If the client received a successful token response and the access token
-expires before installation, the client can obtain another access token
-using a connection assertion ({{access}}). Installation is then deferred
-and requires confirmation ({{install}}). If the assertion is rejected or
-deferral is not permitted, the client starts a new authorization with
-the same authorization details.
+* If a configuration request is interrupted, the client can retry it
+  with a new DPoP proof until the access token expires.
+* If the token response is lost, including a response to a polling
+  request, the client starts a new authorization with the same
+  authorization details. The client MUST NOT use a connection assertion
+  to complete the transaction, because the publisher might have rejected
+  the authorization code while an earlier connection remained active.
+* If the client received a successful token response and the access
+  token expires before installation, the client can obtain another
+  access token using a connection assertion ({{access}}). Installation
+  is then deferred and requires confirmation ({{install}}). If the
+  assertion is rejected or deferral is not permitted, the client starts
+  a new authorization with the same authorization details.
 
 ## Identical Retries {#retry}
 
@@ -1507,11 +1581,10 @@ conditions are met:
   referenced metadata, match the record.
 
 Verified key rotation and the other changes that a metadata refresh can
-make ({{tenant-substitution}}) preserve the match. Any other changed
-identifier or endpoint is a configuration conflict, even when the
-authorization details object is unchanged. Registered redirect URIs are
-not part of the approved configuration and do not affect whether a retry
-is identical.
+make ({{metadata-refresh}}) preserve the match, as does a change to the
+registered redirect URIs. Any other changed identifier or endpoint is a
+configuration conflict, even when the authorization details object is
+unchanged.
 
 After an identical retry is approved, each provider MUST reuse its
 active record if one is present. The publisher returns the configuration
@@ -1523,11 +1596,14 @@ reactivate a disabled record.
 
 Each provider MUST allow a service record to be reviewed, disabled, and
 removed locally. When a provider disables or removes a service record,
-it MUST cancel any pending setup of that service for those tenants,
-invalidate the grants that it issued for setup, reject connection
-assertions, and prevent responses to canceled requests from completing
-the setup. The records and grants of unrelated services are not
-affected.
+it MUST do the following:
+
+* Cancel any pending setup of that service for those tenants, and
+  prevent responses to canceled requests from completing the setup.
+* Invalidate the grants that it issued for setup.
+* Reject connection assertions.
+
+The records and grants of unrelated services are not affected.
 
 Each provider MUST invalidate the access tokens that it issued for a
 connection when the connection is disabled or removed or when its
@@ -1549,6 +1625,42 @@ Unless the service requires prior removal, the provider MUST replace the
 disabled record atomically when it commits. If the commit fails, the
 record remains disabled.
 
+## Metadata Changes {#metadata-refresh}
+
+After a connection is established, a refresh of the peer's metadata can
+make the following changes:
+
+* A refresh MAY rotate verified keys.
+* A refresh of authorization server or OpenID Provider metadata MAY also
+  change the `jwks_uri` value and the endpoints that the metadata
+  contains, if the metadata is obtained for the same issuer identifier,
+  its `issuer` value matches exactly, and it meets the requirements for
+  the role in which the server is used:
+
+  * For the publisher's authorization server, the requirements in
+    {{discovery}}.
+  * For the application's authorization server, the requirements in
+    {{app-as}}.
+  * For an OpenID Provider used for SSO, the requirements in
+    {{oidc-processing}}.
+  * For a workload identity provider, only an `issuer` value that
+    matches exactly and a `jwks_uri` value.
+
+  A profile specifies the requirements for any other role.
+
+A changed value outside the peer's origin still requires independent
+verification.
+
+A metadata refresh MUST NOT change any other endpoint, or any identifier
+or tenant assignment, without a new authorization. SAML endpoints,
+including ACS locations, are therefore fixed. A metadata refresh MUST
+NOT expand the resources or operations that were approved for the
+connection.
+
+The client registration governs redirect URIs ({{client}}). They are not
+part of the approved configuration, and a change to them does not
+require a new authorization.
+
 # Single Sign-On {#sso}
 
 This section defines two services for single sign-on (SSO), one using
@@ -1561,10 +1673,14 @@ permit first contact ({{contact}}).
 These services establish SSO between two tenants that do not already
 have it. An SSO configuration is a configuration that enables single
 sign-on between two tenants, including configurations that use SAML 2.0
-or OpenID Connect. The term includes the connections established as
-described in this section, configurations created manually or by a
-profile of this document ({{profiles}}), and disabled configurations
-({{disable}}). It does not include password login.
+or OpenID Connect. The term includes the following:
+
+* Connections established as described in this section.
+* Configurations created manually or by a profile of this document
+  ({{profiles}}).
+* Disabled configurations ({{disable}}).
+
+It does not include password login.
 
 For either service, each provider MUST reject setup if an SSO
 configuration already exists between the two tenants. The only exception
@@ -1577,9 +1693,11 @@ checks occur at the following times:
   and again before installation.
 * The publisher checks at the authorization endpoint and again when it
   commits. If an SSO configuration prevents setup, the publisher returns
-  the `access_denied` error code at the authorization endpoint or in
-  response to a polling request ({{deferral}}), and the `invalid_grant`
-  error code when an authorization code is redeemed.
+  one of the following error codes:
+
+  * `access_denied` at the authorization endpoint or in response to a
+    polling request ({{deferral}}).
+  * `invalid_grant` when an authorization code is redeemed.
 
 Each provider identifies the peer tenant of an existing SSO
 configuration by the tenant and entity identifiers recorded for it. If
@@ -1589,17 +1707,16 @@ belongs to another tenant. An SSO configuration with a third tenant does
 not by itself prevent setup.
 
 Application tenants MAY share a SAML service provider entity identifier,
-metadata, assertion consumer service (ACS) locations, or an OAuth client
-identifier ({{client}}). Each validated assertion or ID Token still
-selects exactly one SSO configuration. The application MUST reject a
-configuration that would let one assertion or ID Token select several
-SSO configurations, including disabled ones. When the application
-initiates sign-in for a specific application tenant, it MUST reject an
-assertion or ID Token that selects an SSO configuration of another
-application tenant.
+metadata, ACS locations, or an OAuth client identifier ({{client}}).
+Each validated assertion or ID Token still selects exactly one SSO
+configuration:
 
-Profiles that establish SSO are subject to {{sso-disable}} and
-{{profiles}}.
+* The application MUST reject a configuration that would let one
+  assertion or ID Token select several SSO configurations, including
+  disabled ones.
+* When the application initiates sign-in for a specific application
+  tenant, it MUST reject an assertion or ID Token that selects an SSO
+  configuration of another application tenant.
 
 ## SAML 2.0 {#saml}
 
@@ -1645,62 +1762,76 @@ tenant correspondence ({{evidence}}). The application validates the
 identity provider's metadata when it validates the configuration
 response.
 
-Each provider MUST verify the peer's metadata, select exactly the named
-entity and role ({{SAML2-METADATA}}), and verify the keys, identifiers,
-and endpoints for the operator and tenant ({{tenant-substitution}}). The
-service provider's origin is the application origin, and the identity
-provider's origin is the origin of the authorization server's issuer
-identifier. An entity identifier that is not an HTTPS URL at the peer's
-origin requires an independently trusted federation record or a verified
-mapping.
+Each provider MUST do the following:
 
-Both providers retain the approved tenants and operators. The
-application also records the identity provider and its signing keys. A
-SAML certificate MUST NOT be used to verify OAuth tokens.
+* Verify the peer's metadata and select exactly the named entity and
+  role ({{SAML2-METADATA}}).
+* Verify the keys, identifiers, and endpoints for the operator and
+  tenant ({{tenant-substitution}}).
+
+The service provider's origin is the application origin, and the
+identity provider's origin is the origin of the authorization server's
+issuer identifier. An entity identifier that is not an HTTPS URL at the
+peer's origin requires an independently trusted federation record or a
+verified mapping.
+
+A SAML certificate MUST NOT be used to verify OAuth tokens.
 
 ### Assertion Consumer Service Locations {#acs}
 
 The identity provider registers only exact HTTPS ACS locations that it
 has verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or trusted
-operator information. Metadata is tenant-specific if its URL serves only
-that application tenant. The identity provider establishes this from
-trusted operator information, such as documentation of a separate URL
-for each tenant, or by including the URL in a setup check
-({{setup-checks}}). Neither the presence of the URL in the request nor a
-tenant identifier within the URL is sufficient.
+operator information.
 
-Service provider metadata can list several ACS
-locations (Section 2.4.4 of {{SAML2-METADATA}}). If shared metadata
-lists locations for several tenants, the listing alone does not
-establish which tenant a location serves. If no location qualifies,
+Metadata is tenant-specific if its URL serves only that application
+tenant. The identity provider establishes this in one of the following
+ways:
+
+* From trusted operator information, such as documentation of a separate
+  URL for each tenant.
+* By including the URL in a setup check ({{setup-checks}}).
+
+Neither the presence of the URL in the request nor a tenant identifier
+within the URL is sufficient.
+
+Service provider metadata can list several ACS locations
+(Section 2.4.4 of {{SAML2-METADATA}}). If shared metadata lists
+locations for several tenants, the listing alone does not establish
+which tenant a location serves. If no location qualifies,
 setup fails because of insufficient evidence ({{evidence}}).
 
 The registered locations can be a subset of the locations in the
 metadata. The application MUST verify that its metadata lists each
 location in `acs_locations` and that the location serves the requested
 application tenant. Otherwise, the application MUST reject the response.
-The application MUST request and accept assertions for this connection
-only at the returned locations.
 
-The identity provider MUST send assertions for this connection only to a
-registered location. This requirement applies whether the location is
-determined by a URL or an index in the authentication request or by the
-default in the metadata (Section 3.4.1 of {{SAML2-CORE}}). For example,
-if a request does not identify a location, and the default location in
-shared metadata serves another application tenant, the identity provider
-does not send an assertion.
+The following requirements apply to assertions for this connection:
+
+* The application MUST request and accept assertions only at the
+  returned locations.
+* The identity provider MUST send assertions only to a registered
+  location, whether the location is determined by a URL or an index in
+  the authentication request or by the default in the metadata
+  (Section 3.4.1 of {{SAML2-CORE}}). For example, if a request does not
+  identify a location, and the default location in shared metadata
+  serves another application tenant, the identity provider does not send
+  an assertion.
 
 ### Assertion Processing {#saml-processing}
 
 At sign-in, the application MUST validate the assertion as defined in
-{{SAML2-CORE}} and identify exactly one tenant using the issuer, the
-service provider audience, and the receiving location that matches the
-validated recipient. The metadata URL does not select an SSO
-configuration. Values can be shared only while the issuer, service
-provider audience, and receiving location together select one SSO
-configuration. An issuer that serves two application tenants therefore
-needs a distinct audience or receiving location for each.
+{{SAML2-CORE}} and identify exactly one tenant using the following
+values:
+
+* the issuer,
+* the service provider audience, and
+* the receiving location that matches the validated recipient.
+
+The metadata URL does not select an SSO configuration. Values can be
+shared only while these three together select one SSO configuration. An
+issuer that serves two application tenants therefore needs a distinct
+audience or receiving location for each.
 
 The identity provider MUST ensure that only the publisher tenant
 authorized for an SSO configuration can cause it to issue assertions
@@ -1762,21 +1893,24 @@ installation ({{install}}).
 
 Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher MUST verify that an active SSO configuration that uses OpenID
-Connect exists for its issuer identifier, the client identifier, and the
-user's tenant. It MUST also verify that the `redirect_uri` parameter of
-the Authentication Request exactly matches a redirect URI in the trusted
-client registration. Otherwise, the publisher MUST NOT issue an
-authorization code.
+publisher MUST verify the following:
+
+* An active SSO configuration that uses OpenID Connect exists for its
+  issuer identifier, the client identifier, and the user's tenant.
+* The `redirect_uri` parameter of the Authentication Request exactly
+  matches a redirect URI in the trusted client registration.
+
+Otherwise, the publisher MUST NOT issue an authorization code.
 
 The client MUST use the issuer identifier verified during setup as the
 Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Each ID Token issued for sign-in
-MUST contain a stable `tenant` claim (Section 2.2 of
-{{OIDC-ENTERPRISE}}) whose value equals the approved `tenant`. The
-client rejects an ID Token in which this claim is missing, does not
-identify a specific tenant, or does not match.
+{{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
+
+Each ID Token issued for sign-in MUST contain a stable `tenant` claim
+(Section 2.2 of {{OIDC-ENTERPRISE}}) whose value equals the approved
+`tenant`. The client rejects an ID Token in which this claim is missing,
+does not identify a specific tenant, or does not match.
 
 The issuer identifier, client identifier, and publisher tenant MUST
 together identify one SSO configuration. A publisher tenant therefore
@@ -1803,39 +1937,39 @@ subject to their own revocation rules.
 A disabled SSO configuration still exists ({{sso-configurations}}). It
 therefore prevents setup of both services defined in this section until
 a local administrator removes it. Removal does not lift the prohibition
-created by disablement. For example, after a disabled SAML connection is
-removed, setup of SSO using OpenID Connect still requires an
-administrator to explicitly lift the prohibition.
+created by disablement, even for the other service.
 
 ## Existing Accounts {#accounts}
 
 Setup does not change how an existing account is identified, and a new
 SSO configuration MUST NOT by itself authorize the linking of an
 existing account. Only linking adds an account binding. Linking requires
-proof of account ownership or an assignment by an application
-administrator who is authorized to manage the identity bindings of that
-account.
+one of the following:
+
+* Proof of account ownership.
+* An assignment, which can cover several accounts, by an application
+  administrator who is authorized to manage the identity bindings of
+  those accounts.
 
 An account binding established through one SSO configuration MUST NOT
 authorize sign-in through another unless the application independently
-establishes the binding for that other configuration. An identical retry
-({{retry}}) or a change that a metadata refresh can make
-({{tenant-substitution}}) preserves the SSO configuration. Key rotation
-MUST NOT change approved entity identifiers or ACS locations. An SSO
-configuration that is set up after the application removes the earlier
-one is a new configuration, even between the same tenants.
+establishes the binding for that other configuration. Changes to an SSO
+configuration affect existing bindings as follows:
 
-If the application removes an SSO configuration, existing accounts
-therefore have to be linked again before their users can sign in through
-a newly established one, even if no identifier changed. Disabling an SSO
-configuration at the application has the same result, because
-restoration requires removal and a new setup ({{sso-disable}}). An
-authorized application administrator can assign the bindings of several
-accounts in one operation.
-
-If only the publisher removes the connection, the application reuses its
-active connection in an identical retry, and the account bindings are
-preserved.
+* An identical retry ({{retry}}) or a change that a metadata refresh can
+  make ({{metadata-refresh}}) preserves the SSO configuration and its
+  bindings. Key rotation MUST NOT change approved entity identifiers or
+  ACS locations.
+* If only the publisher removes the connection, the application reuses
+  its active connection in an identical retry, and the bindings are
+  preserved.
+* If the application removes an SSO configuration, one that is set up
+  later is new, even between the same tenants and with the same
+  identifiers. Existing accounts have to be linked again before their
+  users can sign in through it.
+* Disabling an SSO configuration at the application has the same result
+  as removal, because restoration requires removal and a new setup
+  ({{sso-disable}}).
 
 Account creation and the assignment of privileges require independent
 policy.
@@ -1849,26 +1983,23 @@ signs authorization grants for the workloads of its tenants. Before an
 authorization server accepts these grants, it needs a registration of
 the workload identity provider
 ({{Section 6 of I-D.carleton-workload-authz-grant}}). That document
-leaves the registration step out of scope. This service establishes a
-registration between one workload tenant and one application tenant.
-Support for this service is OPTIONAL.
+leaves the registration step out of scope. Support for this service is
+OPTIONAL.
 
 The publisher operates the workload identity provider, and `tenant`
 identifies the workload tenant. Workloads present their grants to the
-application's authorization server ({{app-as}}).
+application's authorization server ({{app-as}}). Each registration is
+between one workload tenant and one application tenant. It does not
+grant permissions and does not create a workload client or credential.
 
 If the application's authorization server serves several tenants,
 identifying the workload tenant alone does not indicate which of those
-tenants a grant is for. The workload identity provider therefore
-includes the identifier of the application tenant in every grant that it
-signs for a registration established by this service
+tenants a grant is for. Every grant for a registration established by
+this service therefore also identifies the application tenant
 ({{workload-grants}}). The application's authorization server verifies
-both tenants and applies its authorization policy to each grant. These
-requirements apply only to such registrations. They do not change the
-processing of other workload authorization grants.
-
-A registration does not grant permissions and does not create a workload
-client or credential.
+both tenants and applies its authorization policy to each grant. This
+service does not change the processing of other workload authorization
+grants.
 
 ## Authorization Details {#workload-details}
 
@@ -1900,10 +2031,9 @@ ownership evidence.
 
 Each provider MUST verify that the administrator is authorized to
 establish workload trust between the specified workload and application
-tenants. Common ownership alone is insufficient. A provider MAY require
-additional evidence of the assignment under local policy. An SSO
-configuration establishes neither workload trust nor authority to
-approve it.
+tenants. A provider MAY require additional evidence of the assignment
+under local policy. An SSO configuration establishes neither workload
+trust nor authority to approve it.
 
 The publisher verifies the application's authorization server as
 described in {{app-as}}. In the example, the publisher's trusted
@@ -1912,23 +2042,19 @@ operator information for Payroll maps `P42` to
 
 The application completes its checks before sending the pushed
 authorization request. If a check by the publisher fails, the publisher
-returns the `access_denied` error code at the authorization endpoint or
-in response to a polling request ({{deferral}}), and the `invalid_grant`
-error code when an authorization code is redeemed. Both providers
-recheck these requirements before they commit.
+returns one of the following error codes:
+
+* `access_denied` at the authorization endpoint or in response to a
+  polling request ({{deferral}}).
+* `invalid_grant` when an authorization code is redeemed.
+
+Both providers recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
 The configuration response contains only the five members defined in
-{{config-response}}.
-
-The `issuer` member also identifies the workload issuer. This service
-does not support a workload issuer that differs from the issuer of the
-publisher's authorization server, such as a separate issuer for each
-cluster. Setup verifies the operator and tenant only for the publisher's
-issuer, so a different workload issuer would need its own verification.
-
-The following is an example of the content of the response:
+{{config-response}}. The following is an example of the content of the
+response:
 
 ~~~ json
 {
@@ -1940,6 +2066,12 @@ The following is an example of the content of the response:
 }
 ~~~
 
+The `issuer` member also identifies the workload issuer. This service
+does not support a workload issuer that differs from the issuer of the
+publisher's authorization server, such as a separate issuer for each
+cluster, because setup verifies the operator and tenant only for the
+publisher's issuer.
+
 ## Installation {#workload-install}
 
 The application MUST verify the `type` value and the four identity
@@ -1949,42 +2081,45 @@ the application MUST repeat the configuration request and verify that
 the result is unchanged. Otherwise, the application could install trust
 in an issuer that the publisher has just withdrawn.
 
-Each registration binds a source to a target. The application stores the
-following values together:
+Each registration binds a source to a target:
 
-* For the source, the verified workload issuer, the `jwks_uri` value
-  from its authorization server metadata, the workload tenant, and
+* The source consists of the verified workload issuer, the `jwks_uri`
+  value from its authorization server metadata, the workload tenant, and
   whether the issuer is a verified per-tenant issuer.
-* For the target, the issuer identifier of the application's
+* The target consists of the issuer identifier of the application's
   authorization server and the exact application tenant.
 
-The application can update the stored `jwks_uri` value when the metadata
-of the same workload issuer changes ({{tenant-substitution}}). It can
-also stop treating an issuer as a per-tenant issuer at any time. No
-other change is permitted without a new authorization.
+Only the following changes are permitted without a new authorization:
+
+* The application can update the `jwks_uri` value when the metadata of
+  the same workload issuer changes ({{metadata-refresh}}).
+* The application can stop treating an issuer as a per-tenant issuer at
+  any time.
 
 For this service, a workload issuer is a per-tenant issuer only if the
 operator assigned it to a single tenant and it has never signed grants
 for another tenant. The application records the issuer as a verified
-per-tenant issuer only if trusted operator information shows that it
-meets both conditions for the approved `tenant`, and the application
-verified the assignment as described in {{discovery}}. Otherwise, the
-application validates grants as for a multi-tenant issuer. Neither the
-configuration response nor a grant without a `tenant` claim shows that
-an issuer is a per-tenant issuer.
+per-tenant issuer only if both of the following are true:
+
+* Trusted operator information shows that the operator assigned the
+  issuer only to the approved `tenant` and that the issuer has never
+  signed grants for another tenant.
+* The application verified the assignment as described in {{discovery}}.
+
+Otherwise, the application validates grants as for a multi-tenant
+issuer. Neither the configuration response nor a grant without a
+`tenant` claim shows that an issuer is a per-tenant issuer.
 
 ## Workload Authorization Grants {#workload-grants}
 
 ### Grant Contents
 
-Unless the workload issuer is a per-tenant issuer
-({{workload-install}}), the workload identity provider MUST include the
-approved workload tenant as the `tenant` claim (Section 2.2 of
-{{OIDC-ENTERPRISE}}) in every signed grant for the registration. The
-claim is RECOMMENDED for a per-tenant issuer, because an application
-that has not verified the assignment of the issuer rejects a grant
-without it. {{Section 6.3 of I-D.carleton-workload-authz-grant}} also
-recommends this claim for issuers that serve several tenants.
+The workload identity provider MUST include the approved workload tenant
+as the `tenant` claim (Section 2.2 of {{OIDC-ENTERPRISE}}) in every
+signed grant for the registration, unless the workload issuer is a
+per-tenant issuer ({{workload-install}}). The claim is RECOMMENDED for a
+per-tenant issuer, because an application that has not verified the
+assignment of the issuer rejects a grant without it.
 
 While a registration relies on a workload issuer, a `tenant` claim in
 any grant that the issuer signs for the same authorization server MUST
@@ -2063,14 +2198,12 @@ registration for every grant and reject grants for registrations that
 the application has disabled. Other registrations and SSO configurations
 are unaffected.
 
-A provider MUST NOT reactivate a disabled registration automatically.
 Replacement of a disabled registration requires an explicit decision to
-lift the local prohibition ({{restoration}}) and a new setup.
+lift the local prohibition and a new setup ({{restoration}}).
 
-To replace a registration at commit, the client, authorization details,
-issuer, and authorization server MUST all remain unchanged. Otherwise,
-the registration is removed first. This rule applies to both active and
-disabled registrations.
+To replace an active or disabled registration at commit, the client,
+authorization details, issuer, and authorization server MUST all remain
+unchanged. Otherwise, the registration is removed first.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -2084,9 +2217,9 @@ specifies the following information:
 * Which provider is the application and which is the publisher.
 * A distinct authorization details type.
 * The members of the authorization details object, which convey the
-  application's settings to the publisher, and the members of the
-  configuration response, which convey the publisher's settings to the
-  application.
+  application's settings to the publisher.
+* The members of the configuration response, which convey the
+  publisher's settings to the application.
 * Any resources and operations, other than reading the tenant
   configuration endpoint, that each provider can access using a
   connection assertion ({{access}}).
@@ -2123,70 +2256,43 @@ section describes additional considerations for tenant connections.
 ## Tenant Substitution {#tenant-substitution}
 
 An administrator employed by a managed service provider can have valid
-credentials for unrelated customers at both providers. Independent
-verification ({{evidence}}) helps detect a request that connects tenants
-of different customers. A check with a customer contact does not help if
-the contact is the same person. A provider rejects a contact whom it has
-identified as the requester or administrator ({{contact}}), but it
-cannot always
-detect that two accounts belong to one person. The permission check at
-the PAR endpoint ({{par}}) prevents a client from acting for a tenant
-that it is not authorized to represent.
+credentials for unrelated customers at both providers. The following
+checks help prevent a connection between tenants of different customers:
+
+* Independent verification ({{evidence}}) helps detect such a request. A
+  check with a customer contact does not help if the contact is the same
+  person. A provider rejects a contact whom it has identified as the
+  requester or administrator ({{contact}}), but it cannot always detect
+  that two accounts belong to one person.
+* The permission check at the PAR endpoint ({{par}}) prevents a client
+  from acting for a tenant that it is not authorized to represent.
 
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
 operator assignments, including independent verification of values
-outside the peer's origin.
-
-After a connection is established, a metadata refresh MAY rotate
-verified keys. A refresh of authorization server or OpenID Provider
-metadata MAY also change the `jwks_uri` value and the endpoints that the
-metadata contains, if the metadata is obtained for the same issuer
-identifier, its `issuer` value matches exactly, and it meets the
-requirements for the role in which the server is used:
-
-* For the publisher's authorization server, the requirements in
-  {{discovery}}.
-* For the application's authorization server, the requirements in
-  {{app-as}}.
-* For an OpenID Provider used for SSO, the requirements in
-  {{oidc-processing}}.
-
-* For a workload identity provider, only an `issuer` value that matches
-  exactly and a `jwks_uri` value.
-
-A profile specifies the requirements for any other role. A changed value
-outside the peer's origin still requires independent verification. A
-metadata refresh MUST NOT expand the resources or operations that were
-approved for the connection.
-
-A metadata refresh MUST NOT change any other endpoint, or any identifier
-or tenant assignment, without a new authorization.
-SAML endpoints, including ACS locations, are therefore fixed. The client
-registration governs redirect URIs ({{client}}). They are not part of
-the approved configuration, and a change to them does not require a new
-authorization. The redirect URI used for setup remains bound to that
-transaction ({{token-request}}).
+outside the peer's origin. {{metadata-refresh}} limits the changes that
+a later metadata refresh can make.
 
 ## Browser and Token Security {#browser}
 
 An attacker can send a user of the application a setup initiation
 request ({{initiation}}) that names a publisher tenant controlled by the
 attacker. If setup succeeded, users of that tenant could sign in to the
-user's application tenant. The independent verification of
-tenant correspondence by the application prevents this. The request can
-only suggest an issuer, a tenant, and a service. The application MUST
+user's application tenant. The independent verification of tenant
+correspondence by the application prevents this. The application MUST
 NOT let the request change an existing connection, a pending
 transaction, or a session, other than by authenticating the requester.
 
 The client MUST bind the browser session, requester, approval, tenants,
 issuer, client identifier, redirect URI, PKCE code verifier, and
-approved terms to the transaction. The same client and redirect URI can
-serve both setup and sign-in, and both return an authorization code. The
-client MUST therefore bind each authorization response to the purpose of
-the transaction that it initiated. It MUST NOT process a response to a
-setup request as a sign-in response, or a sign-in response as a response
-to a setup request.
+approved terms to the transaction.
+
+The same client and redirect URI can serve both setup and sign-in, and
+both return an authorization code. The client MUST therefore bind each
+authorization response to the purpose of the transaction that it
+initiated. It MUST NOT process a response to a setup request as a
+sign-in response, or a sign-in response as a response to a setup
+request.
 
 Approval of SSO using OpenID Connect does not limit which registered
 redirect URI the client uses. Every redirect URI in the client
@@ -2245,23 +2351,24 @@ create or change a connection using the key ({{access}}).
 
 Providers retrieve metadata and keys from URLs that the peer supplies.
 Both providers MUST use HTTPS and verify the certificate and host. For
-each back-channel request, including a refresh, the provider checks the
-actual destination address after DNS resolution and excludes private,
-loopback, link-local, special-use, and infrastructure addresses unless
-they are separately provisioned. The provider does not follow redirects
-or send ambient credentials, and limits the duration of the request, the
-size of the response, and the resources used for decompression and
-parsing. XML parsers disable external entities and references.
+each back-channel request, including a refresh, the provider does the
+following:
+
+* It checks the actual destination address after DNS resolution and
+  excludes private, loopback, link-local, special-use, and
+  infrastructure addresses unless they are separately provisioned.
+* It does not follow redirects or send ambient credentials.
+* It limits the duration of the request, the size of the response, and
+  the resources used for decompression and parsing.
+
+XML parsers disable external entities and references.
 
 ## Independent Provider State {#state}
 
 A publisher can retain a configuration that the application never
-installed. If the application accepts connection assertions and its
-authorization server metadata contains the
-`tenant_configuration_endpoint` parameter, the publisher can confirm
-installation by reading the application's configuration, but cannot
-infer from a rejected assertion that the installation is missing
-({{access-read}}).
+installed. A publisher that can read the application's configuration
+({{access-read}}) can confirm installation, but cannot infer from a
+rejected assertion that the installation is missing.
 
 This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.
@@ -2293,12 +2400,16 @@ therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
 
-The application's authorization server verifies the grant signature
-using only keys obtained from the registered key source and validates
-the grant as described in {{workload-validation}}. The application never
-forwards the access token issued for setup to that server. A workload
-registration conveys no authority to issue user grants, and a connection
-assertion is not a workload grant ({{assertion-security}}).
+The following rules keep workload trust separate from other uses:
+
+* The application's authorization server verifies the grant signature
+  using only keys obtained from the registered key source and validates
+  the grant as described in {{workload-validation}}.
+* The application never forwards the access token issued for setup to
+  that server.
+* A workload registration conveys no authority to issue user grants, and
+  a connection assertion is not a workload grant
+  ({{assertion-security}}).
 
 After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire. Access tokens, sessions, and
@@ -2323,11 +2434,14 @@ A setup initiation request ({{initiation}}) can disclose the publisher's
 tenant to the application, in a URL, before setup begins. The `tenant`
 parameter identifies the tenant directly, but the publisher can omit it.
 The `iss` parameter also identifies the tenant if the issuer is a
-per-tenant issuer. The publisher MUST send this request only when the
-requester chooses to connect the application. The application SHOULD
-keep the parameters out of logs and SHOULD suppress the `Referer` header
-field, for example by including `Referrer-Policy: no-referrer` in its
-response ({{Section 4.2.4 of RFC9700}}).
+per-tenant issuer. The following requirements limit this disclosure:
+
+* The publisher MUST send this request only when the requester chooses
+  to connect the application.
+* The application SHOULD keep the parameters out of logs.
+* The application SHOULD suppress the `Referer` header field, for
+  example by including `Referrer-Policy: no-referrer` in its response
+  ({{Section 4.2.4 of RFC9700}}).
 
 # IANA Considerations
 
