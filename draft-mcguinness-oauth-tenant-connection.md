@@ -2256,70 +2256,43 @@ section describes additional considerations for tenant connections.
 ## Tenant Substitution {#tenant-substitution}
 
 An administrator employed by a managed service provider can have valid
-credentials for unrelated customers at both providers. Independent
-verification ({{evidence}}) helps detect a request that connects tenants
-of different customers. A check with a customer contact does not help if
-the contact is the same person. A provider rejects a contact whom it has
-identified as the requester or administrator ({{contact}}), but it
-cannot always
-detect that two accounts belong to one person. The permission check at
-the PAR endpoint ({{par}}) prevents a client from acting for a tenant
-that it is not authorized to represent.
+credentials for unrelated customers at both providers. The following
+checks help prevent a connection between tenants of different customers:
+
+* Independent verification ({{evidence}}) helps detect such a request. A
+  check with a customer contact does not help if the contact is the same
+  person. A provider rejects a contact whom it has identified as the
+  requester or administrator ({{contact}}), but it cannot always detect
+  that two accounts belong to one person.
+* The permission check at the PAR endpoint ({{par}}) prevents a client
+  from acting for a tenant that it is not authorized to represent.
 
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
 operator assignments, including independent verification of values
-outside the peer's origin.
-
-After a connection is established, a metadata refresh MAY rotate
-verified keys. A refresh of authorization server or OpenID Provider
-metadata MAY also change the `jwks_uri` value and the endpoints that the
-metadata contains, if the metadata is obtained for the same issuer
-identifier, its `issuer` value matches exactly, and it meets the
-requirements for the role in which the server is used:
-
-* For the publisher's authorization server, the requirements in
-  {{discovery}}.
-* For the application's authorization server, the requirements in
-  {{app-as}}.
-* For an OpenID Provider used for SSO, the requirements in
-  {{oidc-processing}}.
-
-* For a workload identity provider, only an `issuer` value that matches
-  exactly and a `jwks_uri` value.
-
-A profile specifies the requirements for any other role. A changed value
-outside the peer's origin still requires independent verification. A
-metadata refresh MUST NOT expand the resources or operations that were
-approved for the connection.
-
-A metadata refresh MUST NOT change any other endpoint, or any identifier
-or tenant assignment, without a new authorization.
-SAML endpoints, including ACS locations, are therefore fixed. The client
-registration governs redirect URIs ({{client}}). They are not part of
-the approved configuration, and a change to them does not require a new
-authorization. The redirect URI used for setup remains bound to that
-transaction ({{token-request}}).
+outside the peer's origin. {{metadata-refresh}} limits the changes that
+a later metadata refresh can make.
 
 ## Browser and Token Security {#browser}
 
 An attacker can send a user of the application a setup initiation
 request ({{initiation}}) that names a publisher tenant controlled by the
 attacker. If setup succeeded, users of that tenant could sign in to the
-user's application tenant. The independent verification of
-tenant correspondence by the application prevents this. The request can
-only suggest an issuer, a tenant, and a service. The application MUST
+user's application tenant. The independent verification of tenant
+correspondence by the application prevents this. The application MUST
 NOT let the request change an existing connection, a pending
 transaction, or a session, other than by authenticating the requester.
 
 The client MUST bind the browser session, requester, approval, tenants,
 issuer, client identifier, redirect URI, PKCE code verifier, and
-approved terms to the transaction. The same client and redirect URI can
-serve both setup and sign-in, and both return an authorization code. The
-client MUST therefore bind each authorization response to the purpose of
-the transaction that it initiated. It MUST NOT process a response to a
-setup request as a sign-in response, or a sign-in response as a response
-to a setup request.
+approved terms to the transaction.
+
+The same client and redirect URI can serve both setup and sign-in, and
+both return an authorization code. The client MUST therefore bind each
+authorization response to the purpose of the transaction that it
+initiated. It MUST NOT process a response to a setup request as a
+sign-in response, or a sign-in response as a response to a setup
+request.
 
 Approval of SSO using OpenID Connect does not limit which registered
 redirect URI the client uses. Every redirect URI in the client
@@ -2378,23 +2351,24 @@ create or change a connection using the key ({{access}}).
 
 Providers retrieve metadata and keys from URLs that the peer supplies.
 Both providers MUST use HTTPS and verify the certificate and host. For
-each back-channel request, including a refresh, the provider checks the
-actual destination address after DNS resolution and excludes private,
-loopback, link-local, special-use, and infrastructure addresses unless
-they are separately provisioned. The provider does not follow redirects
-or send ambient credentials, and limits the duration of the request, the
-size of the response, and the resources used for decompression and
-parsing. XML parsers disable external entities and references.
+each back-channel request, including a refresh, the provider does the
+following:
+
+* It checks the actual destination address after DNS resolution and
+  excludes private, loopback, link-local, special-use, and
+  infrastructure addresses unless they are separately provisioned.
+* It does not follow redirects or send ambient credentials.
+* It limits the duration of the request, the size of the response, and
+  the resources used for decompression and parsing.
+
+XML parsers disable external entities and references.
 
 ## Independent Provider State {#state}
 
 A publisher can retain a configuration that the application never
-installed. If the application accepts connection assertions and its
-authorization server metadata contains the
-`tenant_configuration_endpoint` parameter, the publisher can confirm
-installation by reading the application's configuration, but cannot
-infer from a rejected assertion that the installation is missing
-({{access-read}}).
+installed. A publisher that can read the application's configuration
+({{access-read}}) can confirm installation, but cannot infer from a
+rejected assertion that the installation is missing.
 
 This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.
@@ -2426,12 +2400,16 @@ therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
 
-The application's authorization server verifies the grant signature
-using only keys obtained from the registered key source and validates
-the grant as described in {{workload-validation}}. The application never
-forwards the access token issued for setup to that server. A workload
-registration conveys no authority to issue user grants, and a connection
-assertion is not a workload grant ({{assertion-security}}).
+The following rules keep workload trust separate from other uses:
+
+* The application's authorization server verifies the grant signature
+  using only keys obtained from the registered key source and validates
+  the grant as described in {{workload-validation}}.
+* The application never forwards the access token issued for setup to
+  that server.
+* A workload registration conveys no authority to issue user grants, and
+  a connection assertion is not a workload grant
+  ({{assertion-security}}).
 
 After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire. Access tokens, sessions, and
@@ -2456,11 +2434,14 @@ A setup initiation request ({{initiation}}) can disclose the publisher's
 tenant to the application, in a URL, before setup begins. The `tenant`
 parameter identifies the tenant directly, but the publisher can omit it.
 The `iss` parameter also identifies the tenant if the issuer is a
-per-tenant issuer. The publisher MUST send this request only when the
-requester chooses to connect the application. The application SHOULD
-keep the parameters out of logs and SHOULD suppress the `Referer` header
-field, for example by including `Referrer-Policy: no-referrer` in its
-response ({{Section 4.2.4 of RFC9700}}).
+per-tenant issuer. The following requirements limit this disclosure:
+
+* The publisher MUST send this request only when the requester chooses
+  to connect the application.
+* The application SHOULD keep the parameters out of logs.
+* The application SHOULD suppress the `Referer` header field, for
+  example by including `Referrer-Policy: no-referrer` in its response
+  ({{Section 4.2.4 of RFC9700}}).
 
 # IANA Considerations
 
