@@ -24,7 +24,6 @@ author:
 normative:
   RFC3986:
   RFC6749:
-  RFC6750:
   RFC7519:
   RFC7523:
   RFC7636:
@@ -48,7 +47,7 @@ normative:
     author:
       - ins: D. Hardt
       - ins: K. McGuinness
-    date: false
+    date: 2025-09-25
   OIDC-CORE:
     title: "OpenID Connect Core 1.0 incorporating errata set 2"
     target: "https://openid.net/specs/openid-connect-core-1_0.html"
@@ -58,7 +57,7 @@ normative:
       - ins: M.B. Jones
       - ins: B. de Medeiros
       - ins: C. Mortimore
-    date: false
+    date: 2023-12-15
   OIDC-DISCOVERY:
     title: "OpenID Connect Discovery 1.0 incorporating errata set 2"
     target: "https://openid.net/specs/openid-connect-discovery-1_0.html"
@@ -67,7 +66,7 @@ normative:
       - ins: J. Bradley
       - ins: M.B. Jones
       - ins: E. Jay
-    date: false
+    date: 2023-12-15
   SAML2-CORE:
     title: "Assertions and Protocols for the OASIS Security Assertion Markup Language (SAML) V2.0"
     target: "https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf"
@@ -82,6 +81,7 @@ normative:
     date: 2005
 
 informative:
+  RFC6750:
   RFC6755:
   RFC6838:
   RFC7591:
@@ -220,7 +220,9 @@ The process of establishing a connection is called setup. {{fig-flow}}
 shows the protocol flow. Before the flow begins, the application
 verifies tenant correspondence ({{evidence}}) and obtains the
 administrator's approval ({{approval}}). The administrator can start at
-the application or follow a link from the publisher ({{initiation}}).
+the application or follow a link from the publisher ({{initiation}}). In
+both cases, the application completes its verification and obtains the
+approval before step (A).
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -286,11 +288,15 @@ parameter in step (A):
 
 The identity provider verifies the tenants using its own records. Its
 operator information for Payroll shows that each metadata URL serves a
-single tenant. The following example shows the configuration that
+single tenant. Before it asks for approval in step (B), the identity
+provider retrieves the metadata directly from `sp_metadata_uri`, not
+through the browser. It selects the ACS locations to register from that
+metadata ({{acs}}). The following example shows the configuration that
 Payroll receives in step (E):
 
 ~~~ json
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",
@@ -332,16 +338,23 @@ strings, and any members defined for the service:
   absent, the publisher cannot use connection assertions.
 
 Both providers MUST control their tenant identifiers and MUST NOT
-reassign them.
+reassign them. A tenant identifier is an opaque string to the peer. The
+two providers assign identifiers independently, so `tenant` and
+`aud_tenant` can have the same value.
 
-Connection assertions ({{assertion}}) carry both tenant identifiers, the
-client identifier, and the publisher's issuer identifier as JWT claims.
-Each of these values MUST therefore be a StringOrURI value
-({{Section 2 of RFC7519}}). The value of `aud_tenant` MUST differ from
-the client identifier, and the value of `tenant` MUST differ from the
-publisher's issuer identifier. The client verifies these conditions
-before sending the pushed authorization request, and the authorization
-server rejects a request that does not satisfy them.
+The client identifier, the publisher's issuer identifier, `tenant`, and
+`aud_tenant` MUST each be a StringOrURI value
+({{Section 2 of RFC7519}}), because each can appear as an issuer or
+subject in a connection assertion ({{assertion}}).
+
+The value of `aud_tenant` MUST differ from the client identifier, and
+the value of `tenant` MUST differ from the publisher's issuer
+identifier. These requirements ensure that the `iss` and `sub` claims of
+a connection assertion differ ({{assertion-security}}).
+
+The client verifies these conditions before sending the pushed
+authorization request, and the authorization server rejects a request
+that does not satisfy them.
 
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
@@ -880,14 +893,16 @@ client can retry the request as described in {{par-error}}.
 The tenant configuration endpoint is a protected resource that returns
 the configuration the publisher committed, including the application
 origin that the publisher established. All services use this endpoint,
-even if the response contains only the four identity values.
+even if the response contains only the members defined in
+{{config-response}}.
 
 ## Configuration Request {#config-request}
 
 The client sends an HTTP GET request ({{RFC9110}}) to the URL in the
 `tenant_configuration_endpoint` metadata parameter. The request uses the
 DPoP authentication scheme and contains a new DPoP proof with the `ath`
-claim ({{Section 7 of RFC9449}}).
+claim ({{Section 7 of RFC9449}}). The resource server MUST reject a
+request that uses the Bearer authentication scheme.
 
 The resource server MUST validate the access token, its audience and
 expiration, the underlying grant, and the DPoP proof. It MUST select the
@@ -901,6 +916,9 @@ A successful response has HTTP status code 200, the media type
 `application/json`, and the `Cache-Control: no-store` header field. The
 content is a JSON object encoded in UTF-8 that contains the following
 string members and any additional members defined for the service:
+
+`type`
+: REQUIRED. The approved authorization details type.
 
 `application`
 : REQUIRED. The application origin established as described in
@@ -916,7 +934,7 @@ string members and any additional members defined for the service:
 `tenant`
 : REQUIRED. The approved publisher tenant identifier.
 
-The client MUST verify that these four values match the original
+The client MUST verify that these five values match the original
 transaction and MUST validate the complete response as required by the
 specification that defines the service.
 
@@ -1249,9 +1267,9 @@ and the recipient processes it and responds as defined in
 {{config-request}}, {{config-response}}, and {{config-error}}. The
 members of the response have the same meaning in both directions. In
 particular, `issuer` and `tenant` always identify the publisher and its
-tenant. The caller MUST verify that the four identity values match the
-connection. When the publisher is the caller, the requirements in
-{{install}} do not apply.
+tenant. The caller MUST verify that the `type` value and the four
+identity values match the connection. When the publisher is the caller,
+the requirements in {{install}} do not apply.
 
 The publisher returns the configuration that it committed. The
 application returns exactly the members and values of the configuration
@@ -1459,7 +1477,8 @@ additional members:
 : REQUIRED. A nonempty array of distinct strings, each of which is the
   exact HTTPS URL of an ACS location. The array MUST contain every
   location that the identity provider registered for this connection and
-  no others. The order MUST be the same in every response.
+  no others. The order has no meaning, but it MUST be the same in every
+  response, because arrays are compared in order ({{details}}).
 
 ### Metadata Validation
 
@@ -1558,12 +1577,13 @@ decoded `authorization_details` parameter:
 
 ### Configuration Response {#oidc-response}
 
-The configuration response contains only the four members defined in
+The configuration response contains only the five members defined in
 {{config-response}}. The following is an example of the content of the
 response:
 
 ~~~ json
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:oidc",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",
@@ -1769,7 +1789,7 @@ providers recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
-The configuration response contains only the four members defined in
+The configuration response contains only the five members defined in
 {{config-response}}.
 
 The `issuer` member also identifies the workload issuer. This service
@@ -1782,6 +1802,7 @@ The following is an example of the content of the response:
 
 ~~~ json
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:workload",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
@@ -1791,12 +1812,12 @@ The following is an example of the content of the response:
 
 ## Installation {#workload-install}
 
-The application MUST verify the four identity values and bind the
-configuration to the requested authorization server. After confirmation
-({{install}}) and immediately before installation, the application MUST
-repeat the configuration request and verify that the result is
-unchanged. Otherwise, the application could install trust in an issuer
-that the publisher has just withdrawn.
+The application MUST verify the `type` value and the four identity
+values and bind the configuration to the requested authorization server.
+After confirmation ({{install}}) and immediately before installation,
+the application MUST repeat the configuration request and verify that
+the result is unchanged. Otherwise, the application could install trust
+in an issuer that the publisher has just withdrawn.
 
 Each registration binds a source to a target. The application stores the
 following values together:
@@ -1917,8 +1938,9 @@ Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition ({{restoration}}) and a new setup.
 
 To replace a registration at commit, the client, authorization details,
-issuer, and authorization server MUST all remain unchanged. Otherwise, the registration is removed first. This
-rule applies to both active and disabled registrations.
+issuer, and authorization server MUST all remain unchanged. Otherwise,
+the registration is removed first. This rule applies to both active and
+disabled registrations.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -1943,11 +1965,11 @@ A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the prohibitions in
 {{sso-disable}}.
 
-A profile MAY permit immediate installation only if the configuration
-response contains just the four identity values. Without explicit
-permission, the application obtains confirmation as described in
-{{install}}. A profile can require another configuration request after
-confirmation.
+A profile MAY permit immediate installation only if it defines no
+additional members for the configuration response ({{config-response}}).
+Without explicit permission, the application obtains confirmation as
+described in {{install}}. A profile can require another configuration
+request after confirmation.
 
 A profile MAY require an existing service. The profile then specifies
 how to identify the service record, when to check it, and the effect of
@@ -2118,9 +2140,9 @@ therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
 
-The application's authorization server verifies the grant signature using
-only keys obtained from the registered key source and validates the grant
-as described in {{workload-validation}}. The application never
+The application's authorization server verifies the grant signature
+using only keys obtained from the registered key source and validates
+the grant as described in {{workload-validation}}. The application never
 forwards the access token issued for setup to that server. A workload
 registration conveys no authority to issue user grants, and a connection
 assertion is not a workload grant ({{assertion-security}}).
@@ -2388,6 +2410,7 @@ Content-Type: application/json
 Cache-Control: no-store
 
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",
