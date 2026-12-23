@@ -1787,17 +1787,11 @@ absent, the publisher cannot use connection assertions.<a href="#section-3-2.8.1
 reassign them. A tenant identifier is an opaque string to the peer. The
 two providers assign identifiers independently, so <code>tenant</code> and
 <code>aud_tenant</code> can have the same value.<a href="#section-3-3" class="pilcrow">¶</a></p>
-<p id="section-3-4">Either provider can be the caller that signs a connection assertion
-(<a href="#assertion" class="auto internal xref">Section 10.2</a>). The <code>iss</code>, <code>sub</code>, and <code>aud</code> claims then carry the
-client identifier, the publisher's issuer identifier, or the caller's
-tenant identifier. The client identifier, the publisher's issuer
-identifier, <code>tenant</code>, and <code>aud_tenant</code> <span class="bcp14">MUST</span> therefore each be a
-StringOrURI value (<span><a href="https://rfc-editor.org/rfc/rfc7519#section-2" class="relref">Section 2</a> of [<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>), which means that a value
-containing a colon <span class="bcp14">MUST</span> be a URI. For example, a tenant identifier
-cannot be <code>eu_west:1234</code>, because a URI scheme cannot contain an
-underscore. A provider whose internal identifier does not meet this
-requirement can assign another identifier to the tenant for use in this
-protocol.<a href="#section-3-4" class="pilcrow">¶</a></p>
+<p id="section-3-4">Connection assertions (<a href="#assertion" class="auto internal xref">Section 10.2</a>) carry both tenant identifiers, the
+client identifier, and the publisher's issuer identifier as JWT claims.
+Each of these values <span class="bcp14">MUST</span> therefore be a StringOrURI value
+(<span><a href="https://rfc-editor.org/rfc/rfc7519#section-2" class="relref">Section 2</a> of [<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>). A provider whose internal tenant identifier
+does not qualify can assign another one for use in this protocol.<a href="#section-3-4" class="pilcrow">¶</a></p>
 <p id="section-3-5">The value of <code>aud_tenant</code> <span class="bcp14">MUST</span> differ from the client identifier, and
 the value of <code>tenant</code> <span class="bcp14">MUST</span> differ from the publisher's issuer
 identifier. Otherwise, the <code>iss</code> and <code>sub</code> claims of a connection
@@ -1811,17 +1805,10 @@ that does not satisfy them.<a href="#section-3-6" class="pilcrow">¶</a></p>
 <p id="section-3-7">Clients and servers <span class="bcp14">MUST</span> reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>).
-Many JSON parsers do not report duplicate names
-(<span><a href="https://rfc-editor.org/rfc/rfc8259#section-4" class="relref">Section 4</a> of [<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>), so an implementation needs a parser that
-detects them. Unknown members are rejected so that a provider never
-approves or installs a value that it does not understand. An additional
-member therefore requires a new authorization details type
-(<a href="#profiles" class="auto internal xref">Section 14</a>).<a href="#section-3-7" class="pilcrow">¶</a></p>
-<p id="section-3-8">Strings, including URIs (<span><a href="https://rfc-editor.org/rfc/rfc3986#section-6.2.1" class="relref">Section 6.2.1</a> of [<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>), are compared
-exactly, after JSON escape sequences are decoded
-(<span><a href="https://rfc-editor.org/rfc/rfc8259#section-8.3" class="relref">Section 8.3</a> of [<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>) and without Unicode normalization. Arrays
-are compared in order, and JSON objects are compared without regard to
-the order of their members.<a href="#section-3-8" class="pilcrow">¶</a></p>
+Strings, including URIs, are compared exactly
+(<span><a href="https://rfc-editor.org/rfc/rfc3986#section-6.2.1" class="relref">Section 6.2.1</a> of [<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>). Arrays are compared in order, and JSON
+objects (<span>[<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>) are compared without regard to the order of their
+members.<a href="#section-3-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="client-registration-and-authorization-server-metadata">
