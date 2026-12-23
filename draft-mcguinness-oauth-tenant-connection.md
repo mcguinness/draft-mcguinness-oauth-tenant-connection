@@ -517,20 +517,26 @@ validity of each source:
 | Setup check | That the two tenants correspond, checked for a particular setup | The same four identity values, service type, and purpose, while local policy accepts it |
 
 A provider MUST NOT substitute any of the following for independent
-verification: client permission ({{client}}), consent, client or browser
-input, an earlier approval or its result, or a service record
-({{lifecycle}}). Common ownership alone grants no authority for a
-service. Each provider MUST separately verify any other evidence that
-the service requires.
+verification:
+
+* client permission ({{client}}),
+* consent,
+* client or browser input,
+* an earlier approval or its result, or
+* a service record ({{lifecycle}}).
+
+Common ownership alone grants no authority for a service. Each provider
+MUST separately verify any other evidence that the service requires.
 
 Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
-third tenant is not by itself a contradiction. If verification fails at
-the application, the application MUST stop before sending the pushed
-authorization request. The publisher MUST verify tenant correspondence
-before it asks for approval, even if it defers the token response
-({{deferral}}). If verification fails, it MUST deny the request with the
-`access_denied` error code.
+third tenant is not by itself a contradiction.
+
+If verification fails at the application, the application MUST stop
+before sending the pushed authorization request. The publisher MUST
+verify tenant correspondence before it asks for approval, even if it
+defers the token response ({{deferral}}). If this verification fails, it
+MUST deny the request with the `access_denied` error code.
 
 Both providers MUST recheck the evidence when they commit. The recheck
 confirms that the evidence is still valid, that it covers the same
@@ -539,59 +545,69 @@ it. It does not require another check with a customer contact.
 
 ## Ownership Evidence
 
-Sources of ownership evidence include independent onboarding records,
-ownership that was verified independently when a federation was
-established, and a trusted directory that is independent of the peer and
-authoritative for tenant ownership. A provider can combine sources, such
-as its own customer record and directory evidence for the peer tenant.
-Consulting ownership evidence during setup does not make it a setup
-check.
+Sources of ownership evidence include the following:
+
+* Independent onboarding records.
+* Ownership that was verified independently when a federation was
+  established.
+* A trusted directory that is independent of the peer and authoritative
+  for tenant ownership.
+
+A provider can combine sources, such as its own customer record and
+directory evidence for the peer tenant. Consulting ownership evidence
+during setup does not make it a setup check.
 
 ## Setup Checks {#setup-checks}
+
+A check with a customer contact, or with a directory that is not
+authoritative for tenant ownership, is always a setup check.
 
 A provider MAY reuse a setup check while local policy accepts it. The
 provider MUST NOT reuse the check for a different identity value,
 service type, or purpose. The purpose is the use for which the check was
 made, such as establishing SSO. This restriction applies even if the
 result is later recorded in a directory, an onboarding record, or a
-federation. A check with a customer contact, or with a directory that is
-not authoritative for tenant ownership, is always a setup check.
+federation.
 
 ## First Contact {#contact}
 
 First contact is a setup in which a provider relies on a setup check
-because it has no ownership evidence for the peer tenant. A provider can
-do so only if the service permits first contact. For example, a
+because it has no ownership evidence for the peer tenant. For example, a
 publisher might know that a customer owns its own tenant but have no
-record of the customer's tenant at the application. {{first-contact}}
-shows an example.
+record of the customer's tenant at the application. A provider can rely
+on first contact only if the service permits it. {{first-contact}} shows
+an example.
 
-At first contact, a provider MUST verify the peer tenant through a
-trusted directory that is independent of the peer or through a
-previously verified customer contact for its own tenant. The customer
-contact checks the operator and the tenant directly with the peer,
-outside the initiating browser. The provider MUST NOT rely on a customer
-contact whom it has identified as the requester, or as an administrator
-who approves or confirms the setup, even if that person uses a different
-account.
+At first contact, a provider MUST verify the peer tenant through one of
+the following:
 
-This restriction applies each time that the provider relies on the
-check, including when it reuses the check for a later request and when
-it rechecks the evidence at commit. For example, a contact who confirmed
-the tenant for an earlier request can be the requester of a later one.
-The earlier check is then no longer independent, and the provider needs
-a new check with another contact or other evidence. A provider MUST
-retain enough information to identify the customer contact for as long
-as it relies on the check.
+* A trusted directory that is independent of the peer.
+* A previously verified customer contact for its own tenant. The
+  customer contact checks the operator and the tenant directly with the
+  peer, outside the initiating browser.
+
+The provider MUST NOT rely on a customer contact whom it has identified
+as the requester, or as an administrator who approves or confirms the
+setup, even if that person uses a different account. This restriction
+applies each time that the provider relies on the check, including when
+it reuses the check for a later request and when it rechecks the
+evidence at commit. For example, if a contact who confirmed the tenant
+for an earlier request is the requester of a later one, the provider
+needs a new check with another contact or other evidence. A provider
+MUST retain enough information to identify the customer contact for as
+long as it relies on the check.
 
 A check with a customer contact can take longer than an authorization
 request remains open. The application completes its check before sending
 the pushed authorization request. A publisher that cannot complete its
-check in time can defer the token response ({{deferral}}). If the client
-does not support deferral, the publisher denies the authorization
-request with the `access_denied` error code. It can then complete the
-check and, subject to the same restriction, reuse the result when setup
-starts again ({{setup-checks}}).
+check in time does one of the following:
+
+* If it and the client support deferral, it can defer the token response
+  ({{deferral}}).
+* If it does not defer the response, it denies the authorization request
+  with the `access_denied` error code. It can then complete the check
+  and, subject to the same restriction, reuse the result when setup
+  starts again ({{setup-checks}}).
 
 # Administrator Authorization {#approval}
 
@@ -600,22 +616,27 @@ can be that administrator at one provider, at both, or at neither. The
 requester uses one browser throughout the transaction, and can use
 different accounts at the two providers.
 
-Each provider MUST actively authenticate the requester during setup.
-The application does so after setup starts, and the publisher does so
-after accepting the pushed authorization request. An existing session
-alone is insufficient. A provider that uses SSO MUST verify that the
-identity provider reauthenticated the requester after that event,
-for example using the `max_age` parameter and the `auth_time` claim
+Each provider MUST actively authenticate the requester during setup. The
+application does so after setup starts, and the publisher does so after
+accepting the pushed authorization request. An existing session alone is
+insufficient. A provider that uses SSO MUST verify that the identity
+provider reauthenticated the requester after that event, for example
+using the `max_age` parameter and the `auth_time` claim
 (Section 3.1.2.1 of {{OIDC-CORE}}). Each provider MUST also verify that
 the requester is permitted to request the service for its tenant.
 
 Each provider MUST verify that the administrator has authority to
 configure the service and MUST obtain the administrator's approval for
-it. The approval identifies the signed-in account, both providers and
-tenants, the service, and the affected endpoints and connections. Each
-provider MUST inform the administrator which of its resources the peer
-can access for this service without further approval ({{access}}). The
-reuse of evidence ({{evidence}}) does not remove the need for approval.
+it, even if the provider reuses evidence ({{evidence}}). The approval
+identifies the following:
+
+* the signed-in account,
+* both providers and tenants,
+* the service, and
+* the affected endpoints and connections.
+
+Each provider MUST inform the administrator which of its resources the
+peer can access for this service without further approval ({{access}}).
 
 An approval, and any later confirmation ({{install}}), covers the
 identifiers, endpoints, and tenant assignments that were verified for
@@ -634,9 +655,12 @@ administrator is the requester:
    be revoked until the provider commits.
 3. The provider MUST verify that the approval remains valid, and that
    the administrator still has authority, before it commits. The
-   application also does so before sending the pushed authorization
-   request, before redeeming the authorization code, and before each
-   polling request ({{deferral}}).
+   application also does so at the following times:
+
+   * before sending the pushed authorization request,
+   * before redeeming the authorization code, and
+   * before each polling request ({{deferral}}).
+
 4. The approval authorizes only this setup. An administrator with the
    necessary authority MUST explicitly make any decision to attribute an
    existing SSO configuration to another tenant ({{sso-configurations}})
@@ -647,10 +671,9 @@ administrator is the requester:
 If the requester does not have the authority to approve the service at a
 provider, another administrator can approve it there. Local policy can
 also require this. The application obtains the approval before it sends
-the pushed authorization request, so this step needs no additional
-protocol. The publisher obtains the approval before it issues an
-authorization code or while the token response is deferred
-({{deferral}}).
+the pushed authorization request. The publisher obtains the approval
+before it issues an authorization code or while the token response is
+deferred ({{deferral}}).
 
 A provider where another administrator approves the service MUST
 actively authenticate the administrator for the approval and MUST
