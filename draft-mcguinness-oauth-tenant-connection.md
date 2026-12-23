@@ -1519,27 +1519,32 @@ a new authorization.
 A service record is the local record in which a provider stores its side
 of a connection. A service record is active or disabled, and a
 connection is active at a provider while its service record is active.
+The record also identifies the source of the peer's verification keys
+and any approved `authorization_server`.
 
 Each provider MUST maintain at most one active service record for each
 combination of `type` and the four identity values. Each provider MUST
-bind the record to the OAuth client that was authenticated during setup.
-A client identifier is local to the issuer identifier of the
-authorization server. The record also identifies the source of the
-peer's verification keys and any approved `authorization_server`.
+bind the record to the OAuth client that was authenticated during setup
+and MUST reject an attempt by a different client to replace the binding
+or to create a parallel record. A client identifier is local to the
+issuer identifier of the authorization server. Key rotation preserves
+the binding. A change of client requires removal of the connection and a
+new authorization.
 
-Each provider MUST reject an attempt by a different client to replace
-the binding or to create a parallel record. Key rotation preserves the
-binding. A change of client requires removal of the connection and a new
-authorization. Providers do not exchange local record identifiers.
-Neither a record identifier nor knowledge of the four identity values
-authenticates a caller.
+Providers do not exchange local record identifiers. Neither a record
+identifier nor knowledge of the four identity values authenticates a
+caller.
 
-The publisher commits when the authorization code is redeemed
-({{token-request}}) or, after a deferral, while processing a polling
-request ({{deferral}}). The application commits at installation
-({{install}}). A commit by one provider does not indicate that the other
-has committed. Each provider MUST recheck local status, client binding,
-and conflicts atomically with its change.
+The providers commit at different times:
+
+* The publisher commits when the authorization code is redeemed
+  ({{token-request}}) or, after a deferral, while processing a polling
+  request ({{deferral}}).
+* The application commits at installation ({{install}}).
+
+A commit by one provider does not indicate that the other has committed.
+Each provider MUST recheck local status, client binding, and conflicts
+atomically with its change.
 
 ## Recovery {#recovery}
 
@@ -1548,21 +1553,21 @@ a denied request. A failed authorization or token request requires a new
 transaction, except after a nonce challenge or while a deferred token
 response is pending ({{deferral}}).
 
-If a configuration request is interrupted, the client can retry it with
-a new DPoP proof until the access token expires.
+The client recovers from an interrupted setup as follows:
 
-If the token response is lost, including a response to a polling
-request, the client starts a new authorization with the same
-authorization details. The client MUST NOT use a connection assertion to
-complete the transaction, because the publisher might have rejected the
-authorization code while an earlier connection remained active.
-
-If the client received a successful token response and the access token
-expires before installation, the client can obtain another access token
-using a connection assertion ({{access}}). Installation is then deferred
-and requires confirmation ({{install}}). If the assertion is rejected or
-deferral is not permitted, the client starts a new authorization with
-the same authorization details.
+* If a configuration request is interrupted, the client can retry it
+  with a new DPoP proof until the access token expires.
+* If the token response is lost, including a response to a polling
+  request, the client starts a new authorization with the same
+  authorization details. The client MUST NOT use a connection assertion
+  to complete the transaction, because the publisher might have rejected
+  the authorization code while an earlier connection remained active.
+* If the client received a successful token response and the access
+  token expires before installation, the client can obtain another
+  access token using a connection assertion ({{access}}). Installation
+  is then deferred and requires confirmation ({{install}}). If the
+  assertion is rejected or deferral is not permitted, the client starts
+  a new authorization with the same authorization details.
 
 ## Identical Retries {#retry}
 
@@ -1576,11 +1581,10 @@ conditions are met:
   referenced metadata, match the record.
 
 Verified key rotation and the other changes that a metadata refresh can
-make ({{tenant-substitution}}) preserve the match. Any other changed
-identifier or endpoint is a configuration conflict, even when the
-authorization details object is unchanged. Registered redirect URIs are
-not part of the approved configuration and do not affect whether a retry
-is identical.
+make ({{metadata-refresh}}) preserve the match, as does a change to the
+registered redirect URIs. Any other changed identifier or endpoint is a
+configuration conflict, even when the authorization details object is
+unchanged.
 
 After an identical retry is approved, each provider MUST reuse its
 active record if one is present. The publisher returns the configuration
@@ -1592,11 +1596,14 @@ reactivate a disabled record.
 
 Each provider MUST allow a service record to be reviewed, disabled, and
 removed locally. When a provider disables or removes a service record,
-it MUST cancel any pending setup of that service for those tenants,
-invalidate the grants that it issued for setup, reject connection
-assertions, and prevent responses to canceled requests from completing
-the setup. The records and grants of unrelated services are not
-affected.
+it MUST do the following:
+
+* Cancel any pending setup of that service for those tenants, and
+  prevent responses to canceled requests from completing the setup.
+* Invalidate the grants that it issued for setup.
+* Reject connection assertions.
+
+The records and grants of unrelated services are not affected.
 
 Each provider MUST invalidate the access tokens that it issued for a
 connection when the connection is disabled or removed or when its
@@ -1617,6 +1624,42 @@ Restoration requires a new setup and does not resume canceled work.
 Unless the service requires prior removal, the provider MUST replace the
 disabled record atomically when it commits. If the commit fails, the
 record remains disabled.
+
+## Metadata Changes {#metadata-refresh}
+
+After a connection is established, a refresh of the peer's metadata can
+make the following changes:
+
+* A refresh MAY rotate verified keys.
+* A refresh of authorization server or OpenID Provider metadata MAY also
+  change the `jwks_uri` value and the endpoints that the metadata
+  contains, if the metadata is obtained for the same issuer identifier,
+  its `issuer` value matches exactly, and it meets the requirements for
+  the role in which the server is used:
+
+  * For the publisher's authorization server, the requirements in
+    {{discovery}}.
+  * For the application's authorization server, the requirements in
+    {{app-as}}.
+  * For an OpenID Provider used for SSO, the requirements in
+    {{oidc-processing}}.
+  * For a workload identity provider, only an `issuer` value that
+    matches exactly and a `jwks_uri` value.
+
+  A profile specifies the requirements for any other role.
+
+A changed value outside the peer's origin still requires independent
+verification.
+
+A metadata refresh MUST NOT change any other endpoint, or any identifier
+or tenant assignment, without a new authorization. SAML endpoints,
+including ACS locations, are therefore fixed. A metadata refresh MUST
+NOT expand the resources or operations that were approved for the
+connection.
+
+The client registration governs redirect URIs ({{client}}). They are not
+part of the approved configuration, and a change to them does not
+require a new authorization.
 
 # Single Sign-On {#sso}
 
