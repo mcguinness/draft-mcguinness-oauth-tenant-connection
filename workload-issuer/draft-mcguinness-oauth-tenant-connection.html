@@ -2096,7 +2096,7 @@ and <span class="bcp14">MUST</span> abort setup if any of these checks fails:<a 
               <td class="text-left" rowspan="1" colspan="1">
                 <code>jwks_uri</code>
 </td>
-              <td class="text-left" rowspan="1" colspan="1">Present, if the request will contain the <code>authorization_server</code> member</td>
+              <td class="text-left" rowspan="1" colspan="1">Present, if the request will name an <code>authorization_server</code> that accepts connection assertions</td>
             </tr>
           </tbody>
         </table>
@@ -4885,28 +4885,32 @@ subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.<a href="#section-15.8-2" class="pilcrow">¶</a></p>
-<p id="section-15.8-3">The following rules keep workload trust separate from other uses:<a href="#section-15.8-3" class="pilcrow">¶</a></p>
+<p id="section-15.8-3">The application can verify who operates the workload issuer, but relies
+on the publisher to ensure that <code>tenant</code> identifies the same tenant
+there (<a href="#workload-response" class="auto internal xref">Section 13.3</a>). If it does not, workloads of another
+customer could obtain access.<a href="#section-15.8-3" class="pilcrow">¶</a></p>
+<p id="section-15.8-4">The following rules keep workload trust separate from other uses:<a href="#section-15.8-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-15.8-4.1">
-            <p id="section-15.8-4.1.1">The application's authorization server verifies the grant signature
+<li class="normal" id="section-15.8-5.1">
+            <p id="section-15.8-5.1.1">The application's authorization server verifies the grant signature
 using only keys obtained from the registered key source and validates
-the grant as described in <a href="#workload-validation" class="auto internal xref">Section 13.5.2</a>.<a href="#section-15.8-4.1.1" class="pilcrow">¶</a></p>
+the grant as described in <a href="#workload-validation" class="auto internal xref">Section 13.5.2</a>.<a href="#section-15.8-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.8-4.2">
-            <p id="section-15.8-4.2.1">The application never forwards the access token issued for setup to
-that server.<a href="#section-15.8-4.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-15.8-5.2">
+            <p id="section-15.8-5.2.1">The application never forwards the access token issued for setup to
+that server.<a href="#section-15.8-5.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.8-4.3">
-            <p id="section-15.8-4.3.1">A workload registration conveys no authority to issue user grants, and
+          <li class="normal" id="section-15.8-5.3">
+            <p id="section-15.8-5.3.1">A workload registration conveys no authority to issue user grants, and
 a connection assertion is not a workload grant
-(<a href="#assertion-security" class="auto internal xref">Section 15.4</a>).<a href="#section-15.8-4.3.1" class="pilcrow">¶</a></p>
+(<a href="#assertion-security" class="auto internal xref">Section 15.4</a>).<a href="#section-15.8-5.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-15.8-5">After a registration is disabled, the peer can continue to accept
+<p id="section-15.8-6">After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire. Access tokens, sessions, and
 credentials remain subject to their own expiration and revocation rules.
 Operators are advised to coordinate emergency removal directly with the
-peer (<a href="#state" class="auto internal xref">Section 15.6</a>).<a href="#section-15.8-5" class="pilcrow">¶</a></p>
+peer (<a href="#state" class="auto internal xref">Section 15.6</a>).<a href="#section-15.8-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>

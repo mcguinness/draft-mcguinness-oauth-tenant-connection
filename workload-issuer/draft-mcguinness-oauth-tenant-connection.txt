@@ -591,10 +591,11 @@ Table of Contents
    |                                                |algorithm           |
    +------------------------------------------------+--------------------+
    |jwks_uri                                        |Present, if the     |
-   |                                                |request will contain|
-   |                                                |the                 |
+   |                                                |request will name an|
    |                                                |authorization_server|
-   |                                                |member              |
+   |                                                |that accepts        |
+   |                                                |connection          |
+   |                                                |assertions          |
    +------------------------------------------------+--------------------+
 
                                   Table 1
@@ -2750,6 +2751,11 @@ Table of Contents
    any user noticing.  For this reason, each provider authorizes the
    specific pair of tenants and can require evidence of the permitted
    assignment.
+
+   The application can verify who operates the workload issuer, but
+   relies on the publisher to ensure that tenant identifies the same
+   tenant there (Section 13.3).  If it does not, workloads of another
+   customer could obtain access.
 
    The following rules keep workload trust separate from other uses:
 
