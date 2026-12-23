@@ -332,24 +332,49 @@ strings, and any members defined for the service:
   absent, the publisher cannot use connection assertions.
 
 Both providers MUST control their tenant identifiers and MUST NOT
-reassign them.
+reassign them. A tenant identifier is an opaque string to the peer. The
+two providers assign identifiers independently, so `tenant` and
+`aud_tenant` can have the same value.
 
-Connection assertions ({{assertion}}) carry both tenant identifiers, the
-client identifier, and the publisher's issuer identifier as JWT claims.
-Each of these values MUST therefore be a StringOrURI value
-({{Section 2 of RFC7519}}). The value of `aud_tenant` MUST differ from
-the client identifier, and the value of `tenant` MUST differ from the
-publisher's issuer identifier. The client verifies these conditions
-before sending the pushed authorization request, and the authorization
-server rejects a request that does not satisfy them.
+Either provider can be the caller that signs a connection assertion
+({{assertion}}). The `iss`, `sub`, and `aud` claims then carry the
+client identifier, the publisher's issuer identifier, or the caller's
+tenant identifier. The client identifier, the publisher's issuer
+identifier, `tenant`, and `aud_tenant` MUST therefore each be a
+StringOrURI value ({{Section 2 of RFC7519}}), which means that a value
+containing a colon MUST be a URI. For example, a tenant identifier
+cannot be `eu_west:1234`, because a URI scheme cannot contain an
+underscore. A provider whose internal identifier does not meet this
+requirement can assign another identifier to the tenant for use in this
+protocol.
+
+The value of `aud_tenant` MUST differ from the client identifier, and
+the value of `tenant` MUST differ from the publisher's issuer
+identifier. Otherwise, the `iss` and `sub` claims of a connection
+assertion could be equal, as they are in a client assertion (Section 9
+of {{OIDC-CORE}}), and a recipient could accept one as the other. A
+provider with a single tenant therefore needs a tenant identifier that
+is not its issuer identifier.
+
+The client verifies these conditions before sending the pushed
+authorization request, and the authorization server rejects a request
+that does not satisfy them.
 
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response ({{config-response}}).
-Strings, including URIs, are compared exactly
-({{Section 6.2.1 of RFC3986}}). Arrays are compared in order, and JSON
-objects ({{RFC8259}}) are compared without regard to the order of their
-members.
+Many JSON parsers do not report duplicate names
+({{Section 4 of RFC8259}}), so an implementation needs a parser that
+detects them. Unknown members are rejected so that a provider never
+approves or installs a value that it does not understand. An additional
+member therefore requires a new authorization details type
+({{profiles}}).
+
+Strings, including URIs ({{Section 6.2.1 of RFC3986}}), are compared
+exactly, after JSON escape sequences are decoded
+({{Section 8.3 of RFC8259}}) and without Unicode normalization. Arrays
+are compared in order, and JSON objects are compared without regard to
+the order of their members.
 
 # Client Registration and Authorization Server Metadata
 
@@ -1459,7 +1484,8 @@ additional members:
 : REQUIRED. A nonempty array of distinct strings, each of which is the
   exact HTTPS URL of an ACS location. The array MUST contain every
   location that the identity provider registered for this connection and
-  no others. The order MUST be the same in every response.
+  no others. The order has no meaning, but it MUST be the same in every
+  response, because arrays are compared in order ({{details}}).
 
 ### Metadata Validation
 
