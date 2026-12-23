@@ -461,9 +461,9 @@ class OidcApproval(unittest.TestCase):
                           client_id=self.registration["client_id"])
 
     @staticmethod
-    def may_issue_code(active_routes, registration, tenant, redirect_uri):
+    def may_issue_code(active_routes, issuer, registration, tenant, redirect_uri):
         # The route decides whether to sign in; the registration decides where to return.
-        return ((registration["client_id"], tenant) in active_routes
+        return (("oidc", issuer, registration["client_id"], tenant) in active_routes
                 and redirect_uri in registration["redirect_uris"])
 
     def may_push(self, route, approval):
@@ -485,17 +485,22 @@ class OidcApproval(unittest.TestCase):
 
     def test_sign_in_needs_an_active_route_and_a_registered_callback(self):
         client, new = self.registration, "https://payroll.example/eu/callback"
-        routes = {(client["client_id"], "A17")}
+        issuer = "https://login.example"
+        route = ("oidc", issuer, client["client_id"], "A17")
         for uri in client["redirect_uris"]:
-            self.assertTrue(self.may_issue_code(routes, client, "A17", uri))
-        self.assertFalse(self.may_issue_code(routes, client, "A17", new))
+            self.assertTrue(self.may_issue_code({route}, issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code({route}, issuer, client, "A17", new))
         # A registration change applies to the route without a new setup.
         changed = dict(client, redirect_uris=[new])
-        self.assertTrue(self.may_issue_code(routes, changed, "A17", new))
+        self.assertTrue(self.may_issue_code({route}, issuer, changed, "A17", new))
         # A registered callback does not replace the route.
         uri = client["redirect_uris"][0]
-        self.assertFalse(self.may_issue_code(routes, client, "A66", uri))
-        self.assertFalse(self.may_issue_code(set(), client, "A17", uri))
+        self.assertFalse(self.may_issue_code({route}, issuer, client, "A66", uri))
+        self.assertFalse(self.may_issue_code({route}, self.issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code(set(), issuer, client, "A17", uri))
+        # Neither does a SAML route for the same client and tenants.
+        saml = {("saml", *route[1:])}
+        self.assertFalse(self.may_issue_code(saml, issuer, client, "A17", uri))
 
 
 class TransactionPurpose(unittest.TestCase):

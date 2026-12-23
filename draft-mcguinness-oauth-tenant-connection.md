@@ -1511,11 +1511,12 @@ make any decision to attribute an existing route to another tenant
 
 Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher MUST verify that an active route exists for the client
-identifier and the user's tenant, and that the `redirect_uri` parameter
-of the Authentication Request exactly matches a redirect URI in the
-trusted client registration. Otherwise, the publisher MUST NOT issue an
-authorization code.
+publisher MUST verify that an active OpenID Connect route exists for its
+issuer identifier, the client identifier, and the user's tenant. It MUST
+also verify that the `redirect_uri` parameter of the Authentication
+Request exactly matches a redirect URI in the trusted client
+registration. Otherwise, the publisher MUST NOT issue an authorization
+code.
 
 The client MUST use the issuer identifier verified during setup as the
 Issuer Identifier for the OpenID Provider on this route. The client
