@@ -85,6 +85,7 @@ Table of Contents
      5.2.  Setup Checks
      5.3.  First Contact
    6.  Administrator Authorization
+     6.1.  Approval by Another Administrator
    7.  Authorization Request
      7.1.  Publisher-Initiated Setup
      7.2.  Pushed Authorization Request
@@ -94,6 +95,7 @@ Table of Contents
      8.1.  Token Request
      8.2.  Token Response
      8.3.  Token Error Response
+     8.4.  Deferred Token Response
    9.  Tenant Configuration Endpoint
      9.1.  Configuration Request
      9.2.  Configuration Response
@@ -125,8 +127,7 @@ Table of Contents
        12.3.1.  Authorization Details
        12.3.2.  Configuration Response
        12.3.3.  Approval and Installation
-       12.3.4.  Advance Approval
-       12.3.5.  Authentication Request and ID Token Processing
+       12.3.4.  Authentication Request and ID Token Processing
      12.4.  Disabling Single Sign-On
      12.5.  Existing Accounts
    13. Workload Identity Provider Registration
@@ -143,11 +144,12 @@ Table of Contents
    15. Security Considerations
      15.1.  Tenant Substitution
      15.2.  Browser and Token Security
-     15.3.  Connection Assertion Misuse
-     15.4.  Server-Side Request Forgery
-     15.5.  Independent Provider State
-     15.6.  Account Linking
-     15.7.  Workload Trust
+     15.3.  Separate Approval
+     15.4.  Connection Assertion Misuse
+     15.5.  Server-Side Request Forgery
+     15.6.  Independent Provider State
+     15.7.  Account Linking
+     15.8.  Workload Trust
    16. Privacy Considerations
    17. IANA Considerations
      17.1.  OAuth URI Registration
@@ -201,7 +203,8 @@ Table of Contents
 
    *  Each provider independently verifies that the tenants belong to
       the same customer (Section 5) and obtains the authorization of an
-      administrator (Section 6).
+      administrator (Section 6).  The administrator can be someone other
+      than the person who requests the service.
 
    *  The client retrieves the approved configuration from a protected
       resource (Section 9) using an access token that is bound to a key
@@ -265,6 +268,10 @@ Table of Contents
       identifier (aud_tenant), the publisher's authorization server
       issuer identifier, and the publisher's tenant identifier (tenant).
 
+   Requester  The person who carries out setup in the browser.  The
+      requester can also be the administrator who approves the service
+      at one or both providers.
+
    Connection  A trust relationship for one approved service between two
       tenants.  Two tenants can have several connections.
 
@@ -273,9 +280,9 @@ Table of Contents
    The process of establishing a connection is called setup.  Figure 1
    shows the protocol flow.  Before the flow begins, the application
    verifies tenant correspondence (Section 5) and obtains the
-   administrator's approval (Section 6).  The administrator can start at
-   the application or follow a link from the publisher (Section 7.1).
-   In both cases, the application completes its verification and obtains
+   administrator's approval (Section 6).  The requester can start at the
+   application or follow a link from the publisher (Section 7.1).  In
+   both cases, the application completes its verification and obtains
    the approval before step (A).
 
    +-------------+                                    +-------------+
@@ -303,19 +310,21 @@ Table of Contents
         the service and both tenants (Section 7.2) and receives a
         request_uri.
 
-   (B)  The client redirects the administrator's browser to the
+   (B)  The client redirects the requester's browser to the
         authorization endpoint (Section 7.4).  The publisher verifies
-        tenant correspondence and obtains the administrator's approval.
+        tenant correspondence and obtains an administrator's approval.
 
    (C)  The publisher returns an authorization code through the browser.
 
    (D)  The client redeems the authorization code (Section 8).  The
         publisher commits the configuration and issues a DPoP-bound
-        access token.
+        access token.  If the publisher is still waiting for an
+        administrator's approval, it can defer the token response
+        (Section 8.4).
 
    (E)  The client uses the access token to retrieve the configuration
         from the tenant configuration endpoint (Section 9) and verifies
-        it.  When confirmation is required, the administrator confirms
+        it.  When confirmation is required, an administrator confirms
         the result.  The application then installs the configuration
         (Section 9.4).
 
@@ -404,7 +413,7 @@ Table of Contents
    The value of aud_tenant MUST differ from the client identifier, and
    the value of tenant MUST differ from the publisher's issuer
    identifier.  These requirements ensure that the iss and sub claims of
-   a connection assertion differ (Section 15.3).
+   a connection assertion differ (Section 15.4).
 
    The client verifies these conditions before sending the pushed
    authorization request, and the authorization server rejects a request
@@ -473,7 +482,7 @@ Table of Contents
 
    The client starts setup with trusted information about the operator
    of the publisher, for example from an application catalog.  After
-   authenticating at the application, an administrator can suggest an
+   authenticating at the application, the requester can suggest an
    issuer identifier and enter the publisher's identifier for the
    tenant.  Both values are untrusted input.  The client verifies the
    issuer identifier as described in this section and the tenant as
@@ -592,9 +601,10 @@ Table of Contents
    independently verified source contradicts it.  A relationship with a
    third tenant is not by itself a contradiction.  If verification fails
    at the application, the application MUST stop before sending the
-   pushed authorization request.  The publisher verifies tenant
-   correspondence before approval and MUST deny the authorization
-   request with the access_denied error code if verification fails.
+   pushed authorization request.  The publisher MUST verify tenant
+   correspondence before it asks for approval, even if it defers the
+   token response (Section 8.4).  If verification fails, it MUST deny
+   the request with the access_denied error code.
 
    Both providers MUST recheck the evidence when they commit.  The
    recheck confirms that the evidence is still valid, that it covers the
@@ -637,40 +647,44 @@ Table of Contents
    previously verified customer contact for its own tenant.  The
    customer contact checks the operator and the tenant directly with the
    peer, outside the initiating browser.  The provider MUST NOT rely on
-   a customer contact whom it has identified as an administrator who
-   approves or completes the setup, even if that person uses a different
-   account.
+   a customer contact whom it has identified as the requester, or as an
+   administrator who approves or confirms the setup, even if that person
+   uses a different account.
 
    This restriction applies each time that the provider relies on the
    check, including when it reuses the check for a later request and
    when it rechecks the evidence at commit.  For example, a contact who
-   confirmed the tenant for an earlier request can be the administrator
-   of a later one.  The earlier check is then no longer independent, and
-   the provider needs a new check with another contact or other
-   evidence.  A provider MUST retain enough information to identify the
-   customer contact for as long as it relies on the check.
+   confirmed the tenant for an earlier request can be the requester of a
+   later one.  The earlier check is then no longer independent, and the
+   provider needs a new check with another contact or other evidence.  A
+   provider MUST retain enough information to identify the customer
+   contact for as long as it relies on the check.
 
    A check with a customer contact can take longer than an authorization
    request remains open.  The application completes its check before
    sending the pushed authorization request.  A publisher that cannot
-   complete its check in time denies the authorization request with the
-   access_denied error code.  It can then complete the check and,
-   subject to the same restriction, reuse the result when an
-   administrator starts setup again (Section 5.2).
+   complete its check in time can defer the token response
+   (Section 8.4).  If the client does not support deferral, the
+   publisher denies the authorization request with the access_denied
+   error code.  It can then complete the check and, subject to the same
+   restriction, reuse the result when setup starts again (Section 5.2).
 
 6.  Administrator Authorization
 
-   An administrator authorizes the service at each provider.  The same
-   administrator uses one browser throughout the transaction, and can
-   use different accounts at the two providers.
+   An administrator authorizes the service at each provider.  The
+   requester can be that administrator at one provider, at both, or at
+   neither.  The requester uses one browser throughout the transaction,
+   and can use different accounts at the two providers.
 
-   Each provider MUST actively authenticate the administrator during
-   setup.  The application does so after setup starts, and the publisher
-   does so after accepting the pushed authorization request.  An
-   existing session alone is insufficient.  A provider that uses SSO
-   MUST verify that the identity provider reauthenticated the
-   administrator after that event, for example using the max_age
-   parameter and the auth_time claim (Section 3.1.2.1 of [OIDC-CORE]).
+   Each provider MUST actively authenticate the requester during setup.
+   The application does so after setup starts, and the publisher does so
+   after accepting the pushed authorization request.  An existing
+   session alone is insufficient.  A provider that uses SSO MUST verify
+   that the identity provider reauthenticated the requester after that
+   event, for example using the max_age parameter and the auth_time
+   claim (Section 3.1.2.1 of [OIDC-CORE]).  Each provider MUST also
+   verify that the requester is permitted to request the service for its
+   tenant.
 
    Each provider MUST verify that the administrator has authority to
    configure the service and MUST obtain the administrator's approval
@@ -689,11 +703,43 @@ Table of Contents
    unchanged.  Verified key rotation alone does not require a new
    approval.
 
-   SSO using OpenID Connect permits an application administrator to
-   approve the request in advance (Section 12.3.4).  An advance approval
-   satisfies the requirements in this section for authority and approval
-   at the application.  The administrator who completes setup still
-   authenticates at both providers and needs authority at the publisher.
+   The following requirements apply to every approval, whether or not
+   the administrator is the requester:
+
+   1.  The provider MUST bind the approval to the type, the four
+       identity values, the client identifier, and all other values that
+       the approval covers.  A change to any of these values invalidates
+       the approval.
+
+   2.  The provider MUST limit the lifetime of the approval and allow it
+       to be revoked until the provider commits.
+
+   3.  The provider MUST verify that the approval remains valid, and
+       that the administrator still has authority, before it commits.
+       The application also does so before sending the pushed
+       authorization request, before redeeming the authorization code,
+       and before each polling request (Section 8.4).
+
+   4.  The approval authorizes only this setup.  An administrator with
+       the necessary authority MUST explicitly make any decision to
+       attribute an existing SSO configuration to another tenant
+       (Section 12.1) or to lift a prohibition on setup (Section 11.5).
+
+6.1.  Approval by Another Administrator
+
+   If the requester does not have the authority to approve the service
+   at a provider, another administrator can approve it there.  Local
+   policy can also require this.  The application obtains the approval
+   before it sends the pushed authorization request, so this step needs
+   no additional protocol.  The publisher obtains the approval before it
+   issues an authorization code or while the token response is deferred
+   (Section 8.4).
+
+   A provider where another administrator approves the service MUST
+   actively authenticate the administrator for the approval and MUST
+   identify the requester to the administrator.  If the administrator
+   approves the service before setup starts, the provider instead
+   identifies who can use the approval.
 
 7.  Authorization Request
 
@@ -705,7 +751,7 @@ Table of Contents
 
 7.1.  Publisher-Initiated Setup
 
-   A publisher can let an administrator start setup from the publisher's
+   A publisher can let the requester start setup from the publisher's
    own user interface, for example from a list of applications.  The
    publisher sends the browser to the application with a setup
    initiation request, which is modeled on the request that initiates
@@ -714,9 +760,9 @@ Table of Contents
    the initiate_tenant_connection_uri client metadata parameter
    (Section 4.1).
 
-   When the administrator chooses to connect the application, the
-   publisher redirects the browser to the registered URL using the HTTP
-   GET method.  The publisher adds the following parameters to the query
+   When the requester chooses to connect the application, the publisher
+   redirects the browser to the registered URL using the HTTP GET
+   method.  The publisher adds the following parameters to the query
    component of the URL using the application/x-www-form-urlencoded
    format:
 
@@ -725,7 +771,7 @@ Table of Contents
 
    tenant  OPTIONAL.  The publisher's identifier for its tenant.  The
       publisher MUST NOT send the identifier of a tenant other than the
-      one in which the administrator is signed in.
+      one in which the requester is signed in.
 
    type  OPTIONAL.  The authorization details type of the requested
       service (Section 3).
@@ -742,8 +788,8 @@ Table of Contents
 
    Anyone can create this request.  It is therefore neither evidence of
    tenant correspondence nor an approval by the publisher, and its
-   values are untrusted input, like values that the administrator enters
-   at the application.  The application processes the request in the
+   values are untrusted input, like values that the requester enters at
+   the application.  The application processes the request in the
    following order:
 
    1.  The application validates the parameters.  As in Section 3.1 of
@@ -752,14 +798,14 @@ Table of Contents
        reject a request that omits the iss parameter or contains any
        parameter defined in this section more than once.
 
-   2.  The application MUST actively authenticate the administrator
-       after it receives the request (Section 6).  The request does not
-       affect how the administrator authenticates, which can be through
-       an existing SSO configuration.  The application MUST NOT use the
-       iss value to retrieve metadata or redirect the browser before the
-       verification in step 4 succeeds.
+   2.  The application MUST actively authenticate the requester after it
+       receives the request (Section 6).  The request does not affect
+       how the requester authenticates, which can be through an existing
+       SSO configuration.  The application MUST NOT use the iss value to
+       retrieve metadata or redirect the browser before the verification
+       in step 4 succeeds.
 
-   3.  The administrator selects the application tenant and provides the
+   3.  The requester selects the application tenant and provides the
        publisher tenant or the service if the request omits it.  The
        application MUST NOT take the application tenant, client
        identifier, or redirect URI from the request.  It MUST NOT select
@@ -770,18 +816,18 @@ Table of Contents
        Section 4.2 and tenant correspondence as described in Section 5.
 
    5.  The application MUST NOT send a pushed authorization request
-       until the administrator has approved the service (Section 6).  If
-       the administrator completes a setup that was approved in advance
-       (Section 12.3.4), the request cannot change any approved value.
+       until an administrator has approved the service (Section 6).  The
+       request cannot change the values that an existing approval covers
+       (Section 6.1).
 
-   Setup then continues as if the administrator had started at the
-   application.  The publisher authenticates the administrator again
-   after it accepts the pushed authorization request (Section 6), even
-   if the administrator started at the publisher.
+   Setup then continues as if the requester had started at the
+   application.  The publisher authenticates the requester again after
+   it accepts the pushed authorization request (Section 6), even if the
+   requester started at the publisher.
 
 7.2.  Pushed Authorization Request
 
-   After the administrator approves the service at the application, the
+   After an administrator approves the service at the application, the
    client MUST send a pushed authorization request ([RFC9126]) with the
    following parameters:
 
@@ -801,6 +847,9 @@ Table of Contents
 
    authorization_details  REQUIRED.  The authorization details defined
       in Section 3, as a single form parameter.
+
+   completion_mode  OPTIONAL.  The value deferred, if the client accepts
+      a deferred token response (Section 8.4).
 
    The client MUST NOT include the scope or resource parameter.  A setup
    request is therefore not an OpenID Connect Authentication Request,
@@ -855,12 +904,21 @@ Table of Contents
    The authorization server MUST require PAR for authorization requests
    that contain an authorization details type defined by this document
    or by a profile of it.  For these requests, it MUST reject any
-   attempt to override the pushed values.  Before issuing an
-   authorization code, the authorization server MUST verify that the
-   administrator selected the requested tenant, and MUST complete the
-   checks in Section 5 and Section 6.  It MUST bind the authorization
-   code to the approved request and defer all configuration changes
-   until the code is redeemed.
+   attempt to override the pushed values.
+
+   Before issuing an authorization code, the authorization server MUST
+   authenticate the requester, verify that the requester is permitted to
+   request the service (Section 6), and verify that the requester
+   selected the requested tenant.  It MUST also complete tenant
+   verification (Section 5) and obtain the administrator's approval,
+   unless it defers the token response (Section 8.4).  In that case,
+   only the approval and tenant verification, including any other
+   confirmation that the service requires from a customer contact, can
+   remain pending.
+
+   The authorization server MUST bind the authorization code to the
+   request and MUST NOT change any configuration before the code is
+   redeemed.
 
    If the request fails, the authorization server returns an error
    response as defined in Section 4.1.2.1 of [RFC6749].  The following
@@ -869,17 +927,18 @@ Table of Contents
    invalid_request  The request_uri parameter is missing, or the request
       overrides a pushed parameter.
 
-   access_denied  The administrator denied approval or lacks authority,
-      the selected tenant does not match the request, tenant
+   access_denied  Approval was denied, the requester is not permitted to
+      request the service, no administrator with authority can approve
+      it, the selected tenant does not match the request, tenant
       verification failed (Section 5), a local prohibition applies
       (Section 11.5), or the request conflicts with existing
       configuration.
 
    For both successful and error responses, the client MUST verify the
    state and iss ([RFC9207]) parameters against the initiating
-   transaction.  The client MUST reject a change of browser,
-   administrator, tenant, or issuer, and MUST NOT select the token
-   endpoint based on the response.
+   transaction.  The client MUST reject a change of browser, requester,
+   tenant, or issuer, and MUST NOT select the token endpoint based on
+   the response.
 
 8.  Token Request and Response
 
@@ -899,6 +958,9 @@ Table of Contents
 
    code_verifier  REQUIRED.  The PKCE code verifier.
 
+   completion_mode  REQUIRED if the pushed authorization request
+      contained this parameter, with the same value (Section 8.4).
+
    The client authenticates as described in Section 7.2 and sends a DPoP
    proof that uses the same key as the proof sent to the PAR endpoint.
    The authorization server MUST reject a token request that contains
@@ -914,7 +976,8 @@ Table of Contents
    2.  After validating the grant, the authorization server consumes the
        authorization code.  It MUST then recheck the client, the
        administrator's authority, evidence, metadata, and configuration
-       conflicts.
+       conflicts.  If it defers the token response, it performs these
+       rechecks and step 3 later, as described in Section 8.4.
 
    3.  The authorization server MUST commit all approved changes
        atomically.
@@ -959,7 +1022,9 @@ Table of Contents
 
    invalid_dpop_proof  The DPoP proof is invalid.
 
-   invalid_request  The authorization_details parameter is present.
+   invalid_request  The authorization_details parameter is present, or
+      the completion_mode parameter is missing although the pushed
+      authorization request contained it.
 
    invalid_grant  The authorization code is invalid, or a check
       performed after its consumption failed.  The authorization server
@@ -971,6 +1036,83 @@ Table of Contents
 
    If the authorization server returns the use_dpop_nonce error code,
    the client can retry the request as described in Section 7.3.
+
+8.4.  Deferred Token Response
+
+   A publisher can need more time than the requester can wait, for
+   example to obtain approval from another administrator (Section 6.1)
+   or to complete a check with a customer contact (Section 5.3).  The
+   authorization server can then defer the token response as defined in
+   [I-D.ietf-oauth-deferred-token-response].  Support is OPTIONAL for
+   both the client and the authorization server.  The
+   deferred_token_response_supported metadata parameter indicates that
+   the authorization server supports deferral.
+
+   A client that accepts a deferred token response MUST include the
+   completion_mode parameter with the value deferred in both the pushed
+   authorization request and the token request.  If the pushed
+   authorization request does not contain this value, the authorization
+   server MUST complete tenant verification and approval before it
+   issues an authorization code.
+
+   If the client accepts deferral, the authorization server MAY issue an
+   authorization code while tenant verification or approval is pending.
+   The code then shows only that the authenticated requester asked for
+   the service.  The authorization server MUST NOT issue a code if a
+   check has already failed.
+
+   When the client redeems such a code, the authorization server
+   validates the request and consumes the code as described in
+   Section 8.1.  If tenant verification or approval is still pending, it
+   then returns the deferred response defined in Section 6.4 of
+   [I-D.ietf-oauth-deferred-token-response].  The authorization server
+   MUST bind the deferral code to the client and to the DPoP key of the
+   transaction.  The following is an example of the response:
+
+   HTTP/1.1 400 Bad Request
+   Content-Type: application/json
+   Cache-Control: no-store
+
+   {
+     "error": "authorization_pending",
+     "deferral_code": "EXAMPLE_DEFERRAL_CODE",
+     "expires_in": 259200,
+     "interval": 300
+   }
+
+   The client polls the token endpoint as defined in Section 6.5 of
+   [I-D.ietf-oauth-deferred-token-response].  Each polling request
+   contains client authentication as described in Section 7.2 and a DPoP
+   proof for the same key.  Polling does not involve the browser.
+
+   The authorization server MUST NOT commit when the administrator
+   approves the service.  It commits only while processing a polling
+   request that it receives after tenant verification and approval are
+   complete.  It MUST then perform the rechecks and the atomic commit
+   described in Section 8.1 before it returns the token response
+   (Section 8.2).  A request that the client abandons therefore changes
+   no configuration.
+
+   In this protocol, the resource owner is the customer that owns the
+   publisher's tenant, and the administrator acts for the customer.  The
+   administrator's approval is therefore the consent that the
+   authorization server re-evaluates under Section 11.7 of
+   [I-D.ietf-oauth-deferred-token-response].  The customer has no
+   session at the authorization server.  The end of a session of the
+   requester or the administrator does not end the pending request.
+
+   The error codes in Section 6.6 of
+   [I-D.ietf-oauth-deferred-token-response] apply to polling requests.
+   The authorization server returns the access_denied error code if
+   approval is denied, or if tenant verification or a recheck fails, and
+   MUST NOT reveal which check failed.  If a server failure prevents a
+   recheck or the commit, it responds with an HTTP 5xx status code, and
+   the deferral code remains usable until it expires.
+
+   If the approval at the application is no longer valid, the client
+   MUST stop polling and SHOULD cancel the request as described in
+   Section 8 of [I-D.ietf-oauth-deferred-token-response].  Deferral does
+   not change the requirements for installation (Section 9.4).
 
 9.  Tenant Configuration Endpoint
 
@@ -1045,23 +1187,27 @@ Table of Contents
 
    The application commits by installing the verified configuration.
    The application either installs the configuration immediately or
-   first obtains the administrator's confirmation.
+   first obtains an administrator's confirmation.
 
    If the service permits immediate installation (Section 14), the
    application MAY install the configuration while processing the
    configuration response, based on the approval obtained before the
-   pushed authorization request.  A request that was approved in advance
-   is subject to the additional requirements in Section 12.3.4.
+   pushed authorization request, if that approval is still valid.
 
-   In all other cases, the application MUST obtain the administrator's
+   In all other cases, the application MUST obtain an administrator's
    confirmation of the request and the verified result before
-   installation.  This includes any deferral of installation, even by
-   queuing it.  The application can also choose to obtain confirmation,
-   for example after a lengthy authorization.  After confirmation, if
-   the service requires it or the access token has expired, the
-   application MUST repeat the configuration request and verify that the
-   result is unchanged.  If the access token has expired, the
-   application first obtains another one (Section 10).
+   installation.  This includes any delay of installation, even by
+   queuing it.  The administrator who confirms can differ from the one
+   who approved the service, but MUST have the authority to configure
+   it.  The application MUST actively authenticate that administrator
+   for the confirmation, unless the administrator is the requester and
+   the token response was not deferred (Section 8.4).  The application
+   can also choose to obtain confirmation, for example after a lengthy
+   authorization.  After confirmation, if the service requires it or the
+   access token has expired, the application MUST repeat the
+   configuration request and verify that the result is unchanged.  If
+   the access token has expired, the application first obtains another
+   one (Section 10).
 
    The application MUST discard a canceled transaction.  Before
    installation, the application MUST recheck the authority under which
@@ -1390,7 +1536,8 @@ Table of Contents
    identity values authenticates a caller.
 
    The publisher commits when the authorization code is redeemed
-   (Section 8.1), and the application commits at installation
+   (Section 8.1) or, after a deferral, while processing a polling
+   request (Section 8.4).  The application commits at installation
    (Section 9.4).  A commit by one provider does not indicate that the
    other has committed.  Each provider MUST recheck local status, client
    binding, and conflicts atomically with its change.
@@ -1399,16 +1546,18 @@ Table of Contents
 
    The client MUST NOT replay an authorization code or automatically
    retry a denied request.  A failed authorization or token request
-   requires a new transaction, except after a nonce challenge.
+   requires a new transaction, except after a nonce challenge or while a
+   deferred token response is pending (Section 8.4).
 
    If a configuration request is interrupted, the client can retry it
    with a new DPoP proof until the access token expires.
 
-   If the token response is lost, the client starts a new authorization
-   with the same authorization details.  The client MUST NOT use a
-   connection assertion to complete the transaction, because the
-   publisher might have rejected the authorization code while an earlier
-   connection remained active.
+   If the token response is lost, including a response to a polling
+   request, the client starts a new authorization with the same
+   authorization details.  The client MUST NOT use a connection
+   assertion to complete the transaction, because the publisher might
+   have rejected the authorization code while an earlier connection
+   remained active.
 
    If the client received a successful token response and the access
    token expires before installation, the client can obtain another
@@ -1503,10 +1652,10 @@ Table of Contents
       request and again before installation.
 
    *  The publisher checks at the authorization endpoint and again when
-      the authorization code is redeemed.  If an SSO configuration
-      prevents setup, the publisher returns the access_denied error code
-      at the authorization endpoint or the invalid_grant error code at
-      the token endpoint.
+      it commits.  If an SSO configuration prevents setup, the publisher
+      returns the access_denied error code at the authorization endpoint
+      or in response to a polling request (Section 8.4), and the
+      invalid_grant error code when an authorization code is redeemed.
 
    Each provider identifies the peer tenant of an existing SSO
    configuration by the tenant and entity identifiers recorded for it.
@@ -1678,41 +1827,7 @@ Table of Contents
    only the approved configuration.  This service permits immediate
    installation (Section 9.4).
 
-12.3.4.  Advance Approval
-
-   An application administrator MAY approve a request in advance so that
-   another administrator can complete setup.  Only SSO using OpenID
-   Connect supports this option.  The following requirements apply:
-
-   1.  The application MUST bind the approval to the requested type and
-       all the values listed in Section 12.3.3, limit its lifetime, and
-       allow it to be revoked until installation.  A change to any
-       approved value invalidates the approval.
-
-   2.  Local policy determines who can complete setup.  The
-       administrator who completes setup actively authenticates at the
-       application (Section 6) and does not need authority to configure
-       the application tenant.  The application sends the pushed
-       authorization request only when that administrator is available
-       to complete setup.
-
-   3.  The application MUST verify that the approval remains valid, and
-       that the approving administrator still has authority, before
-       sending the pushed authorization request, before redeeming the
-       authorization code, and before installation.
-
-   4.  The application MUST install the configuration while processing
-       the configuration response.  Otherwise, it does not install the
-       configuration.  An identical retry can recover a connection that
-       the publisher committed (Section 11.3).
-
-   An advance approval authorizes only the completion of the approved
-   setup.  An application administrator with the necessary authority
-   MUST make any decision to attribute an existing SSO configuration to
-   another tenant (Section 12.1) or to lift a prohibition on setup
-   (Section 11.5).
-
-12.3.5.  Authentication Request and ID Token Processing
+12.3.4.  Authentication Request and ID Token Processing
 
    Each sign-in uses the authorization code flow with PKCE and client
    authentication.  Before issuing an authorization code for sign-in,
@@ -1876,8 +1991,10 @@ Table of Contents
 
    The application completes its checks before sending the pushed
    authorization request.  If a check by the publisher fails, the
-   authorization endpoint returns the access_denied error code.  Both
-   providers recheck these requirements before they commit.
+   publisher returns the access_denied error code at the authorization
+   endpoint or in response to a polling request (Section 8.4), and the
+   invalid_grant error code when an authorization code is redeemed.
+   Both providers recheck these requirements before they commit.
 
 13.3.  Configuration Response
 
@@ -2094,11 +2211,11 @@ Table of Contents
    Independent verification (Section 5) helps detect a request that
    connects tenants of different customers.  A check with a customer
    contact does not help if the contact is the same person.  A provider
-   rejects a contact whom it has identified as the administrator
-   (Section 5.3), but it cannot always detect that two accounts belong
-   to one person.  The permission check at the PAR endpoint
-   (Section 7.2) prevents a client from acting for a tenant that it is
-   not authorized to represent.
+   rejects a contact whom it has identified as the requester or
+   administrator (Section 5.3), but it cannot always detect that two
+   accounts belong to one person.  The permission check at the PAR
+   endpoint (Section 7.2) prevents a client from acting for a tenant
+   that it is not authorized to represent.
 
    A shared hostname, or a key in metadata that a tenant can edit, does
    not prove control of an identifier or endpoint.  Each provider MUST
@@ -2119,7 +2236,7 @@ Table of Contents
       Section 10.1.
 
    *  For an OpenID Provider used for SSO, the requirements in
-      Section 12.3.5.
+      Section 12.3.4.
 
    *  For a workload identity provider, only an issuer value that
       matches exactly and a jwks_uri value.
@@ -2139,24 +2256,25 @@ Table of Contents
 
 15.2.  Browser and Token Security
 
-   An attacker can send an application administrator a setup initiation
+   An attacker can send a user of the application a setup initiation
    request (Section 7.1) that names a publisher tenant controlled by the
    attacker.  If setup succeeded, users of that tenant could sign in to
-   the administrator's application tenant.  The independent verification
-   of tenant correspondence by the application prevents this.  The
-   request can only suggest an issuer, a tenant, and a service.  The
-   application MUST NOT let the request change an existing connection, a
-   pending transaction, or a session, other than by authenticating the
-   administrator.
+   the user's application tenant.  The independent verification of
+   tenant correspondence by the application prevents this.  The request
+   can only suggest an issuer, a tenant, and a service.  The application
+   MUST NOT let the request change an existing connection, a pending
+   transaction, or a session, other than by authenticating the
+   requester.
 
-   The client MUST bind the browser session, administrator, tenants,
-   issuer, client identifier, redirect URI, PKCE code verifier, and
-   approved terms to the transaction.  The same client and redirect URI
-   can serve both setup and sign-in, and both return an authorization
-   code.  The client MUST therefore bind each authorization response to
-   the purpose of the transaction that it initiated.  It MUST NOT
-   process a response to a setup request as a sign-in response, or a
-   sign-in response as a response to a setup request.
+   The client MUST bind the browser session, requester, approval,
+   tenants, issuer, client identifier, redirect URI, PKCE code verifier,
+   and approved terms to the transaction.  The same client and redirect
+   URI can serve both setup and sign-in, and both return an
+   authorization code.  The client MUST therefore bind each
+   authorization response to the purpose of the transaction that it
+   initiated.  It MUST NOT process a response to a setup request as a
+   sign-in response, or a sign-in response as a response to a setup
+   request.
 
    Approval of SSO using OpenID Connect does not limit which registered
    redirect URI the client uses.  Every redirect URI in the client
@@ -2171,7 +2289,27 @@ Table of Contents
    endpoint other than the tenant configuration endpoint MUST NOT accept
    an access token issued for setup.
 
-15.3.  Connection Assertion Misuse
+15.3.  Separate Approval
+
+   A requester does not need the authority to configure the service.  A
+   malicious user, or an attacker who controls a user's account, can
+   therefore request a service and rely on an administrator to approve
+   it without examining it.  The administrator did not start setup and
+   knows only what the provider displays.  The provider therefore
+   verifies tenant correspondence before it asks for approval
+   (Section 5) and shows the administrator who made the request
+   (Section 6.1).
+
+   A provider can notify administrators about a pending request.
+   Following a link in a notification MUST NOT by itself approve the
+   request.  Providers SHOULD limit the number of pending requests for
+   each tenant and requester.
+
+   A deferral code can remain valid for days.  The client protects it,
+   and the DPoP key to which it is bound, as described in Section 11 of
+   [I-D.ietf-oauth-deferred-token-response].
+
+15.4.  Connection Assertion Misuse
 
    The keys that sign connection assertions can also sign client
    assertions, ID Tokens, or other grants.  An authorization server MUST
@@ -2193,7 +2331,7 @@ Table of Contents
    relies on the key until the peer stops trusting it.  The attacker
    cannot create or change a connection using the key (Section 10).
 
-15.4.  Server-Side Request Forgery
+15.5.  Server-Side Request Forgery
 
    Providers retrieve metadata and keys from URLs that the peer
    supplies.  Both providers MUST use HTTPS and verify the certificate
@@ -2206,7 +2344,7 @@ Table of Contents
    resources used for decompression and parsing.  XML parsers disable
    external entities and references.
 
-15.5.  Independent Provider State
+15.6.  Independent Provider State
 
    A publisher can retain a configuration that the application never
    installed.  If the application accepts connection assertions and its
@@ -2222,7 +2360,7 @@ Table of Contents
    guarantee revocation at the peer.  When this matters, operators are
    advised to coordinate removal directly.
 
-15.6.  Account Linking
+15.7.  Account Linking
 
    An attacker who controls a tenant at an identity provider could
    assert the email address of another person's account at the
@@ -2231,7 +2369,7 @@ Table of Contents
    could take over that account.  The requirements in Section 12.5
    prevent this.
 
-15.7.  Workload Trust
+15.8.  Workload Trust
 
    Section 10 of [I-D.carleton-workload-authz-grant] describes the risk
    of a registration created by the wrong organization.  Independent
@@ -2253,13 +2391,13 @@ Table of Contents
    the grant as described in Section 13.5.2.  The application never
    forwards the access token issued for setup to that server.  A
    workload registration conveys no authority to issue user grants, and
-   a connection assertion is not a workload grant (Section 15.3).
+   a connection assertion is not a workload grant (Section 15.4).
 
    After a registration is disabled, the peer can continue to accept
    outstanding grants until they expire.  Access tokens, sessions, and
    credentials remain subject to their own expiration and revocation
    rules.  Operators are advised to coordinate emergency removal
-   directly with the peer (Section 15.5).
+   directly with the peer (Section 15.6).
 
 16.  Privacy Considerations
 
@@ -2279,8 +2417,8 @@ Table of Contents
    tenant to the application, in a URL, before setup begins.  The tenant
    parameter identifies the tenant directly, but the publisher can omit
    it.  The iss parameter also identifies the tenant if the issuer is a
-   per-tenant issuer.  The publisher MUST send this request only when an
-   administrator chooses to connect the application.  The application
+   per-tenant issuer.  The publisher MUST send this request only when
+   the requester chooses to connect the application.  The application
    SHOULD keep the parameters out of logs and SHOULD suppress the
    Referer header field, for example by including Referrer-Policy: no-
    referrer in its response (Section 4.2.4 of [RFC9700]).
@@ -2349,7 +2487,7 @@ Table of Contents
    *  Optional parameters: N/A
    *  Encoding considerations: Binary.  A connection assertion is a JWT,
       a series of base64url-encoded values separated by periods.
-   *  Security considerations: Section 15.3 of this document
+   *  Security considerations: Section 15.4 of this document
    *  Interoperability considerations: N/A
    *  Published specification: Section 10.2 of this document
    *  Applications that use this media type: Authorization servers and
@@ -2381,6 +2519,13 @@ Table of Contents
               oauth-client-id-metadata-document-03, 2 November 2026,
               <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
               client-id-metadata-document-03>.
+
+   [I-D.ietf-oauth-deferred-token-response]
+              de Oliveira Niero, G. and D. Liu, "Deferred Token
+              Response", Work in Progress, Internet-Draft, draft-ietf-
+              oauth-deferred-token-response-01, 31 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
+              deferred-token-response-01>.
 
    [I-D.mcguinness-oauth-jwt-grant-pop]
               McGuinness, K., "OAuth 2.0 Key-Bound JWT Authorization
@@ -2603,8 +2748,9 @@ A.2.  Authorization Request and Response
      %3Aexample1 HTTP/1.1
    Host: login.example
 
-   The authorization server authenticates the administrator of A17.  The
-   administrator approves SSO using SAML for Payroll tenant P42.
+   The authorization server authenticates the requester, who is also the
+   administrator of A17.  The administrator approves SSO using SAML for
+   Payroll tenant P42.
 
    HTTP/1.1 302 Found
    Location: https://payroll.example/connection/callback
@@ -2730,7 +2876,8 @@ A.6.  Error Response
 A.7.  First Contact
 
    In this variation, neither provider has a record for the peer tenant.
-   The providers rely on first contact (Section 5.3):
+   The requester is also the administrator at both providers, which rely
+   on first contact (Section 5.3):
 
    1.  Payroll actively authenticates the administrator and obtains
        approval.  It asks the customer contact it verified for P42 when
