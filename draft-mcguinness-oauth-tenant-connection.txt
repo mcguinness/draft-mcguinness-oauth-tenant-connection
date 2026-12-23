@@ -86,9 +86,10 @@ Table of Contents
      5.3.  First Contact
    6.  Administrator Authorization
    7.  Authorization Request
-     7.1.  Pushed Authorization Request
-     7.2.  Pushed Authorization Error Response
-     7.3.  Authorization Endpoint
+     7.1.  Publisher-Initiated Setup
+     7.2.  Pushed Authorization Request
+     7.3.  Pushed Authorization Error Response
+     7.4.  Authorization Endpoint
    8.  Token Request and Response
      8.1.  Token Request
      8.2.  Token Response
@@ -151,7 +152,8 @@ Table of Contents
    17. IANA Considerations
      17.1.  OAuth URI Registration
      17.2.  OAuth Authorization Server Metadata Registration
-     17.3.  Media Type Registration
+     17.3.  OAuth Dynamic Client Registration Metadata Registration
+     17.4.  Media Type Registration
    18. References
      18.1.  Normative References
      18.2.  Informative References
@@ -271,7 +273,8 @@ Table of Contents
    The process of establishing a connection is called setup.  Figure 1
    shows the protocol flow.  Before the flow begins, the application
    verifies tenant correspondence (Section 5) and obtains the
-   administrator's approval (Section 6).
+   administrator's approval (Section 6).  The administrator can start at
+   the application or follow a link from the publisher (Section 7.1).
 
    +-------------+                                    +-------------+
    |             |                                    |             |
@@ -295,11 +298,11 @@ Table of Contents
                Figure 1: Tenant Connection Authorization Flow
 
    (A)  The client sends a pushed authorization request that identifies
-        the service and both tenants (Section 7.1) and receives a
+        the service and both tenants (Section 7.2) and receives a
         request_uri.
 
    (B)  The client redirects the administrator's browser to the
-        authorization endpoint (Section 7.3).  The publisher verifies
+        authorization endpoint (Section 7.4).  The publisher verifies
         tenant correspondence and obtains the administrator's approval.
 
    (C)  The publisher returns an authorization code through the browser.
@@ -436,6 +439,21 @@ Table of Contents
    permission.  A registration can restrict the client to specific
    services using the authorization_details_types client metadata
    parameter (Section 10 of [RFC9396]).
+
+   This document defines the following client metadata parameter:
+
+   initiate_tenant_connection_uri  OPTIONAL.  The absolute HTTPS URL at
+      which the application accepts setup initiation requests from the
+      publisher (Section 7.1).  The URL MUST have the application origin
+      and MUST NOT contain user information, a query component, or a
+      fragment component.  The publisher MUST obtain the URL from the
+      trusted registration and verify that it meets these requirements
+      before it uses the URL.
+
+   A setup initiation request can be identical to a request that
+   initiates login (Section 4 of [OIDC-CORE]).  If the application
+   supports both, the initiate_tenant_connection_uri and
+   initiate_login_uri values MUST be distinct URLs.
 
 4.2.  Authorization Server Metadata
 
@@ -668,12 +686,86 @@ Table of Contents
    The client uses the authorization code grant (Section 4.1 of
    [RFC6749]) with the security requirements of [RFC9700].
 
-   Either provider can initiate setup.  A publisher initiates setup by
-   inviting the administrator to open the application's known setup
-   page.  The invitation carries no authority (Section 15.2), and the
-   application always constructs the authorization request.
+   Either provider can initiate setup, but the application always
+   constructs the authorization request.
 
-7.1.  Pushed Authorization Request
+7.1.  Publisher-Initiated Setup
+
+   A publisher can let an administrator start setup from the publisher's
+   own user interface, for example from a list of applications.  The
+   publisher sends the browser to the application with a setup
+   initiation request, which is modeled on the request that initiates
+   login from a third party (Section 4 of [OIDC-CORE]).  Support for
+   this request is OPTIONAL.  An application that supports it registers
+   the initiate_tenant_connection_uri client metadata parameter
+   (Section 4.1).
+
+   When the administrator chooses to connect the application, the
+   publisher redirects the browser to the registered URL using the HTTP
+   GET method.  The publisher adds the following parameters to the query
+   component of the URL using the application/x-www-form-urlencoded
+   format:
+
+   iss  REQUIRED.  The issuer identifier of the publisher's
+      authorization server.
+
+   tenant  OPTIONAL.  The publisher's identifier for its tenant.  The
+      publisher MUST NOT send the identifier of a tenant other than the
+      one in which the administrator is signed in.
+
+   type  OPTIONAL.  The authorization details type of the requested
+      service (Section 3).
+
+   In the following example, the identity provider asks Payroll to
+   connect tenant A17 for SSO using SAML.  Line breaks are for display
+   purposes only:
+
+   GET /connection/start?iss=https%3A%2F%2Flogin.example
+     &tenant=A17
+     &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Asaml
+     HTTP/1.1
+   Host: payroll.example
+
+   Anyone can create this request.  It is therefore neither evidence of
+   tenant correspondence nor an approval by the publisher, and its
+   values are untrusted input, like values that the administrator enters
+   at the application.  The application processes the request in the
+   following order:
+
+   1.  The application validates the parameters.  As in Section 3.1 of
+       [RFC6749], it MUST treat a parameter without a value as omitted
+       and MUST ignore parameters that it does not recognize.  It MUST
+       reject a request that omits the iss parameter or contains any
+       parameter defined in this section more than once.
+
+   2.  The application MUST actively authenticate the administrator
+       after it receives the request (Section 6).  The request does not
+       affect how the administrator authenticates, which can be through
+       an existing SSO configuration.  The application MUST NOT use the
+       iss value to retrieve metadata or redirect the browser before the
+       verification in step 4 succeeds.
+
+   3.  The administrator selects the application tenant and provides the
+       publisher tenant or the service if the request omits it.  The
+       application MUST NOT take the application tenant, client
+       identifier, or redirect URI from the request.  It MUST NOT select
+       a different service in place of a type value that it does not
+       support.
+
+   4.  The application MUST verify the issuer identifier as described in
+       Section 4.2 and tenant correspondence as described in Section 5.
+
+   5.  The application MUST NOT send a pushed authorization request
+       until the administrator has approved the service (Section 6).  If
+       the administrator completes a setup that was approved in advance
+       (Section 12.3.4), the request cannot change any approved value.
+
+   Setup then continues as if the administrator had started at the
+   application.  The publisher authenticates the administrator again
+   after it accepts the pushed authorization request (Section 6), even
+   if the administrator started at the publisher.
+
+7.2.  Pushed Authorization Request
 
    After the administrator approves the service at the application, the
    client MUST send a pushed authorization request ([RFC9126]) with the
@@ -718,7 +810,7 @@ Table of Contents
    publisher verifies tenant correspondence later, at the authorization
    endpoint.
 
-7.2.  Pushed Authorization Error Response
+7.3.  Pushed Authorization Error Response
 
    If the request fails, the authorization server returns an error
    response as defined in Section 2.3 of [RFC9126].  The following error
@@ -740,7 +832,7 @@ Table of Contents
    supplied nonce, a new DPoP proof for the same key, and a new client
    assertion.
 
-7.3.  Authorization Endpoint
+7.4.  Authorization Endpoint
 
    The client redirects the browser to the authorization endpoint with
    only the client_id parameter and the request_uri returned by the PAR
@@ -793,7 +885,7 @@ Table of Contents
 
    code_verifier  REQUIRED.  The PKCE code verifier.
 
-   The client authenticates as described in Section 7.1 and sends a DPoP
+   The client authenticates as described in Section 7.2 and sends a DPoP
    proof that uses the same key as the proof sent to the PAR endpoint.
    The authorization server MUST reject a token request that contains
    the authorization_details parameter.
@@ -864,7 +956,7 @@ Table of Contents
    status code.
 
    If the authorization server returns the use_dpop_nonce error code,
-   the client can retry the request as described in Section 7.2.
+   the client can retry the request as described in Section 7.3.
 
 9.  Tenant Configuration Endpoint
 
@@ -1984,7 +2076,7 @@ Table of Contents
    rejects a contact whom it has identified as the administrator
    (Section 5.3), but it cannot always detect that two accounts belong
    to one person.  The permission check at the PAR endpoint
-   (Section 7.1) prevents a client from acting for a tenant that it is
+   (Section 7.2) prevents a client from acting for a tenant that it is
    not authorized to represent.
 
    A shared hostname, or a key in metadata that a tenant can edit, does
@@ -2026,13 +2118,15 @@ Table of Contents
 
 15.2.  Browser and Token Security
 
-   An unsolicited invitation can exploit an existing session to select
-   another customer's tenant.  The application MUST NOT allow an
-   invitation to select the issuer, tenant, or redirect URI, or to
-   silently replace a session.  If the application already uses the
-   publisher for administrator login, the invitation can initiate login
-   as described in Section 4 of [OIDC-CORE].  This requires a known
-   login issuer and an exact, preconfigured local target_link_uri value.
+   An attacker can send an application administrator a setup initiation
+   request (Section 7.1) that names a publisher tenant controlled by the
+   attacker.  If setup succeeded, users of that tenant could sign in to
+   the administrator's application tenant.  The independent verification
+   of tenant correspondence by the application prevents this.  The
+   request can only suggest an issuer, a tenant, and a service.  The
+   application MUST NOT let the request change an existing connection, a
+   pending transaction, or a session, other than by authenticating the
+   administrator.
 
    The client MUST bind the browser session, administrator, tenants,
    issuer, client identifier, redirect URI, PKCE code verifier, and
@@ -2160,6 +2254,16 @@ Table of Contents
    endpoints are disclosed only to the parties that administer the
    connection.
 
+   A setup initiation request (Section 7.1) can disclose the publisher's
+   tenant to the application, in a URL, before setup begins.  The tenant
+   parameter identifies the tenant directly, but the publisher can omit
+   it.  The iss parameter also identifies the tenant if the issuer is a
+   per-tenant issuer.  The publisher MUST send this request only when an
+   administrator chooses to connect the application.  The application
+   SHOULD keep the parameters out of logs and SHOULD suppress the
+   Referer header field, for example by including Referrer-Policy: no-
+   referrer in its response (Section 4.2.4 of [RFC9700]).
+
 17.  IANA Considerations
 
 17.1.  OAuth URI Registration
@@ -2198,7 +2302,21 @@ Table of Contents
    *  Specification Document(s): Section 4.2 and Section 9 of this
       document
 
-17.3.  Media Type Registration
+17.3.  OAuth Dynamic Client Registration Metadata Registration
+
+   IANA is requested to register the following parameter in the "OAuth
+   Dynamic Client Registration Metadata" registry established by
+   [RFC7591].  Until IANA registers it, the parameter name is
+   provisional.
+
+   *  Client Metadata Name: initiate_tenant_connection_uri
+   *  Client Metadata Description: URL at which the client accepts
+      requests to start the setup of a tenant connection
+   *  Change Controller: IESG
+   *  Specification Document(s): Section 4.1 and Section 7.1 of this
+      document
+
+17.4.  Media Type Registration
 
    IANA is requested to register the following media type in the "Media
    Types" registry ([RFC6838]).  It is the typ value of a connection
@@ -2391,6 +2509,11 @@ Table of Contents
               Specifications and Registration Procedures", BCP 13,
               RFC 6838, DOI 10.17487/RFC6838, January 2013,
               <https://www.rfc-editor.org/rfc/rfc6838>.
+
+   [RFC7591]  Richer, J., Ed., Jones, M., Bradley, J., Machulak, M., and
+              P. Hunt, "OAuth 2.0 Dynamic Client Registration Protocol",
+              RFC 7591, DOI 10.17487/RFC7591, July 2015,
+              <https://www.rfc-editor.org/rfc/rfc7591>.
 
 Appendix A.  Example of Single Sign-On Setup Using SAML
 
