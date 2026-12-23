@@ -10,7 +10,6 @@ from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT = (ROOT / "draft-mcguinness-oauth-tenant-connection.md").read_text(encoding="utf-8")
-WORKLOAD = (ROOT / "draft-mcguinness-oauth-tenant-connection-workload.md").read_text(encoding="utf-8")
 EXAMPLES = ROOT / "examples"
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
@@ -36,6 +35,7 @@ def section(anchor):
 
 OVERVIEW = section("overview")
 OIDC = section("oidc")
+WORKLOAD = section("workload")
 ACCESS = section("access")
 JWT_POP = "urn:ietf:params:oauth:grant-type:jwt-pop"
 
@@ -120,7 +120,7 @@ class Examples(unittest.TestCase):
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [
             (self.wag, self.workload, "workload", BUILD, "B9",
-             {"authorization_server"}, {"issuer_tenancy", "selector"}),
+             {"authorization_server"}, set()),
             (self.saml, self.sign_in, "saml", DIRECTORY, "A17",
              {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri", "acs_locations"}),
             (self.oidc, self.oidc_result, "oidc", DIRECTORY, "A17",
@@ -140,11 +140,8 @@ class Examples(unittest.TestCase):
                 self.assertEqual({key: result[key] for key in identity}, identity)
 
     def test_oauth_uri_registrations(self):
-        for spec, details in [(DRAFT, self.saml + self.oidc),
-                              (WORKLOAD, self.wag)]:
-            with self.subTest(types=details):
-                proposed = re.findall(r"^\* URN: `([^`]+)`$", spec, re.M)
-                self.assertCountEqual(proposed, [item["type"] for item in details])
+        proposed = re.findall(r"^\* URN: `([^`]+)`$", DRAFT, re.M)
+        self.assertCountEqual(proposed, [item["type"] for item in self.saml + self.oidc + self.wag])
 
     def test_discovery(self):
         m = self.metadata
@@ -241,8 +238,6 @@ class Examples(unittest.TestCase):
 
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)
-        self.assertEqual(self.workload["issuer_tenancy"], "shared")
-        self.assertEqual(self.workload["selector"], {"claim": "org_id", "value": "84729361"})
         self.assertEqual(self.wag[0]["authorization_server"], "https://as.payroll.example")
         self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
 

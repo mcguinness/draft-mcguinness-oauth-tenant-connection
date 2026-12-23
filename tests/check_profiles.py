@@ -692,14 +692,14 @@ class Installation(unittest.TestCase):
                          self.fail)
 
     def test_new_configuration_requires_confirmation_and_stable_result(self):
-        for example, field in ((OVERVIEW, "idp_entity_id"), (WORKLOAD, "selector")):
+        for example, field in ((OVERVIEW, "idp_entity_id"), (WORKLOAD, "issuer")):
             details, result, *_ = examples(example)
             expected = {name: result[name] for name in Tenants.__annotations__}
             with self.subTest(field=field):
                 events = []
                 self.install(details, expected, lambda: events.append("GET") or result,
                              lambda _: events.append("confirm") or True)
-                last = ["GET"] if field == "selector" else []  # Workload rereads.
+                last = ["GET"] if field == "issuer" else []  # Workload rereads.
                 self.assertEqual(events, ["GET", "confirm"] + last)
                 with self.assertRaises(PermissionError):
                     self.install(details, expected, lambda: result, lambda _: False)
@@ -710,7 +710,7 @@ class Installation(unittest.TestCase):
                 reads = iter([result, dict(result, **{field: "changed"})])
                 with self.assertRaises(PermissionError):
                     self.install(details, expected, lambda: next(reads), lambda _: True,
-                                 expired=field != "selector")
+                                 expired=field != "issuer")
 
 
     def test_reordered_acs_locations_are_a_changed_result(self):
@@ -1297,10 +1297,9 @@ class MetadataRoles(unittest.TestCase):
 class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider, self.grant = examples(WORKLOAD)
-        self.claim = provider["selector"]["claim"]
         self.assertEqual(self.grant, {
             "iss": provider["issuer"], "aud": details[0]["authorization_server"],
-            self.claim: provider["selector"]["value"], "aud_tenant": details[0]["aud_tenant"],
+            "tenant": provider["tenant"], "aud_tenant": details[0]["aud_tenant"],
         })
         self.registrations = [self.grant.copy()]
 
@@ -1313,7 +1312,7 @@ class SharedRecipient(unittest.TestCase):
     def test_shared_recipient_requires_signed_target(self):
         self.assertTrue(self.eligible(self.grant, "P42"))
         self.assertFalse(self.eligible(self.grant, "P99"))
-        for member in ("iss", "aud", self.claim, "aud_tenant"):
+        for member in ("iss", "aud", "tenant", "aud_tenant"):
             with self.subTest(member=member):
                 self.assertFalse(self.eligible({k: v for k, v in self.grant.items()
                                                 if k != member}, "P42"))
@@ -1384,57 +1383,81 @@ class ReceivingNamespace(unittest.TestCase):
 
 
 class IssuerAssignment(unittest.TestCase):
-    """Selector values and dedicated issuers at the workload provider."""
+    """The tenant claim of multi-tenant and per-tenant workload issuers."""
+
+    ISSUER = "https://build.example"
 
     def setUp(self):
-        _, provider, _ = examples(WORKLOAD)
-        self.key = (provider["issuer"], provider["selector"]["claim"],
-                    provider["selector"]["value"])
-        self.assigned = {self.key: provider["tenant"]}
-
-    def may_assign(self, key, tenant):
-        # A selector value never moves to another tenant under one issuer and claim.
-        return self.assigned.get(key, tenant) == tenant
+        _, provider, self.grant = examples(WORKLOAD)
+        self.registration = {"iss": provider["issuer"], "tenant": provider["tenant"]}
 
     @staticmethod
-    def may_use_issuer(dedicated, relying, issuer, tenant):
-        # An issuer once dedicated to one tenant never signs for another, even
-        # after every registration relying on it is removed.
-        return dedicated.get(issuer, tenant) == tenant
-
-    @staticmethod
-    def may_report_dedicated(signed_for, current, issuer, tenant):
-        # Dedicated depends on every tenant the issuer has ever signed for,
-        # not on the tenants it serves now.
+    def per_tenant(signed_for, issuer, tenant):
+        # Depends on every tenant the issuer has ever signed for, not on the
+        # tenants it serves now.
         return signed_for.get(issuer, set()) <= {tenant}
 
-    def test_formerly_shared_issuer_is_never_dedicated(self):
-        issuer = "https://build.example"
-        signed_for = {issuer: {"B9", "B10"}}
+    @staticmethod
+    def may_sign(per_tenant_issuers, issuer, tenant):
+        # Removing the registrations that rely on the issuer changes nothing.
+        return per_tenant_issuers.get(issuer, tenant) == tenant
+
+    def sign(self, tenant, *, per_tenant, include=False):
+        grant = {"iss": self.ISSUER, "aud": self.grant["aud"], "aud_tenant": "P42"}
+        if include or not per_tenant:
+            grant["tenant"] = tenant
+        return grant
+
+    @staticmethod
+    def verified(tenant, *, ever_served=(), assigned=None):
+        # Only trusted operator information and a verified assignment count.
+        return set(ever_served) == {tenant} and assigned == tenant
+
+    def source_matches(self, grant, *, verified):
+        if grant["iss"] != self.registration["iss"]:
+            return False
+        if "tenant" in grant:
+            return grant["tenant"] == self.registration["tenant"]
+        return verified
+
+    def test_missing_tenant_requires_verified_per_tenant_issuer(self):
+        grant = self.sign("B9", per_tenant=True)
+        self.assertNotIn("tenant", grant)
+        self.assertTrue(self.source_matches(grant, verified=True))
+        self.assertFalse(self.source_matches(grant, verified=False))
+        # A publisher that includes the claim works with either application.
+        grant = self.sign("B9", per_tenant=True, include=True)
+        for verified in (True, False):
+            with self.subTest(verified=verified):
+                self.assertTrue(self.source_matches(grant, verified=verified))
+
+    def test_present_tenant_always_matches(self):
+        self.assertEqual(self.sign("B9", per_tenant=False), self.grant)
+        for verified in (True, False):
+            with self.subTest(verified=verified):
+                self.assertTrue(self.source_matches(self.grant, verified=verified))
+                other = self.sign("B10", per_tenant=False)
+                self.assertFalse(self.source_matches(other, verified=verified))
+
+    def test_per_tenant_issuer_is_verified_by_the_application(self):
+        self.assertTrue(self.verified("B9", ever_served=["B9"], assigned="B9"))
+        self.assertFalse(self.verified("B9"))
+        self.assertFalse(self.verified("B9", assigned="B9"))
+        self.assertFalse(self.verified("B9", ever_served=["B9"]))
+        self.assertFalse(self.verified("B9", ever_served=["B9", "B10"], assigned="B9"))
+
+    def test_formerly_multi_tenant_issuer_is_never_per_tenant(self):
         # Every B9 registration is gone, so the issuer now serves only B10.
-        current = {issuer: {"B10"}}
-        self.assertFalse(
-            self.may_report_dedicated(signed_for, current, issuer, "B10"))
-        self.assertTrue(self.may_report_dedicated(
-            {issuer: {"B10"}}, current, issuer, "B10"))
-        self.assertTrue(self.may_report_dedicated(
-            signed_for, {}, issuer + "/B10", "B10"))
+        signed_for = {self.ISSUER: {"B9", "B10"}}
+        self.assertFalse(self.per_tenant(signed_for, self.ISSUER, "B10"))
+        self.assertTrue(self.per_tenant({self.ISSUER: {"B10"}}, self.ISSUER, "B10"))
+        self.assertTrue(self.per_tenant(signed_for, self.ISSUER + "/B10", "B10"))
 
-    def test_selector_value_never_reassigned(self):
-        self.assertTrue(self.may_assign(self.key, "B9"))
-        self.assertFalse(self.may_assign(self.key, "B10"))
-        self.assertTrue(self.may_assign(self.key[:2] + ("other",), "B10"))
-
-    def test_dedicated_issuer_never_reused(self):
-        issuer = "https://build.example"
-        dedicated, relying = {issuer: "B9"}, {"https://as.payroll.example"}
-        self.assertTrue(self.may_use_issuer(dedicated, relying, issuer, "B9"))
-        for remaining in (relying, set()):
-            with self.subTest(remaining=remaining):
-                self.assertFalse(
-                    self.may_use_issuer(dedicated, remaining, issuer, "B10"))
-        self.assertTrue(
-            self.may_use_issuer(dedicated, set(), issuer + "/B10", "B10"))
+    def test_per_tenant_issuer_never_reused(self):
+        issuers = {self.ISSUER: "B9"}
+        self.assertTrue(self.may_sign(issuers, self.ISSUER, "B9"))
+        self.assertFalse(self.may_sign(issuers, self.ISSUER, "B10"))
+        self.assertTrue(self.may_sign(issuers, self.ISSUER + "/B10", "B10"))
 
 
 class WorkloadResumption(unittest.TestCase):
