@@ -2111,7 +2111,7 @@ following parameters:<a href="#section-7.1-1" class="pilcrow">¶</a></p>
           <dd class="break"></dd>
 <dt id="section-7.1-2.5"><code>redirect_uri</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.1-2.6">
-            <p id="section-7.1-2.6.1"><span class="bcp14">REQUIRED</span>. A redirect URI that is registered for setup.<a href="#section-7.1-2.6.1" class="pilcrow">¶</a></p>
+            <p id="section-7.1-2.6.1"><span class="bcp14">REQUIRED</span>. A redirect URI in the client registration (<a href="#client" class="auto internal xref">Section 4.1</a>).<a href="#section-7.1-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-7.1-2.7"><code>state</code></dt>
@@ -2137,7 +2137,9 @@ single form parameter.<a href="#section-7.1-2.14.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-7.1-3">The client <span class="bcp14">MUST NOT</span> include the <code>scope</code> or <code>resource</code> parameter.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+<p id="section-7.1-3">The client <span class="bcp14">MUST NOT</span> include the <code>scope</code> or <code>resource</code> parameter. A setup
+request is therefore not an OpenID Connect Authentication Request, even
+if it establishes a route for sign-in using OpenID Connect.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
 <p id="section-7.1-4">At both the PAR endpoint and the token endpoint, the client <span class="bcp14">MUST</span>
 authenticate using <code>private_key_jwt</code> (<span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span>, <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>,
 <span>[<a href="#RFC10070" class="cite xref">RFC10070</a>]</span>). Each request uses a new, short-lived client assertion
@@ -2979,7 +2981,9 @@ referenced metadata, match the record.<a href="#section-11.3-2.3.1" class="pilcr
 <p id="section-11.3-3">Verified key rotation and the other changes that a metadata refresh can
 make (<a href="#tenant-substitution" class="auto internal xref">Section 14.1</a>) preserve the match. Any other changed
 identifier or endpoint is a configuration conflict, even when the
-authorization details object is unchanged.<a href="#section-11.3-3" class="pilcrow">¶</a></p>
+authorization details object is unchanged. Registered redirect URIs are
+not part of the approved configuration and do not affect whether a retry
+is identical.<a href="#section-11.3-3" class="pilcrow">¶</a></p>
 <p id="section-11.3-4">After an identical retry is approved, each provider <span class="bcp14">MUST</span> reuse its
 active record if one is present. The publisher returns the configuration
 that it committed, even if the application never installed it. A
@@ -3230,34 +3234,20 @@ acts as the OpenID Connect Relying Party.<a href="#section-12.3-1" class="pilcro
           <h4 id="name-authorization-details-3">
 <a href="#section-12.3.1" class="section-number selfRef">12.3.1. </a><a href="#name-authorization-details-3" class="section-name selfRef">Authorization Details</a>
           </h4>
-<p id="section-12.3.1-1">The authorization details object contains the following additional
-string member:<a href="#section-12.3.1-1" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-12.3.1-2">
-            <dt id="section-12.3.1-2.1"><code>sign_in_redirect_uri</code></dt>
-            <dd style="margin-left: 1.5em" id="section-12.3.1-2.2">
-              <p id="section-12.3.1-2.2.1"><span class="bcp14">REQUIRED</span>. The redirect URI for sign-in through this route. The
-authorization server <span class="bcp14">MUST</span> verify that the value exactly matches a
-redirect URI in the trusted client registration (<a href="#client" class="auto internal xref">Section 4.1</a>) and
-differs from the <code>redirect_uri</code> parameter of the pushed authorization
-request.<a href="#section-12.3.1-2.2.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-</dl>
-<p id="section-12.3.1-3">The client <span class="bcp14">MUST NOT</span> use the same redirect URI for setup and for sign-in,
-even in different transactions.<a href="#section-12.3.1-3" class="pilcrow">¶</a></p>
-<p id="section-12.3.1-4">The following is an example of the decoded <code>authorization_details</code>
-parameter:<a href="#section-12.3.1-4" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-12.3.1-5">
+<p id="section-12.3.1-1">The authorization details object contains only the members defined in
+<a href="#details" class="auto internal xref">Section 3</a>. The redirect URIs for sign-in are those in the trusted
+client registration (<a href="#client" class="auto internal xref">Section 4.1</a>). The following is an example of the
+decoded <code>authorization_details</code> parameter:<a href="#section-12.3.1-1" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-12.3.1-2">
 <pre>
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:oidc",
     "tenant": "A17",
-    "aud_tenant": "P42",
-    "sign_in_redirect_uri": "https://payroll.example/signin/callback"
+    "aud_tenant": "P42"
   }
 ]
-</pre><a href="#section-12.3.1-5" class="pilcrow">¶</a>
+</pre><a href="#section-12.3.1-2" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -3288,10 +3278,10 @@ response:<a href="#section-12.3.2-1" class="pilcrow">¶</a></p>
           </h4>
 <p id="section-12.3.3-1">Before sending the pushed authorization request, the application <span class="bcp14">MUST</span>
 obtain explicit administrator approval (<a href="#approval" class="auto internal xref">Section 6</a>) of the exact
-issuer identifier, client identifier, sign-in redirect URI, both
-tenants, and the <code>authorization_server</code> value if present. The
-application <span class="bcp14">MUST</span> install only the approved configuration. This service
-permits immediate installation (<a href="#install" class="auto internal xref">Section 9.4</a>).<a href="#section-12.3.3-1" class="pilcrow">¶</a></p>
+issuer identifier, client identifier, both tenants, and the
+<code>authorization_server</code> value if present. The application <span class="bcp14">MUST</span> install
+only the approved configuration. This service permits immediate
+installation (<a href="#install" class="auto internal xref">Section 9.4</a>).<a href="#section-12.3.3-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="advance">
@@ -3342,10 +3332,12 @@ make any decision to attribute an existing route to another tenant
           </h4>
 <p id="section-12.3.5-1">Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher <span class="bcp14">MUST</span> verify that the <code>redirect_uri</code> parameter of the
-Authentication Request exactly matches the approved
-<code>sign_in_redirect_uri</code> value for the selected route. Otherwise, the
-publisher <span class="bcp14">MUST NOT</span> issue an authorization code.<a href="#section-12.3.5-1" class="pilcrow">¶</a></p>
+publisher <span class="bcp14">MUST</span> verify that an active OpenID Connect route exists for its
+issuer identifier, the client identifier, and the user's tenant. It <span class="bcp14">MUST</span>
+also verify that the <code>redirect_uri</code> parameter of the Authentication
+Request exactly matches a redirect URI in the trusted client
+registration. Otherwise, the publisher <span class="bcp14">MUST NOT</span> issue an authorization
+code.<a href="#section-12.3.5-1" class="pilcrow">¶</a></p>
 <p id="section-12.3.5-2">The client <span class="bcp14">MUST</span> use the issuer identifier verified during setup as the
 Issuer Identifier for the OpenID Provider on this route. The client
 validates discovery metadata and ID Tokens as defined in
@@ -3441,7 +3433,7 @@ sign-in through another route unless the application independently
 establishes the binding for that route. An identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>)
 or a change that a metadata refresh can make (<a href="#tenant-substitution" class="auto internal xref">Section 14.1</a>)
 preserves the route. Key rotation <span class="bcp14">MUST NOT</span> change approved entity
-identifiers, ACS locations, or redirect URIs. A route that is set up
+identifiers or ACS locations. A route that is set up
 after the application removes the earlier route is a new route, even
 between the same tenants.<a href="#section-12.5-2" class="pilcrow">¶</a></p>
 <p id="section-12.5-3">If the application removes a sign-in route, existing accounts therefore
@@ -3552,9 +3544,12 @@ outside the peer's origin still requires independent verification. A
 metadata refresh <span class="bcp14">MUST NOT</span> expand the resources or operations that were
 approved for the connection.<a href="#section-14.1-5" class="pilcrow">¶</a></p>
 <p id="section-14.1-6">A metadata refresh <span class="bcp14">MUST NOT</span> change any other endpoint, or any
-identifier, redirect URI, tenant assignment, or selector, without a new
-authorization. SAML endpoints, including ACS locations, are therefore
-fixed.<a href="#section-14.1-6" class="pilcrow">¶</a></p>
+identifier, tenant assignment, or selector, without a new authorization.
+SAML endpoints, including ACS locations, are therefore fixed. The client
+registration governs redirect URIs (<a href="#client" class="auto internal xref">Section 4.1</a>). They are not part of
+the approved configuration, and a change to them does not require a new
+authorization. The redirect URI used for setup remains bound to that
+transaction (<a href="#token-request" class="auto internal xref">Section 8.1</a>).<a href="#section-14.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="browser">
@@ -3571,11 +3566,23 @@ login, the invitation can initiate login as described in Section 4 of
 preconfigured local <code>target_link_uri</code> value.<a href="#section-14.2-1" class="pilcrow">¶</a></p>
 <p id="section-14.2-2">The client <span class="bcp14">MUST</span> bind the browser session, administrator, tenants,
 issuer, client identifier, redirect URI, PKCE code verifier, and
-approved terms to the transaction. Both providers <span class="bcp14">MUST</span> protect local
-actions against request forgery, framing, and replay. Providers keep
-secrets and authorization responses out of logs, referrers, and
-third-party content. An endpoint other than the tenant configuration
-endpoint <span class="bcp14">MUST NOT</span> accept an access token issued for setup.<a href="#section-14.2-2" class="pilcrow">¶</a></p>
+approved terms to the transaction. The same client and redirect URI can
+serve both setup and sign-in, and both return an authorization code. The
+client <span class="bcp14">MUST</span> therefore bind each authorization response to the purpose of
+the transaction that it initiated. It <span class="bcp14">MUST NOT</span> process a response to a
+setup request as a sign-in response, or a sign-in response as a response
+to a setup request.<a href="#section-14.2-2" class="pilcrow">¶</a></p>
+<p id="section-14.2-3">Approval of sign-in using OpenID Connect does not limit which registered
+redirect URI the client uses. Every redirect URI in the client
+registration is trusted for every tenant that the client represents,
+including one that is registered after approval. A deployment that needs
+to separate the redirect URIs of application tenants can use a different
+client identifier for each tenant.<a href="#section-14.2-3" class="pilcrow">¶</a></p>
+<p id="section-14.2-4">Both providers <span class="bcp14">MUST</span> protect local actions against request forgery,
+framing, and replay. Providers keep secrets and authorization responses
+out of logs, referrers, and third-party content. An endpoint other than
+the tenant configuration endpoint <span class="bcp14">MUST NOT</span> accept an access token issued
+for setup.<a href="#section-14.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion-security">
