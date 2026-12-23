@@ -602,12 +602,12 @@ request remains open. The application completes its check before sending
 the pushed authorization request. A publisher that cannot complete its
 check in time does one of the following:
 
-* If it and the client support deferral, it can defer the token response
-  ({{deferral}}).
-* If it does not defer the response, it denies the authorization request
-  with the `access_denied` error code. It can then complete the check
-  and, subject to the same restriction, reuse the result when setup
-  starts again ({{setup-checks}}).
+* If the client requested deferral in the pushed authorization request,
+  the publisher can defer the token response ({{deferral}}).
+* If the publisher does not defer the response, it denies the
+  authorization request with the `access_denied` error code. It can then
+  complete the check and, subject to the same restriction, reuse the
+  result when setup starts again ({{setup-checks}}).
 
 # Administrator Authorization {#approval}
 
