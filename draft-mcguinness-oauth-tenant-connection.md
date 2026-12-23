@@ -1226,7 +1226,9 @@ matches exactly. The publisher MUST NOT send an assertion unless
 `grant_types_supported` includes the `jwt-pop` grant type and
 `jwt_grant_cnf_methods_supported` includes `jkt`. For example, an
 authorization server that accepts only workload authorization grants
-({{workload-grants}}) does not include these values.
+({{workload-grants}}) does not include these values. Advertising these
+values does not by itself authorize the publisher to use connection
+assertions for a particular connection.
 
 ## Assertion Format {#assertion}
 
@@ -1412,9 +1414,9 @@ expired.
 
 The application can read the publisher's tenant configuration endpoint
 at any time while the connection is active. The publisher can likewise
-read the application's tenant configuration endpoint if the metadata of
-the application's authorization server contains the
-`tenant_configuration_endpoint` parameter.
+read the application's tenant configuration endpoint if the application
+accepts connection assertions and its authorization server metadata
+contains the `tenant_configuration_endpoint` parameter.
 
 The caller sends a configuration request to the recipient's endpoint,
 and the recipient processes it and responds as defined in

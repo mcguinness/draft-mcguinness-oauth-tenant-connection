@@ -1567,8 +1567,13 @@ class MetadataRoles(unittest.TestCase):
     def valid(cls, role, issuer, metadata):
         if metadata.get("issuer") != issuer or not cls.PRESENT[role] <= set(metadata):
             return False
-        return role in ("OpenID Provider", "workload issuer") or all(
-            value in metadata.get(name, ()) for name, value in cls.ASSERTIONS.items())
+        # Only the publisher must accept connection assertions.
+        return role != "publisher" or cls.can_receive_assertions(metadata)
+
+    @classmethod
+    def can_receive_assertions(cls, metadata):
+        # A capability. It does not authorize assertions for any connection.
+        return all(value in metadata.get(name, ()) for name, value in cls.ASSERTIONS.items())
 
     def test_each_role_has_its_own_requirements(self):
         publisher = fixture("authorization-server-metadata.json")
@@ -1583,8 +1588,24 @@ class MetadataRoles(unittest.TestCase):
                                    {"issuer": issuer, "jwks_uri": issuer + "/jwks"}))
         for role in self.PRESENT:
             self.assertFalse(self.valid(role, "https://other.example", publisher))
-        without = dict(application, grant_types_supported=["authorization_code"])
-        self.assertFalse(self.valid("application", issuer, without))
+
+    def test_application_server_for_workload_grants_only(self):
+        publisher = fixture("authorization-server-metadata.json")
+        issuer = publisher["issuer"]
+        server = {"issuer": issuer, "token_endpoint": publisher["token_endpoint"],
+                  "grant_types_supported": ["urn:ietf:params:oauth:grant-type:jwt-bearer"]}
+        self.assertTrue(self.valid("application", issuer, server))
+        self.assertFalse(self.can_receive_assertions(server))
+        self.assertFalse(self.valid("application", issuer, {"issuer": issuer}))
+
+    def test_assertions_need_both_metadata_values(self):
+        publisher = fixture("authorization-server-metadata.json")
+        self.assertTrue(self.can_receive_assertions(publisher))
+        for name in self.ASSERTIONS:
+            with self.subTest(name=name):
+                without = {k: v for k, v in publisher.items() if k != name}
+                self.assertFalse(self.can_receive_assertions(without))
+                self.assertFalse(self.valid("publisher", publisher["issuer"], without))
 
 
 class SharedRecipient(unittest.TestCase):
