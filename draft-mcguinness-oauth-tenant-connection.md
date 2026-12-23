@@ -1233,17 +1233,17 @@ no administrator authority and is not evidence of tenant correspondence
 token obtained with one, to establish, change, or restore a connection
 or to lift a prohibition on setup ({{restoration}}).
 
+The service determines the resources that each provider can access
+({{profiles}}). Unless the specification that defines the service states
+otherwise, each provider can only read the other provider's tenant
+configuration endpoint ({{access-read}}).
+
 The recipient evaluates an assertion against the connection that is
 active when the assertion is presented. If a connection is removed and
 set up again with the same details, the recipient can accept an
 unexpired assertion that was signed before the removal. A service that
 restricts access to one particular authorization needs an additional
 binding, which the definition of the service specifies.
-
-The service determines the resources that each provider can access
-({{profiles}}). Unless the specification that defines the service states
-otherwise, each provider can only read the other provider's tenant
-configuration endpoint ({{access-read}}).
 
 ## Application Authorization Server {#app-as}
 
@@ -1256,27 +1256,30 @@ If the `authorization_server` member is present, the publisher MUST
 verify that the application designated that authorization server for
 `aud_tenant`. The designation is established as follows:
 
-* If the issuer identifier of the authorization server has the
-  application origin, the authenticated pushed authorization request is
-  sufficient if the client's registration or the publisher's policy
-  records that the operator has authorized the client to designate
-  authorization servers ({{client}}).
+* The authenticated pushed authorization request is sufficient if both
+  of the following conditions are met:
+
+  * The issuer identifier of the authorization server has the
+    application origin.
+  * The client's registration or the publisher's policy records that the
+    operator has authorized the client to designate authorization
+    servers ({{client}}).
+
 * Otherwise, the publisher uses a trusted mapping, or independently
   confirms the application, tenant, and authorization server with a
   previously verified customer contact. The restriction in {{contact}}
   on who can be the customer contact also applies here.
 
-An origin can host several issuers. For a per-tenant issuer, the
-publisher MUST also verify, using trusted operator information or a
-confirmation by a customer contact, that the operator assigned that
-exact issuer identifier to `aud_tenant`. Neither the origin nor the
-pushed authorization request establishes this assignment. The publisher
-treats an issuer as a per-tenant issuer unless trusted operator
-information shows that it serves several tenants.
+For a per-tenant issuer, the publisher MUST also verify, using trusted
+operator information or a confirmation by a customer contact, that the
+operator assigned that exact issuer identifier to `aud_tenant`. Neither
+the origin, which can host several issuers, nor the pushed authorization
+request establishes this assignment. The publisher treats an issuer as a
+per-tenant issuer unless trusted operator information shows that it
+serves several tenants.
 
-These checks confirm only the designation and the assignment. Tenant
-correspondence still requires verification as described in
-{{evidence}}.
+These checks do not replace the verification of tenant correspondence
+({{evidence}}).
 
 The application MUST ensure that each `aud_tenant` value identifies
 exactly one application tenant under that issuer identifier, across all
@@ -1298,13 +1301,11 @@ A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
 parameter MUST identify an asymmetric digital signature algorithm.
 
-Callers and recipients MUST support the `RS256` algorithm for signing
-and verifying connection assertions, respectively. This is the algorithm
-that {{Section 5 of RFC7523}} makes mandatory to implement for JWT
-authorization grants. The `jwt-pop` grant type uses the processing rules
-of {{RFC7523}} but does not itself select an algorithm. Providers MAY
-agree to use another asymmetric algorithm, such as `ES256`, and are not
-required to enable `RS256` in a deployment.
+Callers and recipients MUST support the `RS256` algorithm
+({{Section 5 of RFC7523}}) for signing and verifying connection
+assertions, respectively. Providers MAY agree to use another asymmetric
+algorithm, such as `ES256`, and are not required to enable `RS256` in a
+deployment.
 
 The JWT contains the following claims:
 
@@ -1414,9 +1415,14 @@ complete the following checks before issuing an access token:
    values serve only to select the connection.
 2. The signature is valid under the key source recorded for that
    connection. No other key source is used.
-3. The `sub` claim equals the `tenant` claim and differs from the `iss`
-   claim, the `aud` claim is the authorization server's own issuer
-   identifier, and the `cnf` claim contains only the `jkt` member.
+3. The claims meet the following conditions:
+
+   * The `sub` claim equals the `tenant` claim and differs from the
+     `iss` claim.
+   * The `aud` claim is the authorization server's own issuer
+     identifier.
+   * The `cnf` claim contains only the `jkt` member.
+
 4. The `iat` value is not in the future, and the `exp` value has not
    passed, allowing for clock skew. The `exp` value is later than the
    `iat` value by at most 300 seconds, regardless of clock skew.
@@ -1483,22 +1489,23 @@ contains the `tenant_configuration_endpoint` parameter.
 The caller sends a configuration request to the recipient's endpoint,
 and the recipient processes it and responds as defined in
 {{config-request}}, {{config-response}}, and {{config-error}}. The
-members of the response have the same meaning in both directions. In
-particular, `issuer` and `tenant` always identify the publisher and its
-tenant. The caller MUST verify that the `type` value and the four
-identity values match the connection. When the publisher is the caller,
-the requirements in {{install}} do not apply.
+recipient returns the following configuration:
 
-The publisher returns the configuration that it committed. The
-application returns exactly the members and values of the configuration
-that it installed. A successful response from the application therefore
-indicates to the publisher that the service is installed. The rejection
-of an assertion does not indicate why access failed
-({{assertion-error}}).
+* The publisher returns the configuration that it committed.
+* The application returns exactly the members and values of the
+  configuration that it installed. A successful response from the
+  application therefore indicates to the publisher that the service is
+  installed.
 
-The caller can compare the returned values with its own record. A match
-applies only to those values and does not indicate that the two
-providers hold equivalent configurations.
+The members have the same meaning in both directions: `issuer` and
+`tenant` always identify the publisher and its tenant. The caller MUST
+verify that the `type` value and the four identity values match the
+connection. When the publisher is the caller, the requirements in
+{{install}} do not apply.
+
+A match with the caller's own record applies only to the returned values
+and does not indicate that the two providers hold equivalent
+configurations.
 
 The application can use the response to complete an approved
 installation ({{recovery}}). Otherwise, the caller MUST NOT change its
