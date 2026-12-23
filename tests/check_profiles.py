@@ -1390,6 +1390,56 @@ class AccountBindings(unittest.TestCase):
         self.assertIsNone(self.sign_in(config_id, "bob", "k9"))
 
 
+class ReenableSso(unittest.TestCase):
+    """The same disabled configuration returns with its bindings after fresh checks."""
+
+    CHECKS = ("established_here", "authenticated", "authorized", "decided", "evidence",
+              "independent_contact", "client_permitted", "unchanged", "no_conflict")
+
+    def setUp(self):
+        self.config = {"state": "active", "bindings": {"alice": "account-7"},
+                       "tokens": {"t1"}}
+
+    def disable(self):
+        self.config.update(state="disabled", tokens=set())
+
+    def reenable(self, **failed):
+        checks = {**dict.fromkeys(self.CHECKS, True), **failed}
+        if self.config["state"] != "disabled" or not all(checks.values()):
+            raise PermissionError
+        self.config["state"] = "active"
+
+    def sign_in(self, subject, *, peer_active=True):
+        # Each provider needs its own active configuration.
+        if self.config["state"] != "active" or not peer_active:
+            return None
+        return self.config["bindings"].get(subject)
+
+    def test_bindings_return_with_the_same_configuration(self):
+        self.disable()
+        self.assertIsNone(self.sign_in("alice"))
+        self.reenable()
+        self.assertEqual(self.sign_in("alice"), "account-7")
+        self.assertEqual(self.config["tokens"], set())
+
+    def test_each_failed_check_leaves_it_disabled(self):
+        self.disable()
+        for check in self.CHECKS:
+            with self.subTest(check=check), self.assertRaises(PermissionError):
+                self.reenable(**{check: False})
+            self.assertEqual(self.config["state"], "disabled")
+
+    def test_removed_configuration_cannot_be_reenabled(self):
+        self.config["state"] = "removed"
+        with self.assertRaises(PermissionError):
+            self.reenable()
+
+    def test_reenabling_does_not_restore_the_peer(self):
+        self.disable()
+        self.reenable()
+        self.assertIsNone(self.sign_in("alice", peer_active=False))
+
+
 class AcsAttribution(unittest.TestCase):
     """The identity provider registers only locations attributed to the tenant."""
 

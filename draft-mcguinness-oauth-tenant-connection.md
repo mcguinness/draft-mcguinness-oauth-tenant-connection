@@ -1641,10 +1641,12 @@ this decision during administrator authorization ({{approval}}). The
 decision takes effect when the provider commits. The provider MUST NOT
 treat approval alone as lifting the prohibition.
 
-Restoration requires a new setup and does not resume canceled work.
-Unless the service requires prior removal, the provider MUST replace the
-disabled record atomically when it commits. If the commit fails, the
-record remains disabled.
+Restoration does not resume canceled work. It requires a new setup,
+unless the specification that defines the service permits a provider to
+re-enable a disabled record ({{sso-enable}}). In a new setup, unless the
+service requires prior removal, the provider MUST replace the disabled
+record atomically when it commits. If the commit fails, the record
+remains disabled.
 
 ## Metadata Changes {#metadata-refresh}
 
@@ -1978,8 +1980,37 @@ subject to their own revocation rules.
 
 A disabled SSO configuration still exists ({{sso-configurations}}). It
 therefore prevents setup of both services defined in this section until
-a local administrator removes it. Removal does not lift the prohibition
-created by disablement, even for the other service.
+a local administrator removes or re-enables it. Removal does not lift
+the prohibition created by disablement, even for the other service.
+
+### Re-enabling Single Sign-On {#sso-enable}
+
+A provider MAY allow a local administrator to re-enable a disabled SSO
+configuration that was established as described in this section. Before
+it re-enables the configuration, the provider MUST do the following:
+
+* Actively authenticate the administrator, verify that the administrator
+  has authority to configure the service, and obtain an explicit
+  decision to re-enable this configuration. The decision also lifts the
+  prohibition created by disablement.
+* Recheck tenant correspondence ({{evidence}}). The restriction in
+  {{contact}} on who can be the customer contact also applies to this
+  administrator.
+* If the provider is the publisher, verify that the client still has
+  permission for the application tenant and the service ({{client}}).
+* Verify that the recorded client, identifiers, endpoints, and tenant
+  assignments are unchanged, except for changes that a metadata refresh
+  can make ({{metadata-refresh}}).
+* Recheck conflicts with other SSO configurations
+  ({{sso-configurations}}).
+
+If a check fails, the configuration remains disabled. A provider MUST
+NOT re-enable a configuration automatically. Grants and access tokens
+that were invalidated by disablement remain invalid.
+
+Re-enabling a configuration at one provider does not change the state at
+the other. If the other provider has disabled or removed its
+configuration, sign-in does not work until that provider restores it.
 
 ## Existing Accounts {#accounts}
 
@@ -2009,9 +2040,9 @@ configuration affect existing bindings as follows:
   later is new, even between the same tenants and with the same
   identifiers. Existing accounts have to be linked again before their
   users can sign in through it.
-* Disabling an SSO configuration at the application has the same result
-  as removal, because restoration requires removal and a new setup
-  ({{sso-disable}}).
+* Disabling an SSO configuration at the application preserves its
+  bindings, but they do not authorize sign-in while it is disabled. They
+  apply again if the same configuration is re-enabled ({{sso-enable}}).
 
 Account creation and the assignment of privileges require independent
 policy.
@@ -2273,7 +2304,8 @@ specifies the following information:
 * The required evidence and administrator permissions, and whether the
   service permits first contact ({{contact}}).
 * The effects of disablement on the service, sessions, and credentials,
-  and any restrictions on restoration.
+  whether a provider can re-enable a disabled record, and any other
+  restrictions on restoration.
 
 A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the prohibitions in
@@ -2430,6 +2462,12 @@ the email address of another person's account at the application
 (Section 5.7 of {{OIDC-CORE}}). If a new SSO configuration caused
 existing accounts to be linked automatically, the attacker could take
 over that account. The requirements in {{accounts}} prevent this.
+
+An attacker who compromised an administrator or the identity provider
+before SSO was disabled might have added account bindings. Re-enabling
+the SSO configuration makes these bindings usable again. After a
+suspected compromise, operators are advised to review the bindings
+first, or to remove the configuration.
 
 ## Workload Trust {#workload-security}
 
