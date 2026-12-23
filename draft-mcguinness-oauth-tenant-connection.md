@@ -1983,26 +1983,23 @@ signs authorization grants for the workloads of its tenants. Before an
 authorization server accepts these grants, it needs a registration of
 the workload identity provider
 ({{Section 6 of I-D.carleton-workload-authz-grant}}). That document
-leaves the registration step out of scope. This service establishes a
-registration between one workload tenant and one application tenant.
-Support for this service is OPTIONAL.
+leaves the registration step out of scope. Support for this service is
+OPTIONAL.
 
 The publisher operates the workload identity provider, and `tenant`
 identifies the workload tenant. Workloads present their grants to the
-application's authorization server ({{app-as}}).
+application's authorization server ({{app-as}}). Each registration is
+between one workload tenant and one application tenant. It does not
+grant permissions and does not create a workload client or credential.
 
 If the application's authorization server serves several tenants,
 identifying the workload tenant alone does not indicate which of those
-tenants a grant is for. The workload identity provider therefore
-includes the identifier of the application tenant in every grant that it
-signs for a registration established by this service
+tenants a grant is for. Every grant for a registration established by
+this service therefore also identifies the application tenant
 ({{workload-grants}}). The application's authorization server verifies
-both tenants and applies its authorization policy to each grant. These
-requirements apply only to such registrations. They do not change the
-processing of other workload authorization grants.
-
-A registration does not grant permissions and does not create a workload
-client or credential.
+both tenants and applies its authorization policy to each grant. This
+service does not change the processing of other workload authorization
+grants.
 
 ## Authorization Details {#workload-details}
 
@@ -2034,10 +2031,9 @@ ownership evidence.
 
 Each provider MUST verify that the administrator is authorized to
 establish workload trust between the specified workload and application
-tenants. Common ownership alone is insufficient. A provider MAY require
-additional evidence of the assignment under local policy. An SSO
-configuration establishes neither workload trust nor authority to
-approve it.
+tenants. A provider MAY require additional evidence of the assignment
+under local policy. An SSO configuration establishes neither workload
+trust nor authority to approve it.
 
 The publisher verifies the application's authorization server as
 described in {{app-as}}. In the example, the publisher's trusted
@@ -2046,23 +2042,19 @@ operator information for Payroll maps `P42` to
 
 The application completes its checks before sending the pushed
 authorization request. If a check by the publisher fails, the publisher
-returns the `access_denied` error code at the authorization endpoint or
-in response to a polling request ({{deferral}}), and the `invalid_grant`
-error code when an authorization code is redeemed. Both providers
-recheck these requirements before they commit.
+returns one of the following error codes:
+
+* `access_denied` at the authorization endpoint or in response to a
+  polling request ({{deferral}}).
+* `invalid_grant` when an authorization code is redeemed.
+
+Both providers recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
 The configuration response contains only the five members defined in
-{{config-response}}.
-
-The `issuer` member also identifies the workload issuer. This service
-does not support a workload issuer that differs from the issuer of the
-publisher's authorization server, such as a separate issuer for each
-cluster. Setup verifies the operator and tenant only for the publisher's
-issuer, so a different workload issuer would need its own verification.
-
-The following is an example of the content of the response:
+{{config-response}}. The following is an example of the content of the
+response:
 
 ~~~ json
 {
@@ -2074,6 +2066,12 @@ The following is an example of the content of the response:
 }
 ~~~
 
+The `issuer` member also identifies the workload issuer. This service
+does not support a workload issuer that differs from the issuer of the
+publisher's authorization server, such as a separate issuer for each
+cluster, because setup verifies the operator and tenant only for the
+publisher's issuer.
+
 ## Installation {#workload-install}
 
 The application MUST verify the `type` value and the four identity
@@ -2083,42 +2081,45 @@ the application MUST repeat the configuration request and verify that
 the result is unchanged. Otherwise, the application could install trust
 in an issuer that the publisher has just withdrawn.
 
-Each registration binds a source to a target. The application stores the
-following values together:
+Each registration binds a source to a target:
 
-* For the source, the verified workload issuer, the `jwks_uri` value
-  from its authorization server metadata, the workload tenant, and
+* The source consists of the verified workload issuer, the `jwks_uri`
+  value from its authorization server metadata, the workload tenant, and
   whether the issuer is a verified per-tenant issuer.
-* For the target, the issuer identifier of the application's
+* The target consists of the issuer identifier of the application's
   authorization server and the exact application tenant.
 
-The application can update the stored `jwks_uri` value when the metadata
-of the same workload issuer changes ({{tenant-substitution}}). It can
-also stop treating an issuer as a per-tenant issuer at any time. No
-other change is permitted without a new authorization.
+Only the following changes are permitted without a new authorization:
+
+* The application can update the `jwks_uri` value when the metadata of
+  the same workload issuer changes ({{metadata-refresh}}).
+* The application can stop treating an issuer as a per-tenant issuer at
+  any time.
 
 For this service, a workload issuer is a per-tenant issuer only if the
 operator assigned it to a single tenant and it has never signed grants
 for another tenant. The application records the issuer as a verified
-per-tenant issuer only if trusted operator information shows that it
-meets both conditions for the approved `tenant`, and the application
-verified the assignment as described in {{discovery}}. Otherwise, the
-application validates grants as for a multi-tenant issuer. Neither the
-configuration response nor a grant without a `tenant` claim shows that
-an issuer is a per-tenant issuer.
+per-tenant issuer only if both of the following are true:
+
+* Trusted operator information shows that the operator assigned the
+  issuer only to the approved `tenant` and that the issuer has never
+  signed grants for another tenant.
+* The application verified the assignment as described in {{discovery}}.
+
+Otherwise, the application validates grants as for a multi-tenant
+issuer. Neither the configuration response nor a grant without a
+`tenant` claim shows that an issuer is a per-tenant issuer.
 
 ## Workload Authorization Grants {#workload-grants}
 
 ### Grant Contents
 
-Unless the workload issuer is a per-tenant issuer
-({{workload-install}}), the workload identity provider MUST include the
-approved workload tenant as the `tenant` claim (Section 2.2 of
-{{OIDC-ENTERPRISE}}) in every signed grant for the registration. The
-claim is RECOMMENDED for a per-tenant issuer, because an application
-that has not verified the assignment of the issuer rejects a grant
-without it. {{Section 6.3 of I-D.carleton-workload-authz-grant}} also
-recommends this claim for issuers that serve several tenants.
+The workload identity provider MUST include the approved workload tenant
+as the `tenant` claim (Section 2.2 of {{OIDC-ENTERPRISE}}) in every
+signed grant for the registration, unless the workload issuer is a
+per-tenant issuer ({{workload-install}}). The claim is RECOMMENDED for a
+per-tenant issuer, because an application that has not verified the
+assignment of the issuer rejects a grant without it.
 
 While a registration relies on a workload issuer, a `tenant` claim in
 any grant that the issuer signs for the same authorization server MUST
@@ -2197,14 +2198,12 @@ registration for every grant and reject grants for registrations that
 the application has disabled. Other registrations and SSO configurations
 are unaffected.
 
-A provider MUST NOT reactivate a disabled registration automatically.
 Replacement of a disabled registration requires an explicit decision to
-lift the local prohibition ({{restoration}}) and a new setup.
+lift the local prohibition and a new setup ({{restoration}}).
 
-To replace a registration at commit, the client, authorization details,
-issuer, and authorization server MUST all remain unchanged. Otherwise,
-the registration is removed first. This rule applies to both active and
-disabled registrations.
+To replace an active or disabled registration at commit, the client,
+authorization details, issuer, and authorization server MUST all remain
+unchanged. Otherwise, the registration is removed first.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -2218,9 +2217,9 @@ specifies the following information:
 * Which provider is the application and which is the publisher.
 * A distinct authorization details type.
 * The members of the authorization details object, which convey the
-  application's settings to the publisher, and the members of the
-  configuration response, which convey the publisher's settings to the
-  application.
+  application's settings to the publisher.
+* The members of the configuration response, which convey the
+  publisher's settings to the application.
 * Any resources and operations, other than reading the tenant
   configuration endpoint, that each provider can access using a
   connection assertion ({{access}}).
