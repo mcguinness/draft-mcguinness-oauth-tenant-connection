@@ -1717,8 +1717,10 @@ established as described in this section. The exception applies to every
 check, even if only the publisher has committed the connection. The
 checks occur at the following times:
 
-* The application checks before sending the pushed authorization request
-  and again before installation.
+* The application checks before sending the pushed authorization request,
+  before redeeming the authorization code, before each polling request
+  ({{deferral}}), and before installation. It also applies the rules for
+  pending setups in {{sso-concurrent}}.
 * The publisher checks at the authorization endpoint and again when it
   commits. If an SSO configuration prevents setup, the publisher returns
   one of the following error codes:
@@ -1745,6 +1747,43 @@ configuration:
 * When the application initiates sign-in for a specific application
   tenant, it MUST reject an assertion or ID Token that selects an SSO
   configuration of another application tenant.
+
+### Competing Setups {#sso-concurrent}
+
+The checks at each provider cover only its own SSO configurations. If
+two setups compete, the providers could therefore commit different ones.
+The publisher commits only while it processes a token request or polling
+request, so the application can prevent this. Two setups compete in the
+following cases:
+
+* They are for the same two tenants, using either service defined in
+  this section.
+* They are for different application tenants but for the same issuer
+  identifier and publisher tenant, and they use the same client
+  identifier with OpenID Connect or the same service provider entity
+  identifier with SAML.
+
+The application MUST NOT start a setup that competes with a pending
+setup. It MUST make this check and record the new setup as pending
+atomically. A setup is pending from that time until one of the following
+occurs:
+
+* The application installs the configuration.
+* The application discards the setup, and the publisher can no longer
+  commit it. The application MUST NOT install the configuration of a
+  discarded setup.
+
+The publisher can still commit a setup while a token request or polling
+request is outstanding. If the outcome of a request is unknown, for
+example because the response was lost, a discarded setup remains pending
+until the authorization code or deferral code has expired or the
+deferral code has been canceled. {{Section 4.1.2 of RFC6749}} recommends
+a maximum lifetime of 10 minutes for an authorization code.
+
+A new setup by the same client with the same authorization details, such
+as one that recovers from a lost response ({{recovery}}), does not
+compete with the earlier setup. It takes the place of the earlier setup,
+whose configuration MUST NOT be installed.
 
 ## SAML 2.0 {#saml}
 

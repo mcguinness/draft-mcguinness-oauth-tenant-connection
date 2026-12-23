@@ -1287,6 +1287,84 @@ class SingleSignOn(unittest.TestCase):
         self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
 
 
+class CompetingSetups(unittest.TestCase):
+    """Both providers run. The publisher commits only while handling a request."""
+
+    def setUp(self):
+        self.installed = {}  # Application tenant -> [method, state]
+        self.pending = {}  # Setup name -> (application tenant, method)
+        self.publisher = {}  # Application tenant -> method
+
+    # Every setup uses issuer login.example, publisher tenant A17 and one client,
+    # so any two of them compete.
+    def start(self, name, aud_tenant, method):
+        if self.installed or self.pending:
+            return False
+        self.pending[name] = (aud_tenant, method)
+        return True
+
+    def redeem(self, name):
+        # The application rechecks before it sends the request.
+        if self.pending.get(name) is None or self.installed:
+            return False
+        aud_tenant, method = self.pending[name]
+        self.publisher[aud_tenant] = method
+        return True
+
+    def install(self, name):
+        aud_tenant, method = self.pending.pop(name)
+        self.installed[aud_tenant] = [method, "active"]
+
+    def discard(self, name, *, can_still_commit=False):
+        # A discarded setup is never installed, but can still block others.
+        if can_still_commit:
+            self.pending[name] = None
+        else:
+            del self.pending[name]
+
+    def agree(self):
+        active = {t: m for t, (m, state) in self.installed.items() if state == "active"}
+        return active == self.publisher
+
+    def test_deferred_setup_cannot_outlive_another_tenants_configuration(self):
+        self.assertTrue(self.start("deferred", "P99", "oidc"))
+        self.assertFalse(self.start("other", "P42", "oidc"))
+        # After P99 is discarded, P42 completes. The publisher then removes it.
+        self.discard("deferred")
+        self.assertTrue(self.start("other", "P42", "oidc"))
+        self.assertTrue(self.redeem("other"))
+        self.install("other")
+        self.installed["P42"][1] = "disabled"
+        del self.publisher["P42"]
+        self.assertFalse(self.redeem("deferred"))
+        self.assertFalse(self.start("again", "P99", "oidc"))
+        # Re-enabling P42 does not make sign-in work through P99.
+        self.installed["P42"][1] = "active"
+        self.assertEqual(self.publisher, {})
+
+    def test_setup_awaiting_confirmation_blocks_the_other_method(self):
+        self.assertTrue(self.start("first", "P42", "saml"))
+        self.assertTrue(self.redeem("first"))
+        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.install("first")
+        self.assertFalse(self.redeem("second"))
+        self.assertTrue(self.agree())
+
+    def test_configuration_created_while_a_setup_is_pending(self):
+        self.assertTrue(self.start("deferred", "P42", "oidc"))
+        self.installed["P42"] = ["saml", "active"]  # Created manually.
+        self.assertFalse(self.redeem("deferred"))
+        self.assertEqual(self.publisher, {})
+
+    def test_setup_with_an_unknown_outcome_stays_pending(self):
+        self.start("first", "P42", "saml")
+        self.discard("first", can_still_commit=True)
+        self.assertFalse(self.redeem("first"))
+        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.discard("first")
+        self.assertTrue(self.start("second", "P42", "oidc"))
+
+
 class PublisherSamlIsolation(unittest.TestCase):
     """Only the configuration's publisher tenant can yield assertions accepted for it."""
 
