@@ -2174,9 +2174,13 @@ class SharedSignInValues(unittest.TestCase):
         return selected
 
     @staticmethod
-    def id_token_tenant(configs, token):
+    def id_token_tenant(configs, client, token):
+        # The audience is a string or an array. The client identifier selects.
+        audience = token.get("aud", [])
+        if client not in ([audience] if isinstance(audience, str) else audience):
+            return None
         # The aud_tenant claim is compared with the configuration. It selects nothing.
-        selected = configs.get((token.get("iss"), token.get("aud"), token.get("tenant")))
+        selected = configs.get((token.get("iss"), client, token.get("tenant")))
         if selected is None or token.get("aud_tenant") != selected:
             return None
         return selected
@@ -2186,13 +2190,21 @@ class SharedSignInValues(unittest.TestCase):
         key = (result["issuer"], "payroll", result["tenant"])
         application = {key: result["aud_tenant"]}
         token = dict(zip(("iss", "aud", "tenant"), key), aud_tenant="P42")
-        self.assertEqual(self.id_token_tenant(application, token), "P42")
+        for audience in ("payroll", ["payroll"]):
+            with self.subTest(audience=audience):
+                self.assertEqual(self.id_token_tenant(
+                    application, "payroll", dict(token, aud=audience)), "P42")
+        for audience in ("payroll-P99", ["payroll-P99"], []):
+            with self.subTest(audience=audience):
+                self.assertIsNone(self.id_token_tenant(
+                    application, "payroll", dict(token, aud=audience)))
         # Only the publisher removed P42. It then configured P99 with the same client.
-        self.assertIsNone(self.id_token_tenant(application, dict(token, aud_tenant="P99")))
+        self.assertIsNone(self.id_token_tenant(
+            application, "payroll", dict(token, aud_tenant="P99")))
         for claim in token:
             with self.subTest(missing=claim):
                 self.assertIsNone(self.id_token_tenant(
-                    application, {k: v for k, v in token.items() if k != claim}))
+                    application, "payroll", {k: v for k, v in token.items() if k != claim}))
 
     def test_sign_in_through_another_tenants_configuration(self):
         _, result = examples(OIDC)
