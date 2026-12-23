@@ -1860,7 +1860,12 @@ values:
 The metadata URL does not select an SSO configuration. Values can be
 shared only while these three together select one SSO configuration. An
 issuer that serves two application tenants therefore needs a distinct
-audience or receiving location for each.
+audience or receiving location for each. Each provider MUST reject setup
+if the entity identifiers of both providers and an ACS location of the
+new configuration already identify an SSO configuration, including a
+disabled one, for another application tenant. The publisher checks this
+at the times listed in {{sso-configurations}} and returns the error
+codes listed there. The application checks this before installation.
 
 The identity provider MUST ensure that only the publisher tenant
 authorized for an SSO configuration can cause it to issue assertions
@@ -1942,10 +1947,18 @@ Each ID Token issued for sign-in MUST contain a stable `tenant` claim
 does not identify a specific tenant, or does not match.
 
 The issuer identifier, client identifier, and publisher tenant MUST
-together identify one SSO configuration. A publisher tenant therefore
-needs a different client identifier for each application tenant. A
-different redirect URI alone is not sufficient. The following table
-shows the result of several requests made in order at one issuer:
+together identify one SSO configuration. Each provider MUST reject setup
+if these three values already identify an SSO configuration, including a
+disabled one, for another application tenant. The providers check this
+at the times listed in {{sso-configurations}}, and the publisher returns
+the error codes listed there. If the publisher accepted both
+configurations, disabling one would not stop it from issuing codes,
+because the other would still match.
+
+A publisher tenant therefore needs a different client identifier for
+each application tenant. A different redirect URI alone is not
+sufficient. The following table shows the result of several requests
+made in order at one issuer:
 
 | Publisher tenant | Application tenant | Client | Allowed |
 | --- | --- | --- | --- |

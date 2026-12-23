@@ -1902,6 +1902,41 @@ class SharedSignInValues(unittest.TestCase):
             self.assertEqual(self.add(configs, key, aud_tenant),
                              allowed == "Yes")
 
+    @staticmethod
+    def ambiguous_saml(records, new):
+        # Disabled configurations count, so their state is not considered.
+        return any(r["aud_tenant"] != new["aud_tenant"] and r["idp"] == new["idp"]
+                   and r["sp"] == new["sp"] and set(r["acs"]) & set(new["acs"])
+                   for r in records)
+
+    def test_publisher_rejects_an_ambiguous_saml_configuration(self):
+        shared, own = "https://payroll.example/acs", "https://payroll.example/acs/P99"
+        record = {"aud_tenant": "P42", "idp": "https://login.example/saml/A17",
+                  "sp": "https://payroll.example/sp", "acs": [shared], "state": "active"}
+        new = dict(record, aud_tenant="P99", acs=[own, shared])
+        for state in ("active", "disabled"):
+            with self.subTest(state=state):
+                self.assertTrue(self.ambiguous_saml([dict(record, state=state)], new))
+        for change in ({"acs": [own]}, {"sp": "https://payroll.example/sp/P99"},
+                       {"idp": "https://login.example/saml/A66"}, {"aud_tenant": "P42"}):
+            with self.subTest(change=change):
+                self.assertFalse(self.ambiguous_saml([record], dict(new, **change)))
+
+    def test_disabling_at_the_publisher_stops_sign_in(self):
+        # P42 is committed. Setup for P99 with the same client must not be.
+        key = ("https://login.example", "payroll", "A17")
+        publisher = {}  # (key, application tenant) -> state
+        for aud_tenant in ("P42", "P99"):
+            if self.add({k: t for k, t in publisher}, key, aud_tenant):
+                publisher[key, aud_tenant] = "active"
+        self.assertEqual(list(publisher), [(key, "P42")])
+        publisher[key, "P42"] = "disabled"
+        # The check before a sign-in code does not know the application tenant.
+        self.assertFalse(any(k == key and state == "active"
+                             for (k, _), state in publisher.items()))
+        # A disabled configuration still blocks another application tenant.
+        self.assertFalse(self.add({k: t for k, t in publisher}, key, "P99"))
+
     def test_saml_shared_audience_and_location(self):
         a17 = "https://login.example/saml/A17"
         a66 = "https://login.example/saml/A66"
