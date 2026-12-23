@@ -278,9 +278,10 @@ parameter in step (A):
 ]
 ~~~
 
-The identity provider verifies the tenants using its own records. The
-following example shows the configuration that Payroll receives in step
-(E):
+The identity provider verifies the tenants using its own records. Its
+operator information for Payroll shows that each metadata URL serves a
+single tenant. The following example shows the configuration that
+Payroll receives in step (E):
 
 ~~~ json
 {
@@ -916,8 +917,12 @@ identifies it.
 
 If the `authorization_server` member is present, the publisher MUST
 verify that the application designated that authorization server for
-`aud_tenant`. If the authorization server is outside the application
-origin, the publisher uses a trusted mapping, or independently confirms
+`aud_tenant`. If the issuer identifier of the authorization server has
+the application origin, the authenticated pushed authorization request
+is sufficient, because the origin has only one operator and the client
+has permission for `aud_tenant` ({{client}}). If the authorization
+server is outside the application origin, the publisher uses a trusted
+mapping, or independently confirms
 the application, tenant, and authorization server with a previously
 verified customer contact. The restriction in {{contact}} on who can be
 the customer contact also applies here. This confirms only the
@@ -1346,7 +1351,14 @@ SAML certificate MUST NOT be used to verify OAuth tokens.
 The identity provider registers only exact HTTPS ACS locations that it
 has verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or trusted
-operator information. Service provider metadata can list several ACS
+operator information. Metadata is tenant-specific if its URL serves only
+that application tenant. The identity provider establishes this from
+trusted operator information, such as documentation of a separate URL for
+each tenant, or by including the URL in a setup check
+({{setup-checks}}). Neither the presence of the URL in the request nor a
+tenant identifier within the URL is sufficient.
+
+Service provider metadata can list several ACS
 locations (Section 2.4.4 of {{SAML2-METADATA}}). If shared metadata
 lists locations for several tenants, the listing alone does not
 establish which tenant a location serves. If no location qualifies,
@@ -1628,8 +1640,8 @@ issuer, client identifier, redirect URI, PKCE code verifier, and
 approved terms to the transaction. Both providers MUST protect local
 actions against request forgery, framing, and replay. Providers keep
 secrets and authorization responses out of logs, referrers, and
-third-party content. The endpoints of a service MUST NOT accept an
-access token issued for setup.
+third-party content. An endpoint other than the tenant configuration
+endpoint MUST NOT accept an access token issued for setup.
 
 ## Connection Assertion Misuse {#assertion-security}
 
