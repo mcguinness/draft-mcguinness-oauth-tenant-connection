@@ -2168,6 +2168,32 @@ it, including those in referenced metadata. If a later check in the same
 transaction finds that one of these values has changed, the provider
 <span class="bcp14">MUST</span> stop the transaction, even if the metadata URL is unchanged.
 Verified key rotation alone does not require a new approval.<a href="#section-6-4" class="pilcrow">¶</a></p>
+<p id="section-6-5">The following requirements apply to every approval, whether or not the
+administrator is the requester:<a href="#section-6-5" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-6-6">
+<li id="section-6-6.1">
+          <p id="section-6-6.1.1">The provider <span class="bcp14">MUST</span> bind the approval to the type, the four identity
+values, the client identifier, and all other values that the approval
+covers. A change to any of these values invalidates the approval.<a href="#section-6-6.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-6-6.2">
+          <p id="section-6-6.2.1">The provider <span class="bcp14">MUST</span> limit the lifetime of the approval and allow it to
+be revoked until the provider commits.<a href="#section-6-6.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-6-6.3">
+          <p id="section-6-6.3.1">The provider <span class="bcp14">MUST</span> verify that the approval remains valid, and that
+the administrator still has authority, before it commits. The
+application also does so before sending the pushed authorization
+request, before redeeming the authorization code, and before each
+polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-6-6.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-6-6.4">
+          <p id="section-6-6.4.1">The approval authorizes only this setup. An administrator with the
+necessary authority <span class="bcp14">MUST</span> explicitly make any decision to attribute an
+existing SSO configuration to another tenant (<a href="#sso-configurations" class="auto internal xref">Section 12.1</a>)
+or to lift a prohibition on setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-6-6.4.1" class="pilcrow">¶</a></p>
+</li>
+      </ol>
 <div id="separate-approval">
 <section id="section-6.1">
         <h3 id="name-approval-by-another-adminis">
@@ -2180,38 +2206,11 @@ the pushed authorization request, so this step needs no additional
 protocol. The publisher obtains the approval before it issues an
 authorization code or while the token response is deferred
 (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-6.1-1" class="pilcrow">¶</a></p>
-<p id="section-6.1-2">The following requirements apply at a provider where another
-administrator approves the service:<a href="#section-6.1-2" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-6.1-3">
-<li id="section-6.1-3.1">
-            <p id="section-6.1-3.1.1">The provider <span class="bcp14">MUST</span> actively authenticate the administrator for the
-approval and <span class="bcp14">MUST</span> identify the requester to the administrator. If the
-administrator approves the service before setup starts, the provider
-instead identifies who can use the approval.<a href="#section-6.1-3.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li id="section-6.1-3.2">
-            <p id="section-6.1-3.2.1">The provider <span class="bcp14">MUST</span> bind the approval to the type, the four identity
-values, the client identifier, and all other values that the approval
-covers. A change to any of these values invalidates the approval.<a href="#section-6.1-3.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li id="section-6.1-3.3">
-            <p id="section-6.1-3.3.1">The provider <span class="bcp14">MUST</span> limit the lifetime of the approval and allow it to
-be revoked until the provider commits.<a href="#section-6.1-3.3.1" class="pilcrow">¶</a></p>
-</li>
-          <li id="section-6.1-3.4">
-            <p id="section-6.1-3.4.1">The provider <span class="bcp14">MUST</span> verify that the approval remains valid, and that
-the administrator still has authority, before it commits. The
-application also does so before sending the pushed authorization
-request, before redeeming the authorization code, and before each
-polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-6.1-3.4.1" class="pilcrow">¶</a></p>
-</li>
-          <li id="section-6.1-3.5">
-            <p id="section-6.1-3.5.1">The approval authorizes only this setup. An administrator with the
-necessary authority <span class="bcp14">MUST</span> explicitly make any decision to attribute an
-existing SSO configuration to another tenant (<a href="#sso-configurations" class="auto internal xref">Section 12.1</a>)
-or to lift a prohibition on setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-6.1-3.5.1" class="pilcrow">¶</a></p>
-</li>
-        </ol>
+<p id="section-6.1-2">A provider where another administrator approves the service <span class="bcp14">MUST</span>
+actively authenticate the administrator for the approval and <span class="bcp14">MUST</span>
+identify the requester to the administrator. If the administrator
+approves the service before setup starts, the provider instead
+identifies who can use the approval.<a href="#section-6.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2441,37 +2440,42 @@ endpoint. The client uses the <code>request_uri</code> once, before it expires.<
 <p id="section-7.4-2">The authorization server <span class="bcp14">MUST</span> require PAR for authorization requests
 that contain an authorization details type defined by this document or
 by a profile of it. For these requests, it <span class="bcp14">MUST</span> reject any attempt to
-override the pushed values. Before issuing an authorization code, the
-authorization server <span class="bcp14">MUST</span> verify that the requester selected the
-requested <code>tenant</code>, and <span class="bcp14">MUST</span> complete the checks in <a href="#evidence" class="auto internal xref">Section 5</a> and
-<a href="#approval" class="auto internal xref">Section 6</a> unless it will defer the token response (<a href="#deferral" class="auto internal xref">Section 8.4</a>). It
-<span class="bcp14">MUST</span> bind the authorization code to the request and <span class="bcp14">MUST NOT</span> change any
-configuration before the code is redeemed.<a href="#section-7.4-2" class="pilcrow">¶</a></p>
-<p id="section-7.4-3">If the request fails, the authorization server returns an error response
+override the pushed values.<a href="#section-7.4-2" class="pilcrow">¶</a></p>
+<p id="section-7.4-3">Before issuing an authorization code, the authorization server <span class="bcp14">MUST</span>
+authenticate the requester, verify that the requester is permitted to
+request the service (<a href="#approval" class="auto internal xref">Section 6</a>), and verify that the requester
+selected the requested <code>tenant</code>. It <span class="bcp14">MUST</span> also complete tenant
+verification (<a href="#evidence" class="auto internal xref">Section 5</a>) and obtain the administrator's approval,
+unless it defers the token response (<a href="#deferral" class="auto internal xref">Section 8.4</a>). In that case, only
+the approval and tenant verification, including any other confirmation
+that the service requires from a customer contact, can remain pending.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
+<p id="section-7.4-4">The authorization server <span class="bcp14">MUST</span> bind the authorization code to the request
+and <span class="bcp14">MUST NOT</span> change any configuration before the code is redeemed.<a href="#section-7.4-4" class="pilcrow">¶</a></p>
+<p id="section-7.4-5">If the request fails, the authorization server returns an error response
 as defined in <span><a href="https://rfc-editor.org/rfc/rfc6749#section-4.1.2.1" class="relref">Section 4.1.2.1</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>. The following error codes
-apply to the conditions defined in this document:<a href="#section-7.4-3" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-7.4-4">
-          <dt id="section-7.4-4.1"><code>invalid_request</code></dt>
-          <dd style="margin-left: 1.5em" id="section-7.4-4.2">
-            <p id="section-7.4-4.2.1">The <code>request_uri</code> parameter is missing, or the request overrides a
-pushed parameter.<a href="#section-7.4-4.2.1" class="pilcrow">¶</a></p>
+apply to the conditions defined in this document:<a href="#section-7.4-5" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-7.4-6">
+          <dt id="section-7.4-6.1"><code>invalid_request</code></dt>
+          <dd style="margin-left: 1.5em" id="section-7.4-6.2">
+            <p id="section-7.4-6.2.1">The <code>request_uri</code> parameter is missing, or the request overrides a
+pushed parameter.<a href="#section-7.4-6.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.4-4.3"><code>access_denied</code></dt>
-          <dd style="margin-left: 1.5em" id="section-7.4-4.4">
-            <p id="section-7.4-4.4.1">Approval was denied, the requester is not permitted to request the
+<dt id="section-7.4-6.3"><code>access_denied</code></dt>
+          <dd style="margin-left: 1.5em" id="section-7.4-6.4">
+            <p id="section-7.4-6.4.1">Approval was denied, the requester is not permitted to request the
 service, no administrator with authority can approve it, the selected
 tenant does not match the request, tenant verification failed
 (<a href="#evidence" class="auto internal xref">Section 5</a>), a local prohibition applies (<a href="#restoration" class="auto internal xref">Section 11.5</a>), or the
-request conflicts with existing configuration.<a href="#section-7.4-4.4.1" class="pilcrow">¶</a></p>
+request conflicts with existing configuration.<a href="#section-7.4-6.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-7.4-5">For both successful and error responses, the client <span class="bcp14">MUST</span> verify the
+<p id="section-7.4-7">For both successful and error responses, the client <span class="bcp14">MUST</span> verify the
 <code>state</code> and <code>iss</code> (<span>[<a href="#RFC9207" class="cite xref">RFC9207</a>]</span>) parameters against the initiating
 transaction. The client <span class="bcp14">MUST</span> reject a change of browser, requester,
 tenant, or issuer, and <span class="bcp14">MUST NOT</span> select the token endpoint based on the
-response.<a href="#section-7.4-5" class="pilcrow">¶</a></p>
+response.<a href="#section-7.4-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2683,22 +2687,25 @@ receives after tenant verification and approval are complete. It <span class="bc
 then perform the rechecks and the atomic commit described in
 <a href="#token-request" class="auto internal xref">Section 8.1</a> before it returns the token response
 (<a href="#token-response" class="auto internal xref">Section 8.2</a>). A request that the client abandons therefore
-changes no configuration. The approval is the consent that the
-authorization server re-evaluates under
-<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>. It is a
-stored decision that is not tied to a browser session, so signing out
-does not revoke it.<a href="#section-8.4-7" class="pilcrow">¶</a></p>
-<p id="section-8.4-8">The error codes in
+changes no configuration.<a href="#section-8.4-7" class="pilcrow">¶</a></p>
+<p id="section-8.4-8">In this protocol, the resource owner is the customer that owns the
+publisher's tenant, and the administrator acts for the customer. The
+administrator's approval is therefore the consent that the authorization
+server re-evaluates under
+<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>. The customer
+has no session at the authorization server. The end of a session of the
+requester or the administrator does not end the pending request.<a href="#section-8.4-8" class="pilcrow">¶</a></p>
+<p id="section-8.4-9">The error codes in
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.6" class="relref">Section 6.6</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span> apply to
 polling requests. The authorization server returns the <code>access_denied</code>
 error code if approval is denied, or if tenant verification or a recheck
 fails, and <span class="bcp14">MUST NOT</span> reveal which check failed. If a server failure
 prevents a recheck or the commit, it responds with an HTTP 5xx status
-code, and the deferral code remains usable until it expires.<a href="#section-8.4-8" class="pilcrow">¶</a></p>
-<p id="section-8.4-9">If the approval at the application is no longer valid, the client <span class="bcp14">MUST</span>
+code, and the deferral code remains usable until it expires.<a href="#section-8.4-9" class="pilcrow">¶</a></p>
+<p id="section-8.4-10">If the approval at the application is no longer valid, the client <span class="bcp14">MUST</span>
 stop polling and <span class="bcp14">SHOULD</span> cancel the request as described in
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8" class="relref">Section 8</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>. Deferral does
-not change the requirements for installation (<a href="#install" class="auto internal xref">Section 9.4</a>).<a href="#section-8.4-9" class="pilcrow">¶</a></p>
+not change the requirements for installation (<a href="#install" class="auto internal xref">Section 9.4</a>).<a href="#section-8.4-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3831,9 +3838,11 @@ described in <a href="#app-as" class="auto internal xref">Section 10.1</a>. In t
 operator information for Payroll maps <code>P42</code> to
 <code>https://as.payroll.example</code>, which is outside the application origin.<a href="#section-13.2-3" class="pilcrow">¶</a></p>
 <p id="section-13.2-4">The application completes its checks before sending the pushed
-authorization request. If a check by the publisher fails, the
-authorization endpoint returns the <code>access_denied</code> error code. Both
-providers recheck these requirements before they commit.<a href="#section-13.2-4" class="pilcrow">¶</a></p>
+authorization request. If a check by the publisher fails, the publisher
+returns the <code>access_denied</code> error code at the authorization endpoint or
+in response to a polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>), and the <code>invalid_grant</code>
+error code when an authorization code is redeemed. Both providers
+recheck these requirements before they commit.<a href="#section-13.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-response">
