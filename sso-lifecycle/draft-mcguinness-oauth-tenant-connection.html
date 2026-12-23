@@ -1325,7 +1325,10 @@ providers. Additional specifications can define other services.<a href="#section
                 <p id="section-toc.1-1.12.2.1.1"><a href="#section-12.1" class="auto internal xref">12.1</a>.  <a href="#name-existing-sso-configurations" class="internal xref">Existing SSO Configurations</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1.2.1">
-                    <p id="section-toc.1-1.12.2.1.2.1.1"><a href="#section-12.1.1" class="auto internal xref">12.1.1</a>.  <a href="#name-replacing-a-connection-that" class="internal xref">Replacing a Connection That Is Not Installed</a></p>
+                    <p id="section-toc.1-1.12.2.1.2.1.1"><a href="#section-12.1.1" class="auto internal xref">12.1.1</a>.  <a href="#name-competing-setups" class="internal xref">Competing Setups</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1.2.2">
+                    <p id="section-toc.1-1.12.2.1.2.2.1"><a href="#section-12.1.2" class="auto internal xref">12.1.2</a>.  <a href="#name-replacing-a-connection-that" class="internal xref">Replacing a Connection That Is Not Installed</a></p>
 </li>
                 </ul>
 </li>
@@ -3771,14 +3774,16 @@ every check, even if only the publisher has committed the connection.<a href="#s
 </li>
           <li class="normal" id="section-12.1-5.2">
             <p id="section-12.1-5.2.1">At the publisher, the replacement of a connection that is not installed
-at the application (<a href="#sso-replace" class="auto internal xref">Section 12.1.1</a>).<a href="#section-12.1-5.2.1" class="pilcrow">¶</a></p>
+at the application (<a href="#sso-replace" class="auto internal xref">Section 12.1.2</a>).<a href="#section-12.1-5.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-12.1-6">The checks occur at the following times:<a href="#section-12.1-6" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.1-7.1">
-            <p id="section-12.1-7.1.1">The application checks before sending the pushed authorization request
-and again before installation.<a href="#section-12.1-7.1.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-7.1.1">The application checks before sending the pushed authorization request,
+before redeeming the authorization code, before each polling request
+(<a href="#deferral" class="auto internal xref">Section 8.4</a>), and before installation. It also applies the rules for
+pending setups in <a href="#sso-concurrent" class="auto internal xref">Section 12.1.1</a>.<a href="#section-12.1-7.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-7.2">
             <p id="section-12.1-7.2.1">The publisher checks at the authorization endpoint and again when it
@@ -3817,44 +3822,99 @@ tenant, it <span class="bcp14">MUST</span> reject an assertion or ID Token that 
 configuration of another application tenant.<a href="#section-12.1-10.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<div id="sso-replace">
+<div id="sso-concurrent">
 <section id="section-12.1.1">
-          <h4 id="name-replacing-a-connection-that">
-<a href="#section-12.1.1" class="section-number selfRef">12.1.1. </a><a href="#name-replacing-a-connection-that" class="section-name selfRef">Replacing a Connection That Is Not Installed</a>
+          <h4 id="name-competing-setups">
+<a href="#section-12.1.1" class="section-number selfRef">12.1.1. </a><a href="#name-competing-setups" class="section-name selfRef">Competing Setups</a>
           </h4>
-<p id="section-12.1.1-1">The publisher can have an active connection that the application does
+<p id="section-12.1.1-1">The checks at each provider cover only its own SSO configurations. If
+two setups compete, the providers could therefore commit different ones.
+The publisher commits only while it processes a token request or polling
+request, so the application can prevent this. Two setups compete in the
+following cases:<a href="#section-12.1.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.1.1-2.1">
+              <p id="section-12.1.1-2.1.1">They are for the same two tenants, using either service defined in
+this section.<a href="#section-12.1.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.1.1-2.2">
+              <p id="section-12.1.1-2.2.1">They are for different application tenants but for the same issuer
+identifier and publisher tenant, and they use the same client
+identifier with OpenID Connect or the same service provider entity
+identifier with SAML.<a href="#section-12.1.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-12.1.1-3">The application <span class="bcp14">MUST NOT</span> start a setup that competes with a pending
+setup. It <span class="bcp14">MUST</span> make this check and record the new setup as pending
+atomically. A setup is pending from that time until one of the following
+occurs:<a href="#section-12.1.1-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.1.1-4.1">
+              <p id="section-12.1.1-4.1.1">The application installs the configuration.<a href="#section-12.1.1-4.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.1.1-4.2">
+              <p id="section-12.1.1-4.2.1">The application discards the setup, and the publisher can no longer
+commit it. The application <span class="bcp14">MUST NOT</span> install the configuration of a
+discarded setup.<a href="#section-12.1.1-4.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-12.1.1-5">The publisher can still commit a setup while a token request or polling
+request is outstanding. If the outcome of a request is unknown, for
+example because the response was lost, a discarded setup remains pending
+until the authorization code or deferral code has expired or the
+deferral code has been canceled. <span><a href="https://rfc-editor.org/rfc/rfc6749#section-4.1.2" class="relref">Section 4.1.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span> recommends
+a maximum lifetime of 10 minutes for an authorization code.<a href="#section-12.1.1-5" class="pilcrow">¶</a></p>
+<p id="section-12.1.1-6">A new setup by the same client with the same authorization details, such
+as one that recovers from a lost response (<a href="#recovery" class="auto internal xref">Section 11.2</a>), does not
+compete with the earlier setup. It takes the place of the earlier setup,
+whose configuration <span class="bcp14">MUST NOT</span> be installed.<a href="#section-12.1.1-6" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sso-replace">
+<section id="section-12.1.2">
+          <h4 id="name-replacing-a-connection-that">
+<a href="#section-12.1.2" class="section-number selfRef">12.1.2. </a><a href="#name-replacing-a-connection-that" class="section-name selfRef">Replacing a Connection That Is Not Installed</a>
+          </h4>
+<p id="section-12.1.2-1">The publisher can have an active connection that the application does
 not have, because setup stopped before installation or because the
 application removed its configuration. An identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>)
 reuses that connection. If a new request is not identical, or is for the
 other service defined in this section, the publisher <span class="bcp14">MAY</span> replace the
 connection when it commits the new one, but only if all of the following
-conditions are met:<a href="#section-12.1.1-1" class="pilcrow">¶</a></p>
+conditions are met:<a href="#section-12.1.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-12.1.1-2.1">
-              <p id="section-12.1.1-2.1.1">The existing connection is active and was established as described in
-this section, for the same client and the same four identity values.<a href="#section-12.1.1-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-12.1.2-2.1">
+              <p id="section-12.1.2-2.1.1">The existing connection is active and was established as described in
+this section, for the same client and the same four identity values.<a href="#section-12.1.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-12.1.1-2.2">
-              <p id="section-12.1.1-2.2.1">No other SSO configuration exists between the two tenants.<a href="#section-12.1.1-2.2.1" class="pilcrow">¶</a></p>
+            <li class="normal" id="section-12.1.2-2.2">
+              <p id="section-12.1.2-2.2.1">No other SSO configuration exists between the two tenants.<a href="#section-12.1.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-12.1.1-2.3">
-              <p id="section-12.1.1-2.3.1">The publisher informs the administrator that approval of the request
+            <li class="normal" id="section-12.1.2-2.3">
+              <p id="section-12.1.2-2.3.1">The administrator has the authority both to remove the existing
+connection and to establish the new one. The publisher rechecks both
+when it commits.<a href="#section-12.1.2-2.3.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.1.2-2.4">
+              <p id="section-12.1.2-2.4.1">The publisher informs the administrator that approval of the request
 replaces the existing connection, and the administrator explicitly
-approves the replacement (<a href="#approval" class="auto internal xref">Section 6</a>).<a href="#section-12.1.1-2.3.1" class="pilcrow">¶</a></p>
+approves the replacement (<a href="#approval" class="auto internal xref">Section 6</a>).<a href="#section-12.1.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-12.1.1-2.4">
-              <p id="section-12.1.1-2.4.1">The publisher has not learned from the application's configuration that
-the existing connection is installed (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-12.1.1-2.4.1" class="pilcrow">¶</a></p>
+            <li class="normal" id="section-12.1.2-2.5">
+              <p id="section-12.1.2-2.5.1">The publisher has not learned from the application's configuration that
+the existing connection is installed (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-12.1.2-2.5.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-12.1.1-3">The application does not send such a request while it has an SSO
-configuration between the two tenants. The authenticated request
-therefore indicates that the existing connection is not installed.<a href="#section-12.1.1-3" class="pilcrow">¶</a></p>
-<p id="section-12.1.1-4">The publisher <span class="bcp14">MUST</span> remove the existing connection and establish the new
+<p id="section-12.1.2-3">The application does not send such a request while it has, or can still
+install, another SSO configuration between the two tenants
+(<a href="#sso-concurrent" class="auto internal xref">Section 12.1.1</a>). The authenticated request therefore indicates that
+the existing connection is not installed. The publisher cannot verify
+this, so replacement also requires the administrator's approval.<a href="#section-12.1.2-3" class="pilcrow">¶</a></p>
+<p id="section-12.1.2-4">The publisher <span class="bcp14">MUST</span> remove the existing connection and establish the new
 one atomically. The requirements for removal in <a href="#disable" class="auto internal xref">Section 11.4</a> and
 <a href="#sso-disable" class="auto internal xref">Section 12.4</a> apply to the existing connection, except that the setup
 that replaces it is not canceled. If the commit fails, the existing
-connection remains active.<a href="#section-12.1.1-4" class="pilcrow">¶</a></p>
+connection remains active.<a href="#section-12.1.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4023,7 +4083,12 @@ values:<a href="#section-12.2.5-1" class="pilcrow">¶</a></p>
 <p id="section-12.2.5-3">The metadata URL does not select an SSO configuration. Values can be
 shared only while these three together select one SSO configuration. An
 issuer that serves two application tenants therefore needs a distinct
-audience or receiving location for each.<a href="#section-12.2.5-3" class="pilcrow">¶</a></p>
+audience or receiving location for each. Each provider <span class="bcp14">MUST</span> reject setup
+if the entity identifiers of both providers and an ACS location of the
+new configuration already identify an SSO configuration, including a
+disabled one, for another application tenant. The publisher checks this
+at the times listed in <a href="#sso-configurations" class="auto internal xref">Section 12.1</a> and returns the error
+codes listed there. The application checks this before installation.<a href="#section-12.2.5-3" class="pilcrow">¶</a></p>
 <p id="section-12.2.5-4">The identity provider <span class="bcp14">MUST</span> ensure that only the publisher tenant
 authorized for an SSO configuration can cause it to issue assertions
 that the application would accept for that configuration. This
@@ -4794,7 +4859,7 @@ the resources used for decompression and parsing.<a href="#section-15.5-2.3.1" c
 installed. A publisher that can read the application's configuration
 (<a href="#access-read" class="auto internal xref">Section 10.7</a>) can confirm installation, but cannot infer from a
 rejected assertion that the installation is missing. For SSO, a later
-setup can replace such a configuration (<a href="#sso-replace" class="auto internal xref">Section 12.1.1</a>).<a href="#section-15.6-1" class="pilcrow">¶</a></p>
+setup can replace such a configuration (<a href="#sso-replace" class="auto internal xref">Section 12.1.2</a>).<a href="#section-15.6-1" class="pilcrow">¶</a></p>
 <p id="section-15.6-2">This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.
 Disabling a service locally therefore cannot guarantee revocation at the
