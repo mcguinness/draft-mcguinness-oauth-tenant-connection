@@ -296,6 +296,7 @@ Payroll receives in step (E):
 
 ~~~ json
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",
@@ -910,7 +911,8 @@ client can retry the request as described in {{par-error}}.
 The tenant configuration endpoint is a protected resource that returns
 the configuration the publisher committed, including the application
 origin that the publisher established. All services use this endpoint,
-even if the response contains only the four identity values.
+even if the response contains only the members defined in
+{{config-response}}.
 
 ## Configuration Request {#config-request}
 
@@ -933,6 +935,9 @@ A successful response has HTTP status code 200, the media type
 content is a JSON object encoded in UTF-8 that contains the following
 string members and any additional members defined for the service:
 
+`type`
+: REQUIRED. The approved authorization details type.
+
 `application`
 : REQUIRED. The application origin established as described in
   {{client}}.
@@ -947,7 +952,7 @@ string members and any additional members defined for the service:
 `tenant`
 : REQUIRED. The approved publisher tenant identifier.
 
-The client MUST verify that these four values match the original
+The client MUST verify that these five values match the original
 transaction and MUST validate the complete response as required by the
 specification that defines the service.
 
@@ -1280,9 +1285,9 @@ and the recipient processes it and responds as defined in
 {{config-request}}, {{config-response}}, and {{config-error}}. The
 members of the response have the same meaning in both directions. In
 particular, `issuer` and `tenant` always identify the publisher and its
-tenant. The caller MUST verify that the four identity values match the
-connection. When the publisher is the caller, the requirements in
-{{install}} do not apply.
+tenant. The caller MUST verify that the `type` value and the four
+identity values match the connection. When the publisher is the caller,
+the requirements in {{install}} do not apply.
 
 The publisher returns the configuration that it committed. The
 application returns exactly the members and values of the configuration
@@ -1590,12 +1595,13 @@ decoded `authorization_details` parameter:
 
 ### Configuration Response {#oidc-response}
 
-The configuration response contains only the four members defined in
+The configuration response contains only the five members defined in
 {{config-response}}. The following is an example of the content of the
 response:
 
 ~~~ json
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:oidc",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",
@@ -1801,7 +1807,7 @@ providers recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
-The configuration response contains only the four members defined in
+The configuration response contains only the five members defined in
 {{config-response}}.
 
 The `issuer` member also identifies the workload issuer. This service
@@ -1814,6 +1820,7 @@ The following is an example of the content of the response:
 
 ~~~ json
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:workload",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
@@ -1823,12 +1830,12 @@ The following is an example of the content of the response:
 
 ## Installation {#workload-install}
 
-The application MUST verify the four identity values and bind the
-configuration to the requested authorization server. After confirmation
-({{install}}) and immediately before installation, the application MUST
-repeat the configuration request and verify that the result is
-unchanged. Otherwise, the application could install trust in an issuer
-that the publisher has just withdrawn.
+The application MUST verify the `type` value and the four identity
+values and bind the configuration to the requested authorization server.
+After confirmation ({{install}}) and immediately before installation,
+the application MUST repeat the configuration request and verify that
+the result is unchanged. Otherwise, the application could install trust
+in an issuer that the publisher has just withdrawn.
 
 Each registration binds a source to a target. The application stores the
 following values together:
@@ -1949,8 +1956,9 @@ Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition ({{restoration}}) and a new setup.
 
 To replace a registration at commit, the client, authorization details,
-issuer, and authorization server MUST all remain unchanged. Otherwise, the registration is removed first. This
-rule applies to both active and disabled registrations.
+issuer, and authorization server MUST all remain unchanged. Otherwise,
+the registration is removed first. This rule applies to both active and
+disabled registrations.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -1975,11 +1983,11 @@ A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the prohibitions in
 {{sso-disable}}.
 
-A profile MAY permit immediate installation only if the configuration
-response contains just the four identity values. Without explicit
-permission, the application obtains confirmation as described in
-{{install}}. A profile can require another configuration request after
-confirmation.
+A profile MAY permit immediate installation only if it defines no
+additional members for the configuration response ({{config-response}}).
+Without explicit permission, the application obtains confirmation as
+described in {{install}}. A profile can require another configuration
+request after confirmation.
 
 A profile MAY require an existing service. The profile then specifies
 how to identify the service record, when to check it, and the effect of
@@ -2150,9 +2158,9 @@ therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
 
-The application's authorization server verifies the grant signature using
-only keys obtained from the registered key source and validates the grant
-as described in {{workload-validation}}. The application never
+The application's authorization server verifies the grant signature
+using only keys obtained from the registered key source and validates
+the grant as described in {{workload-validation}}. The application never
 forwards the access token issued for setup to that server. A workload
 registration conveys no authority to issue user grants, and a connection
 assertion is not a workload grant ({{assertion-security}}).
@@ -2420,6 +2428,7 @@ Content-Type: application/json
 Cache-Control: no-store
 
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",

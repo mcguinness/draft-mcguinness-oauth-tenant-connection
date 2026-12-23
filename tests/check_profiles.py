@@ -753,8 +753,21 @@ class Installation(unittest.TestCase):
 
     def setUp(self):
         self.oidc, self.result = examples(OIDC)
-        self.identity = {name: self.result[name] for name in Tenants.__annotations__}
+        self.identity = self.common(self.oidc, self.result)
         self.assertIn("permits immediate installation", " ".join(OIDC.split()))
+
+    @staticmethod
+    def common(details, result):
+        # The approved type and the four identity values.
+        return {"type": details[0]["type"], **{k: result[k] for k in Tenants.__annotations__}}
+
+    def test_response_for_another_service_is_refused(self):
+        # OIDC and workload responses differ only in type.
+        workload, result, _ = examples(WORKLOAD)
+        other = dict(result, type=self.oidc[0]["type"])
+        with self.assertRaises(PermissionError):
+            self.install(workload, self.common(workload, result), lambda: other,
+                         lambda _: True)
 
     @staticmethod
     def install(details, expected, read, confirm, *, deferred=False, expired=False,
@@ -803,7 +816,9 @@ class Installation(unittest.TestCase):
         # An illustrative profile with exactly the same result as OIDC.
         details = [dict(self.oidc[0], type="https://example.org/other-service")]
         events = []
-        self.install(details, self.identity, lambda: events.append("GET") or self.result,
+        result = dict(self.result, type=details[0]["type"])
+        self.install(details, self.common(details, result),
+                     lambda: events.append("GET") or result,
                      lambda _: events.append("confirm") or True)
         self.assertEqual(events, ["GET", "confirm"])
 
@@ -815,7 +830,7 @@ class Installation(unittest.TestCase):
     def test_new_configuration_requires_confirmation_and_stable_result(self):
         for example, field in ((OVERVIEW, "idp_entity_id"), (WORKLOAD, "issuer")):
             details, result, *_ = examples(example)
-            expected = {name: result[name] for name in Tenants.__annotations__}
+            expected = self.common(details, result)
             with self.subTest(field=field):
                 events = []
                 self.install(details, expected, lambda: events.append("GET") or result,
@@ -836,7 +851,7 @@ class Installation(unittest.TestCase):
 
     def test_reordered_acs_locations_are_a_changed_result(self):
         details, result = examples(OVERVIEW)
-        expected = {name: result[name] for name in Tenants.__annotations__}
+        expected = self.common(details, result)
         locations = result["acs_locations"] + ["https://payroll.example/acs/P42-eu"]
         first = dict(result, acs_locations=locations)
         for order, stable in ((locations, True), (locations[::-1], False)):

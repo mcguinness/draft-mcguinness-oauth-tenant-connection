@@ -134,7 +134,7 @@ class Examples(unittest.TestCase):
                 self.assertEqual(detail["aud_tenant"], "P42")
                 self.assertEqual(detail["tenant"], tenant)
                 self.assertEqual(set(detail), {"type", "tenant", "aud_tenant"} | request_keys)
-                identity = {"application": "https://payroll.example", "issuer": issuer,
+                identity = {"type": detail["type"], "application": "https://payroll.example", "issuer": issuer,
                             "tenant": detail["tenant"], "aud_tenant": detail["aud_tenant"]}
                 self.assertIsInstance(result, dict)
                 self.assertEqual(set(result), set(identity) | result_keys)
