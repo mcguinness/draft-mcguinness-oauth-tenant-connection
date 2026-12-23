@@ -185,6 +185,9 @@ class Examples(unittest.TestCase):
                           registered.fragment), ("https", fields["Host"], "", ""))
         self.assertEqual(f"https://{registered.netloc}", self.sign_in["application"])
         self.assertEqual(urlsplit(target).path, registered.path)
+        # With only iss, the request looks the same as a login initiation request.
+        self.assertNotEqual(self.registration["initiate_tenant_connection_uri"],
+                            self.registration["initiate_login_uri"])
         detail, = self.saml
         self.assertEqual(form(urlsplit(target).query), {
             "iss": self.metadata["issuer"], "tenant": detail["tenant"], "type": detail["type"]})

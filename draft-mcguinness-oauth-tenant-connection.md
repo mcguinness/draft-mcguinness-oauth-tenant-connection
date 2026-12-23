@@ -397,6 +397,11 @@ This document defines the following client metadata parameter:
   MUST obtain the URL from the trusted registration and verify that it
   meets these requirements before it uses the URL.
 
+A setup initiation request can be identical to a request that initiates
+login (Section 4 of {{OIDC-CORE}}). If the application supports both,
+the `initiate_tenant_connection_uri` and `initiate_login_uri` values
+MUST be distinct URLs.
+
 ## Authorization Server Metadata {#discovery}
 
 The client starts setup with trusted information about the operator of
@@ -629,38 +634,39 @@ GET /connection/start?iss=https%3A%2F%2Flogin.example
 Host: payroll.example
 ~~~
 
-The application MUST reject a request that omits the `iss` parameter or
-contains any of these parameters more than once. It MUST ignore
-parameters that it does not recognize.
-
 Anyone can create this request. It is therefore neither evidence of
 tenant correspondence nor an approval by the publisher, and its values
 are untrusted input, like values that the administrator enters at the
-application. The following requirements apply:
+application. The application processes the request in the following
+order:
 
-1. The application MUST verify the `iss` value as described in
-   {{discovery}} before it retrieves metadata from that issuer or
-   redirects the browser to it.
-2. The application MUST verify the `tenant` value as described in
-   {{evidence}}. If the parameter is absent, the administrator provides
-   the value.
-3. The application MUST NOT select a different service in place of a
-   `type` value that it does not support. If the parameter is absent,
-   the administrator selects the service.
-4. The application MUST actively authenticate the administrator after it
-   receives the request. The administrator then selects the application
-   tenant. The application MUST NOT take the application tenant, client
-   identifier, or redirect URI from the request.
+1. The application validates the parameters. As in
+   {{Section 3.1 of RFC6749}}, it MUST treat a parameter without a value
+   as omitted and MUST ignore parameters that it does not recognize. It
+   MUST reject a request that omits the `iss` parameter or contains any
+   parameter defined in this section more than once.
+2. The application MUST actively authenticate the administrator after it
+   receives the request ({{approval}}). The request does not affect how
+   the administrator authenticates, which can be through an existing SSO
+   configuration. The application MUST NOT use the `iss` value to
+   retrieve metadata or redirect the browser before the verification in
+   step 4 succeeds.
+3. The administrator selects the application tenant and provides the
+   publisher tenant or the service if the request omits it. The
+   application MUST NOT take the application tenant, client identifier,
+   or redirect URI from the request. It MUST NOT select a different
+   service in place of a `type` value that it does not support.
+4. The application MUST verify the issuer identifier as described in
+   {{discovery}} and tenant correspondence as described in {{evidence}}.
 5. The application MUST NOT send a pushed authorization request until
    the administrator has approved the service ({{approval}}). If the
    administrator completes a setup that was approved in advance
    ({{advance}}), the request cannot change any approved value.
 
 Setup then continues as if the administrator had started at the
-application. The publisher performs all of its own checks after it
-accepts the pushed authorization request. These include authenticating
-the administrator again, even if the administrator started at the
-publisher.
+application. The publisher authenticates the administrator again after
+it accepts the pushed authorization request ({{approval}}), even if the
+administrator started at the publisher.
 
 ## Pushed Authorization Request {#par}
 
@@ -2138,11 +2144,15 @@ terms and the evidence needed for audit, and discard transaction secrets
 after use. Tenant identifiers and sign-in endpoints are disclosed only
 to the parties that administer the connection.
 
-A setup initiation request ({{initiation}}) carries the publisher's
-tenant identifier in a URL and discloses it to the application before
-setup begins. The publisher MUST send this request only when an
+A setup initiation request ({{initiation}}) can disclose the publisher's
+tenant to the application, in a URL, before setup begins. The `tenant`
+parameter identifies the tenant directly, but the publisher can omit it.
+The `iss` parameter also identifies the tenant if the issuer is a
+per-tenant issuer. The publisher MUST send this request only when an
 administrator chooses to connect the application. The application SHOULD
-keep the parameters of the request out of logs and referrers.
+keep the parameters out of logs and SHOULD suppress the `Referer` header
+field, for example by including `Referrer-Policy: no-referrer` in its
+response ({{Section 4.2.4 of RFC9700}}).
 
 # IANA Considerations
 

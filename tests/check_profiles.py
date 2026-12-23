@@ -530,28 +530,36 @@ class PublisherInitiatedSetup(unittest.TestCase):
 
     def setUp(self):
         self.fetched = []
+        self.issuers = {self.IDP: "several", self.IDP + "/A17": "A17"}
         # Payroll's own records of which customer owns each tenant.
         self.owners = {"P42": "acme", (self.IDP, "A17"): "acme",
+                       (self.IDP + "/A17", "A17"): "acme",
+                       (self.IDP + "/A17", "A18"): "acme",
                        (self.IDP, "X66"): "mallory"}
+
+    def verify_issuer(self, issuer, tenant):
+        # A per-tenant issuer is trusted only for the tenant assigned to it.
+        if issuer not in self.issuers or self.issuers[issuer] not in ("several", tenant):
+            raise PermissionError
 
     def start(self, params, admin, *, approved_in_advance=None):
         """Return the terms for the pushed request, or refuse."""
         names = [name for name, _ in params]
-        known = {"iss", "tenant", "type"}
-        if any(names.count(name) > 1 for name in known) or "iss" not in names:
+        if any(names.count(name) > 1 for name in ("iss", "tenant", "type")):
             raise ValueError
-        values = {name: value for name, value in params if name in known}
-        if values["iss"] != self.IDP:
-            raise PermissionError
-        self.fetched.append(values["iss"])
+        values = {name: value for name, value in params if value}
+        if "iss" not in values:
+            raise ValueError
         if not admin.get("authenticated_after_request"):
             raise PermissionError
         terms = {"iss": values["iss"],
-                 "tenant": values.get("tenant") or admin.get("tenant"),
-                 "type": values.get("type") or admin.get("type"),
+                 "tenant": values.get("tenant", admin.get("tenant")),
+                 "type": values.get("type", admin.get("type")),
                  "aud_tenant": admin["aud_tenant"]}
         if terms["type"] not in (self.SAML, self.OIDC):
             raise PermissionError
+        self.verify_issuer(terms["iss"], terms["tenant"])
+        self.fetched.append(terms["iss"])
         owner = self.owners.get((terms["iss"], terms["tenant"]))
         if not owner or owner != self.owners.get(terms["aud_tenant"]):
             raise PermissionError
@@ -603,6 +611,28 @@ class PublisherInitiatedSetup(unittest.TestCase):
         for params in (self.request(iss=None), self.request() + [("tenant", "X66")]):
             with self.subTest(params=params), self.assertRaises(ValueError):
                 self.start(params, self.ADMIN)
+
+    def test_parameter_without_a_value_is_treated_as_omitted(self):
+        chosen = dict(self.ADMIN, tenant="A17", type=self.OIDC)
+        self.assertEqual(self.start(self.request(tenant="", type=""), chosen),
+                         self.start(self.request(tenant=None, type=None), chosen))
+        for params in (self.request(iss=""), self.request() + [("tenant", "")]):
+            with self.subTest(params=params), self.assertRaises(ValueError):
+                self.start(params, self.ADMIN)
+
+    def test_per_tenant_issuer_is_verified_with_the_supplied_tenant(self):
+        request = self.request(iss=self.IDP + "/A17", tenant=None)
+        terms = self.start(request, dict(self.ADMIN, tenant="A17"))
+        self.assertEqual((terms["iss"], terms["tenant"]), (self.IDP + "/A17", "A17"))
+        self.fetched.clear()
+        with self.assertRaises(PermissionError):  # Same customer, wrong assignment.
+            self.start(request, dict(self.ADMIN, tenant="A18"))
+        self.assertEqual(self.fetched, [])
+
+    def test_issuer_is_not_contacted_before_authentication(self):
+        with self.assertRaises(PermissionError):
+            self.start(self.request(), dict(self.ADMIN, authenticated_after_request=False))
+        self.assertEqual(self.fetched, [])
 
     def test_request_cannot_change_an_advance_approval(self):
         approved = {"iss": self.IDP, "tenant": "A17", "type": self.OIDC, "aud_tenant": "P42"}
