@@ -1673,10 +1673,14 @@ permit first contact ({{contact}}).
 These services establish SSO between two tenants that do not already
 have it. An SSO configuration is a configuration that enables single
 sign-on between two tenants, including configurations that use SAML 2.0
-or OpenID Connect. The term includes the connections established as
-described in this section, configurations created manually or by a
-profile of this document ({{profiles}}), and disabled configurations
-({{disable}}). It does not include password login.
+or OpenID Connect. The term includes the following:
+
+* Connections established as described in this section.
+* Configurations created manually or by a profile of this document
+  ({{profiles}}).
+* Disabled configurations ({{disable}}).
+
+It does not include password login.
 
 For either service, each provider MUST reject setup if an SSO
 configuration already exists between the two tenants. The only exception
@@ -1689,9 +1693,11 @@ checks occur at the following times:
   and again before installation.
 * The publisher checks at the authorization endpoint and again when it
   commits. If an SSO configuration prevents setup, the publisher returns
-  the `access_denied` error code at the authorization endpoint or in
-  response to a polling request ({{deferral}}), and the `invalid_grant`
-  error code when an authorization code is redeemed.
+  one of the following error codes:
+
+  * `access_denied` at the authorization endpoint or in response to a
+    polling request ({{deferral}}).
+  * `invalid_grant` when an authorization code is redeemed.
 
 Each provider identifies the peer tenant of an existing SSO
 configuration by the tenant and entity identifiers recorded for it. If
@@ -1701,17 +1707,16 @@ belongs to another tenant. An SSO configuration with a third tenant does
 not by itself prevent setup.
 
 Application tenants MAY share a SAML service provider entity identifier,
-metadata, assertion consumer service (ACS) locations, or an OAuth client
-identifier ({{client}}). Each validated assertion or ID Token still
-selects exactly one SSO configuration. The application MUST reject a
-configuration that would let one assertion or ID Token select several
-SSO configurations, including disabled ones. When the application
-initiates sign-in for a specific application tenant, it MUST reject an
-assertion or ID Token that selects an SSO configuration of another
-application tenant.
+metadata, ACS locations, or an OAuth client identifier ({{client}}).
+Each validated assertion or ID Token still selects exactly one SSO
+configuration:
 
-Profiles that establish SSO are subject to {{sso-disable}} and
-{{profiles}}.
+* The application MUST reject a configuration that would let one
+  assertion or ID Token select several SSO configurations, including
+  disabled ones.
+* When the application initiates sign-in for a specific application
+  tenant, it MUST reject an assertion or ID Token that selects an SSO
+  configuration of another application tenant.
 
 ## SAML 2.0 {#saml}
 
@@ -1757,62 +1762,76 @@ tenant correspondence ({{evidence}}). The application validates the
 identity provider's metadata when it validates the configuration
 response.
 
-Each provider MUST verify the peer's metadata, select exactly the named
-entity and role ({{SAML2-METADATA}}), and verify the keys, identifiers,
-and endpoints for the operator and tenant ({{tenant-substitution}}). The
-service provider's origin is the application origin, and the identity
-provider's origin is the origin of the authorization server's issuer
-identifier. An entity identifier that is not an HTTPS URL at the peer's
-origin requires an independently trusted federation record or a verified
-mapping.
+Each provider MUST do the following:
 
-Both providers retain the approved tenants and operators. The
-application also records the identity provider and its signing keys. A
-SAML certificate MUST NOT be used to verify OAuth tokens.
+* Verify the peer's metadata and select exactly the named entity and
+  role ({{SAML2-METADATA}}).
+* Verify the keys, identifiers, and endpoints for the operator and
+  tenant ({{tenant-substitution}}).
+
+The service provider's origin is the application origin, and the
+identity provider's origin is the origin of the authorization server's
+issuer identifier. An entity identifier that is not an HTTPS URL at the
+peer's origin requires an independently trusted federation record or a
+verified mapping.
+
+A SAML certificate MUST NOT be used to verify OAuth tokens.
 
 ### Assertion Consumer Service Locations {#acs}
 
 The identity provider registers only exact HTTPS ACS locations that it
 has verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or trusted
-operator information. Metadata is tenant-specific if its URL serves only
-that application tenant. The identity provider establishes this from
-trusted operator information, such as documentation of a separate URL
-for each tenant, or by including the URL in a setup check
-({{setup-checks}}). Neither the presence of the URL in the request nor a
-tenant identifier within the URL is sufficient.
+operator information.
 
-Service provider metadata can list several ACS
-locations (Section 2.4.4 of {{SAML2-METADATA}}). If shared metadata
-lists locations for several tenants, the listing alone does not
-establish which tenant a location serves. If no location qualifies,
+Metadata is tenant-specific if its URL serves only that application
+tenant. The identity provider establishes this in one of the following
+ways:
+
+* From trusted operator information, such as documentation of a separate
+  URL for each tenant.
+* By including the URL in a setup check ({{setup-checks}}).
+
+Neither the presence of the URL in the request nor a tenant identifier
+within the URL is sufficient.
+
+Service provider metadata can list several ACS locations
+(Section 2.4.4 of {{SAML2-METADATA}}). If shared metadata lists
+locations for several tenants, the listing alone does not establish
+which tenant a location serves. If no location qualifies,
 setup fails because of insufficient evidence ({{evidence}}).
 
 The registered locations can be a subset of the locations in the
 metadata. The application MUST verify that its metadata lists each
 location in `acs_locations` and that the location serves the requested
 application tenant. Otherwise, the application MUST reject the response.
-The application MUST request and accept assertions for this connection
-only at the returned locations.
 
-The identity provider MUST send assertions for this connection only to a
-registered location. This requirement applies whether the location is
-determined by a URL or an index in the authentication request or by the
-default in the metadata (Section 3.4.1 of {{SAML2-CORE}}). For example,
-if a request does not identify a location, and the default location in
-shared metadata serves another application tenant, the identity provider
-does not send an assertion.
+The following requirements apply to assertions for this connection:
+
+* The application MUST request and accept assertions only at the
+  returned locations.
+* The identity provider MUST send assertions only to a registered
+  location, whether the location is determined by a URL or an index in
+  the authentication request or by the default in the metadata
+  (Section 3.4.1 of {{SAML2-CORE}}). For example, if a request does not
+  identify a location, and the default location in shared metadata
+  serves another application tenant, the identity provider does not send
+  an assertion.
 
 ### Assertion Processing {#saml-processing}
 
 At sign-in, the application MUST validate the assertion as defined in
-{{SAML2-CORE}} and identify exactly one tenant using the issuer, the
-service provider audience, and the receiving location that matches the
-validated recipient. The metadata URL does not select an SSO
-configuration. Values can be shared only while the issuer, service
-provider audience, and receiving location together select one SSO
-configuration. An issuer that serves two application tenants therefore
-needs a distinct audience or receiving location for each.
+{{SAML2-CORE}} and identify exactly one tenant using the following
+values:
+
+* the issuer,
+* the service provider audience, and
+* the receiving location that matches the validated recipient.
+
+The metadata URL does not select an SSO configuration. Values can be
+shared only while these three together select one SSO configuration. An
+issuer that serves two application tenants therefore needs a distinct
+audience or receiving location for each.
 
 The identity provider MUST ensure that only the publisher tenant
 authorized for an SSO configuration can cause it to issue assertions
@@ -1874,21 +1893,24 @@ installation ({{install}}).
 
 Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher MUST verify that an active SSO configuration that uses OpenID
-Connect exists for its issuer identifier, the client identifier, and the
-user's tenant. It MUST also verify that the `redirect_uri` parameter of
-the Authentication Request exactly matches a redirect URI in the trusted
-client registration. Otherwise, the publisher MUST NOT issue an
-authorization code.
+publisher MUST verify the following:
+
+* An active SSO configuration that uses OpenID Connect exists for its
+  issuer identifier, the client identifier, and the user's tenant.
+* The `redirect_uri` parameter of the Authentication Request exactly
+  matches a redirect URI in the trusted client registration.
+
+Otherwise, the publisher MUST NOT issue an authorization code.
 
 The client MUST use the issuer identifier verified during setup as the
 Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}. Each ID Token issued for sign-in
-MUST contain a stable `tenant` claim (Section 2.2 of
-{{OIDC-ENTERPRISE}}) whose value equals the approved `tenant`. The
-client rejects an ID Token in which this claim is missing, does not
-identify a specific tenant, or does not match.
+{{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
+
+Each ID Token issued for sign-in MUST contain a stable `tenant` claim
+(Section 2.2 of {{OIDC-ENTERPRISE}}) whose value equals the approved
+`tenant`. The client rejects an ID Token in which this claim is missing,
+does not identify a specific tenant, or does not match.
 
 The issuer identifier, client identifier, and publisher tenant MUST
 together identify one SSO configuration. A publisher tenant therefore
@@ -1915,39 +1937,39 @@ subject to their own revocation rules.
 A disabled SSO configuration still exists ({{sso-configurations}}). It
 therefore prevents setup of both services defined in this section until
 a local administrator removes it. Removal does not lift the prohibition
-created by disablement. For example, after a disabled SAML connection is
-removed, setup of SSO using OpenID Connect still requires an
-administrator to explicitly lift the prohibition.
+created by disablement, even for the other service.
 
 ## Existing Accounts {#accounts}
 
 Setup does not change how an existing account is identified, and a new
 SSO configuration MUST NOT by itself authorize the linking of an
 existing account. Only linking adds an account binding. Linking requires
-proof of account ownership or an assignment by an application
-administrator who is authorized to manage the identity bindings of that
-account.
+one of the following:
+
+* Proof of account ownership.
+* An assignment, which can cover several accounts, by an application
+  administrator who is authorized to manage the identity bindings of
+  those accounts.
 
 An account binding established through one SSO configuration MUST NOT
 authorize sign-in through another unless the application independently
-establishes the binding for that other configuration. An identical retry
-({{retry}}) or a change that a metadata refresh can make
-({{tenant-substitution}}) preserves the SSO configuration. Key rotation
-MUST NOT change approved entity identifiers or ACS locations. An SSO
-configuration that is set up after the application removes the earlier
-one is a new configuration, even between the same tenants.
+establishes the binding for that other configuration. Changes to an SSO
+configuration affect existing bindings as follows:
 
-If the application removes an SSO configuration, existing accounts
-therefore have to be linked again before their users can sign in through
-a newly established one, even if no identifier changed. Disabling an SSO
-configuration at the application has the same result, because
-restoration requires removal and a new setup ({{sso-disable}}). An
-authorized application administrator can assign the bindings of several
-accounts in one operation.
-
-If only the publisher removes the connection, the application reuses its
-active connection in an identical retry, and the account bindings are
-preserved.
+* An identical retry ({{retry}}) or a change that a metadata refresh can
+  make ({{metadata-refresh}}) preserves the SSO configuration and its
+  bindings. Key rotation MUST NOT change approved entity identifiers or
+  ACS locations.
+* If only the publisher removes the connection, the application reuses
+  its active connection in an identical retry, and the bindings are
+  preserved.
+* If the application removes an SSO configuration, one that is set up
+  later is new, even between the same tenants and with the same
+  identifiers. Existing accounts have to be linked again before their
+  users can sign in through it.
+* Disabling an SSO configuration at the application has the same result
+  as removal, because restoration requires removal and a new setup
+  ({{sso-disable}}).
 
 Account creation and the assignment of privileges require independent
 policy.
