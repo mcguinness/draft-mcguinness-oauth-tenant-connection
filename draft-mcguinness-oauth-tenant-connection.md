@@ -1744,7 +1744,10 @@ configuration:
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:saml`. The application acts as
-the SAML service provider.
+the SAML service provider. The name identifier formats and attributes
+used in assertions are outside the scope of this document. Providers can
+state them in SAML metadata ({{SAML2-METADATA}}) or configure them
+separately.
 
 ### Authorization Details {#saml-details}
 
