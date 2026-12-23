@@ -2156,7 +2156,8 @@ are the reverse of those for SSO between the same two tenants:
 | User provisioning | Identity provider (`A17`) | Payroll (`P42`) |
 
 The two connections are independent. Neither one requires the other or
-grants authority for it.
+grants authority for it, and a setup check made for one is not evidence
+for the other ({{evidence}}).
 
 ## Authorization Details {#scim-details}
 
@@ -2195,7 +2196,9 @@ additional member:
 : REQUIRED. A string containing the base URI of the SCIM service
   provider for `tenant` ({{Section 1.3 of RFC7644}}). The value is an
   absolute HTTPS URL and MUST NOT contain user information, a query
-  component, or a fragment component.
+  component, or a fragment component. It MUST differ from the
+  `tenant_configuration_endpoint` value of the publisher
+  ({{discovery}}).
 
 The following is an example of the content of the response:
 
@@ -2226,33 +2229,69 @@ the pushed authorization request, the application MUST verify that the
 publisher's metadata contains the values that {{discovery}} requires for
 connection assertions. Otherwise, it MUST abort setup.
 
-The value of the `resource` parameter in the token request
-({{assertion-request}}) is the exact `scim_base_uri` value. The access
-token is valid for the SCIM endpoints under that URI
-({{Section 3.2 of RFC7644}}), but not for the tenant configuration
-endpoint. The application MUST NOT send a SCIM request before it has
-installed the configuration.
+The value of the `resource` claim in the assertion ({{assertion}}) is
+the exact `scim_base_uri` value. The access token is valid for the SCIM
+endpoints under that URI ({{Section 3.2 of RFC7644}}). The publisher
+MUST NOT accept it at the tenant configuration endpoint, and MUST NOT
+accept an access token for that endpoint in a SCIM request. The
+application MUST NOT send a SCIM request before it has installed the
+configuration.
+
+An access token is valid for at most 300 seconds ({{token-response}}).
+During a long synchronization, the application obtains further access
+tokens, each with a new assertion. If the publisher rejects a SCIM
+request because the access token has expired, the application can repeat
+that request with a new one.
 
 For each SCIM request, the publisher MUST do the following:
 
 * Verify the access token and its DPoP proof ({{Section 7 of RFC9449}}).
   It MUST NOT accept the access token as a bearer token.
-* Restrict the request to the users, groups, and other resources of the
-  `tenant` of the connection, whatever the request URI or content
-  identifies. The base URI can serve several tenants
-  ({{Section 6 of RFC7644}}).
+* Restrict the request to the `tenant` of the connection, whatever the
+  request URI or content identifies. The base URI can serve several
+  tenants ({{Section 6 of RFC7644}}).
+* Permit only operations on users and groups ({{Section 4 of RFC7643}})
+  and retrieval from the service provider configuration endpoints
+  ({{Section 4 of RFC7644}}). Access to any other resource type requires
+  a separately defined service.
+* Reject the following changes, unless an administrator with authority
+  over the affected accounts and groups has explicitly permitted them
+  for this connection. Approval of the service alone does not permit
+  them:
 
-The publisher can further restrict the operations and attributes that it
-permits. The connection gives the publisher no access to users or groups
-at the application.
+  * Creating, changing, or deleting a privileged account or group,
+    including a change to the membership of a privileged group.
+  * Changing or deleting an account that was not provisioned through
+    this connection.
+
+In a bulk request ({{Section 3.7 of RFC7644}}), the publisher MUST apply
+these requirements to each operation. The publisher determines which
+accounts and groups are privileged, and can further restrict the
+operations and attributes that it permits. The connection gives the
+publisher no access to users or groups at the application.
 
 ## Provisioned Accounts {#scim-accounts}
 
 Creating or updating a user does not link the account to an identity
 used for SSO. Linking requires the same proof or assignment as for any
-other account ({{accounts}}). For example, an administrator can assign
-all accounts provisioned through a connection by specifying that their
-`externalId` attribute contains the subject identifier used for SSO.
+other account ({{accounts}}). The administrator who makes an assignment
+is the one at the provider that has the accounts. That provider is the
+publisher in the provisioning connection, but the application in the SSO
+connection.
+
+An assignment can cover all accounts provisioned through a connection,
+for example by specifying that their `externalId` attribute contains the
+subject identifier used for SSO. The following requirements apply to an
+assignment that uses a SCIM attribute:
+
+* The assignment MUST identify both the provisioning connection and the
+  SSO configuration to which it applies.
+* The value MUST NOT be used to bind an account if several accounts
+  provisioned through the connection have it. SCIM does not ensure that
+  `externalId` values are unique ({{Section 3.1 of RFC7643}}).
+* A later change to the attribute MUST NOT add, change, or move the
+  binding of an account that is already bound. Such a change requires
+  new proof or a new assignment.
 
 ## Disabling Provisioning {#scim-disable}
 
@@ -2546,7 +2585,10 @@ specifies the following information:
   publisher's settings to the application.
 * Any resources and operations, other than reading the tenant
   configuration endpoint, that each provider can access using a
-  connection assertion ({{access}}).
+  connection assertion ({{access}}). Each protected resource MUST have
+  its own resource identifier, which differs from the URL of the tenant
+  configuration endpoint. An access token for one MUST NOT be accepted
+  at another.
 * The required evidence and administrator permissions, and whether the
   service permits first contact ({{contact}}).
 * The effects of disablement on the service, sessions, and credentials,
@@ -2723,11 +2765,11 @@ An application that provisions users can create accounts, change group
 memberships, and replace attributes that are used for account recovery,
 such as an email address. An attacker who obtains a key that signs its
 connection assertions can do the same without an administrator, until
-the publisher disables the connection or stops trusting the key.
-Publishers SHOULD permit only the operations and attributes that the
-service needs. They SHOULD prevent changes to privileged accounts, and to
-accounts that were not provisioned through the connection, unless an
-administrator explicitly permits them.
+the publisher disables the connection or stops trusting the key. The
+changes remain after the connection ends. The restrictions in
+{{scim-access}} protect privileged accounts and accounts from other
+sources. Publishers SHOULD also permit only the operations and
+attributes that the service needs.
 
 While provisioning is disabled, the publisher does not learn that a user
 has left, and the user's account remains active. Operators are advised

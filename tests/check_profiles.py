@@ -191,6 +191,8 @@ class EvidenceReuse(unittest.TestCase):
             self.assertFalse(first.covers(replace(self.tenants, tenant="A66"), *request))
             self.assertFalse(replace(first, current=False).covers(self.tenants, *request))
         provisioning = ("scim", "user provisioning")
+        # A check made for sign-in is not evidence for provisioning.
+        self.assertFalse(first.covers(self.tenants, *provisioning))
         self.assertTrue(Evidence(self.tenants, "first contact", frozenset([provisioning]),
                                  verified_by="independent").covers(self.tenants, *provisioning))
         workload = Evidence(self.tenants, "first contact", frozenset([self.trust]),
@@ -1946,25 +1948,29 @@ class UserProvisioning(unittest.TestCase):
         self.base = self.result["scim_base_uri"]
         self.issuer = self.result["issuer"]
         self.operated = {self.base}  # From trusted operator information.
-        self.users = {("P42", "u1"): {"userName": "ana"}, ("P99", "u9"): {"userName": "bo"}}
+        self.config = self.issuer + "/tenant-configuration"
         self.connection = dict(tenant="P42", state="active")
-
-    def may_push(self, metadata):
-        return ("urn:ietf:params:oauth:grant-type:jwt-pop" in metadata.get("grant_types", ())
-                and "jkt" in metadata.get("cnf_methods", ()))
+        other = dict(tenant="P42", state="active")  # Another source of accounts.
+        self.users = {("P42", "u1"): dict(source=self.connection),
+                      ("P42", "root"): dict(source=self.connection, privileged=True),
+                      ("P42", "u2"): dict(source=other),
+                      ("P99", "u9"): dict(source=other)}
+        self.privileged_groups = {"admins"}
+        self.permitted = set()  # Explicit decisions by an administrator.
 
     def accept(self, base):
         url, issuer = urlsplit(base), urlsplit(self.issuer)
         if url.scheme != "https" or url.username or set("?#") & set(base):
             return False
+        if base == self.config:
+            return False
         return (url.scheme, url.netloc) == (issuer.scheme, issuer.netloc) or base in self.operated
 
     def token(self, resource):
         # The publisher decides which resources an assertion can name.
-        config = self.issuer + "/tenant-configuration"
         if self.connection["state"] != "active":
             return "invalid_grant"
-        if resource not in (config, self.base):
+        if resource not in (self.config, self.base):
             return "invalid_target"
         return dict(resource=resource, connection=self.connection, jkt="key")
 
@@ -1973,25 +1979,85 @@ class UserProvisioning(unittest.TestCase):
         if (scheme != "DPoP" or proof != token["jkt"] or token["resource"] != self.base
                 or token["connection"]["state"] != "active"):
             return 401
+        return self.operate(token["connection"], tenant, "Users", user, change)
+
+    def operate(self, connection, tenant, kind, name, change):
         # The connection determines the tenant, whatever the request names.
-        if tenant != token["connection"]["tenant"] or (tenant, user) not in self.users:
+        if tenant != connection["tenant"]:
             return 404
-        self.users[tenant, user].update(change)
+        if kind == "Groups":
+            allowed = name not in self.privileged_groups or "privileged" in self.permitted
+            return 200 if allowed else 403
+        if kind != "Users":
+            return 403
+        account = self.users.get((tenant, name))
+        if account is None:
+            return 404
+        if account.get("privileged") and "privileged" not in self.permitted:
+            return 403
+        if account["source"] is not connection and "other accounts" not in self.permitted:
+            return 403
+        account.update(change)
         return 200
 
+    def bulk(self, connection, operations):
+        return [self.operate(connection, *operation) for operation in operations]
+
     def test_publisher_must_accept_connection_assertions(self):
-        supported = {"grant_types": ["urn:ietf:params:oauth:grant-type:jwt-pop"],
-                     "cnf_methods": ["jkt"]}
-        self.assertTrue(self.may_push(supported))
-        for name in supported:
+        metadata = fixture("authorization-server-metadata.json")
+        self.assertTrue(MetadataRoles.can_receive_assertions(metadata))
+        for name in MetadataRoles.ASSERTIONS:
             with self.subTest(missing=name):
-                self.assertFalse(self.may_push({k: v for k, v in supported.items() if k != name}))
+                self.assertFalse(MetadataRoles.can_receive_assertions(
+                    {k: v for k, v in metadata.items() if k != name}))
+
+    def test_changes_that_need_explicit_permission(self):
+        change = {"active": False}
+        operations = [("P42", "Users", "u1", change), ("P42", "Users", "root", change),
+                      ("P42", "Users", "u2", change), ("P42", "Groups", "staff", change),
+                      ("P42", "Groups", "admins", change), ("P42", "Devices", "d1", change),
+                      ("P99", "Users", "u9", change)]
+        for permitted, expected in (
+                (set(), [200, 403, 403, 200, 403, 403, 404]),
+                ({"privileged"}, [200, 200, 403, 200, 200, 403, 404]),
+                ({"other accounts"}, [200, 403, 200, 200, 403, 403, 404])):
+            with self.subTest(permitted=permitted):
+                self.permitted = permitted
+                # Each operation has the same result alone and in a bulk request.
+                self.assertEqual(self.bulk(self.connection, operations), expected)
+                self.assertEqual([self.operate(self.connection, *operation)
+                                  for operation in operations], expected)
+
+    @staticmethod
+    def bind(bindings, accounts, connection, assignment):
+        """Bind unbound accounts of the assigned connection by their externalId."""
+        values = [a["externalId"] for a in accounts.values() if a["source"] is connection]
+        for name, account in accounts.items():
+            if (account["source"] is connection and assignment["connection"] is connection
+                    and name not in bindings and values.count(account["externalId"]) == 1):
+                bindings[name] = (assignment["sso"], account["externalId"])
+
+    def test_attribute_change_never_moves_a_binding(self):
+        accounts = {"u1": dict(source=self.connection, externalId="s1"),
+                    "u2": dict(source=self.connection, externalId="s2"),
+                    "u3": dict(source=self.connection, externalId="s2"),
+                    "u4": dict(source=None, externalId="s1")}
+        assignment, bindings = dict(connection=self.connection, sso="A17-P42"), {}
+        self.bind(bindings, accounts, self.connection, assignment)
+        # The duplicate value and the account from another source bind nothing.
+        self.assertEqual(bindings, {"u1": ("A17-P42", "s1")})
+        accounts["u1"]["externalId"] = "s9"
+        self.bind(bindings, accounts, self.connection, assignment)
+        self.assertEqual(bindings, {"u1": ("A17-P42", "s1")})
+        other = dict(self.connection)
+        self.bind(fresh := {}, accounts, self.connection, dict(assignment, connection=other))
+        self.assertEqual(fresh, {})
 
     def test_base_uri(self):
         self.assertTrue(self.accept(self.base))
         self.assertTrue(self.accept(self.issuer + "/scim/v2"))
         for base in ("https://other.example/scim", "http://payroll.example/scim/v2/P42",
-                     self.issuer + "/scim?tenant=P42", self.issuer + "/scim#x",
+                     self.issuer + "/scim?tenant=P42", self.issuer + "/scim#x", self.config,
                      self.issuer.replace("//", "//user@") + "/scim"):
             with self.subTest(base=base):
                 self.operated = {self.base, base} if "@" in base else {self.base}
@@ -2001,7 +2067,7 @@ class UserProvisioning(unittest.TestCase):
         self.assertEqual(self.token("https://payroll.example/scim/v2/P99"), "invalid_target")
         args = ("P42", "u1", {"active": False})
         self.assertEqual(self.update(self.token(self.base), *args), 200)
-        reading = self.token(self.issuer + "/tenant-configuration")
+        reading = self.token(self.config)
         self.assertEqual(self.update(reading, *args), 401)
 
     def test_requests_need_proof_and_stay_in_the_tenant(self):
@@ -2012,7 +2078,7 @@ class UserProvisioning(unittest.TestCase):
         self.assertEqual(self.update(token, "P42", "u1", change,
                                      proof="other"), 401)
         self.assertEqual(self.update(token, "P99", "u9", change), 404)
-        self.assertEqual(self.users["P99", "u9"], {"userName": "bo"})
+        self.assertNotIn("active", self.users["P99", "u9"])
 
     def test_disabling_stops_requests_and_keeps_users(self):
         token, before = self.token(self.base), {k: dict(v) for k, v in self.users.items()}
