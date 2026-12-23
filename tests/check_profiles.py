@@ -2069,6 +2069,20 @@ class WorkloadIssuer(unittest.TestCase):
                          (issuer, issuer + "/jwks"))
         self.assertEqual(self.grant["iss"], issuer)
 
+    @staticmethod
+    def may_return(tenants, issuer, workload_issuer, tenant):
+        # One operator can assign the same identifier to two tenants at two issuers.
+        named = tenants.get((workload_issuer, tenant))
+        return named is not None and named == tenants[issuer, tenant]
+
+    def test_tenant_is_the_same_at_both_issuers(self):
+        issuer, workload = self.result["issuer"], self.result["workload_issuer"]
+        tenants = {(issuer, "B9"): "Acme", (workload, "B9"): "Acme"}
+        self.assertTrue(self.may_return(tenants, issuer, workload, "B9"))
+        self.assertFalse(self.may_return(tenants | {(workload, "B9"): "Other"},
+                                         issuer, workload, "B9"))
+        self.assertFalse(self.may_return({(issuer, "B9"): "Acme"}, issuer, workload, "B9"))
+
     def test_same_issuer_needs_no_further_operator_check(self):
         issuer = self.result["issuer"]
         result = dict(self.result, workload_issuer=issuer)

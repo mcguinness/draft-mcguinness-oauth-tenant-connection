@@ -2190,15 +2190,18 @@ The following is an example of the content of the response:
 }
 ~~~
 
+The publisher MUST return a workload issuer only if `tenant` identifies
+the same tenant at that issuer as at `issuer`.
+
 If the workload issuer differs from `issuer`, the application MUST
 verify, before it retrieves metadata from the workload issuer, that the
-publisher's operator also operates the workload issuer. Otherwise,
-`tenant` could identify another customer at that issuer. The application
-MUST use trusted operator information that is independent of the
-response. This information can cover several issuers, for example all
-issuers at an origin that the operator uses only for its own workload
-issuers. If the verification fails, the application MUST reject the
-response.
+publisher's operator also operates the workload issuer. The publisher
+cannot vouch for the tenant identifiers of another operator. The
+application MUST use trusted operator information that is independent of
+the response. This information can cover several issuers, for example
+all issuers at an origin that the operator uses only for its own
+workload issuers. If the verification fails, the application MUST reject
+the response.
 
 The application retrieves the metadata of the workload issuer using the
 procedure in {{discovery}}, including the fallback to OpenID Connect
