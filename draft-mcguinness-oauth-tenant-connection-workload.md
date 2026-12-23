@@ -147,8 +147,13 @@ contains the following members:
   The `value` member is the exact value of that claim for the approved
   tenant. The application MUST reject a missing or unexpected selector.
 
-The `issuer` member also identifies the workload issuer. The following
-is an example of the content of the response:
+The `issuer` member also identifies the workload issuer. This profile
+does not support a workload issuer that differs from the issuer of the
+publisher's authorization server, such as a separate issuer for each
+cluster. Setup verifies the operator and tenant only for the publisher's
+issuer, so a different workload issuer would need its own verification.
+
+The following is an example of the content of the response:
 
 ~~~ json
 {
