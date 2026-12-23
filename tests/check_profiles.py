@@ -1205,6 +1205,30 @@ class IdenticalRetry(unittest.TestCase):
         self.assertTrue(self.identical(self.record, retry,
                                        verified_outside_origin=(outside,)))
 
+    @staticmethod
+    def committed(detail, registration):
+        # What the publisher records; the registered redirect URIs are not included.
+        return {"details": detail, "client": registration["client_id"],
+                "issuer": "https://login.example", "keys": ("k1",),
+                "jwks_uri": "https://login.example/jwks",
+                "token_endpoint": "https://login.example/token"}
+
+    @staticmethod
+    def may_redeem(pushed_redirect_uri, redirect_uri):
+        return redirect_uri == pushed_redirect_uri
+
+    def test_recovery_after_the_registered_callback_changed(self):
+        (detail,), _ = examples(OIDC)
+        before = fixture("client-registration.json")
+        old, new = before["redirect_uris"][0], "https://payroll.example/v2/callback"
+        # The publisher commits, the token response is lost, and the callback moves.
+        record = self.committed(detail, before)
+        after = dict(before, redirect_uris=[new])
+        self.assertTrue(self.identical(record, self.committed(dict(detail), after)))
+        # Each transaction keeps the redirect URI that it pushed.
+        self.assertTrue(self.may_redeem(new, new))
+        self.assertFalse(self.may_redeem(old, new))
+
     def test_changed_acs_behind_unchanged_metadata_url(self):
         retry = dict(self.record, acs=("https://payroll.example/acs/new",))
         self.assertEqual(retry["details"], self.record["details"])

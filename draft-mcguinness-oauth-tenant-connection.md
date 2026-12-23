@@ -1240,7 +1240,9 @@ conditions are met:
 Verified key rotation and the other changes that a metadata refresh can
 make ({{tenant-substitution}}) preserve the match. Any other changed
 identifier or endpoint is a configuration conflict, even when the
-authorization details object is unchanged.
+authorization details object is unchanged. Registered redirect URIs are
+not part of the approved configuration and do not affect whether a retry
+is identical.
 
 After an identical retry is approved, each provider MUST reuse its
 active record if one is present. The publisher returns the configuration
@@ -1663,8 +1665,10 @@ approved for the connection.
 A metadata refresh MUST NOT change any other endpoint, or any
 identifier, tenant assignment, or selector, without a new authorization.
 SAML endpoints, including ACS locations, are therefore fixed. The client
-registration governs redirect URIs ({{client}}), and a change to them
-does not require a new authorization.
+registration governs redirect URIs ({{client}}). They are not part of
+the approved configuration, and a change to them does not require a new
+authorization. The redirect URI used for setup remains bound to that
+transaction ({{token-request}}).
 
 ## Browser and Token Security {#browser}
 
