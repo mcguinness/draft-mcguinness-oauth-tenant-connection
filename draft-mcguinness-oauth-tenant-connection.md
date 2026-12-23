@@ -499,7 +499,7 @@ and MUST abort setup if any of these checks fails:
 | `token_endpoint_auth_methods_supported` | Includes `private_key_jwt` |
 | `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
 | `dpop_signing_alg_values_supported` | A supported algorithm |
-| `jwks_uri` | Present, if the request will contain the `authorization_server` member |
+| `jwks_uri` | Present, if the request will name an `authorization_server` that accepts connection assertions |
 
 Setup does not require the publisher to accept connection assertions
 ({{access}}). The client MUST NOT send a connection assertion unless
@@ -1676,7 +1676,8 @@ make the following changes:
   the approved `idp_entity_id` and tenant.
 
 A changed value outside the peer's origin still requires independent
-verification.
+verification. For the metadata of a workload identity provider, this is
+the origin of the workload issuer.
 
 A metadata refresh MUST NOT change any other endpoint, or any identifier
 or tenant assignment, without a new authorization. All other SAML
@@ -2197,9 +2198,15 @@ Both providers recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
-The configuration response contains only the five members defined in
-{{config-response}}. The following is an example of the content of the
-response:
+The configuration response ({{config-response}}) contains the following
+additional member:
+
+`workload_issuer`
+: REQUIRED. A string containing the issuer identifier, an HTTPS URL, of
+  the workload identity provider that signs grants for `tenant`. This
+  is the workload issuer. It can be the same as `issuer`.
+
+The following is an example of the content of the response:
 
 ~~~ json
 {
@@ -2207,15 +2214,34 @@ response:
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
-  "tenant": "B9"
+  "tenant": "B9",
+  "workload_issuer": "https://workloads.build.example"
 }
 ~~~
 
-The `issuer` member also identifies the workload issuer. This service
-does not support a workload issuer that differs from the issuer of the
-publisher's authorization server, such as a separate issuer for each
-cluster, because setup verifies the operator and tenant only for the
-publisher's issuer.
+The publisher MUST return a workload issuer only if `tenant` identifies
+the same tenant at that issuer as at `issuer`.
+
+If the workload issuer differs from `issuer`, the application MUST
+verify, before it retrieves metadata from the workload issuer, that the
+publisher's operator also operates the workload issuer. The publisher
+cannot vouch for the tenant identifiers of another operator. The
+application MUST use trusted operator information that is independent of
+the response. This information can cover several issuers, for example
+all issuers at an origin that the operator uses only for its own
+workload issuers. If the verification fails, the application MUST reject
+the response.
+
+The application retrieves the metadata of the workload issuer using the
+procedure in {{discovery}}, including the fallback to OpenID Connect
+discovery. The `issuer` value in the metadata MUST exactly match
+`workload_issuer`, and the metadata MUST contain the `jwks_uri`
+parameter. The other requirements in {{discovery}} do not apply to this
+metadata.
+
+Each connection has one workload issuer. This service does not support
+several issuers for one workload tenant, such as a separate issuer for
+each cluster.
 
 ## Installation {#workload-install}
 
@@ -2229,8 +2255,8 @@ in an issuer that the publisher has just withdrawn.
 Each registration binds a source to a target:
 
 * The source consists of the verified workload issuer, the `jwks_uri`
-  value from its authorization server metadata, the workload tenant, and
-  whether the issuer is a verified per-tenant issuer.
+  value from its metadata, the workload tenant, and whether the workload
+  issuer is a verified per-tenant issuer.
 * The target consists of the issuer identifier of the application's
   authorization server and the exact application tenant.
 
@@ -2249,7 +2275,8 @@ per-tenant issuer only if both of the following are true:
 * Trusted operator information shows that the operator assigned the
   issuer only to the approved `tenant` and that the issuer has never
   signed grants for another tenant.
-* The application verified the assignment as described in {{discovery}}.
+* The application verified the assignment of the exact workload issuer
+  as described for per-tenant issuers in {{discovery}}.
 
 Otherwise, the application validates grants as for a multi-tenant
 issuer. Neither the configuration response nor a grant without a
@@ -2258,6 +2285,9 @@ issuer. Neither the configuration response nor a grant without a
 ## Workload Authorization Grants {#workload-grants}
 
 ### Grant Contents
+
+The `iss` claim of every signed grant for the registration MUST be the
+workload issuer.
 
 The workload identity provider MUST include the approved workload tenant
 as the `tenant` claim (Section 2.2 of {{OIDC-ENTERPRISE}}) in every
@@ -2287,7 +2317,7 @@ in {{workload-response}}. The other claims of the grant are omitted:
 
 ~~~ json
 {
-  "iss": "https://build.example",
+  "iss": "https://workloads.build.example",
   "tenant": "B9",
   "aud": "https://as.payroll.example",
   "aud_tenant": "P42"
@@ -2352,7 +2382,8 @@ issuer if the requirements in {{workload-install}} are met. An active
 registration cannot otherwise be replaced.
 
 To replace a disabled registration at commit, the client, authorization
-details, issuer, and authorization server MUST all remain unchanged.
+details, issuer, workload issuer, and authorization server MUST all
+remain unchanged.
 Otherwise, the registration is removed first.
 
 The application MUST reject a registration if a grant could also match
@@ -2554,6 +2585,11 @@ subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
+
+The application can verify who operates the workload issuer, but relies
+on the publisher to ensure that `tenant` identifies the same tenant
+there ({{workload-response}}). If it does not, workloads of another
+customer could obtain access.
 
 The following rules keep workload trust separate from other uses:
 

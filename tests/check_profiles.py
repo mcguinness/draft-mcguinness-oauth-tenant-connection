@@ -931,7 +931,7 @@ class Installation(unittest.TestCase):
         return {"type": details[0]["type"], **{k: result[k] for k in Tenants.__annotations__}}
 
     def test_response_for_another_service_is_refused(self):
-        # OIDC and workload responses differ only in type.
+        # The five common members differ only in type.
         workload, result, _ = examples(WORKLOAD)
         other = dict(result, type=self.oidc[0]["type"])
         with self.assertRaises(PermissionError):
@@ -1861,6 +1861,25 @@ class MetadataRoles(unittest.TestCase):
         # A capability. It does not authorize assertions for any connection.
         return all(value in metadata.get(name, ()) for name, value in cls.ASSERTIONS.items())
 
+    @classmethod
+    def may_start(cls, metadata, server=None):
+        # The publisher needs keys only to sign assertions for the named server.
+        return (cls.valid("publisher", metadata["issuer"], metadata)
+                and ("jwks_uri" in metadata or server is None
+                     or not cls.can_receive_assertions(server)))
+
+    def test_publisher_needs_keys_only_to_sign_assertions(self):
+        publisher = fixture("authorization-server-metadata.json")
+        without = {k: v for k, v in publisher.items() if k != "jwks_uri"}
+        workload_only = {"grant_types_supported":
+                         ["urn:ietf:params:oauth:grant-type:jwt-bearer"]}
+        for server in (None, workload_only):
+            with self.subTest(server=server):
+                self.assertTrue(self.may_start(without, server))
+        accepts = {name: [value] for name, value in self.ASSERTIONS.items()}
+        self.assertFalse(self.may_start(without, accepts))
+        self.assertTrue(self.may_start(publisher, accepts))
+
     def test_each_role_has_its_own_requirements(self):
         publisher = fixture("authorization-server-metadata.json")
         issuer = publisher["issuer"]
@@ -1898,7 +1917,7 @@ class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider, self.grant = examples(WORKLOAD)
         self.assertEqual(self.grant, {
-            "iss": provider["issuer"], "aud": details[0]["authorization_server"],
+            "iss": provider["workload_issuer"], "aud": details[0]["authorization_server"],
             "tenant": provider["tenant"], "aud_tenant": details[0]["aud_tenant"],
         })
         self.registrations = [self.grant.copy()]
@@ -1985,11 +2004,12 @@ class ReceivingNamespace(unittest.TestCase):
 class IssuerAssignment(unittest.TestCase):
     """The tenant claim of multi-tenant and per-tenant workload issuers."""
 
-    ISSUER = "https://build.example"
+    ISSUER = "https://workloads.build.example"
 
     def setUp(self):
         _, provider, self.grant = examples(WORKLOAD)
-        self.registration = {"iss": provider["issuer"], "tenant": provider["tenant"]}
+        self.registration = {"iss": provider["workload_issuer"],
+                             "tenant": provider["tenant"]}
 
     @staticmethod
     def per_tenant(signed_for, issuer, tenant):
@@ -2060,11 +2080,92 @@ class IssuerAssignment(unittest.TestCase):
         self.assertTrue(self.may_sign(issuers, self.ISSUER + "/B10", "B10"))
 
 
+class WorkloadIssuer(unittest.TestCase):
+    """The response names the workload issuer but does not show who operates it."""
+
+    def setUp(self):
+        _, self.result, self.grant = examples(WORKLOAD)
+        self.operators = {self.result["issuer"]: "Build",
+                          self.result["workload_issuer"]: "Build",
+                          "https://other.example": "Other"}
+        self.fetched = []
+
+    def accept(self, result, metadata):
+        issuer = result["workload_issuer"]
+        operator = self.operators.get(issuer)
+        if issuer != result["issuer"] and (
+                operator is None or operator != self.operators[result["issuer"]]):
+            return None
+        self.fetched.append(issuer)
+        document = metadata.get(issuer, {})
+        if document.get("issuer") != issuer or "jwks_uri" not in document:
+            return None
+        return issuer, document["jwks_uri"]
+
+    @staticmethod
+    def metadata(url, **changes):
+        return {url: {"issuer": url, "jwks_uri": url + "/jwks", **changes}}
+
+    def test_separate_issuer_signs_the_grants(self):
+        issuer = self.result["workload_issuer"]
+        self.assertNotEqual(issuer, self.result["issuer"])
+        self.assertEqual(self.accept(self.result, self.metadata(issuer)),
+                         (issuer, issuer + "/jwks"))
+        self.assertEqual(self.grant["iss"], issuer)
+
+    @staticmethod
+    def may_return(tenants, issuer, workload_issuer, tenant):
+        # One operator can assign the same identifier to two tenants at two issuers.
+        named = tenants.get((workload_issuer, tenant))
+        return named is not None and named == tenants[issuer, tenant]
+
+    def test_tenant_is_the_same_at_both_issuers(self):
+        issuer, workload = self.result["issuer"], self.result["workload_issuer"]
+        tenants = {(issuer, "B9"): "Acme", (workload, "B9"): "Acme"}
+        self.assertTrue(self.may_return(tenants, issuer, workload, "B9"))
+        self.assertFalse(self.may_return(tenants | {(workload, "B9"): "Other"},
+                                         issuer, workload, "B9"))
+        self.assertFalse(self.may_return({(issuer, "B9"): "Acme"}, issuer, workload, "B9"))
+
+    def test_same_issuer_needs_no_further_operator_check(self):
+        issuer = self.result["issuer"]
+        result = dict(self.result, workload_issuer=issuer)
+        self.assertIsNotNone(self.accept(result, self.metadata(issuer)))
+
+    def test_issuer_of_another_operator_is_never_contacted(self):
+        for issuer in ("https://other.example", "https://unknown.example"):
+            with self.subTest(issuer=issuer):
+                result = dict(self.result, workload_issuer=issuer)
+                self.assertIsNone(self.accept(result, self.metadata(issuer)))
+        self.assertEqual(self.fetched, [])
+
+    def test_only_current_keys_of_the_workload_issuer_verify_grants(self):
+        issuer, workload = self.result["issuer"], self.result["workload_issuer"]
+        published = {issuer + "/jwks": {"setup"}, workload + "/jwks": {"w1"}}
+        source = self.accept(self.result, self.metadata(issuer) | self.metadata(workload))
+
+        def verifies(key):
+            return key in published[source[1]]
+
+        self.assertTrue(verifies("w1"))
+        self.assertFalse(verifies("setup"))
+        published[workload + "/jwks"] = {"w2"}  # Rotation leaves the source unchanged.
+        self.assertEqual([verifies(key) for key in ("w1", "w2", "setup")],
+                         [False, True, False])
+
+    def test_metadata_must_match_and_name_a_key_source(self):
+        issuer = self.result["workload_issuer"]
+        other = self.metadata(issuer, issuer=self.result["issuer"])
+        self.assertIsNone(self.accept(self.result, other))
+        self.assertIsNone(self.accept(self.result, {issuer: {"issuer": issuer}}))
+
+
 class WorkloadResumption(unittest.TestCase):
     """A suspended registration returns only through a permitted, fresh approval."""
 
     TERMS = {"tenant": "B9", "aud_tenant": "P42",
              "authorization_server": "https://as.payroll.example"}
+    WORKLOAD_ISSUER = "https://workloads.build.example"
 
     @staticmethod
     def overlaps(a, b):
@@ -2072,21 +2173,25 @@ class WorkloadResumption(unittest.TestCase):
         return (a["tenant"], a["aud_tenant"]) == (b["tenant"], b["aud_tenant"])
 
     def approve(self, registrations, client, terms, *, fresh, verified,
-                permitted=True):
+                permitted=True, workload_issuer=WORKLOAD_ISSUER):
         if not (fresh and verified and permitted):
             raise PermissionError
+        # The response, not the request, supplies the workload issuer.
         identical = [r for r in registrations
-                     if r["client"] == client and r["terms"] == terms]
+                     if r["client"] == client and r["terms"] == terms
+                     and r["workload_issuer"] == workload_issuer]
         if any(self.overlaps(r["terms"], terms)
                for r in registrations if r not in identical):
             raise PermissionError
         if any(r["state"] == "active" for r in identical):
             return registrations  # An identical retry reuses the active record.
         kept = [r for r in registrations if r not in identical]
-        return kept + [{"client": client, "terms": terms, "state": "active"}]
+        return kept + [{"client": client, "terms": terms, "state": "active",
+                        "workload_issuer": workload_issuer}]
 
     def test_identical_retry_reuses_active_registration(self):
-        active = {"client": "payroll", "terms": self.TERMS, "state": "active"}
+        active = {"client": "payroll", "terms": self.TERMS, "state": "active",
+                  "workload_issuer": self.WORKLOAD_ISSUER}
         after = self.approve([active], "payroll", dict(self.TERMS), fresh=True, verified=True)
         self.assertEqual(len(after), 1)
         self.assertIs(after[0], active)
@@ -2094,8 +2199,22 @@ class WorkloadResumption(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.approve([active], "payroll", other, fresh=True, verified=True)
 
+    def test_changed_workload_issuer_requires_removal(self):
+        changed = dict(fresh=True, verified=True,
+                       workload_issuer="https://workloads2.build.example")
+        for state in ("active", "suspended"):
+            with self.subTest(state=state):
+                existing = {"client": "payroll", "terms": self.TERMS, "state": state,
+                            "workload_issuer": self.WORKLOAD_ISSUER}
+                with self.assertRaises(PermissionError):
+                    self.approve([existing], "payroll", dict(self.TERMS), **changed)
+                self.assertEqual(existing["state"], state)
+        after, = self.approve([], "payroll", self.TERMS, **changed)
+        self.assertEqual(after["workload_issuer"], changed["workload_issuer"])
+
     def test_conflicting_registration_prevents_replacement(self):
-        suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended"}
+        suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended",
+                     "workload_issuer": self.WORKLOAD_ISSUER}
         other = dict(suspended, client="another", state="active")
         with self.assertRaises(PermissionError):
             self.approve([suspended, other], "payroll", self.TERMS,
@@ -2104,15 +2223,16 @@ class WorkloadResumption(unittest.TestCase):
 
     def test_fresh_approval_replaces_identical_suspended_registration(self):
         suspended = [{"client": "payroll", "terms": self.TERMS,
-                      "state": "suspended"}]
+                      "state": "suspended", "workload_issuer": self.WORKLOAD_ISSUER}]
         for fresh, verified, permitted in [(True, False, True), (False, True, True),
                                            (True, True, False)]:
             with self.assertRaises(PermissionError):
                 self.approve(suspended, "payroll", self.TERMS, fresh=fresh,
                              verified=verified, permitted=permitted)
         replaced = self.approve(suspended, "payroll", self.TERMS, fresh=True, verified=True)
-        self.assertEqual(replaced, [{"client": "payroll",
-                                     "terms": self.TERMS, "state": "active"}])
+        self.assertEqual(replaced, [{"client": "payroll", "terms": self.TERMS,
+                                     "state": "active",
+                                     "workload_issuer": self.WORKLOAD_ISSUER}])
         with self.assertRaises(PermissionError):
             self.approve(suspended, "payroll-2", self.TERMS, fresh=True, verified=True)
         other = dict(self.TERMS, authorization_server="https://as2.example")
