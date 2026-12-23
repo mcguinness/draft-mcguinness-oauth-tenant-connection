@@ -589,7 +589,7 @@ following parameters:
 : REQUIRED. The client identifier.
 
 `redirect_uri`
-: REQUIRED. A redirect URI that is registered for setup.
+: REQUIRED. A redirect URI in the client registration ({{client}}).
 
 `state`
 : REQUIRED. An unpredictable value.
@@ -1437,29 +1437,17 @@ acts as the OpenID Connect Relying Party.
 
 ### Authorization Details {#oidc-details}
 
-The authorization details object contains the following additional
-string member:
-
-`sign_in_redirect_uri`
-: REQUIRED. The redirect URI for sign-in through this route. The
-  authorization server MUST verify that the value exactly matches a
-  redirect URI in the trusted client registration ({{client}}) and
-  differs from the `redirect_uri` parameter of the pushed authorization
-  request.
-
-The client MUST NOT use the same redirect URI for setup and for sign-in,
-even in different transactions.
-
-The following is an example of the decoded `authorization_details`
-parameter:
+The authorization details object contains only the members defined in
+{{details}}. The redirect URIs for sign-in are those in the trusted
+client registration ({{client}}). The following is an example of the
+decoded `authorization_details` parameter:
 
 ~~~ json
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:oidc",
     "tenant": "A17",
-    "aud_tenant": "P42",
-    "sign_in_redirect_uri": "https://payroll.example/signin/callback"
+    "aud_tenant": "P42"
   }
 ]
 ~~~
@@ -1483,10 +1471,10 @@ response:
 
 Before sending the pushed authorization request, the application MUST
 obtain explicit administrator approval ({{approval}}) of the exact
-issuer identifier, client identifier, sign-in redirect URI, both
-tenants, and the `authorization_server` value if present. The
-application MUST install only the approved configuration. This service
-permits immediate installation ({{install}}).
+issuer identifier, client identifier, both tenants, and the
+`authorization_server` value if present. The application MUST install
+only the approved configuration. This service permits immediate
+installation ({{install}}).
 
 ### Advance Approval {#advance}
 
@@ -1521,10 +1509,11 @@ make any decision to attribute an existing route to another tenant
 
 Each sign-in uses the authorization code flow with PKCE and client
 authentication. Before issuing an authorization code for sign-in, the
-publisher MUST verify that the `redirect_uri` parameter of the
-Authentication Request exactly matches the approved
-`sign_in_redirect_uri` value for the selected route. Otherwise, the
-publisher MUST NOT issue an authorization code.
+publisher MUST verify that an active route exists for the client
+identifier and the user's tenant, and that the `redirect_uri` parameter
+of the Authentication Request exactly matches a redirect URI in the
+trusted client registration. Otherwise, the publisher MUST NOT issue an
+authorization code.
 
 The client MUST use the issuer identifier verified during setup as the
 Issuer Identifier for the OpenID Provider on this route. The client
