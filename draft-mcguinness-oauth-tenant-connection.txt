@@ -2173,10 +2173,20 @@ Table of Contents
    The client validates discovery metadata and ID Tokens as defined in
    [OIDC-DISCOVERY] and [OIDC-CORE].
 
-   Each ID Token issued for sign-in MUST contain a stable tenant claim
-   (Section 2.2 of [OIDC-ENTERPRISE]) whose value equals the approved
-   tenant.  The client rejects an ID Token in which this claim is
-   missing, does not identify a specific tenant, or does not match.
+   Each ID Token issued for sign-in MUST contain the following claims:
+
+   tenant  The approved tenant value, as a stable identifier of a
+      specific tenant (Section 2.2 of [OIDC-ENTERPRISE]).
+
+   aud_tenant  The approved aud_tenant value, as a string.  It has the
+      same meaning as in a connection assertion (Section 10.2).
+
+   The client MUST reject an ID Token if either claim is missing or does
+   not match the SSO configuration that the ID Token selects.  The
+   aud_tenant claim does not select the configuration.  It reveals a
+   difference between the providers, for example if only the publisher
+   removed a configuration and then created one for another application
+   tenant with the same client identifier.
 
    The issuer identifier, client identifier, and publisher tenant MUST
    together identify one SSO configuration.  A publisher tenant

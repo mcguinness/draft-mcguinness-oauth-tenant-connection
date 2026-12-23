@@ -4180,15 +4180,32 @@ matches a redirect URI in the trusted client registration.<a href="#section-12.3
 Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
 <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> and <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>.<a href="#section-12.3.4-4" class="pilcrow">¶</a></p>
-<p id="section-12.3.4-5">Each ID Token issued for sign-in <span class="bcp14">MUST</span> contain a stable <code>tenant</code> claim
-(Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>) whose value equals the approved
-<code>tenant</code>. The client rejects an ID Token in which this claim is missing,
-does not identify a specific tenant, or does not match.<a href="#section-12.3.4-5" class="pilcrow">¶</a></p>
-<p id="section-12.3.4-6">The issuer identifier, client identifier, and publisher tenant <span class="bcp14">MUST</span>
+<p id="section-12.3.4-5">Each ID Token issued for sign-in <span class="bcp14">MUST</span> contain the following claims:<a href="#section-12.3.4-5" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-12.3.4-6">
+            <dt id="section-12.3.4-6.1"><code>tenant</code></dt>
+            <dd style="margin-left: 1.5em" id="section-12.3.4-6.2">
+              <p id="section-12.3.4-6.2.1">The approved <code>tenant</code> value, as a stable identifier of a specific
+tenant (Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>).<a href="#section-12.3.4-6.2.1" class="pilcrow">¶</a></p>
+</dd>
+            <dd class="break"></dd>
+<dt id="section-12.3.4-6.3"><code>aud_tenant</code></dt>
+            <dd style="margin-left: 1.5em" id="section-12.3.4-6.4">
+              <p id="section-12.3.4-6.4.1">The approved <code>aud_tenant</code> value, as a string. It has the same meaning
+as in a connection assertion (<a href="#assertion" class="auto internal xref">Section 10.2</a>).<a href="#section-12.3.4-6.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+</dl>
+<p id="section-12.3.4-7">The client <span class="bcp14">MUST</span> reject an ID Token if either claim is missing or does
+not match the SSO configuration that the ID Token selects. The
+<code>aud_tenant</code> claim does not select the configuration. It reveals a
+difference between the providers, for example if only the publisher
+removed a configuration and then created one for another application
+tenant with the same client identifier.<a href="#section-12.3.4-7" class="pilcrow">¶</a></p>
+<p id="section-12.3.4-8">The issuer identifier, client identifier, and publisher tenant <span class="bcp14">MUST</span>
 together identify one SSO configuration. A publisher tenant therefore
 needs a different client identifier for each application tenant. A
 different redirect URI alone is not sufficient. The following table
-shows the result of several requests made in order at one issuer:<a href="#section-12.3.4-6" class="pilcrow">¶</a></p>
+shows the result of several requests made in order at one issuer:<a href="#section-12.3.4-8" class="pilcrow">¶</a></p>
 <table class="center" id="table-4">
             <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
