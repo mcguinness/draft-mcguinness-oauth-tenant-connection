@@ -1453,7 +1453,7 @@ class ReplaceUninstalled(unittest.TestCase):
 
 
 class PublisherSamlIsolation(unittest.TestCase):
-    """Only the configuration's publisher tenant can yield assertions accepted for it."""
+    """Only the configuration's two tenants can yield assertions accepted for it."""
 
     ISSUER = "https://login.example/saml"  # shared by A17 and A66
     AUDIENCE = "https://payroll.example/sp"
@@ -1466,24 +1466,49 @@ class PublisherSamlIsolation(unittest.TestCase):
                 if (r["issuer"], r["audience"], r["acs"]) == (issuer, audience, acs)
                 and key in r["keys"]]
 
-    def may_configure(self, configs, tenant, issuer, audience, acs, key):
-        # Applies to every configuration, including a manual one.
-        return all(r["tenant"] == tenant for r in
-                   self.accepted_for(configs, issuer, audience, acs, key))
+    def may_configure(self, configs, tenants, issuer, audience, acs, key):
+        # Applies to every configuration, including a manual one. A removed one
+        # counts until the application is known to have removed it too.
+        held = [r for r in configs
+                if r.get("state") != "removed" or not r.get("peer_removed")]
+        return all((r["tenant"], r["aud_tenant"]) == tenants for r in
+                   self.accepted_for(held, issuer, audience, acs, key))
 
     def test_manual_configuration_cannot_mimic_another_tenants_configuration(self):
-        configs = [{"tenant": "A17", "issuer": self.ISSUER,
+        configs = [{"tenant": "A17", "aud_tenant": "P42", "issuer": self.ISSUER,
                    "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
         values = (self.AUDIENCE, self.ACS)
+        own, other = ("A17", "P42"), ("A66", "P99")
         self.assertFalse(
-            self.may_configure(configs, "A66", self.ISSUER, *values, "k1"))
+            self.may_configure(configs, other, self.ISSUER, *values, "k1"))
         self.assertTrue(
-            self.may_configure(configs, "A17", self.ISSUER, *values, "k1"))
+            self.may_configure(configs, own, self.ISSUER, *values, "k1"))
         # A distinct issuer or signing key yields assertions the configuration rejects.
         self.assertTrue(self.may_configure(
-            configs, "A66", self.ISSUER + "/A66", *values, "k1"))
+            configs, other, self.ISSUER + "/A66", *values, "k1"))
         self.assertTrue(
-            self.may_configure(configs, "A66", self.ISSUER, *values, "k2"))
+            self.may_configure(configs, other, self.ISSUER, *values, "k2"))
+
+    def test_removed_configuration_still_blocks_other_tenants(self):
+        application = [{"tenant": "A17", "aud_tenant": "P42", "issuer": self.ISSUER,
+                        "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
+        values = (self.ISSUER, self.AUDIENCE, self.ACS, "k1")
+        # The application would sign any user with these values in to P42.
+        selected, = self.accepted_for(application, *values)
+        self.assertEqual(selected["aud_tenant"], "P42")
+        removed = dict(application[0], state="removed")
+        self.assertTrue(self.may_configure([removed], ("A17", "P42"), *values))
+        for tenants in (("A66", "P99"), ("A66", "P42"), ("A17", "P99")):
+            with self.subTest(tenants=tenants):
+                self.assertFalse(self.may_configure([removed], tenants, *values))
+                self.assertTrue(self.may_configure([removed], tenants, *values[:2],
+                                                   self.ACS + "/P99", "k1"))
+                self.assertTrue(self.may_configure([removed], tenants, *values[:3], "k2"))
+                self.assertTrue(self.may_configure([dict(removed, peer_removed=True)],
+                                                   tenants, *values))
+                # The metadata for the removed configuration may not add k2 later.
+                rotated = dict(removed, keys={"k1", "k2"})
+                self.assertFalse(self.may_configure([rotated], tenants, *values[:3], "k2"))
 
 
 class AccountBindings(unittest.TestCase):
