@@ -1567,7 +1567,7 @@ sign-in through another route unless the application independently
 establishes the binding for that route. An identical retry ({{retry}})
 or a change that a metadata refresh can make ({{tenant-substitution}})
 preserves the route. Key rotation MUST NOT change approved entity
-identifiers, ACS locations, or redirect URIs. A route that is set up
+identifiers or ACS locations. A route that is set up
 after the application removes the earlier route is a new route, even
 between the same tenants.
 
@@ -1660,9 +1660,10 @@ metadata refresh MUST NOT expand the resources or operations that were
 approved for the connection.
 
 A metadata refresh MUST NOT change any other endpoint, or any
-identifier, redirect URI, tenant assignment, or selector, without a new
-authorization. SAML endpoints, including ACS locations, are therefore
-fixed.
+identifier, tenant assignment, or selector, without a new authorization.
+SAML endpoints, including ACS locations, are therefore fixed. The client
+registration governs redirect URIs ({{client}}), and a change to them
+does not require a new authorization.
 
 ## Browser and Token Security {#browser}
 
