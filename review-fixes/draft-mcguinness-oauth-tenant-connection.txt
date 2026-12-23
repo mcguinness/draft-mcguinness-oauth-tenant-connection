@@ -1063,19 +1063,13 @@ Table of Contents
        nonce before consuming the authorization code.  The code remains
        usable after a nonce challenge.
 
-   2.  The authorization server MUST validate the grant.  It MAY then
-       retrieve the metadata needed for the rechecks in step 3.  If it
-       cannot retrieve the metadata because of a server or network
-       failure, it responds with an HTTP 5xx status code and MUST NOT
-       consume the authorization code.
+   2.  After validating the grant, the authorization server consumes the
+       authorization code.  It MUST then recheck the client, the
+       administrator's authority, evidence, metadata, and configuration
+       conflicts.  If it defers the token response, it performs these
+       rechecks and step 3 later, as described in Section 8.4.
 
-   3.  The authorization server consumes the authorization code.  It
-       MUST then recheck the client, the administrator's authority,
-       evidence, metadata, and configuration conflicts.  If it defers
-       the token response, it performs these rechecks and step 4 later,
-       as described in Section 8.4.
-
-   4.  The authorization server MUST commit all approved changes
+   3.  The authorization server MUST commit all approved changes
        atomically.
 
    If any check or change fails, the authorization server MUST NOT issue
@@ -1344,9 +1338,13 @@ Table of Contents
    own tenant, called a connection assertion, and presents it to the
    other provider's authorization server using the jwt-pop grant type
    (Section 3 of [I-D.mcguinness-oauth-jwt-grant-pop]).  Support for
-   connection assertions is OPTIONAL for both providers.  An
-   authorization server indicates that it accepts them in its metadata
-   (Section 4.2, Section 10.1).
+   connection assertions is OPTIONAL for both providers.
+
+   A provider can use them only if the other provider's authorization
+   server meets the metadata requirements in Section 4.2 or
+   Section 10.1.  Meeting these requirements does not show that the
+   server accepts connection assertions, because it can support the same
+   values for another grant profile.
 
    In this section, the caller is the provider that signs the assertion,
    and the recipient is the other provider.  The connection determines
@@ -1687,18 +1685,8 @@ Table of Contents
 
    The client MUST NOT replay an authorization code or automatically
    retry a denied request.  A failed authorization or token request
-   requires a new transaction, except in the following cases:
-
-   *  After a nonce challenge.
-
-   *  While a deferred token response is pending (Section 8.4).
-
-   *  After an HTTP 5xx response to a request that redeems an
-      authorization code.  The client can retry with the same code, a
-      new client assertion, and a new DPoP proof for the same key.  If
-      the authorization server has consumed the code, it returns the
-      invalid_grant error code, and the client starts a new
-      authorization.
+   requires a new transaction, except after a nonce challenge or while a
+   deferred token response is pending (Section 8.4).
 
    Error responses do not always identify the check that failed.  A
    provider SHOULD show the reason for a failed setup to its own

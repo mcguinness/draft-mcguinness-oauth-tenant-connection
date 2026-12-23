@@ -2713,21 +2713,14 @@ before consuming the authorization code. The code remains usable
 after a nonce challenge.<a href="#section-8.1-5.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-8.1-5.2">
-            <p id="section-8.1-5.2.1">The authorization server <span class="bcp14">MUST</span> validate the grant. It <span class="bcp14">MAY</span> then
-retrieve the metadata needed for the rechecks in step 3. If it cannot
-retrieve the metadata because of a server or network failure, it
-responds with an HTTP 5xx status code and <span class="bcp14">MUST NOT</span> consume the
-authorization code.<a href="#section-8.1-5.2.1" class="pilcrow">¶</a></p>
+            <p id="section-8.1-5.2.1">After validating the grant, the authorization server consumes the
+authorization code. It <span class="bcp14">MUST</span> then recheck the client, the
+administrator's authority, evidence, metadata, and configuration
+conflicts. If it defers the token response, it performs these
+rechecks and step 3 later, as described in <a href="#deferral" class="auto internal xref">Section 8.4</a>.<a href="#section-8.1-5.2.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-8.1-5.3">
-            <p id="section-8.1-5.3.1">The authorization server consumes the authorization code. It <span class="bcp14">MUST</span>
-then recheck the client, the administrator's authority, evidence,
-metadata, and configuration conflicts. If it defers the token
-response, it performs these rechecks and step 4 later, as described
-in <a href="#deferral" class="auto internal xref">Section 8.4</a>.<a href="#section-8.1-5.3.1" class="pilcrow">¶</a></p>
-</li>
-          <li id="section-8.1-5.4">
-            <p id="section-8.1-5.4.1">The authorization server <span class="bcp14">MUST</span> commit all approved changes atomically.<a href="#section-8.1-5.4.1" class="pilcrow">¶</a></p>
+            <p id="section-8.1-5.3.1">The authorization server <span class="bcp14">MUST</span> commit all approved changes atomically.<a href="#section-8.1-5.3.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
 <p id="section-8.1-6">If any check or change fails, the authorization server <span class="bcp14">MUST NOT</span> issue a
@@ -3103,12 +3096,15 @@ it without an administrator. The provider signs a JWT for its own
 tenant, called a connection assertion, and presents it to the other
 provider's authorization server using the <code>jwt-pop</code> grant type
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3" class="relref">Section 3</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>). Support for
-connection assertions is <span class="bcp14">OPTIONAL</span> for both providers. An authorization
-server indicates that it accepts them in its metadata (<a href="#discovery" class="auto internal xref">Section 4.2</a>,
-<a href="#app-as" class="auto internal xref">Section 10.1</a>).<a href="#section-10-1" class="pilcrow">¶</a></p>
-<p id="section-10-2">In this section, the caller is the provider that signs the assertion,
+connection assertions is <span class="bcp14">OPTIONAL</span> for both providers.<a href="#section-10-1" class="pilcrow">¶</a></p>
+<p id="section-10-2">A provider can use them only if the other provider's authorization
+server meets the metadata requirements in <a href="#discovery" class="auto internal xref">Section 4.2</a> or <a href="#app-as" class="auto internal xref">Section 10.1</a>.
+Meeting these requirements does not show that the server accepts
+connection assertions, because it can support the same values for
+another grant profile.<a href="#section-10-2" class="pilcrow">¶</a></p>
+<p id="section-10-3">In this section, the caller is the provider that signs the assertion,
 and the recipient is the other provider. The connection determines how
-the recipient identifies the caller:<a href="#section-10-2" class="pilcrow">¶</a></p>
+the recipient identifies the caller:<a href="#section-10-3" class="pilcrow">¶</a></p>
 <table class="center" id="table-3">
         <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
 <thead>
@@ -3132,21 +3128,21 @@ the recipient identifies the caller:<a href="#section-10-2" class="pilcrow">¶</
           </tr>
         </tbody>
       </table>
-<p id="section-10-4">A connection assertion identifies the caller and its tenant. It conveys
+<p id="section-10-5">A connection assertion identifies the caller and its tenant. It conveys
 no administrator authority and is not evidence of tenant correspondence
 (<a href="#evidence" class="auto internal xref">Section 5</a>). A recipient <span class="bcp14">MUST NOT</span> use an assertion, or an access
 token obtained with one, to establish, change, or restore a connection
-or to lift a prohibition on setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-10-4" class="pilcrow">¶</a></p>
-<p id="section-10-5">The service determines the resources that each provider can access
+or to lift a prohibition on setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-10-5" class="pilcrow">¶</a></p>
+<p id="section-10-6">The service determines the resources that each provider can access
 (<a href="#profiles" class="auto internal xref">Section 14</a>). Unless the specification that defines the service states
 otherwise, each provider can only read the other provider's tenant
-configuration endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-5" class="pilcrow">¶</a></p>
-<p id="section-10-6">The recipient evaluates an assertion against the connection that is
+configuration endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-6" class="pilcrow">¶</a></p>
+<p id="section-10-7">The recipient evaluates an assertion against the connection that is
 active when the assertion is presented. If a connection is removed and
 set up again with the same details, the recipient can accept an
 unexpired assertion that was signed before the removal. A service that
 restricts access to one particular authorization needs an additional
-binding, which the definition of the service specifies.<a href="#section-10-6" class="pilcrow">¶</a></p>
+binding, which the definition of the service specifies.<a href="#section-10-7" class="pilcrow">¶</a></p>
 <div id="app-as">
 <section id="section-10.1">
         <h3 id="name-application-authorization-s">
@@ -3553,46 +3549,32 @@ atomically with its change.<a href="#section-11.1-6" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-11.2-1">The client <span class="bcp14">MUST NOT</span> replay an authorization code or automatically retry
 a denied request. A failed authorization or token request requires a new
-transaction, except in the following cases:<a href="#section-11.2-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-11.2-2.1">
-            <p id="section-11.2-2.1.1">After a nonce challenge.<a href="#section-11.2-2.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-11.2-2.2">
-            <p id="section-11.2-2.2.1">While a deferred token response is pending (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-11.2-2.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-11.2-2.3">
-            <p id="section-11.2-2.3.1">After an HTTP 5xx response to a request that redeems an authorization
-code. The client can retry with the same code, a new client assertion,
-and a new DPoP proof for the same key. If the authorization server has
-consumed the code, it returns the <code>invalid_grant</code> error code, and the
-client starts a new authorization.<a href="#section-11.2-2.3.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-11.2-3">Error responses do not always identify the check that failed. A provider
+transaction, except after a nonce challenge or while a deferred token
+response is pending (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-11.2-1" class="pilcrow">¶</a></p>
+<p id="section-11.2-2">Error responses do not always identify the check that failed. A provider
 <span class="bcp14">SHOULD</span> show the reason for a failed setup to its own administrators who
-are authorized to configure the service, but not to the peer.<a href="#section-11.2-3" class="pilcrow">¶</a></p>
-<p id="section-11.2-4">The client recovers from an interrupted setup as follows:<a href="#section-11.2-4" class="pilcrow">¶</a></p>
+are authorized to configure the service, but not to the peer.<a href="#section-11.2-2" class="pilcrow">¶</a></p>
+<p id="section-11.2-3">The client recovers from an interrupted setup as follows:<a href="#section-11.2-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-11.2-5.1">
-            <p id="section-11.2-5.1.1">If a configuration request is interrupted, the client can retry it
-with a new DPoP proof until the access token expires.<a href="#section-11.2-5.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-11.2-4.1">
+            <p id="section-11.2-4.1.1">If a configuration request is interrupted, the client can retry it
+with a new DPoP proof until the access token expires.<a href="#section-11.2-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.2-5.2">
-            <p id="section-11.2-5.2.1">If the token response is lost, including a response to a polling
+          <li class="normal" id="section-11.2-4.2">
+            <p id="section-11.2-4.2.1">If the token response is lost, including a response to a polling
 request, the client starts a new authorization with the same
 authorization details. The client <span class="bcp14">MUST NOT</span> use a connection assertion
 to complete the transaction, because the publisher might have rejected
-the authorization code while an earlier connection remained active.<a href="#section-11.2-5.2.1" class="pilcrow">¶</a></p>
+the authorization code while an earlier connection remained active.<a href="#section-11.2-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.2-5.3">
-            <p id="section-11.2-5.3.1">If the client received a successful token response and the access
+          <li class="normal" id="section-11.2-4.3">
+            <p id="section-11.2-4.3.1">If the client received a successful token response and the access
 token expires before installation, the client can obtain another
 access token using a connection assertion (<a href="#access" class="auto internal xref">Section 10</a>). Installation
 is then deferred and requires confirmation (<a href="#install" class="auto internal xref">Section 9.4</a>). If the
 publisher does not accept connection assertions, the assertion is
 rejected, or deferral is not permitted, the client starts a new
-authorization with the same authorization details.<a href="#section-11.2-5.3.1" class="pilcrow">¶</a></p>
+authorization with the same authorization details.<a href="#section-11.2-4.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
