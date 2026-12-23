@@ -3351,7 +3351,8 @@ identified in the <code>cnf</code> claim and with the following parameters:<a hr
 <dt id="section-10.3-2.5"><code>resource</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.3-2.6">
             <p id="section-10.3-2.6.1"><span class="bcp14">REQUIRED</span>. The value of the <code>resource</code> claim in the assertion
-(<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>).<a href="#section-10.3-2.6.1" class="pilcrow">¶</a></p>
+(<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>). The request <span class="bcp14">MUST</span> contain exactly one <code>resource</code>
+parameter, although <span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span> permits several.<a href="#section-10.3-2.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -3452,9 +3453,10 @@ to the conditions defined in this document:<a href="#section-10.6-1" class="pilc
 <span class="break"></span><dl class="dlParallel" id="section-10.6-2">
           <dt id="section-10.6-2.1"><code>invalid_request</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.6-2.2">
-            <p id="section-10.6-2.2.1">A required parameter is missing, or the request contains the
-<code>authorization_details</code>, <code>scope</code>, or <code>client_id</code> parameter or client
-authentication.<a href="#section-10.6-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-10.6-2.2.1">A required parameter is missing, the request contains more than one
+<code>resource</code> parameter, even with identical values, or the request
+contains the <code>authorization_details</code>, <code>scope</code>, or <code>client_id</code>
+parameter or client authentication.<a href="#section-10.6-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-10.6-2.3"><code>invalid_dpop_proof</code></dt>
