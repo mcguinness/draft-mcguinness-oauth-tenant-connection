@@ -344,7 +344,6 @@ strings, and any members defined for the service:
 `type`
 : REQUIRED. The authorization details type that identifies the service.
   Clients and authorization servers MUST compare the entire string.
-  Prefix matching is prohibited.
 
 `tenant`
 : REQUIRED. The publisher's identifier for its tenant.
@@ -361,18 +360,19 @@ strings, and any members defined for the service:
 
 Both providers MUST control their tenant identifiers and MUST NOT
 reassign them. A tenant identifier is an opaque string to the peer. The
-two providers assign identifiers independently, so `tenant` and
-`aud_tenant` can have the same value.
+`tenant` and `aud_tenant` members can have the same value.
 
 The client identifier, the publisher's issuer identifier, `tenant`, and
-`aud_tenant` MUST each be a StringOrURI value
-({{Section 2 of RFC7519}}), because each can appear as an issuer or
-subject in a connection assertion ({{assertion}}).
+`aud_tenant` provide the values of the `iss` and `sub` claims of
+connection assertions ({{assertion}}), which always differ from each
+other ({{assertion-security}}). The following restrictions therefore
+apply:
 
-The value of `aud_tenant` MUST differ from the client identifier, and
-the value of `tenant` MUST differ from the publisher's issuer
-identifier. These requirements ensure that the `iss` and `sub` claims of
-a connection assertion differ ({{assertion-security}}).
+* Each of these values MUST be a StringOrURI value
+  ({{Section 2 of RFC7519}}).
+* The value of `aud_tenant` MUST differ from the client identifier.
+* The value of `tenant` MUST differ from the publisher's issuer
+  identifier.
 
 The client verifies these conditions before sending the pushed
 authorization request, and the authorization server rejects a request
@@ -381,38 +381,44 @@ that does not satisfy them.
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response ({{config-response}}).
-Strings, including URIs, are compared exactly
-({{Section 6.2.1 of RFC3986}}). Arrays are compared in order, and JSON
-objects ({{RFC8259}}) are compared without regard to the order of their
-members.
+Values are compared as follows:
+
+* Strings, including URIs, are compared exactly
+  ({{Section 6.2.1 of RFC3986}}).
+* Arrays are compared in order.
+* JSON objects ({{RFC8259}}) are compared without regard to the order of
+  their members.
 
 # Client Registration and Authorization Server Metadata
 
 ## Client Registration {#client}
 
+The authorization server obtains the application origin, redirect URIs,
+and keys from a trusted registration. The application origin consists of
+the `https` scheme, the host in lowercase, and the port if it is not the
+default port, with no trailing slash.
+
 The authorization server MUST associate each client identifier with one
 verified application origin and one application operator. It MUST reject
 a client that can act for multiple operators and MUST NOT associate one
-origin with multiple operators. The application origin consists of the
-`https` scheme, the host in lowercase, and the port if it is not the
-default port, with no trailing slash.
+origin with multiple operators.
 
-The authorization server obtains the application origin, redirect URIs,
-and keys from a trusted registration. An authorization server that
-supports Client ID Metadata Documents
-({{I-D.ietf-oauth-client-id-metadata-document}}) MUST verify the origin
-before retrieving a document, require the exact document URL as the
-`client_id` value, and require that the redirect URIs and `jwks_uri`
-have the same origin.
+An authorization server that supports Client ID Metadata Documents
+({{I-D.ietf-oauth-client-id-metadata-document}}) MUST do the following:
+
+* Verify the origin before retrieving a document.
+* Require the exact document URL as the `client_id` value.
+* Require that the redirect URIs and `jwks_uri` have the same origin.
 
 A client identifier can serve one or more tenants at the same
 application origin. The authorization server MUST independently verify
 which tenants the operator permits each client to represent. A client
 has permission for a tenant only if the registration or the policy of
-the authorization server names that tenant or records that the operator
-has designated the client for every tenant that the operator assigns.
-The latter allows a publisher to admit an application once without
-configuring each pair of tenants in advance.
+the authorization server does one of the following:
+
+* It names that tenant.
+* It records that the operator has designated the client for every
+  tenant that the operator assigns.
 
 The authorization server obtains the operator's designation through a
 channel that it authenticates independently of the client, for example
@@ -441,29 +447,31 @@ MUST be distinct URLs.
 
 The client starts setup with trusted information about the operator of
 the publisher, for example from an application catalog. After
-authenticating at the application, the requester can suggest an
-issuer identifier and enter the publisher's identifier for the tenant.
-Both values are untrusted input. The client verifies the issuer
-identifier as described in this section and the tenant as described in
-{{evidence}}.
+authenticating at the application, the requester can suggest an issuer
+identifier and enter the publisher's identifier for the tenant. Both
+values are untrusted input. The client verifies them as described in
+this section and in {{evidence}}.
 
-Before retrieving metadata, the client MUST verify the exact issuer
-identifier, including any path, against trusted operator information
-that is independent of the browser. For a per-tenant issuer, the client
-MUST also verify that the operator assigned that exact issuer identifier
-to the requested `tenant`. If the service permits first contact, a check
-described in {{contact}} can establish this assignment if it covers both
-the exact issuer identifier and the tenant. Browser input, a matching
-hostname, and metadata retrieved from the suggested issuer cannot
-establish either binding, even in combination.
+Before retrieving metadata, the client MUST verify the following:
+
+* The exact issuer identifier, including any path, matches trusted
+  operator information that is independent of the browser.
+* For a per-tenant issuer, the operator assigned that exact issuer
+  identifier to the requested `tenant`. If the service permits first
+  contact, a check described in {{contact}} can establish this
+  assignment if it covers both the exact issuer identifier and the
+  tenant.
+
+Browser input, a matching hostname, and metadata retrieved from the
+suggested issuer cannot establish either fact, even in combination.
 
 The client MUST obtain authorization server metadata as defined in
 {{RFC8414}}. If an OpenID Provider responds with HTTP status code 404,
 the client MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for
 the same issuer identifier. No other response permits this fallback. The
 client MUST verify that the `issuer` value exactly matches the issuer
-identifier, and MUST use one metadata document for the entire
-transaction.
+identifier. It MUST use one metadata document, and only the endpoints in
+that document, for the entire transaction.
 
 This document defines the following authorization server metadata
 parameter:
@@ -475,7 +483,8 @@ parameter:
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
 
-The client MUST verify that the metadata contains the following values:
+The client MUST verify that the metadata contains the following values
+and MUST abort setup if any of these checks fails:
 
 | Parameter | Required value |
 | --- | --- |
@@ -491,11 +500,7 @@ The client MUST verify that the metadata contains the following values:
 | `dpop_signing_alg_values_supported` | A supported algorithm |
 | `grant_types_supported` | Includes the `jwt-pop` grant type ({{access}}) |
 | `jwt_grant_cnf_methods_supported` | Includes `jkt` |
-
-If the request will contain the `authorization_server` member, the
-`jwks_uri` parameter MUST also be present. The client MUST abort setup
-if any of these checks fails. It MUST use only endpoints from the
-verified metadata document for this transaction.
+| `jwks_uri` | Present, if the request will contain the `authorization_server` member |
 
 # Tenant Verification {#evidence}
 
