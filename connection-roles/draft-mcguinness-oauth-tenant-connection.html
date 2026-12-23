@@ -2964,7 +2964,9 @@ matches exactly. The publisher <span class="bcp14">MUST NOT</span> send an asser
 <code>grant_types_supported</code> includes the <code>jwt-pop</code> grant type and
 <code>jwt_grant_cnf_methods_supported</code> includes <code>jkt</code>. For example, an
 authorization server that accepts only workload authorization grants
-(<a href="#workload-grants" class="auto internal xref">Section 13.5</a>) does not include these values.<a href="#section-10.1-7" class="pilcrow">¶</a></p>
+(<a href="#workload-grants" class="auto internal xref">Section 13.5</a>) does not include these values. Advertising these
+values does not by itself authorize the publisher to use connection
+assertions for a particular connection.<a href="#section-10.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion">
@@ -3222,9 +3224,9 @@ expired.<a href="#section-10.6-4" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-10.7-1">The application can read the publisher's tenant configuration endpoint
 at any time while the connection is active. The publisher can likewise
-read the application's tenant configuration endpoint if the metadata of
-the application's authorization server contains the
-<code>tenant_configuration_endpoint</code> parameter.<a href="#section-10.7-1" class="pilcrow">¶</a></p>
+read the application's tenant configuration endpoint if the application
+accepts connection assertions and its authorization server metadata
+contains the <code>tenant_configuration_endpoint</code> parameter.<a href="#section-10.7-1" class="pilcrow">¶</a></p>
 <p id="section-10.7-2">The caller sends a configuration request to the recipient's endpoint,
 and the recipient processes it and responds as defined in
 <a href="#config-request" class="auto internal xref">Section 9.1</a>, <a href="#config-response" class="auto internal xref">Section 9.2</a>, and <a href="#config-error" class="auto internal xref">Section 9.3</a>. The

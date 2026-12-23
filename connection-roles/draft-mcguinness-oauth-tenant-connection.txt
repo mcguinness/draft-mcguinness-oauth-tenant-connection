@@ -1315,7 +1315,9 @@ Table of Contents
    grant_types_supported includes the jwt-pop grant type and
    jwt_grant_cnf_methods_supported includes jkt.  For example, an
    authorization server that accepts only workload authorization grants
-   (Section 13.5) does not include these values.
+   (Section 13.5) does not include these values.  Advertising these
+   values does not by itself authorize the publisher to use connection
+   assertions for a particular connection.
 
 10.2.  Assertion Format
 
@@ -1491,8 +1493,8 @@ Table of Contents
    The application can read the publisher's tenant configuration
    endpoint at any time while the connection is active.  The publisher
    can likewise read the application's tenant configuration endpoint if
-   the metadata of the application's authorization server contains the
-   tenant_configuration_endpoint parameter.
+   the application accepts connection assertions and its authorization
+   server metadata contains the tenant_configuration_endpoint parameter.
 
    The caller sends a configuration request to the recipient's endpoint,
    and the recipient processes it and responds as defined in
