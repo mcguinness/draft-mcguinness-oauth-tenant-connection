@@ -105,8 +105,9 @@ This document defines a protocol, using OAuth 2.0, for establishing
 service-specific trust relationships between tenants. Each provider
 independently verifies tenant correspondence and authorizes the
 requested service. The protocol uses Rich Authorization Requests and a
-protected configuration resource. After setup, either provider can use
-a JWT authorization grant to obtain access tokens for the connection.
+protected configuration resource. After setup, a provider can use a JWT
+authorization grant to obtain access tokens for the connection, if the
+other provider supports it.
 
 This document defines authorization details types for single sign-on
 using SAML 2.0 and OpenID Connect, and for registering workload identity
@@ -161,12 +162,12 @@ The protocol has the following characteristics:
   resource ({{read}}). The access token is bound to a key with
   Demonstrating Proof of Possession (DPoP) {{RFC9449}}.
 
-* After the connection is established, either provider can obtain an
-  access token for it by presenting a signed JSON Web Token (JWT)
-  {{RFC7519}} as an authorization grant ({{access}}). The publisher can
-  do so only if the approved request identifies an authorization server
-  for the application. Neither provider needs to retain a long-lived
-  credential issued by the other.
+* After the connection is established, a provider can obtain an access
+  token for it by presenting a signed JSON Web Token (JWT) {{RFC7519}}
+  as an authorization grant ({{access}}), if the other provider supports
+  this. The publisher can do so only if the approved request identifies
+  an authorization server for the application. Neither provider needs to
+  retain a long-lived credential issued by the other.
 
 This document defines three optional services: SSO using SAML 2.0, SSO
 using OpenID Connect ({{sso}}), and registration of a workload identity
@@ -498,9 +499,12 @@ and MUST abort setup if any of these checks fails:
 | `token_endpoint_auth_methods_supported` | Includes `private_key_jwt` |
 | `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
 | `dpop_signing_alg_values_supported` | A supported algorithm |
-| `grant_types_supported` | Includes the `jwt-pop` grant type ({{access}}) |
-| `jwt_grant_cnf_methods_supported` | Includes `jkt` |
 | `jwks_uri` | Present, if the request will contain the `authorization_server` member |
+
+Setup does not require the publisher to accept connection assertions
+({{access}}). The client MUST NOT send a connection assertion unless
+`grant_types_supported` includes the `jwt-pop` grant type and
+`jwt_grant_cnf_methods_supported` includes `jkt`.
 
 # Tenant Verification {#evidence}
 
@@ -1111,9 +1115,9 @@ request that uses the Bearer authentication scheme.
 
 The resource server MUST validate the access token, its audience and
 expiration, the underlying grant, and the DPoP proof. It MUST select the
-configuration solely from the grant and MUST reject a request in which
-the client attempts to select a configuration. A request does not change
-the publisher's configuration.
+configuration solely from the grant and MUST reject a request whose
+target URI contains a query component. A request does not change the
+publisher's configuration.
 
 ## Configuration Response {#config-response}
 
@@ -1150,7 +1154,7 @@ defined in {{Section 7.1 of RFC9449}}. The following HTTP status codes
 and error codes apply to the conditions defined in this document:
 
 400 `invalid_request`
-: The client attempted to select a configuration.
+: The target URI of the request contains a query component.
 
 401 `invalid_token`
 : The access token is invalid, expired, or revoked, or is bound to a
@@ -1194,7 +1198,10 @@ confirmation:
 * After confirmation, if the service requires it or the access token has
   expired, the application MUST repeat the configuration request and
   verify that the result is unchanged. If the access token has expired,
-  the application first obtains another one ({{access}}).
+  the application first obtains another one ({{access}}). If it cannot,
+  it starts a new authorization ({{recovery}}). Confirmation that can
+  take longer than the lifetime of the access token therefore depends on
+  a publisher that accepts connection assertions.
 
 Before installation, with or without confirmation, the application MUST
 recheck the following:
@@ -1212,11 +1219,18 @@ transaction.
 
 # Connection Assertions {#access}
 
-While a connection is active, either provider can obtain an access token
-for it without an administrator. The provider signs a JWT for its own
+While a connection is active, a provider can obtain an access token for
+it without an administrator. The provider signs a JWT for its own
 tenant, called a connection assertion, and presents it to the other
 provider's authorization server using the `jwt-pop` grant type
-({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}).
+({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}). Support for
+connection assertions is OPTIONAL for both providers.
+
+A provider can use them only if the other provider's authorization
+server meets the metadata requirements in {{discovery}} or {{app-as}}.
+Meeting these requirements does not show that the server accepts
+connection assertions, because it can support the same values for
+another grant profile.
 
 In this section, the caller is the provider that signs the assertion,
 and the recipient is the other provider. The connection determines how
@@ -1481,7 +1495,8 @@ expired.
 ## Reading the Configuration of a Connection {#access-read}
 
 The application can read the publisher's tenant configuration endpoint
-at any time while the connection is active. The publisher can likewise
+at any time while the connection is active, if the publisher accepts
+connection assertions. The publisher can likewise
 read the application's tenant configuration endpoint if the application
 accepts connection assertions and its authorization server metadata
 contains the `tenant_configuration_endpoint` parameter.
@@ -1553,6 +1568,10 @@ a denied request. A failed authorization or token request requires a new
 transaction, except after a nonce challenge or while a deferred token
 response is pending ({{deferral}}).
 
+Error responses do not always identify the check that failed. A provider
+SHOULD show the reason for a failed setup to its own administrators who
+are authorized to configure the service, but not to the peer.
+
 The client recovers from an interrupted setup as follows:
 
 * If a configuration request is interrupted, the client can retry it
@@ -1566,8 +1585,9 @@ The client recovers from an interrupted setup as follows:
   token expires before installation, the client can obtain another
   access token using a connection assertion ({{access}}). Installation
   is then deferred and requires confirmation ({{install}}). If the
-  assertion is rejected or deferral is not permitted, the client starts
-  a new authorization with the same authorization details.
+  publisher does not accept connection assertions, the assertion is
+  rejected, or deferral is not permitted, the client starts a new
+  authorization with the same authorization details.
 
 ## Identical Retries {#retry}
 
@@ -1613,7 +1633,8 @@ for a grant does not change during the lifetime of the grant.
 ## Restoration {#restoration}
 
 Disablement creates a local prohibition on new setup, which remains in
-effect after removal. While a prohibition applies, the provider MUST
+effect after removal. Removal of an active service record does not
+create a prohibition. While a prohibition applies, the provider MUST
 reject setup unless a local administrator who is authorized to configure
 the service explicitly lifts the prohibition. The provider MAY obtain
 this decision during administrator authorization ({{approval}}). The
@@ -1647,15 +1668,20 @@ make the following changes:
     matches exactly and a `jwks_uri` value.
 
   A profile specifies the requirements for any other role.
+* A refresh of a SAML identity provider's metadata MAY also change the
+  locations of its single sign-on service (Section 2.4.3 of
+  {{SAML2-METADATA}}), if the metadata is obtained from the approved
+  `idp_metadata_uri` and passes the checks in {{saml-validation}} for
+  the approved `idp_entity_id` and tenant.
 
 A changed value outside the peer's origin still requires independent
 verification.
 
 A metadata refresh MUST NOT change any other endpoint, or any identifier
-or tenant assignment, without a new authorization. SAML endpoints,
-including ACS locations, are therefore fixed. A metadata refresh MUST
-NOT expand the resources or operations that were approved for the
-connection.
+or tenant assignment, without a new authorization. All other SAML
+endpoints, including ACS locations, are therefore fixed. A metadata
+refresh MUST NOT expand the resources or operations that were approved
+for the connection.
 
 The client registration governs redirect URIs ({{client}}). They are not
 part of the approved configuration, and a change to them does not
@@ -1722,7 +1748,10 @@ configuration:
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:saml`. The application acts as
-the SAML service provider.
+the SAML service provider. The name identifier formats and attributes
+used in assertions are outside the scope of this document. Providers can
+state them in SAML metadata ({{SAML2-METADATA}}) or configure them
+separately.
 
 ### Authorization Details {#saml-details}
 
@@ -1755,7 +1784,7 @@ additional members:
   no others. The order has no meaning, but it MUST be the same in every
   response, because arrays are compared in order ({{details}}).
 
-### Metadata Validation
+### Metadata Validation {#saml-validation}
 
 The publisher validates the service provider's metadata when it verifies
 tenant correspondence ({{evidence}}). The application validates the
@@ -2201,13 +2230,18 @@ are unaffected.
 Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition and a new setup ({{restoration}}).
 
-To replace an active or disabled registration at commit, the client,
-authorization details, issuer, and authorization server MUST all remain
-unchanged. Otherwise, the registration is removed first.
+In an identical retry, the application reuses its active registration
+({{retry}}). It can then record the issuer as a verified per-tenant
+issuer if the requirements in {{workload-install}} are met. An active
+registration cannot otherwise be replaced.
+
+To replace a disabled registration at commit, the client, authorization
+details, issuer, and authorization server MUST all remain unchanged.
+Otherwise, the registration is removed first.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
-being replaced.
+being reused or replaced.
 
 # Defining Additional Services {#profiles}
 

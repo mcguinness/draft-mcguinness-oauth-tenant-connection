@@ -940,7 +940,7 @@ class Installation(unittest.TestCase):
 
     @staticmethod
     def install(details, expected, read, confirm, *, deferred=False, expired=False,
-                local_checks=True):
+                renewable=True, local_checks=True):
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
             raise PermissionError
@@ -950,6 +950,8 @@ class Installation(unittest.TestCase):
         immediate = oidc and not deferred
         if not immediate and not confirm(result):
             raise PermissionError
+        if expired and not renewable:
+            raise PermissionError  # Another access token needs a new authorization.
         workload = details[0]["type"] == TYPE_PREFIX + "workload"
         if (expired or workload) and (immediate or read() != result):
             raise PermissionError  # Immediate installation permits no later read.
@@ -1017,6 +1019,22 @@ class Installation(unittest.TestCase):
                     self.install(details, expected, lambda: next(reads), lambda _: True,
                                  expired=field != "issuer")
 
+
+    def test_late_confirmation_without_connection_assertions(self):
+        for example in (OVERVIEW, WORKLOAD):
+            details, result, *_ = examples(example)
+            expected = self.common(details, result)
+            with self.subTest(type=details[0]["type"]):
+                events = []
+                read = lambda: events.append("GET") or result
+                confirm = lambda _: events.append("confirm") or True
+                with self.assertRaises(PermissionError):
+                    self.install(details, expected, read, confirm, expired=True,
+                                 renewable=False)
+                self.assertEqual(events, ["GET", "confirm"])
+                # Confirmation before the access token expires is sufficient.
+                self.assertEqual(self.install(details, expected, read, confirm,
+                                              renewable=False), result)
 
     def test_reordered_acs_locations_are_a_changed_result(self):
         details, result = examples(OVERVIEW)
@@ -1468,15 +1486,16 @@ class IdenticalRetry(unittest.TestCase):
                        "acs": ("https://payroll.example/acs/old",), "keys": ("k1",),
                        "issuer": "https://login.example",
                        "jwks_uri": "https://login.example/jwks",
-                       "token_endpoint": "https://login.example/token"}
+                       "token_endpoint": "https://login.example/token",
+                       "sso_location": "https://login.example/saml/sso"}
 
     # What a metadata refresh can change once a connection is established.
-    REFRESHABLE = {"keys", "jwks_uri", "token_endpoint"}
+    REFRESHABLE = {"keys", "jwks_uri", "token_endpoint", "sso_location"}
 
     @classmethod
     def identical(cls, record, retry, *, verified_outside_origin=()):
         # A changed endpoint matches only if a metadata refresh could make the change.
-        moved = {k: retry[k] for k in cls.REFRESHABLE | {"issuer"}}
+        moved = {k: retry[k] for k in cls.REFRESHABLE | {"issuer"} if k in retry}
         try:
             current = cls.refresh(record, moved,
                                   verified_outside_origin=verified_outside_origin)
@@ -1492,16 +1511,27 @@ class IdenticalRetry(unittest.TestCase):
     def refresh(cls, record, metadata, *, verified_outside_origin=()):
         if metadata["issuer"] != record["issuer"]:
             raise ValueError("issuer")
-        for name in ("jwks_uri", "token_endpoint"):
-            url = metadata.get(name, record[name])
-            if (url != record[name] and url not in verified_outside_origin
+        for name in cls.REFRESHABLE - {"keys"}:
+            url = metadata.get(name, record.get(name))
+            if (url != record.get(name) and url not in verified_outside_origin
                     and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
                 raise ValueError(name)
         if not set(metadata) <= cls.REFRESHABLE | {"issuer"}:
             raise ValueError("fixed value")
         return dict(record, **metadata)
 
-    def test_refresh_moves_oauth_endpoints_only(self):
+    def test_identity_provider_moves_its_sso_location(self):
+        moved = dict(self.record, sso_location="https://login.example/saml/v2/sso")
+        self.assertTrue(self.identical(self.record, moved))
+        outside = dict(self.record, sso_location="https://sso.example/saml")
+        self.assertFalse(self.identical(self.record, outside))
+        self.assertTrue(self.identical(
+            self.record, outside, verified_outside_origin=(outside["sso_location"],)))
+        # The entity identifier and ACS locations stay fixed.
+        self.assertFalse(self.identical(self.record, dict(moved, entity_id="other")))
+        self.assertFalse(self.identical(self.record, dict(moved, acs=("other",))))
+
+    def test_refresh_moves_permitted_endpoints_only(self):
         issuer = self.record["issuer"]
         moved = self.refresh(self.record, {"issuer": issuer,
                                            "jwks_uri": issuer + "/keys/2",
@@ -1556,7 +1586,8 @@ class IdenticalRetry(unittest.TestCase):
         for change in ({"entity_id": "https://payroll.example/sp/other"},
                        {"acs": ("https://payroll.example/acs/new",)},
                        {"jwks_uri": "https://login.example/keys/2"},
-                       {"token_endpoint": "https://login.example/v2/token"}):
+                       {"token_endpoint": "https://login.example/v2/token"},
+                       {"sso_location": "https://login.example/saml/v2/sso"}):
             with self.subTest(change=change):
                 self.assertFalse(self.may_continue(approved, dict(approved, **change)))
         self.assertTrue(self.may_continue(approved, dict(approved, keys=("k2",))))
@@ -1582,10 +1613,8 @@ class MetadataRoles(unittest.TestCase):
 
     @classmethod
     def valid(cls, role, issuer, metadata):
-        if metadata.get("issuer") != issuer or not cls.PRESENT[role] <= set(metadata):
-            return False
-        # Only the publisher must accept connection assertions.
-        return role != "publisher" or cls.can_receive_assertions(metadata)
+        # No role has to accept connection assertions.
+        return metadata.get("issuer") == issuer and cls.PRESENT[role] <= set(metadata)
 
     @classmethod
     def can_receive_assertions(cls, metadata):
@@ -1622,7 +1651,7 @@ class MetadataRoles(unittest.TestCase):
             with self.subTest(name=name):
                 without = {k: v for k, v in publisher.items() if k != name}
                 self.assertFalse(self.can_receive_assertions(without))
-                self.assertFalse(self.valid("publisher", publisher["issuer"], without))
+                self.assertTrue(self.valid("publisher", publisher["issuer"], without))
 
 
 class SharedRecipient(unittest.TestCase):
@@ -1811,8 +1840,19 @@ class WorkloadResumption(unittest.TestCase):
         if any(self.overlaps(r["terms"], terms)
                for r in registrations if r not in identical):
             raise PermissionError
+        if any(r["state"] == "active" for r in identical):
+            return registrations  # An identical retry reuses the active record.
         kept = [r for r in registrations if r not in identical]
         return kept + [{"client": client, "terms": terms, "state": "active"}]
+
+    def test_identical_retry_reuses_active_registration(self):
+        active = {"client": "payroll", "terms": self.TERMS, "state": "active"}
+        after = self.approve([active], "payroll", dict(self.TERMS), fresh=True, verified=True)
+        self.assertEqual(len(after), 1)
+        self.assertIs(after[0], active)
+        other = dict(self.TERMS, authorization_server="https://as2.example")
+        with self.assertRaises(PermissionError):
+            self.approve([active], "payroll", other, fresh=True, verified=True)
 
     def test_conflicting_registration_prevents_replacement(self):
         suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended"}
