@@ -644,14 +644,17 @@ class PublisherInitiatedSetup(unittest.TestCase):
 
 
 class SeparateApproval(unittest.TestCase):
-    """An administrator other than the requester approves at one provider."""
+    """Every approval is bound, limited and rechecked, whoever approves."""
 
     TERMS = {"issuer": "https://login.example", "tenant": "A17", "aud_tenant": "P42",
              "application": "https://payroll.example", "client_id": CLIENT}
 
     @staticmethod
-    def approve(terms, *, authority=True, authenticated=True, requester_shown=True):
-        if not (authority and authenticated and requester_shown):
+    def approve(terms, *, approver="admin", requester="user", authority=True,
+                authenticated=True, requester_shown=True):
+        if not (authority and authenticated):
+            raise PermissionError
+        if approver != requester and not requester_shown:
             raise PermissionError
         return {"terms": dict(terms), "expires": 100, "revoked": False, "authority": True}
 
@@ -682,12 +685,12 @@ class SeparateApproval(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(self.valid(dict(approval, **change), self.TERMS, now=10))
 
-    def steps(self, revoke_before):
+    def steps(self, change_before, change, approver="admin"):
         # The application rechecks its approval before each step.
-        approval, reached = self.approve(self.TERMS), []
+        approval, reached = self.approve(self.TERMS, approver=approver), []
         for step in ("par", "redeem", "poll", "install"):
-            if step == revoke_before:
-                approval["revoked"] = True
+            if step == change_before:
+                approval.update(change)
             if not self.valid(approval, self.TERMS, now=10):
                 break
             reached.append(step)
@@ -695,10 +698,16 @@ class SeparateApproval(unittest.TestCase):
 
     def test_application_rechecks_before_every_step(self):
         steps = ["par", "redeem", "poll", "install"]
-        self.assertEqual(self.steps(None), steps)
-        for index, step in enumerate(steps):
-            with self.subTest(step=step):
-                self.assertEqual(self.steps(step), steps[:index])
+        self.assertEqual(self.steps(None, {}), steps)
+        # The same rules apply if the requester is the administrator.
+        for approver in ("admin", "user"):
+            for change in ({"revoked": True}, {"authority": False}, {"expires": 5}):
+                for index, step in enumerate(steps):
+                    with self.subTest(approver=approver, change=change, step=step):
+                        self.assertEqual(self.steps(step, change, approver), steps[:index])
+
+    def test_requester_who_approves_needs_no_introduction(self):
+        self.assertTrue(self.approve(self.TERMS, approver="user", requester_shown=False))
 
     @staticmethod
     def may_decide(permissions, decision):
@@ -764,7 +773,7 @@ class Publisher:
             return "expired_token"
         if request["checks"] == "failed" or request.get("denied"):
             return "access_denied"
-        if not request["approval"]:
+        if request["checks"] != "passed" or not request["approval"]:
             return "authorization_pending"
         if not available:
             return "HTTP 5xx"
@@ -822,6 +831,13 @@ class DeferredTokenResponse(unittest.TestCase):
         self.publisher.pending[deferral]["checks"] = "passed"
         self.assertEqual(self.publisher.poll(deferral), "authorization_pending")
         self.publisher.approve(deferral)
+        self.assertEqual(self.publisher.poll(deferral), "token")
+
+    def test_earlier_approval_does_not_replace_pending_verification(self):
+        deferral = self.defer(approval=SeparateApproval.approve(self.TERMS))
+        self.assertEqual(self.publisher.poll(deferral), "authorization_pending")
+        self.assertEqual(self.publisher.committed, [])
+        self.publisher.pending[deferral]["checks"] = "passed"
         self.assertEqual(self.publisher.poll(deferral), "token")
 
     def test_failed_verification_ends_the_pending_request(self):

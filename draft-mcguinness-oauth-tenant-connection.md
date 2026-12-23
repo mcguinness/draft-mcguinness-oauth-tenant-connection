@@ -606,6 +606,24 @@ transaction finds that one of these values has changed, the provider
 MUST stop the transaction, even if the metadata URL is unchanged.
 Verified key rotation alone does not require a new approval.
 
+The following requirements apply to every approval, whether or not the
+administrator is the requester:
+
+1. The provider MUST bind the approval to the type, the four identity
+   values, the client identifier, and all other values that the approval
+   covers. A change to any of these values invalidates the approval.
+2. The provider MUST limit the lifetime of the approval and allow it to
+   be revoked until the provider commits.
+3. The provider MUST verify that the approval remains valid, and that
+   the administrator still has authority, before it commits. The
+   application also does so before sending the pushed authorization
+   request, before redeeming the authorization code, and before each
+   polling request ({{deferral}}).
+4. The approval authorizes only this setup. An administrator with the
+   necessary authority MUST explicitly make any decision to attribute an
+   existing SSO configuration to another tenant ({{sso-configurations}})
+   or to lift a prohibition on setup ({{restoration}}).
+
 ## Approval by Another Administrator {#separate-approval}
 
 If the requester does not have the authority to approve the service at a
@@ -616,27 +634,11 @@ protocol. The publisher obtains the approval before it issues an
 authorization code or while the token response is deferred
 ({{deferral}}).
 
-The following requirements apply at a provider where another
-administrator approves the service:
-
-1. The provider MUST actively authenticate the administrator for the
-   approval and MUST identify the requester to the administrator. If the
-   administrator approves the service before setup starts, the provider
-   instead identifies who can use the approval.
-2. The provider MUST bind the approval to the type, the four identity
-   values, the client identifier, and all other values that the approval
-   covers. A change to any of these values invalidates the approval.
-3. The provider MUST limit the lifetime of the approval and allow it to
-   be revoked until the provider commits.
-4. The provider MUST verify that the approval remains valid, and that
-   the administrator still has authority, before it commits. The
-   application also does so before sending the pushed authorization
-   request, before redeeming the authorization code, and before each
-   polling request ({{deferral}}).
-5. The approval authorizes only this setup. An administrator with the
-   necessary authority MUST explicitly make any decision to attribute an
-   existing SSO configuration to another tenant ({{sso-configurations}})
-   or to lift a prohibition on setup ({{restoration}}).
+A provider where another administrator approves the service MUST
+actively authenticate the administrator for the approval and MUST
+identify the requester to the administrator. If the administrator
+approves the service before setup starts, the provider instead
+identifies who can use the approval.
 
 # Authorization Request {#authorization}
 
@@ -809,12 +811,19 @@ endpoint. The client uses the `request_uri` once, before it expires.
 The authorization server MUST require PAR for authorization requests
 that contain an authorization details type defined by this document or
 by a profile of it. For these requests, it MUST reject any attempt to
-override the pushed values. Before issuing an authorization code, the
-authorization server MUST verify that the requester selected the
-requested `tenant`, and MUST complete the checks in {{evidence}} and
-{{approval}} unless it will defer the token response ({{deferral}}). It
-MUST bind the authorization code to the request and MUST NOT change any
-configuration before the code is redeemed.
+override the pushed values.
+
+Before issuing an authorization code, the authorization server MUST
+authenticate the requester, verify that the requester is permitted to
+request the service ({{approval}}), and verify that the requester
+selected the requested `tenant`. It MUST also complete tenant
+verification ({{evidence}}) and obtain the administrator's approval,
+unless it defers the token response ({{deferral}}). In that case, only
+the approval and tenant verification, including any other confirmation
+that the service requires from a customer contact, can remain pending.
+
+The authorization server MUST bind the authorization code to the request
+and MUST NOT change any configuration before the code is redeemed.
 
 If the request fails, the authorization server returns an error response
 as defined in {{Section 4.1.2.1 of RFC6749}}. The following error codes
@@ -998,11 +1007,15 @@ receives after tenant verification and approval are complete. It MUST
 then perform the rechecks and the atomic commit described in
 {{token-request}} before it returns the token response
 ({{token-response}}). A request that the client abandons therefore
-changes no configuration. The approval is the consent that the
-authorization server re-evaluates under
-{{Section 11.7 of I-D.ietf-oauth-deferred-token-response}}. It is a
-stored decision that is not tied to a browser session, so signing out
-does not revoke it.
+changes no configuration.
+
+In this protocol, the resource owner is the customer that owns the
+publisher's tenant, and the administrator acts for the customer. The
+administrator's approval is therefore the consent that the authorization
+server re-evaluates under
+{{Section 11.7 of I-D.ietf-oauth-deferred-token-response}}. The customer
+has no session at the authorization server. The end of a session of the
+requester or the administrator does not end the pending request.
 
 The error codes in
 {{Section 6.6 of I-D.ietf-oauth-deferred-token-response}} apply to
@@ -1888,9 +1901,11 @@ operator information for Payroll maps `P42` to
 `https://as.payroll.example`, which is outside the application origin.
 
 The application completes its checks before sending the pushed
-authorization request. If a check by the publisher fails, the
-authorization endpoint returns the `access_denied` error code. Both
-providers recheck these requirements before they commit.
+authorization request. If a check by the publisher fails, the publisher
+returns the `access_denied` error code at the authorization endpoint or
+in response to a polling request ({{deferral}}), and the `invalid_grant`
+error code when an authorization code is redeemed. Both providers
+recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
