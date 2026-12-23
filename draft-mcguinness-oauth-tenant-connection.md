@@ -1711,11 +1711,16 @@ or OpenID Connect. The term includes the following:
 It does not include password login.
 
 For either service, each provider MUST reject setup if an SSO
-configuration already exists between the two tenants. The only exception
-is an identical retry ({{retry}}) of an active connection that was
-established as described in this section. The exception applies to every
-check, even if only the publisher has committed the connection. The
-checks occur at the following times:
+configuration already exists between the two tenants. The only
+exceptions are the following:
+
+* An identical retry ({{retry}}) of an active connection that was
+  established as described in this section. This exception applies to
+  every check, even if only the publisher has committed the connection.
+* At the publisher, the replacement of a connection that is not installed
+  at the application ({{sso-replace}}).
+
+The checks occur at the following times:
 
 * The application checks before sending the pushed authorization request,
   before redeeming the authorization code, before each polling request
@@ -1784,6 +1789,40 @@ A new setup by the same client with the same authorization details, such
 as one that recovers from a lost response ({{recovery}}), does not
 compete with the earlier setup. It takes the place of the earlier setup,
 whose configuration MUST NOT be installed.
+
+### Replacing a Connection That Is Not Installed {#sso-replace}
+
+The publisher can have an active connection that the application does
+not have, because setup stopped before installation or because the
+application removed its configuration. An identical retry ({{retry}})
+reuses that connection. If a new request is not identical, or is for the
+other service defined in this section, the publisher MAY replace the
+connection when it commits the new one, but only if all of the following
+conditions are met:
+
+* The existing connection is active and was established as described in
+  this section, for the same client and the same four identity values.
+* No other SSO configuration exists between the two tenants.
+* The administrator has the authority both to remove the existing
+  connection and to establish the new one. The publisher rechecks both
+  when it commits.
+* The publisher informs the administrator that approval of the request
+  replaces the existing connection, and the administrator explicitly
+  approves the replacement ({{approval}}).
+* The publisher has not learned from the application's configuration that
+  the existing connection is installed ({{access-read}}).
+
+The application does not send such a request while it has, or can still
+install, another SSO configuration between the two tenants
+({{sso-concurrent}}). The authenticated request therefore indicates that
+the existing connection is not installed. The publisher cannot verify
+this, so replacement also requires the administrator's approval.
+
+The publisher MUST remove the existing connection and establish the new
+one atomically. The requirements for removal in {{disable}} and
+{{sso-disable}} apply to the existing connection, except that the setup
+that replaces it is not canceled. If the commit fails, the existing
+connection remains active.
 
 ## SAML 2.0 {#saml}
 
@@ -2486,7 +2525,8 @@ XML parsers disable external entities and references.
 A publisher can retain a configuration that the application never
 installed. A publisher that can read the application's configuration
 ({{access-read}}) can confirm installation, but cannot infer from a
-rejected assertion that the installation is missing.
+rejected assertion that the installation is missing. For SSO, a later
+setup can replace such a configuration ({{sso-replace}}).
 
 This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.

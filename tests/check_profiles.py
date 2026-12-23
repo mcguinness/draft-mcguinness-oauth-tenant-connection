@@ -1365,6 +1365,60 @@ class CompetingSetups(unittest.TestCase):
         self.assertTrue(self.start("second", "P42", "oidc"))
 
 
+class ReplaceUninstalled(unittest.TestCase):
+    """The publisher replaces its own leftover connection, with explicit approval."""
+
+    PAIR = ("https://payroll.example", "P42", "https://login.example", "A17")
+    LEFTOVER = {"pair": PAIR, "client": CLIENT, "terms": ("saml", "sp/1"),
+                "state": "active", "origin": "profile"}
+
+    @staticmethod
+    def commit(configs, new, *, replacement_approved=True, reported_installed=False,
+               may_remove=True, may_establish=True, available=True):
+        if not may_establish:
+            raise PermissionError
+        existing = [c for c in configs if c["pair"] == new["pair"]]
+        if existing:
+            old = existing[0]
+            replaceable = (len(existing) == 1 and old["state"] == "active"
+                           and old["origin"] == "profile" and old["client"] == new["client"]
+                           and replacement_approved and may_remove
+                           and not reported_installed)
+            if not replaceable:
+                raise PermissionError
+        if not available:
+            raise OSError  # Nothing changes if the commit fails.
+        return [c for c in configs if c not in existing] + [new]
+
+    def test_new_terms_or_method_replace_the_leftover(self):
+        for terms in (("saml", "sp/2"), ("oidc",)):
+            with self.subTest(terms=terms):
+                new = dict(self.LEFTOVER, terms=terms)
+                self.assertEqual(self.commit([self.LEFTOVER], new), [new])
+
+    def test_what_cannot_be_replaced(self):
+        new = dict(self.LEFTOVER, terms=("oidc",))
+        manual = dict(self.LEFTOVER, origin="manual")
+        for configs in ([manual], [self.LEFTOVER, manual],
+                        [dict(self.LEFTOVER, state="disabled")],
+                        [dict(self.LEFTOVER, client="another")]):
+            with self.subTest(configs=configs), self.assertRaises(PermissionError):
+                self.commit(configs, new)
+        for change in ({"replacement_approved": False}, {"reported_installed": True},
+                       {"may_remove": False}, {"may_establish": False}):
+            with self.subTest(change=change), self.assertRaises(PermissionError):
+                self.commit([self.LEFTOVER], new, **change)
+
+    def test_failed_commit_and_other_tenants_are_unaffected(self):
+        new = dict(self.LEFTOVER, terms=("oidc",))
+        configs = [self.LEFTOVER]
+        with self.assertRaises(OSError):
+            self.commit(configs, new, available=False)
+        self.assertEqual(configs, [self.LEFTOVER])
+        other = dict(self.LEFTOVER, pair=self.PAIR[:3] + ("A66",))
+        self.assertEqual(self.commit([other], new), [other, new])
+
+
 class PublisherSamlIsolation(unittest.TestCase):
     """Only the configuration's publisher tenant can yield assertions accepted for it."""
 
