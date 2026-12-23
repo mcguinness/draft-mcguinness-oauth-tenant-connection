@@ -692,12 +692,12 @@ constructs the authorization request.
 
 ## Publisher-Initiated Setup {#initiation}
 
-A publisher can let the requester start setup from the publisher's
-own user interface, for example from a list of applications. The
-publisher sends the browser to the application with a setup initiation
-request, which is modeled on the request that initiates login from a
-third party (Section 4 of {{OIDC-CORE}}). Support for this request is
-OPTIONAL. An application that supports it registers the
+A publisher can let the requester start setup from the publisher's own
+user interface, for example from a list of applications. The publisher
+sends the browser to the application with a setup initiation request,
+which is modeled on the request that initiates login from a third party
+(Section 4 of {{OIDC-CORE}}). Support for this request is OPTIONAL. An
+application that supports it registers the
 `initiate_tenant_connection_uri` client metadata parameter ({{client}}).
 
 When the requester chooses to connect the application, the publisher
@@ -732,37 +732,41 @@ Host: payroll.example
 
 Anyone can create this request. It is therefore neither evidence of
 tenant correspondence nor an approval by the publisher, and its values
-are untrusted input, like values that the requester enters at the
-application. The application processes the request in the following
-order:
+are untrusted input. The application processes the request in the
+following order:
 
-1. The application validates the parameters. As in
-   {{Section 3.1 of RFC6749}}, it MUST treat a parameter without a value
-   as omitted and MUST ignore parameters that it does not recognize. It
-   MUST reject a request that omits the `iss` parameter or contains any
-   parameter defined in this section more than once.
+1. The application validates the parameters:
+
+   * It MUST treat a parameter without a value as omitted
+     ({{Section 3.1 of RFC6749}}) and MUST ignore parameters that it
+     does not recognize.
+   * It MUST reject a request that omits the `iss` parameter or contains
+     any parameter defined in this section more than once.
+
 2. The application MUST actively authenticate the requester after it
    receives the request ({{approval}}). The request does not affect how
    the requester authenticates, which can be through an existing SSO
    configuration. The application MUST NOT use the `iss` value to
    retrieve metadata or redirect the browser before the verification in
    step 4 succeeds.
+
 3. The requester selects the application tenant and provides the
    publisher tenant or the service if the request omits it. The
    application MUST NOT take the application tenant, client identifier,
    or redirect URI from the request. It MUST NOT select a different
    service in place of a `type` value that it does not support.
+
 4. The application MUST verify the issuer identifier as described in
    {{discovery}} and tenant correspondence as described in {{evidence}}.
-5. The application MUST NOT send a pushed authorization request until
-   an administrator has approved the service ({{approval}}). The request
+
+5. The application MUST NOT send a pushed authorization request until an
+   administrator has approved the service ({{approval}}). The request
    cannot change the values that an existing approval covers
    ({{separate-approval}}).
 
 Setup then continues as if the requester had started at the application.
 The publisher authenticates the requester again after it accepts the
-pushed authorization request ({{approval}}), even if the requester
-started at the publisher.
+pushed authorization request ({{approval}}).
 
 ## Pushed Authorization Request {#par}
 
@@ -812,11 +816,16 @@ The client MUST include a DPoP proof in the DPoP HTTP header field,
 using a key generated for this transaction. The proof binds the
 authorization code to that key ({{Section 10.1 of RFC9449}}).
 
-Before accepting the request, the authorization server MUST authenticate
-the client, validate the DPoP proof and the authorization details, and
-verify that the client has permission for the `aud_tenant` value and the
-requested type ({{client}}). The publisher verifies tenant
-correspondence later, at the authorization endpoint.
+Before accepting the request, the authorization server MUST do the
+following:
+
+* Authenticate the client.
+* Validate the DPoP proof and the authorization details.
+* Verify that the client has permission for the `aud_tenant` value and
+  the requested type ({{client}}).
+
+The publisher verifies tenant correspondence later, at the authorization
+endpoint.
 
 ## Pushed Authorization Error Response {#par-error}
 
@@ -854,14 +863,17 @@ that contain an authorization details type defined by this document or
 by a profile of it. For these requests, it MUST reject any attempt to
 override the pushed values.
 
-Before issuing an authorization code, the authorization server MUST
-authenticate the requester, verify that the requester is permitted to
-request the service ({{approval}}), and verify that the requester
-selected the requested `tenant`. It MUST also complete tenant
-verification ({{evidence}}) and obtain the administrator's approval,
-unless it defers the token response ({{deferral}}). In that case, only
-the approval and tenant verification, including any other confirmation
-that the service requires from a customer contact, can remain pending.
+Before issuing an authorization code, the authorization server MUST do
+the following:
+
+* Authenticate the requester and verify that the requester is permitted
+  to request the service ({{approval}}).
+* Verify that the requester selected the requested `tenant`.
+* Complete tenant verification ({{evidence}}) and obtain the
+  administrator's approval, unless it defers the token response
+  ({{deferral}}). In that case, only the approval and tenant
+  verification, including any other confirmation that the service
+  requires from a customer contact, can remain pending.
 
 The authorization server MUST bind the authorization code to the request
 and MUST NOT change any configuration before the code is redeemed.
@@ -875,11 +887,15 @@ apply to the conditions defined in this document:
   pushed parameter.
 
 `access_denied`
-: Approval was denied, the requester is not permitted to request the
-  service, no administrator with authority can approve it, the selected
-  tenant does not match the request, tenant verification failed
-  ({{evidence}}), a local prohibition applies ({{restoration}}), or the
-  request conflicts with existing configuration.
+: One of the following conditions applies:
+
+  * Approval was denied, or no administrator with authority can approve
+    the service.
+  * The requester is not permitted to request the service.
+  * The selected tenant does not match the request.
+  * Tenant verification failed ({{evidence}}).
+  * A local prohibition applies ({{restoration}}).
+  * The request conflicts with existing configuration.
 
 For both successful and error responses, the client MUST verify the
 `state` and `iss` ({{RFC9207}}) parameters against the initiating
