@@ -2096,7 +2096,7 @@ and <span class="bcp14">MUST</span> abort setup if any of these checks fails:<a 
               <td class="text-left" rowspan="1" colspan="1">
                 <code>jwks_uri</code>
 </td>
-              <td class="text-left" rowspan="1" colspan="1">Present, if the request will contain the <code>authorization_server</code> member</td>
+              <td class="text-left" rowspan="1" colspan="1">Present, if the request will name an <code>authorization_server</code> that accepts connection assertions</td>
             </tr>
           </tbody>
         </table>
@@ -3718,7 +3718,8 @@ the approved <code>idp_entity_id</code> and tenant.<a href="#section-11.6-2.3.1"
 </li>
         </ul>
 <p id="section-11.6-3">A changed value outside the peer's origin still requires independent
-verification.<a href="#section-11.6-3" class="pilcrow">¶</a></p>
+verification. For the metadata of a workload identity provider, this is
+the origin of the workload issuer.<a href="#section-11.6-3" class="pilcrow">¶</a></p>
 <p id="section-11.6-4">A metadata refresh <span class="bcp14">MUST NOT</span> change any other endpoint, or any identifier
 or tenant assignment, without a new authorization. All other SAML
 endpoints, including ACS locations, are therefore fixed. A metadata
@@ -4447,25 +4448,50 @@ polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>)
         <h3 id="name-configuration-response-4">
 <a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-configuration-response-4" class="section-name selfRef">Configuration Response</a>
         </h3>
-<p id="section-13.3-1">The configuration response contains only the five members defined in
-<a href="#config-response" class="auto internal xref">Section 9.2</a>. The following is an example of the content of the
-response:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-13.3-2">
+<p id="section-13.3-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>) contains the following
+additional member:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-13.3-2">
+          <dt id="section-13.3-2.1"><code>workload_issuer</code></dt>
+          <dd style="margin-left: 1.5em" id="section-13.3-2.2">
+            <p id="section-13.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the issuer identifier, an HTTPS URL, of
+the workload identity provider that signs grants for <code>tenant</code>. This
+is the workload issuer. It can be the same as <code>issuer</code>.<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-13.3-3">The following is an example of the content of the response:<a href="#section-13.3-3" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-13.3-4">
 <pre>
 {
   "type": "urn:ietf:params:oauth:tenant-connection:workload",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
-  "tenant": "B9"
+  "tenant": "B9",
+  "workload_issuer": "https://workloads.build.example"
 }
-</pre><a href="#section-13.3-2" class="pilcrow">¶</a>
+</pre><a href="#section-13.3-4" class="pilcrow">¶</a>
 </div>
-<p id="section-13.3-3">The <code>issuer</code> member also identifies the workload issuer. This service
-does not support a workload issuer that differs from the issuer of the
-publisher's authorization server, such as a separate issuer for each
-cluster, because setup verifies the operator and tenant only for the
-publisher's issuer.<a href="#section-13.3-3" class="pilcrow">¶</a></p>
+<p id="section-13.3-5">The publisher <span class="bcp14">MUST</span> return a workload issuer only if <code>tenant</code> identifies
+the same tenant at that issuer as at <code>issuer</code>.<a href="#section-13.3-5" class="pilcrow">¶</a></p>
+<p id="section-13.3-6">If the workload issuer differs from <code>issuer</code>, the application <span class="bcp14">MUST</span>
+verify, before it retrieves metadata from the workload issuer, that the
+publisher's operator also operates the workload issuer. The publisher
+cannot vouch for the tenant identifiers of another operator. The
+application <span class="bcp14">MUST</span> use trusted operator information that is independent of
+the response. This information can cover several issuers, for example
+all issuers at an origin that the operator uses only for its own
+workload issuers. If the verification fails, the application <span class="bcp14">MUST</span> reject
+the response.<a href="#section-13.3-6" class="pilcrow">¶</a></p>
+<p id="section-13.3-7">The application retrieves the metadata of the workload issuer using the
+procedure in <a href="#discovery" class="auto internal xref">Section 4.2</a>, including the fallback to OpenID Connect
+discovery. The <code>issuer</code> value in the metadata <span class="bcp14">MUST</span> exactly match
+<code>workload_issuer</code>, and the metadata <span class="bcp14">MUST</span> contain the <code>jwks_uri</code>
+parameter. The other requirements in <a href="#discovery" class="auto internal xref">Section 4.2</a> do not apply to this
+metadata.<a href="#section-13.3-7" class="pilcrow">¶</a></p>
+<p id="section-13.3-8">Each connection has one workload issuer. This service does not support
+several issuers for one workload tenant, such as a separate issuer for
+each cluster.<a href="#section-13.3-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-install">
@@ -4483,8 +4509,8 @@ in an issuer that the publisher has just withdrawn.<a href="#section-13.4-1" cla
 <ul class="normal">
 <li class="normal" id="section-13.4-3.1">
             <p id="section-13.4-3.1.1">The source consists of the verified workload issuer, the <code>jwks_uri</code>
-value from its authorization server metadata, the workload tenant, and
-whether the issuer is a verified per-tenant issuer.<a href="#section-13.4-3.1.1" class="pilcrow">¶</a></p>
+value from its metadata, the workload tenant, and whether the workload
+issuer is a verified per-tenant issuer.<a href="#section-13.4-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-13.4-3.2">
             <p id="section-13.4-3.2.1">The target consists of the issuer identifier of the application's
@@ -4513,7 +4539,8 @@ issuer only to the approved <code>tenant</code> and that the issuer has never
 signed grants for another tenant.<a href="#section-13.4-7.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-13.4-7.2">
-            <p id="section-13.4-7.2.1">The application verified the assignment as described in <a href="#discovery" class="auto internal xref">Section 4.2</a>.<a href="#section-13.4-7.2.1" class="pilcrow">¶</a></p>
+            <p id="section-13.4-7.2.1">The application verified the assignment of the exact workload issuer
+as described for per-tenant issuers in <a href="#discovery" class="auto internal xref">Section 4.2</a>.<a href="#section-13.4-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-13.4-8">Otherwise, the application validates grants as for a multi-tenant
@@ -4531,37 +4558,39 @@ issuer. Neither the configuration response nor a grant without a
           <h4 id="name-grant-contents">
 <a href="#section-13.5.1" class="section-number selfRef">13.5.1. </a><a href="#name-grant-contents" class="section-name selfRef">Grant Contents</a>
           </h4>
-<p id="section-13.5.1-1">The workload identity provider <span class="bcp14">MUST</span> include the approved workload tenant
+<p id="section-13.5.1-1">The <code>iss</code> claim of every signed grant for the registration <span class="bcp14">MUST</span> be the
+workload issuer.<a href="#section-13.5.1-1" class="pilcrow">¶</a></p>
+<p id="section-13.5.1-2">The workload identity provider <span class="bcp14">MUST</span> include the approved workload tenant
 as the <code>tenant</code> claim (Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>) in every
 signed grant for the registration, unless the workload issuer is a
 per-tenant issuer (<a href="#workload-install" class="auto internal xref">Section 13.4</a>). The claim is <span class="bcp14">RECOMMENDED</span> for a
 per-tenant issuer, because an application that has not verified the
-assignment of the issuer rejects a grant without it.<a href="#section-13.5.1-1" class="pilcrow">¶</a></p>
-<p id="section-13.5.1-2">While a registration relies on a workload issuer, a <code>tenant</code> claim in
+assignment of the issuer rejects a grant without it.<a href="#section-13.5.1-2" class="pilcrow">¶</a></p>
+<p id="section-13.5.1-3">While a registration relies on a workload issuer, a <code>tenant</code> claim in
 any grant that the issuer signs for the same authorization server <span class="bcp14">MUST</span>
 identify the tenant for which the grant is signed. The workload identity
 provider assigns the value and <span class="bcp14">MUST NOT</span> let a workload or a tenant
 choose it. The publisher <span class="bcp14">MUST NOT</span> use a per-tenant issuer for another
-tenant, even after the removal of all registrations that rely on it.<a href="#section-13.5.1-2" class="pilcrow">¶</a></p>
-<p id="section-13.5.1-3">The workload identity provider <span class="bcp14">MUST</span> include the approved application
+tenant, even after the removal of all registrations that rely on it.<a href="#section-13.5.1-3" class="pilcrow">¶</a></p>
+<p id="section-13.5.1-4">The workload identity provider <span class="bcp14">MUST</span> include the approved application
 tenant as the <code>aud_tenant</code> claim in every signed grant for the
 registration, even if the application's authorization server has a
 single tenant. This requirement is stricter than
 <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>, which permits the
 claim to be omitted, and
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>, which
-uses it only for multi-tenant recipients.<a href="#section-13.5.1-3" class="pilcrow">¶</a></p>
-<p id="section-13.5.1-4">The following is an example of the claims that select the registration
-in <a href="#workload-response" class="auto internal xref">Section 13.3</a>. The other claims of the grant are omitted:<a href="#section-13.5.1-4" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-13.5.1-5">
+uses it only for multi-tenant recipients.<a href="#section-13.5.1-4" class="pilcrow">¶</a></p>
+<p id="section-13.5.1-5">The following is an example of the claims that select the registration
+in <a href="#workload-response" class="auto internal xref">Section 13.3</a>. The other claims of the grant are omitted:<a href="#section-13.5.1-5" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-13.5.1-6">
 <pre>
 {
-  "iss": "https://build.example",
+  "iss": "https://workloads.build.example",
   "tenant": "B9",
   "aud": "https://as.payroll.example",
   "aud_tenant": "P42"
 }
-</pre><a href="#section-13.5.1-5" class="pilcrow">¶</a>
+</pre><a href="#section-13.5.1-6" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -4641,7 +4670,8 @@ lift the local prohibition and a new setup (<a href="#restoration" class="auto i
 issuer if the requirements in <a href="#workload-install" class="auto internal xref">Section 13.4</a> are met. An active
 registration cannot otherwise be replaced.<a href="#section-13.6-3" class="pilcrow">¶</a></p>
 <p id="section-13.6-4">To replace a disabled registration at commit, the client, authorization
-details, issuer, and authorization server <span class="bcp14">MUST</span> all remain unchanged.
+details, issuer, workload issuer, and authorization server <span class="bcp14">MUST</span> all
+remain unchanged.
 Otherwise, the registration is removed first.<a href="#section-13.6-4" class="pilcrow">¶</a></p>
 <p id="section-13.6-5">The application <span class="bcp14">MUST</span> reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -4892,28 +4922,32 @@ subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.<a href="#section-15.8-2" class="pilcrow">¶</a></p>
-<p id="section-15.8-3">The following rules keep workload trust separate from other uses:<a href="#section-15.8-3" class="pilcrow">¶</a></p>
+<p id="section-15.8-3">The application can verify who operates the workload issuer, but relies
+on the publisher to ensure that <code>tenant</code> identifies the same tenant
+there (<a href="#workload-response" class="auto internal xref">Section 13.3</a>). If it does not, workloads of another
+customer could obtain access.<a href="#section-15.8-3" class="pilcrow">¶</a></p>
+<p id="section-15.8-4">The following rules keep workload trust separate from other uses:<a href="#section-15.8-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-15.8-4.1">
-            <p id="section-15.8-4.1.1">The application's authorization server verifies the grant signature
+<li class="normal" id="section-15.8-5.1">
+            <p id="section-15.8-5.1.1">The application's authorization server verifies the grant signature
 using only keys obtained from the registered key source and validates
-the grant as described in <a href="#workload-validation" class="auto internal xref">Section 13.5.2</a>.<a href="#section-15.8-4.1.1" class="pilcrow">¶</a></p>
+the grant as described in <a href="#workload-validation" class="auto internal xref">Section 13.5.2</a>.<a href="#section-15.8-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.8-4.2">
-            <p id="section-15.8-4.2.1">The application never forwards the access token issued for setup to
-that server.<a href="#section-15.8-4.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-15.8-5.2">
+            <p id="section-15.8-5.2.1">The application never forwards the access token issued for setup to
+that server.<a href="#section-15.8-5.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.8-4.3">
-            <p id="section-15.8-4.3.1">A workload registration conveys no authority to issue user grants, and
+          <li class="normal" id="section-15.8-5.3">
+            <p id="section-15.8-5.3.1">A workload registration conveys no authority to issue user grants, and
 a connection assertion is not a workload grant
-(<a href="#assertion-security" class="auto internal xref">Section 15.4</a>).<a href="#section-15.8-4.3.1" class="pilcrow">¶</a></p>
+(<a href="#assertion-security" class="auto internal xref">Section 15.4</a>).<a href="#section-15.8-5.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-15.8-5">After a registration is disabled, the peer can continue to accept
+<p id="section-15.8-6">After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire. Access tokens, sessions, and
 credentials remain subject to their own expiration and revocation rules.
 Operators are advised to coordinate emergency removal directly with the
-peer (<a href="#state" class="auto internal xref">Section 15.6</a>).<a href="#section-15.8-5" class="pilcrow">¶</a></p>
+peer (<a href="#state" class="auto internal xref">Section 15.6</a>).<a href="#section-15.8-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
