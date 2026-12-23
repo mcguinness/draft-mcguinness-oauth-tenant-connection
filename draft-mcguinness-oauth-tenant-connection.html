@@ -1625,7 +1625,9 @@ tenants can have several connections.<a href="#section-1.2-3.12.1" class="pilcro
 shows the protocol flow. Before the flow begins, the application
 verifies tenant correspondence (<a href="#evidence" class="auto internal xref">Section 5</a>) and obtains the
 administrator's approval (<a href="#approval" class="auto internal xref">Section 6</a>). The administrator can start at
-the application or follow a link from the publisher (<a href="#initiation" class="auto internal xref">Section 7.1</a>).<a href="#section-2-1" class="pilcrow">¶</a></p>
+the application or follow a link from the publisher (<a href="#initiation" class="auto internal xref">Section 7.1</a>). In
+both cases, the application completes its verification and obtains the
+approval before step (A).<a href="#section-2-1" class="pilcrow">¶</a></p>
 <span id="name-tenant-connection-authoriza"></span><div id="fig-flow">
 <figure id="figure-1">
         <div class="alignLeft art-ascii-art art-text artwork" id="section-2-2.1">
@@ -1717,11 +1719,15 @@ parameter in step (A):<a href="#section-2.1-2" class="pilcrow">¶</a></p>
 </div>
 <p id="section-2.1-4">The identity provider verifies the tenants using its own records. Its
 operator information for Payroll shows that each metadata URL serves a
-single tenant. The following example shows the configuration that
+single tenant. Before it asks for approval in step (B), the identity
+provider retrieves the metadata directly from <code>sp_metadata_uri</code>, not
+through the browser. It selects the ACS locations to register from that
+metadata (<a href="#acs" class="auto internal xref">Section 12.2.4</a>). The following example shows the configuration that
 Payroll receives in step (E):<a href="#section-2.1-4" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-2.1-5">
 <pre>
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",
@@ -1778,22 +1784,27 @@ absent, the publisher cannot use connection assertions.<a href="#section-3-2.8.1
       <dd class="break"></dd>
 </dl>
 <p id="section-3-3">Both providers <span class="bcp14">MUST</span> control their tenant identifiers and <span class="bcp14">MUST NOT</span>
-reassign them.<a href="#section-3-3" class="pilcrow">¶</a></p>
-<p id="section-3-4">Connection assertions (<a href="#assertion" class="auto internal xref">Section 10.2</a>) carry both tenant identifiers, the
-client identifier, and the publisher's issuer identifier as JWT claims.
-Each of these values <span class="bcp14">MUST</span> therefore be a StringOrURI value
-(<span><a href="https://rfc-editor.org/rfc/rfc7519#section-2" class="relref">Section 2</a> of [<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>). The value of <code>aud_tenant</code> <span class="bcp14">MUST</span> differ from
-the client identifier, and the value of <code>tenant</code> <span class="bcp14">MUST</span> differ from the
-publisher's issuer identifier. The client verifies these conditions
-before sending the pushed authorization request, and the authorization
-server rejects a request that does not satisfy them.<a href="#section-3-4" class="pilcrow">¶</a></p>
-<p id="section-3-5">Clients and servers <span class="bcp14">MUST</span> reject duplicate member names, unknown members,
+reassign them. A tenant identifier is an opaque string to the peer. The
+two providers assign identifiers independently, so <code>tenant</code> and
+<code>aud_tenant</code> can have the same value.<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-4">The client identifier, the publisher's issuer identifier, <code>tenant</code>, and
+<code>aud_tenant</code> <span class="bcp14">MUST</span> each be a StringOrURI value
+(<span><a href="https://rfc-editor.org/rfc/rfc7519#section-2" class="relref">Section 2</a> of [<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>), because each can appear as an issuer or
+subject in a connection assertion (<a href="#assertion" class="auto internal xref">Section 10.2</a>).<a href="#section-3-4" class="pilcrow">¶</a></p>
+<p id="section-3-5">The value of <code>aud_tenant</code> <span class="bcp14">MUST</span> differ from the client identifier, and
+the value of <code>tenant</code> <span class="bcp14">MUST</span> differ from the publisher's issuer
+identifier. These requirements ensure that the <code>iss</code> and <code>sub</code> claims of
+a connection assertion differ (<a href="#assertion-security" class="auto internal xref">Section 15.3</a>).<a href="#section-3-5" class="pilcrow">¶</a></p>
+<p id="section-3-6">The client verifies these conditions before sending the pushed
+authorization request, and the authorization server rejects a request
+that does not satisfy them.<a href="#section-3-6" class="pilcrow">¶</a></p>
+<p id="section-3-7">Clients and servers <span class="bcp14">MUST</span> reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>).
 Strings, including URIs, are compared exactly
 (<span><a href="https://rfc-editor.org/rfc/rfc3986#section-6.2.1" class="relref">Section 6.2.1</a> of [<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>). Arrays are compared in order, and JSON
 objects (<span>[<a href="#RFC8259" class="cite xref">RFC8259</a>]</span>) are compared without regard to the order of their
-members.<a href="#section-3-5" class="pilcrow">¶</a></p>
+members.<a href="#section-3-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="client-registration-and-authorization-server-metadata">
@@ -2545,7 +2556,8 @@ client can retry the request as described in <a href="#par-error" class="auto in
 <p id="section-9-1">The tenant configuration endpoint is a protected resource that returns
 the configuration the publisher committed, including the application
 origin that the publisher established. All services use this endpoint,
-even if the response contains only the four identity values.<a href="#section-9-1" class="pilcrow">¶</a></p>
+even if the response contains only the members defined in
+<a href="#config-response" class="auto internal xref">Section 9.2</a>.<a href="#section-9-1" class="pilcrow">¶</a></p>
 <div id="config-request">
 <section id="section-9.1">
         <h3 id="name-configuration-request">
@@ -2554,7 +2566,8 @@ even if the response contains only the four identity values.<a href="#section-9-
 <p id="section-9.1-1">The client sends an HTTP GET request (<span>[<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) to the URL in the
 <code>tenant_configuration_endpoint</code> metadata parameter. The request uses the
 DPoP authentication scheme and contains a new DPoP proof with the <code>ath</code>
-claim (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="relref">Section 7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+claim (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="relref">Section 7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). The resource server <span class="bcp14">MUST</span> reject a
+request that uses the Bearer authentication scheme.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
 <p id="section-9.1-2">The resource server <span class="bcp14">MUST</span> validate the access token, its audience and
 expiration, the underlying grant, and the DPoP proof. It <span class="bcp14">MUST</span> select the
 configuration solely from the grant and <span class="bcp14">MUST</span> reject a request in which
@@ -2572,30 +2585,35 @@ the publisher's configuration.<a href="#section-9.1-2" class="pilcrow">¶</a></p
 content is a JSON object encoded in UTF-8 that contains the following
 string members and any additional members defined for the service:<a href="#section-9.2-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-9.2-2">
-          <dt id="section-9.2-2.1"><code>application</code></dt>
+          <dt id="section-9.2-2.1"><code>type</code></dt>
           <dd style="margin-left: 1.5em" id="section-9.2-2.2">
-            <p id="section-9.2-2.2.1"><span class="bcp14">REQUIRED</span>. The application origin established as described in
-<a href="#client" class="auto internal xref">Section 4.1</a>.<a href="#section-9.2-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-9.2-2.2.1"><span class="bcp14">REQUIRED</span>. The approved authorization details type.<a href="#section-9.2-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-9.2-2.3"><code>aud_tenant</code></dt>
+<dt id="section-9.2-2.3"><code>application</code></dt>
           <dd style="margin-left: 1.5em" id="section-9.2-2.4">
-            <p id="section-9.2-2.4.1"><span class="bcp14">REQUIRED</span>. The approved application tenant identifier.<a href="#section-9.2-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-9.2-2.4.1"><span class="bcp14">REQUIRED</span>. The application origin established as described in
+<a href="#client" class="auto internal xref">Section 4.1</a>.<a href="#section-9.2-2.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-9.2-2.5"><code>issuer</code></dt>
+<dt id="section-9.2-2.5"><code>aud_tenant</code></dt>
           <dd style="margin-left: 1.5em" id="section-9.2-2.6">
-            <p id="section-9.2-2.6.1"><span class="bcp14">REQUIRED</span>. The issuer identifier of the publisher's authorization
-server.<a href="#section-9.2-2.6.1" class="pilcrow">¶</a></p>
+            <p id="section-9.2-2.6.1"><span class="bcp14">REQUIRED</span>. The approved application tenant identifier.<a href="#section-9.2-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-9.2-2.7"><code>tenant</code></dt>
+<dt id="section-9.2-2.7"><code>issuer</code></dt>
           <dd style="margin-left: 1.5em" id="section-9.2-2.8">
-            <p id="section-9.2-2.8.1"><span class="bcp14">REQUIRED</span>. The approved publisher tenant identifier.<a href="#section-9.2-2.8.1" class="pilcrow">¶</a></p>
+            <p id="section-9.2-2.8.1"><span class="bcp14">REQUIRED</span>. The issuer identifier of the publisher's authorization
+server.<a href="#section-9.2-2.8.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-9.2-2.9"><code>tenant</code></dt>
+          <dd style="margin-left: 1.5em" id="section-9.2-2.10">
+            <p id="section-9.2-2.10.1"><span class="bcp14">REQUIRED</span>. The approved publisher tenant identifier.<a href="#section-9.2-2.10.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-9.2-3">The client <span class="bcp14">MUST</span> verify that these four values match the original
+<p id="section-9.2-3">The client <span class="bcp14">MUST</span> verify that these five values match the original
 transaction and <span class="bcp14">MUST</span> validate the complete response as required by the
 specification that defines the service.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
 </section>
@@ -3039,9 +3057,9 @@ and the recipient processes it and responds as defined in
 <a href="#config-request" class="auto internal xref">Section 9.1</a>, <a href="#config-response" class="auto internal xref">Section 9.2</a>, and <a href="#config-error" class="auto internal xref">Section 9.3</a>. The
 members of the response have the same meaning in both directions. In
 particular, <code>issuer</code> and <code>tenant</code> always identify the publisher and its
-tenant. The caller <span class="bcp14">MUST</span> verify that the four identity values match the
-connection. When the publisher is the caller, the requirements in
-<a href="#install" class="auto internal xref">Section 9.4</a> do not apply.<a href="#section-10.7-2" class="pilcrow">¶</a></p>
+tenant. The caller <span class="bcp14">MUST</span> verify that the <code>type</code> value and the four
+identity values match the connection. When the publisher is the caller,
+the requirements in <a href="#install" class="auto internal xref">Section 9.4</a> do not apply.<a href="#section-10.7-2" class="pilcrow">¶</a></p>
 <p id="section-10.7-3">The publisher returns the configuration that it committed. The
 application returns exactly the members and values of the configuration
 that it installed. A successful response from the application therefore
@@ -3298,7 +3316,8 @@ metadata document.<a href="#section-12.2.2-2.4.1" class="pilcrow">¶</a></p>
               <p id="section-12.2.2-2.6.1"><span class="bcp14">REQUIRED</span>. A nonempty array of distinct strings, each of which is the
 exact HTTPS URL of an ACS location. The array <span class="bcp14">MUST</span> contain every
 location that the identity provider registered for this connection and
-no others. The order <span class="bcp14">MUST</span> be the same in every response.<a href="#section-12.2.2-2.6.1" class="pilcrow">¶</a></p>
+no others. The order has no meaning, but it <span class="bcp14">MUST</span> be the same in every
+response, because arrays are compared in order (<a href="#details" class="auto internal xref">Section 3</a>).<a href="#section-12.2.2-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
@@ -3419,12 +3438,13 @@ decoded <code>authorization_details</code> parameter:<a href="#section-12.3.1-1"
           <h4 id="name-configuration-response-3">
 <a href="#section-12.3.2" class="section-number selfRef">12.3.2. </a><a href="#name-configuration-response-3" class="section-name selfRef">Configuration Response</a>
           </h4>
-<p id="section-12.3.2-1">The configuration response contains only the four members defined in
+<p id="section-12.3.2-1">The configuration response contains only the five members defined in
 <a href="#config-response" class="auto internal xref">Section 9.2</a>. The following is an example of the content of the
 response:<a href="#section-12.3.2-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-12.3.2-2">
 <pre>
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:oidc",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",
@@ -3702,7 +3722,7 @@ providers recheck these requirements before they commit.<a href="#section-13.2-4
         <h3 id="name-configuration-response-4">
 <a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-configuration-response-4" class="section-name selfRef">Configuration Response</a>
         </h3>
-<p id="section-13.3-1">The configuration response contains only the four members defined in
+<p id="section-13.3-1">The configuration response contains only the five members defined in
 <a href="#config-response" class="auto internal xref">Section 9.2</a>.<a href="#section-13.3-1" class="pilcrow">¶</a></p>
 <p id="section-13.3-2">The <code>issuer</code> member also identifies the workload issuer. This service
 does not support a workload issuer that differs from the issuer of the
@@ -3713,6 +3733,7 @@ issuer, so a different workload issuer would need its own verification.<a href="
 <div class="lang-json sourcecode" id="section-13.3-4">
 <pre>
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:workload",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
@@ -3727,12 +3748,12 @@ issuer, so a different workload issuer would need its own verification.<a href="
         <h3 id="name-installation-2">
 <a href="#section-13.4" class="section-number selfRef">13.4. </a><a href="#name-installation-2" class="section-name selfRef">Installation</a>
         </h3>
-<p id="section-13.4-1">The application <span class="bcp14">MUST</span> verify the four identity values and bind the
-configuration to the requested authorization server. After confirmation
-(<a href="#install" class="auto internal xref">Section 9.4</a>) and immediately before installation, the application <span class="bcp14">MUST</span>
-repeat the configuration request and verify that the result is
-unchanged. Otherwise, the application could install trust in an issuer
-that the publisher has just withdrawn.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
+<p id="section-13.4-1">The application <span class="bcp14">MUST</span> verify the <code>type</code> value and the four identity
+values and bind the configuration to the requested authorization server.
+After confirmation (<a href="#install" class="auto internal xref">Section 9.4</a>) and immediately before installation,
+the application <span class="bcp14">MUST</span> repeat the configuration request and verify that
+the result is unchanged. Otherwise, the application could install trust
+in an issuer that the publisher has just withdrawn.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
 <p id="section-13.4-2">Each registration binds a source to a target. The application stores the
 following values together:<a href="#section-13.4-2" class="pilcrow">¶</a></p>
 <ul class="normal">
@@ -3880,8 +3901,9 @@ are unaffected.<a href="#section-13.6-1" class="pilcrow">¶</a></p>
 Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition (<a href="#restoration" class="auto internal xref">Section 11.5</a>) and a new setup.<a href="#section-13.6-2" class="pilcrow">¶</a></p>
 <p id="section-13.6-3">To replace a registration at commit, the client, authorization details,
-issuer, and authorization server <span class="bcp14">MUST</span> all remain unchanged. Otherwise, the registration is removed first. This
-rule applies to both active and disabled registrations.<a href="#section-13.6-3" class="pilcrow">¶</a></p>
+issuer, and authorization server <span class="bcp14">MUST</span> all remain unchanged. Otherwise,
+the registration is removed first. This rule applies to both active and
+disabled registrations.<a href="#section-13.6-3" class="pilcrow">¶</a></p>
 <p id="section-13.6-4">The application <span class="bcp14">MUST</span> reject a registration if a grant could also match
 another active or disabled registration, other than the registration
 being replaced.<a href="#section-13.6-4" class="pilcrow">¶</a></p>
@@ -3918,11 +3940,11 @@ and any restrictions on restoration.<a href="#section-14-2.4.1" class="pilcrow">
 <p id="section-14-3">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
 configurations are handled and <span class="bcp14">MUST</span> apply the prohibitions in
 <a href="#sso-disable" class="auto internal xref">Section 12.4</a>.<a href="#section-14-3" class="pilcrow">¶</a></p>
-<p id="section-14-4">A profile <span class="bcp14">MAY</span> permit immediate installation only if the configuration
-response contains just the four identity values. Without explicit
-permission, the application obtains confirmation as described in
-<a href="#install" class="auto internal xref">Section 9.4</a>. A profile can require another configuration request after
-confirmation.<a href="#section-14-4" class="pilcrow">¶</a></p>
+<p id="section-14-4">A profile <span class="bcp14">MAY</span> permit immediate installation only if it defines no
+additional members for the configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>).
+Without explicit permission, the application obtains confirmation as
+described in <a href="#install" class="auto internal xref">Section 9.4</a>. A profile can require another configuration
+request after confirmation.<a href="#section-14-4" class="pilcrow">¶</a></p>
 <p id="section-14-5">A profile <span class="bcp14">MAY</span> require an existing service. The profile then specifies
 how to identify the service record, when to check it, and the effect of
 its disablement, removal, or replacement. Neither such a dependency nor
@@ -4117,9 +4139,9 @@ subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.<a href="#section-15.7-2" class="pilcrow">¶</a></p>
-<p id="section-15.7-3">The application's authorization server verifies the grant signature using
-only keys obtained from the registered key source and validates the grant
-as described in <a href="#workload-validation" class="auto internal xref">Section 13.5.2</a>. The application never
+<p id="section-15.7-3">The application's authorization server verifies the grant signature
+using only keys obtained from the registered key source and validates
+the grant as described in <a href="#workload-validation" class="auto internal xref">Section 13.5.2</a>. The application never
 forwards the access token issued for setup to that server. A workload
 registration conveys no authority to issue user grants, and a connection
 assertion is not a workload grant (<a href="#assertion-security" class="auto internal xref">Section 15.3</a>).<a href="#section-15.7-3" class="pilcrow">¶</a></p>
@@ -4356,15 +4378,15 @@ McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.12.1" class="pilcr
 <dd class="break"></dd>
 <dt id="OIDC-CORE">[OIDC-CORE]</dt>
         <dd>
-<span class="refAuthor">Sakimura, N.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Jones, M. B.</span>, <span class="refAuthor">de Medeiros, B.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"OpenID Connect Core 1.0 incorporating errata set 2"</span>, <span>&lt;<a href="https://openid.net/specs/openid-connect-core-1_0.html">https://openid.net/specs/openid-connect-core-1_0.html</a>&gt;</span>. </dd>
+<span class="refAuthor">Sakimura, N.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Jones, M. B.</span>, <span class="refAuthor">de Medeiros, B.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"OpenID Connect Core 1.0 incorporating errata set 2"</span>, <time datetime="2023-12-15" class="refDate">15 December 2023</time>, <span>&lt;<a href="https://openid.net/specs/openid-connect-core-1_0.html">https://openid.net/specs/openid-connect-core-1_0.html</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="OIDC-DISCOVERY">[OIDC-DISCOVERY]</dt>
         <dd>
-<span class="refAuthor">Sakimura, N.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Jones, M. B.</span>, and <span class="refAuthor">E. Jay</span>, <span class="refTitle">"OpenID Connect Discovery 1.0 incorporating errata set 2"</span>, <span>&lt;<a href="https://openid.net/specs/openid-connect-discovery-1_0.html">https://openid.net/specs/openid-connect-discovery-1_0.html</a>&gt;</span>. </dd>
+<span class="refAuthor">Sakimura, N.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Jones, M. B.</span>, and <span class="refAuthor">E. Jay</span>, <span class="refTitle">"OpenID Connect Discovery 1.0 incorporating errata set 2"</span>, <time datetime="2023-12-15" class="refDate">15 December 2023</time>, <span>&lt;<a href="https://openid.net/specs/openid-connect-discovery-1_0.html">https://openid.net/specs/openid-connect-discovery-1_0.html</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="OIDC-ENTERPRISE">[OIDC-ENTERPRISE]</dt>
         <dd>
-<span class="refAuthor">Hardt, D.</span> and <span class="refAuthor">K. McGuinness</span>, <span class="refTitle">"OpenID Connect Enterprise Extensions 1.0 - draft 01"</span>, <span>&lt;<a href="https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html">https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html</a>&gt;</span>. </dd>
+<span class="refAuthor">Hardt, D.</span> and <span class="refAuthor">K. McGuinness</span>, <span class="refTitle">"OpenID Connect Enterprise Extensions 1.0 - draft 01"</span>, <time datetime="2025-09-25" class="refDate">25 September 2025</time>, <span>&lt;<a href="https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html">https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC2119">[RFC2119]</dt>
         <dd>
@@ -4377,10 +4399,6 @@ McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.12.1" class="pilcr
 <dt id="RFC6749">[RFC6749]</dt>
         <dd>
 <span class="refAuthor">Hardt, D., Ed.</span>, <span class="refTitle">"The OAuth 2.0 Authorization Framework"</span>, <span class="seriesInfo">RFC 6749</span>, <span class="seriesInfo">DOI 10.17487/RFC6749</span>, <time datetime="2012-10" class="refDate">October 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6749">https://www.rfc-editor.org/rfc/rfc6749</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="RFC6750">[RFC6750]</dt>
-        <dd>
-<span class="refAuthor">Jones, M.</span> and <span class="refAuthor">D. Hardt</span>, <span class="refTitle">"The OAuth 2.0 Authorization Framework: Bearer Token Usage"</span>, <span class="seriesInfo">RFC 6750</span>, <span class="seriesInfo">DOI 10.17487/RFC6750</span>, <time datetime="2012-10" class="refDate">October 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6750">https://www.rfc-editor.org/rfc/rfc6750</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC7519">[RFC7519]</dt>
         <dd>
@@ -4466,6 +4484,10 @@ McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.12.1" class="pilcr
 <dt id="I-D.ietf-oauth-identity-assertion-authz-grant">[I-D.ietf-oauth-identity-assertion-authz-grant]</dt>
         <dd>
 <span class="refAuthor">Parecki, A.</span>, <span class="refAuthor">McGuinness, K.</span>, and <span class="refAuthor">B. Campbell</span>, <span class="refTitle">"Identity Assertion JWT Authorization Grant"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-oauth-identity-assertion-authz-grant-06</span>, <time datetime="2026-10-30" class="refDate">30 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06">https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6750">[RFC6750]</dt>
+        <dd>
+<span class="refAuthor">Jones, M.</span> and <span class="refAuthor">D. Hardt</span>, <span class="refTitle">"The OAuth 2.0 Authorization Framework: Bearer Token Usage"</span>, <span class="seriesInfo">RFC 6750</span>, <span class="seriesInfo">DOI 10.17487/RFC6750</span>, <time datetime="2012-10" class="refDate">October 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6750">https://www.rfc-editor.org/rfc/rfc6750</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC6755">[RFC6755]</dt>
         <dd>
@@ -4653,6 +4675,7 @@ Content-Type: application/json
 Cache-Control: no-store
 
 {
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://login.example",

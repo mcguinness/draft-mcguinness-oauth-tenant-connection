@@ -275,6 +275,8 @@ Table of Contents
    verifies tenant correspondence (Section 5) and obtains the
    administrator's approval (Section 6).  The administrator can start at
    the application or follow a link from the publisher (Section 7.1).
+   In both cases, the application completes its verification and obtains
+   the approval before step (A).
 
    +-------------+                                    +-------------+
    |             |                                    |             |
@@ -343,10 +345,15 @@ Table of Contents
 
    The identity provider verifies the tenants using its own records.
    Its operator information for Payroll shows that each metadata URL
-   serves a single tenant.  The following example shows the
-   configuration that Payroll receives in step (E):
+   serves a single tenant.  Before it asks for approval in step (B), the
+   identity provider retrieves the metadata directly from
+   sp_metadata_uri, not through the browser.  It selects the ACS
+   locations to register from that metadata (Section 12.2.4).  The
+   following example shows the configuration that Payroll receives in
+   step (E):
 
    {
+     "type": "urn:ietf:params:oauth:tenant-connection:saml",
      "application": "https://payroll.example",
      "aud_tenant": "P42",
      "issuer": "https://login.example",
@@ -385,16 +392,23 @@ Table of Contents
       use connection assertions.
 
    Both providers MUST control their tenant identifiers and MUST NOT
-   reassign them.
+   reassign them.  A tenant identifier is an opaque string to the peer.
+   The two providers assign identifiers independently, so tenant and
+   aud_tenant can have the same value.
 
-   Connection assertions (Section 10.2) carry both tenant identifiers,
-   the client identifier, and the publisher's issuer identifier as JWT
-   claims.  Each of these values MUST therefore be a StringOrURI value
-   (Section 2 of [RFC7519]).  The value of aud_tenant MUST differ from
-   the client identifier, and the value of tenant MUST differ from the
-   publisher's issuer identifier.  The client verifies these conditions
-   before sending the pushed authorization request, and the
-   authorization server rejects a request that does not satisfy them.
+   The client identifier, the publisher's issuer identifier, tenant, and
+   aud_tenant MUST each be a StringOrURI value (Section 2 of [RFC7519]),
+   because each can appear as an issuer or subject in a connection
+   assertion (Section 10.2).
+
+   The value of aud_tenant MUST differ from the client identifier, and
+   the value of tenant MUST differ from the publisher's issuer
+   identifier.  These requirements ensure that the iss and sub claims of
+   a connection assertion differ (Section 15.3).
+
+   The client verifies these conditions before sending the pushed
+   authorization request, and the authorization server rejects a request
+   that does not satisfy them.
 
    Clients and servers MUST reject duplicate member names, unknown
    members, missing required members, and invalid values in both the
@@ -963,15 +977,16 @@ Table of Contents
    The tenant configuration endpoint is a protected resource that
    returns the configuration the publisher committed, including the
    application origin that the publisher established.  All services use
-   this endpoint, even if the response contains only the four identity
-   values.
+   this endpoint, even if the response contains only the members defined
+   in Section 9.2.
 
 9.1.  Configuration Request
 
    The client sends an HTTP GET request ([RFC9110]) to the URL in the
    tenant_configuration_endpoint metadata parameter.  The request uses
    the DPoP authentication scheme and contains a new DPoP proof with the
-   ath claim (Section 7 of [RFC9449]).
+   ath claim (Section 7 of [RFC9449]).  The resource server MUST reject
+   a request that uses the Bearer authentication scheme.
 
    The resource server MUST validate the access token, its audience and
    expiration, the underlying grant, and the DPoP proof.  It MUST select
@@ -986,6 +1001,8 @@ Table of Contents
    content is a JSON object encoded in UTF-8 that contains the following
    string members and any additional members defined for the service:
 
+   type  REQUIRED.  The approved authorization details type.
+
    application  REQUIRED.  The application origin established as
       described in Section 4.1.
 
@@ -996,7 +1013,7 @@ Table of Contents
 
    tenant  REQUIRED.  The approved publisher tenant identifier.
 
-   The client MUST verify that these four values match the original
+   The client MUST verify that these five values match the original
    transaction and MUST validate the complete response as required by
    the specification that defines the service.
 
@@ -1328,9 +1345,9 @@ Table of Contents
    Section 9.1, Section 9.2, and Section 9.3.  The members of the
    response have the same meaning in both directions.  In particular,
    issuer and tenant always identify the publisher and its tenant.  The
-   caller MUST verify that the four identity values match the
-   connection.  When the publisher is the caller, the requirements in
-   Section 9.4 do not apply.
+   caller MUST verify that the type value and the four identity values
+   match the connection.  When the publisher is the caller, the
+   requirements in Section 9.4 do not apply.
 
    The publisher returns the configuration that it committed.  The
    application returns exactly the members and values of the
@@ -1541,8 +1558,9 @@ Table of Contents
    acs_locations  REQUIRED.  A nonempty array of distinct strings, each
       of which is the exact HTTPS URL of an ACS location.  The array
       MUST contain every location that the identity provider registered
-      for this connection and no others.  The order MUST be the same in
-      every response.
+      for this connection and no others.  The order has no meaning, but
+      it MUST be the same in every response, because arrays are compared
+      in order (Section 3).
 
 12.2.3.  Metadata Validation
 
@@ -1639,11 +1657,12 @@ Table of Contents
 
 12.3.2.  Configuration Response
 
-   The configuration response contains only the four members defined in
+   The configuration response contains only the five members defined in
    Section 9.2.  The following is an example of the content of the
    response:
 
    {
+     "type": "urn:ietf:params:oauth:tenant-connection:oidc",
      "application": "https://payroll.example",
      "aud_tenant": "P42",
      "issuer": "https://login.example",
@@ -1862,7 +1881,7 @@ Table of Contents
 
 13.3.  Configuration Response
 
-   The configuration response contains only the four members defined in
+   The configuration response contains only the five members defined in
    Section 9.2.
 
    The issuer member also identifies the workload issuer.  This service
@@ -1875,6 +1894,7 @@ Table of Contents
    The following is an example of the content of the response:
 
    {
+     "type": "urn:ietf:params:oauth:tenant-connection:workload",
      "application": "https://payroll.example",
      "aud_tenant": "P42",
      "issuer": "https://build.example",
@@ -1883,12 +1903,13 @@ Table of Contents
 
 13.4.  Installation
 
-   The application MUST verify the four identity values and bind the
-   configuration to the requested authorization server.  After
-   confirmation (Section 9.4) and immediately before installation, the
-   application MUST repeat the configuration request and verify that the
-   result is unchanged.  Otherwise, the application could install trust
-   in an issuer that the publisher has just withdrawn.
+   The application MUST verify the type value and the four identity
+   values and bind the configuration to the requested authorization
+   server.  After confirmation (Section 9.4) and immediately before
+   installation, the application MUST repeat the configuration request
+   and verify that the result is unchanged.  Otherwise, the application
+   could install trust in an issuer that the publisher has just
+   withdrawn.
 
    Each registration binds a source to a target.  The application stores
    the following values together:
@@ -2045,11 +2066,11 @@ Table of Contents
    configurations are handled and MUST apply the prohibitions in
    Section 12.4.
 
-   A profile MAY permit immediate installation only if the configuration
-   response contains just the four identity values.  Without explicit
-   permission, the application obtains confirmation as described in
-   Section 9.4.  A profile can require another configuration request
-   after confirmation.
+   A profile MAY permit immediate installation only if it defines no
+   additional members for the configuration response (Section 9.2).
+   Without explicit permission, the application obtains confirmation as
+   described in Section 9.4.  A profile can require another
+   configuration request after confirmation.
 
    A profile MAY require an existing service.  The profile then
    specifies how to identify the service record, when to check it, and
@@ -2371,19 +2392,20 @@ Table of Contents
    [OIDC-CORE]
               Sakimura, N., Bradley, J., Jones, M. B., de Medeiros, B.,
               and C. Mortimore, "OpenID Connect Core 1.0 incorporating
-              errata set 2",
+              errata set 2", 15 December 2023,
               <https://openid.net/specs/openid-connect-core-1_0.html>.
 
    [OIDC-DISCOVERY]
               Sakimura, N., Bradley, J., Jones, M. B., and E. Jay,
               "OpenID Connect Discovery 1.0 incorporating errata set 2",
-              <https://openid.net/specs/openid-connect-discovery-
-              1_0.html>.
+              15 December 2023, <https://openid.net/specs/openid-
+              connect-discovery-1_0.html>.
 
    [OIDC-ENTERPRISE]
               Hardt, D. and K. McGuinness, "OpenID Connect Enterprise
-              Extensions 1.0 - draft 01", <https://openid.net/specs/
-              openid-connect-enterprise-extensions-1_0.html>.
+              Extensions 1.0 - draft 01", 25 September 2025,
+              <https://openid.net/specs/openid-connect-enterprise-
+              extensions-1_0.html>.
 
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,
@@ -2398,11 +2420,6 @@ Table of Contents
    [RFC6749]  Hardt, D., Ed., "The OAuth 2.0 Authorization Framework",
               RFC 6749, DOI 10.17487/RFC6749, October 2012,
               <https://www.rfc-editor.org/rfc/rfc6749>.
-
-   [RFC6750]  Jones, M. and D. Hardt, "The OAuth 2.0 Authorization
-              Framework: Bearer Token Usage", RFC 6750,
-              DOI 10.17487/RFC6750, October 2012,
-              <https://www.rfc-editor.org/rfc/rfc6750>.
 
    [RFC7519]  Jones, M., Bradley, J., and N. Sakimura, "JSON Web Token
               (JWT)", RFC 7519, DOI 10.17487/RFC7519, May 2015,
@@ -2500,6 +2517,11 @@ Table of Contents
               grant-06, 30 October 2026,
               <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
               identity-assertion-authz-grant-06>.
+
+   [RFC6750]  Jones, M. and D. Hardt, "The OAuth 2.0 Authorization
+              Framework: Bearer Token Usage", RFC 6750,
+              DOI 10.17487/RFC6750, October 2012,
+              <https://www.rfc-editor.org/rfc/rfc6750>.
 
    [RFC6755]  Campbell, B. and H. Tschofenig, "An IETF URN Sub-Namespace
               for OAuth", RFC 6755, DOI 10.17487/RFC6755, October 2012,
@@ -2652,6 +2674,7 @@ A.4.  Configuration Request and Response
    Cache-Control: no-store
 
    {
+     "type": "urn:ietf:params:oauth:tenant-connection:saml",
      "application": "https://payroll.example",
      "aud_tenant": "P42",
      "issuer": "https://login.example",
