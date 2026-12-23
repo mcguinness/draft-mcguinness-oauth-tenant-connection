@@ -1323,6 +1323,14 @@ providers. Additional specifications can define other services.<a href="#section
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1">
                 <p id="section-toc.1-1.12.2.1.1"><a href="#section-12.1" class="auto internal xref">12.1</a>.  <a href="#name-existing-sso-configurations" class="internal xref">Existing SSO Configurations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1.2.1">
+                    <p id="section-toc.1-1.12.2.1.2.1.1"><a href="#section-12.1.1" class="auto internal xref">12.1.1</a>.  <a href="#name-competing-setups" class="internal xref">Competing Setups</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1.2.2">
+                    <p id="section-toc.1-1.12.2.1.2.2.1"><a href="#section-12.1.2" class="auto internal xref">12.1.2</a>.  <a href="#name-replacing-a-connection-that" class="internal xref">Replacing a Connection That Is Not Installed</a></p>
+</li>
+                </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.2">
                 <p id="section-toc.1-1.12.2.2.1"><a href="#section-12.2" class="auto internal xref">12.2</a>.  <a href="#name-saml-20" class="internal xref">SAML 2.0</a></p>
@@ -1363,6 +1371,11 @@ providers. Additional specifications can define other services.<a href="#section
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.4">
                 <p id="section-toc.1-1.12.2.4.1"><a href="#section-12.4" class="auto internal xref">12.4</a>.  <a href="#name-disabling-single-sign-on" class="internal xref">Disabling Single Sign-On</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.4.2.1">
+                    <p id="section-toc.1-1.12.2.4.2.1.1"><a href="#section-12.4.1" class="auto internal xref">12.4.1</a>.  <a href="#name-re-enabling-single-sign-on" class="internal xref">Re-enabling Single Sign-On</a></p>
+</li>
+                </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.5">
                 <p id="section-toc.1-1.12.2.5.1"><a href="#section-12.5" class="auto internal xref">12.5</a>.  <a href="#name-existing-accounts" class="internal xref">Existing Accounts</a></p>
@@ -3651,10 +3664,11 @@ the service explicitly lifts the prohibition. The provider <span class="bcp14">M
 this decision during administrator authorization (<a href="#approval" class="auto internal xref">Section 6</a>). The
 decision takes effect when the provider commits. The provider <span class="bcp14">MUST NOT</span>
 treat approval alone as lifting the prohibition.<a href="#section-11.5-1" class="pilcrow">¶</a></p>
-<p id="section-11.5-2">Restoration requires a new setup and does not resume canceled work.
-Unless the service requires prior removal, the provider <span class="bcp14">MUST</span> replace the
-disabled record atomically when it commits. If the commit fails, the
-record remains disabled.<a href="#section-11.5-2" class="pilcrow">¶</a></p>
+<p id="section-11.5-2">Restoration does not resume canceled work. It requires a new setup,
+unless the service permits a provider to re-enable a disabled record
+(<a href="#sso-enable" class="auto internal xref">Section 12.4.1</a>). Unless the service requires prior removal, the
+provider <span class="bcp14">MUST</span> replace the disabled record atomically when it commits the
+new setup. If the commit fails, the record remains disabled.<a href="#section-11.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="metadata-refresh">
@@ -3749,53 +3763,138 @@ or OpenID Connect. The term includes the following:<a href="#section-12.1-1" cla
         </ul>
 <p id="section-12.1-3">It does not include password login.<a href="#section-12.1-3" class="pilcrow">¶</a></p>
 <p id="section-12.1-4">For either service, each provider <span class="bcp14">MUST</span> reject setup if an SSO
-configuration already exists between the two tenants. The only exception
-is an identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>) of an active connection that was
-established as described in this section. The exception applies to every
-check, even if only the publisher has committed the connection. The
-checks occur at the following times:<a href="#section-12.1-4" class="pilcrow">¶</a></p>
+configuration already exists between the two tenants. The only
+exceptions are the following:<a href="#section-12.1-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.1-5.1">
-            <p id="section-12.1-5.1.1">The application checks before sending the pushed authorization request
-and again before installation.<a href="#section-12.1-5.1.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-5.1.1">An identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>) of an active connection that was
+established as described in this section. This exception applies to
+every check, even if only the publisher has committed the connection.<a href="#section-12.1-5.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-5.2">
-            <p id="section-12.1-5.2.1">The publisher checks at the authorization endpoint and again when it
-commits. If an SSO configuration prevents setup, the publisher returns
-one of the following error codes:<a href="#section-12.1-5.2.1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-12.1-5.2.2.1">
-                <p id="section-12.1-5.2.2.1.1"><code>access_denied</code> at the authorization endpoint or in response to a
-polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-12.1-5.2.2.1.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-5.2.1">At the publisher, the replacement of a connection that is not installed
+at the application (<a href="#sso-replace" class="auto internal xref">Section 12.1.2</a>).<a href="#section-12.1-5.2.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-12.1-5.2.2.2">
-                <p id="section-12.1-5.2.2.2.1"><code>invalid_grant</code> when an authorization code is redeemed.<a href="#section-12.1-5.2.2.2.1" class="pilcrow">¶</a></p>
+        </ul>
+<p id="section-12.1-6">The checks occur at the following times:<a href="#section-12.1-6" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.1-7.1">
+            <p id="section-12.1-7.1.1">The application checks before sending the pushed authorization request,
+before redeeming the authorization code, before each polling request
+(<a href="#deferral" class="auto internal xref">Section 8.4</a>), and before installation.<a href="#section-12.1-7.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-12.1-7.2">
+            <p id="section-12.1-7.2.1">The publisher checks at the authorization endpoint and again when it
+commits. If an SSO configuration prevents setup, the publisher returns
+one of the following error codes:<a href="#section-12.1-7.2.1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.1-7.2.2.1">
+                <p id="section-12.1-7.2.2.1.1"><code>access_denied</code> at the authorization endpoint or in response to a
+polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-12.1-7.2.2.1.1" class="pilcrow">¶</a></p>
+</li>
+              <li class="normal" id="section-12.1-7.2.2.2">
+                <p id="section-12.1-7.2.2.2.1"><code>invalid_grant</code> when an authorization code is redeemed.<a href="#section-12.1-7.2.2.2.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
         </ul>
-<p id="section-12.1-6">Each provider identifies the peer tenant of an existing SSO
+<p id="section-12.1-8">Each provider identifies the peer tenant of an existing SSO
 configuration by the tenant and entity identifiers recorded for it. If
 those identifiers are inconclusive, the provider treats the
 configuration as a match unless the local administrator confirms that it
 belongs to another tenant. An SSO configuration with a third tenant does
-not by itself prevent setup.<a href="#section-12.1-6" class="pilcrow">¶</a></p>
-<p id="section-12.1-7">Application tenants <span class="bcp14">MAY</span> share a SAML service provider entity identifier,
+not by itself prevent setup.<a href="#section-12.1-8" class="pilcrow">¶</a></p>
+<p id="section-12.1-9">Application tenants <span class="bcp14">MAY</span> share a SAML service provider entity identifier,
 metadata, ACS locations, or an OAuth client identifier (<a href="#client" class="auto internal xref">Section 4.1</a>).
 Each validated assertion or ID Token still selects exactly one SSO
-configuration:<a href="#section-12.1-7" class="pilcrow">¶</a></p>
+configuration:<a href="#section-12.1-9" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-12.1-8.1">
-            <p id="section-12.1-8.1.1">The application <span class="bcp14">MUST</span> reject a configuration that would let one
-assertion or ID Token select several SSO configurations, including
-disabled ones.<a href="#section-12.1-8.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-12.1-10.1">
+            <p id="section-12.1-10.1.1">Each provider <span class="bcp14">MUST</span> reject a configuration that would let one assertion
+or ID Token select several SSO configurations, including disabled
+ones. Otherwise, disabling one of them at the publisher might not stop
+sign-in, because another would still match.<a href="#section-12.1-10.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.1-8.2">
-            <p id="section-12.1-8.2.1">When the application initiates sign-in for a specific application
+          <li class="normal" id="section-12.1-10.2">
+            <p id="section-12.1-10.2.1">When the application initiates sign-in for a specific application
 tenant, it <span class="bcp14">MUST</span> reject an assertion or ID Token that selects an SSO
-configuration of another application tenant.<a href="#section-12.1-8.2.1" class="pilcrow">¶</a></p>
+configuration of another application tenant.<a href="#section-12.1-10.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
+<div id="sso-concurrent">
+<section id="section-12.1.1">
+          <h4 id="name-competing-setups">
+<a href="#section-12.1.1" class="section-number selfRef">12.1.1. </a><a href="#name-competing-setups" class="section-name selfRef">Competing Setups</a>
+          </h4>
+<p id="section-12.1.1-1">Each provider checks only its own SSO configurations, so competing
+setups could leave the two providers with different ones. The publisher
+commits only while it processes a request from the application. The
+application therefore prevents this by running competing setups one at a
+time. Two setups compete if they are for one of the following:<a href="#section-12.1.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.1.1-2.1">
+              <p id="section-12.1.1-2.1.1">The same two tenants, with either service.<a href="#section-12.1.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.1.1-2.2">
+              <p id="section-12.1.1-2.2.1">Different application tenants, with the same issuer identifier, the
+same publisher tenant, and the same client identifier (OpenID Connect)
+or service provider entity identifier (SAML).<a href="#section-12.1.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-12.1.1-3">The application <span class="bcp14">MUST NOT</span> start a setup while a competing setup is
+pending. It <span class="bcp14">MUST</span> check this and record the new setup as pending
+atomically. A setup is pending until the application installs the
+configuration, or until the application discards the setup and the
+publisher can no longer commit it. The application <span class="bcp14">MUST NOT</span> install the
+configuration of a discarded setup.<a href="#section-12.1.1-3" class="pilcrow">¶</a></p>
+<p id="section-12.1.1-4">The publisher <span class="bcp14">MUST NOT</span> commit a setup more than 600 seconds after it
+issues the authorization code or, if it defers the token response, after
+the deferral code expires. While a token request or polling request is
+outstanding or its outcome is unknown, a discarded setup remains pending
+for the same time, measured from when the application received the
+authorization code or deferral code. Canceling the deferral code ends
+this wait.<a href="#section-12.1.1-4" class="pilcrow">¶</a></p>
+<p id="section-12.1.1-5">A new setup by the same client with the same authorization details
+(<a href="#recovery" class="auto internal xref">Section 11.2</a>) does not compete with the earlier setup. The application
+discards the earlier one.<a href="#section-12.1.1-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sso-replace">
+<section id="section-12.1.2">
+          <h4 id="name-replacing-a-connection-that">
+<a href="#section-12.1.2" class="section-number selfRef">12.1.2. </a><a href="#name-replacing-a-connection-that" class="section-name selfRef">Replacing a Connection That Is Not Installed</a>
+          </h4>
+<p id="section-12.1.2-1">The publisher can have an active connection that the application does
+not have, for example because setup stopped before installation. An
+identical retry reuses it. If a request between the same tenants has
+different authorization details, the publisher <span class="bcp14">MAY</span> replace the
+connection when it commits the new one, if all of the following
+conditions are met:<a href="#section-12.1.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.1.2-2.1">
+              <p id="section-12.1.2-2.1.1">The existing connection is active, was established as described in this
+section for the same client and the same four identity values, and is
+the only SSO configuration between the two tenants.<a href="#section-12.1.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.1.2-2.2">
+              <p id="section-12.1.2-2.2.1">The administrator has authority over both the existing and the new
+service, and explicitly approves the replacement (<a href="#approval" class="auto internal xref">Section 6</a>).<a href="#section-12.1.2-2.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.1.2-2.3">
+              <p id="section-12.1.2-2.3.1">The publisher has not learned from the application's configuration that
+the existing connection is installed (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-12.1.2-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-12.1.2-3">The application does not send such a request while it has, or can still
+install, another SSO configuration between the two tenants
+(<a href="#sso-concurrent" class="auto internal xref">Section 12.1.1</a>), but the publisher cannot verify this. A request
+with the same authorization details does not indicate this, so a changed
+endpoint remains a configuration conflict (<a href="#retry" class="auto internal xref">Section 11.3</a>).<a href="#section-12.1.2-3" class="pilcrow">¶</a></p>
+<p id="section-12.1.2-4">The publisher <span class="bcp14">MUST</span> replace the connection atomically. The requirements
+for removal in <a href="#disable" class="auto internal xref">Section 11.4</a> and <a href="#sso-disable" class="auto internal xref">Section 12.4</a> apply to the existing
+connection, but do not cancel the new setup.<a href="#section-12.1.2-4" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 <div id="saml">
@@ -4132,8 +4231,41 @@ established by profiles. Existing sessions and credentials remain
 subject to their own revocation rules.<a href="#section-12.4-1" class="pilcrow">¶</a></p>
 <p id="section-12.4-2">A disabled SSO configuration still exists (<a href="#sso-configurations" class="auto internal xref">Section 12.1</a>). It
 therefore prevents setup of both services defined in this section until
-a local administrator removes it. Removal does not lift the prohibition
-created by disablement, even for the other service.<a href="#section-12.4-2" class="pilcrow">¶</a></p>
+a local administrator removes or re-enables it. Removal does not lift
+the prohibition created by disablement, even for the other service.<a href="#section-12.4-2" class="pilcrow">¶</a></p>
+<div id="sso-enable">
+<section id="section-12.4.1">
+          <h4 id="name-re-enabling-single-sign-on">
+<a href="#section-12.4.1" class="section-number selfRef">12.4.1. </a><a href="#name-re-enabling-single-sign-on" class="section-name selfRef">Re-enabling Single Sign-On</a>
+          </h4>
+<p id="section-12.4.1-1">A provider <span class="bcp14">MAY</span> allow a local administrator to re-enable a disabled SSO
+configuration that was established as described in this section. The
+provider <span class="bcp14">MUST</span> first do the following:<a href="#section-12.4.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.4.1-2.1">
+              <p id="section-12.4.1-2.1.1">Actively authenticate the administrator, verify the administrator's
+authority to configure the service, and obtain an explicit decision to
+re-enable the configuration. The decision also lifts the prohibition
+created by disablement.<a href="#section-12.4.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.4.1-2.2">
+              <p id="section-12.4.1-2.2.1">Recheck tenant correspondence, including the restriction on customer
+contacts (<a href="#contact" class="auto internal xref">Section 5.3</a>), and conflicts with other SSO configurations.<a href="#section-12.4.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.4.1-2.3">
+              <p id="section-12.4.1-2.3.1">At the publisher, verify that the client still has permission
+(<a href="#client" class="auto internal xref">Section 4.1</a>).<a href="#section-12.4.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12.4.1-2.4">
+              <p id="section-12.4.1-2.4.1">Verify that the recorded identifiers, endpoints, and tenant
+assignments are unchanged, except as a metadata refresh permits
+(<a href="#metadata-refresh" class="auto internal xref">Section 11.6</a>).<a href="#section-12.4.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-12.4.1-3">Re-enabling does not restore invalidated grants or access tokens, or
+change the state at the other provider.<a href="#section-12.4.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 <div id="accounts">
@@ -4178,9 +4310,8 @@ identifiers. Existing accounts have to be linked again before their
 users can sign in through it.<a href="#section-12.5-4.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.5-4.4">
-            <p id="section-12.5-4.4.1">Disabling an SSO configuration at the application has the same result
-as removal, because restoration requires removal and a new setup
-(<a href="#sso-disable" class="auto internal xref">Section 12.4</a>).<a href="#section-12.5-4.4.1" class="pilcrow">¶</a></p>
+            <p id="section-12.5-4.4.1">If the application disables an SSO configuration, its bindings do not
+authorize sign-in until it is re-enabled (<a href="#sso-enable" class="auto internal xref">Section 12.4.1</a>).<a href="#section-12.5-4.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-12.5-5">Account creation and the assignment of privileges require independent
@@ -4515,7 +4646,8 @@ service permits first contact (<a href="#contact" class="auto internal xref">Sec
 </li>
         <li class="normal" id="section-14-2.7">
           <p id="section-14-2.7.1">The effects of disablement on the service, sessions, and credentials,
-and any restrictions on restoration.<a href="#section-14-2.7.1" class="pilcrow">¶</a></p>
+whether a provider can re-enable a disabled record, and any other
+restrictions on restoration.<a href="#section-14-2.7.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-14-3">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
@@ -4701,6 +4833,9 @@ the email address of another person's account at the application
 (Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). If a new SSO configuration caused
 existing accounts to be linked automatically, the attacker could take
 over that account. The requirements in <a href="#accounts" class="auto internal xref">Section 12.5</a> prevent this.<a href="#section-15.7-1" class="pilcrow">¶</a></p>
+<p id="section-15.7-2">Re-enabling an SSO configuration makes its account bindings usable
+again. After a suspected compromise, operators are advised to review the
+bindings first, because an attacker might have added some.<a href="#section-15.7-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-security">
