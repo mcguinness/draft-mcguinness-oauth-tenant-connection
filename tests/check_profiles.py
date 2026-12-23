@@ -3,6 +3,7 @@
 import re
 import unittest
 from dataclasses import dataclass, replace
+from urllib.parse import urlsplit
 
 from check_examples import CLIENT, OIDC, OVERVIEW, TYPE_PREFIX, WORKLOAD, examples, fixture
 
@@ -26,6 +27,7 @@ class Evidence:
     independent_of_peer: bool = False  # a directory the peer does not control
     made_for_setup: bool = False  # a check made for one setup, wherever recorded
     workload_assignment: bool = False  # optional evidence under local policy
+    contact: str = ""  # the person who confirmed the tenant, if any
 
     @classmethod
     def from_records(cls, tenants, records, scope):
@@ -73,18 +75,22 @@ class Provider:
             return (service, tenants) in permissions
         return service in permissions
 
-    def eligible(self, tenants, service, purpose):
+    def eligible(self, tenants, service, purpose, administrators=()):
         if not self.evidence.covers(tenants, service, purpose):
+            return False
+        # A reused check is compared with the current administrators.
+        if self.evidence.contact in administrators:
             return False
         # Local policy can also require evidence of the workload assignment.
         return not (service == "workload" and self.require_assignment
                     and not self.evidence.workload_assignment)
 
-    def approve(self, tenants, service, purpose, client, permissions, *, lift=False):
+    def approve(self, tenants, service, purpose, client, permissions, *, lift=False,
+                administrators=()):
         key = (tenants, service)
         if (not self.authorized(tenants, service, permissions)
                 or (key in self.disabled and not lift)
-                or not self.eligible(tenants, service, purpose)):
+                or not self.eligible(tenants, service, purpose, administrators)):
             raise PermissionError
         # Both sign-in methods require removal of a disabled route first.
         affected = self.affected(key)
@@ -93,15 +99,16 @@ class Provider:
                 raise PermissionError
         handle = object()
         # Keep the approving administrator's permissions to recheck at commit.
-        self.pending[handle] = key, purpose, client, lift, permissions
+        self.pending[handle] = key, purpose, client, lift, permissions, administrators
         return handle
 
     def commit(self, handle):
         if handle not in self.pending:
             raise PermissionError
-        key, purpose, client, lift, permissions = self.pending.pop(handle)
+        key, purpose, client, lift, permissions, administrators = self.pending.pop(handle)
         if (not self.authorized(*key, permissions)
-                or (key in self.disabled and not lift) or not self.eligible(*key, purpose)
+                or (key in self.disabled and not lift)
+                or not self.eligible(*key, purpose, administrators)
                 or self.records.get(key, client) != client
                 or (self.affected(key) - {key}).intersection(self.records)):
             raise PermissionError
@@ -186,6 +193,22 @@ class EvidenceReuse(unittest.TestCase):
                             verified_by="independent",
                             workload_assignment=True)
         self.assertFalse(workload.covers(self.tenants, *self.trust))
+
+    def test_reused_contact_check_is_compared_with_the_new_administrator(self):
+        checked = Evidence(self.tenants, "first contact", frozenset([self.sign_in]),
+                           verified_by="independent", contact="Lee")
+        args = (self.tenants, *self.sign_in, "login", {"saml"})
+        side = Provider(checked)
+        side.approve(*args, administrators=("Kim",))  # times out
+        with self.assertRaises(PermissionError):
+            side.approve(*args, administrators=("Lee",))
+        # The comparison is repeated at commit.
+        side = Provider(replace(checked, contact="Ana"))
+        pending = side.approve(*args, administrators=("Lee",))
+        side.evidence = checked
+        with self.assertRaises(PermissionError):
+            side.commit(pending)
+        self.assertFalse(side.records)
 
     def test_directory_reuse_depends_on_what_it_established(self):
         directory = replace(self.evidence, source="directory", authoritative=True,
@@ -307,6 +330,17 @@ class EvidenceReuse(unittest.TestCase):
         self.assertEqual(app.records, publisher.records)
         self.assertEqual(len(publisher.records), 1)
 
+    def test_setup_after_only_the_publisher_removed_its_record(self):
+        app, publisher = Provider(self.evidence), Provider(self.evidence)
+        args, key = (self.tenants, *self.sign_in, "login", {"saml"}), (self.tenants, "saml")
+        for side in (publisher, app):
+            side.commit(side.approve(*args))
+        publisher.disable(key)
+        publisher.remove(key)
+        app.commit(app.approve(*args))
+        publisher.commit(publisher.approve(*args, lift=True))
+        self.assertEqual(app.records, publisher.records)
+
     def test_recheck_before_commit(self):
         side = Provider(self.evidence)
         pending = side.approve(self.tenants, *self.trust, "build", self.build)
@@ -364,6 +398,55 @@ class EvidenceReuse(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 side.commit(pending)
             self.assertEqual(side.records, {(self.tenants, new): "login"})
+
+
+class CustomerContact(unittest.TestCase):
+    """The person who confirms a tenant is not the administrator being checked."""
+
+    @staticmethod
+    def may_confirm(contact, administrators, person_of):
+        # Compare the people the provider has identified, not accounts.
+        return person_of[contact] not in {person_of[a] for a in administrators}
+
+    def test_contact_is_a_different_person(self):
+        person_of = {"msp@acme": "Kim", "kim@msp": "Kim", "it@acme": "Lee", "sec@acme": "Ana"}
+        self.assertTrue(self.may_confirm("sec@acme", ["kim@msp"], person_of))
+        self.assertFalse(self.may_confirm("kim@msp", ["kim@msp"], person_of))
+        # Another account of the same person.
+        self.assertFalse(self.may_confirm("msp@acme", ["kim@msp"], person_of))
+        # Advance approval: neither the approver nor the completing administrator.
+        self.assertFalse(self.may_confirm("it@acme", ["it@acme", "kim@msp"], person_of))
+
+
+class DesignatedServer(unittest.TestCase):
+    """Which authorization server the publisher accepts for an application tenant."""
+
+    ORIGIN = "https://payroll.example"
+
+    @classmethod
+    def accepted(cls, server, aud_tenant, *, may_designate=True, mapping=None, serves=None):
+        # `serves` is trusted operator information: one tenant, or "several".
+        if urlsplit(server)[:2] == urlsplit(cls.ORIGIN)[:2]:
+            return may_designate and (serves or {}).get(server) in (aud_tenant, "several")
+        # A trusted mapping covers the tenant, so it also shows the assignment.
+        return (mapping or {}).get(aud_tenant) == server
+
+    def test_same_origin_issuer_of_another_tenant(self):
+        p42, p99, shared = (self.ORIGIN + path for path in ("/as/P42", "/as/P99", "/as"))
+        serves = {p42: "P42", p99: "P99", shared: "several"}
+        self.assertTrue(self.accepted(p42, "P42", serves=serves))
+        self.assertFalse(self.accepted(p99, "P42", serves=serves))
+        self.assertTrue(self.accepted(shared, "P42", serves=serves))
+        # Without operator information, the issuer might belong to another tenant.
+        self.assertFalse(self.accepted(p42, "P42"))
+        # The operator has to authorize the client to designate a server.
+        self.assertFalse(self.accepted(shared, "P42", serves=serves, may_designate=False))
+
+    def test_other_origin_needs_a_trusted_mapping(self):
+        server = "https://as.payroll.example"
+        self.assertTrue(self.accepted(server, "P42", mapping={"P42": server}))
+        self.assertFalse(self.accepted(server, "P99", mapping={"P42": server}))
+        self.assertFalse(self.accepted(server, "P42", serves={server: "several"}))
 
 
 class OidcApproval(unittest.TestCase):
@@ -936,6 +1019,21 @@ class RouteBindings(unittest.TestCase):
         self.routes[route_id] = {"tenant": tenant, "keys": set(keys)}
         return route_id
 
+    def finish_setup(self, tenant, keys):
+        # The application reuses an active route and otherwise creates one.
+        for route_id, route in self.routes.items():
+            if route["tenant"] == tenant:
+                return route_id
+        return self.set_up(tenant, keys)
+
+    def test_relinking_depends_on_who_removed_the_route(self):
+        # Only the publisher removed its route; the application still has one.
+        route_id = self.finish_setup("A17", {"k1"})
+        self.assertEqual(self.sign_in(route_id, "alice", "k1"), "account-7")
+        del self.routes[1]
+        route_id = self.finish_setup("A17", {"k1"})
+        self.assertIsNone(self.sign_in(route_id, "alice", "k1"))
+
     def test_same_name_id_through_another_route(self):
         self.assertEqual(self.sign_in(1, "alice", "k1"), "account-7")
         self.assertIsNone(self.sign_in(2, "alice", "k9"))
@@ -1055,12 +1153,61 @@ class IdenticalRetry(unittest.TestCase):
         (detail,), _ = examples(OVERVIEW)
         self.record = {"details": detail, "client": CLIENT,
                        "entity_id": detail["sp_entity_id"],
-                       "acs": ("https://payroll.example/acs/old",), "keys": ("k1",)}
+                       "acs": ("https://payroll.example/acs/old",), "keys": ("k1",),
+                       "issuer": "https://login.example",
+                       "jwks_uri": "https://login.example/jwks",
+                       "token_endpoint": "https://login.example/token"}
+
+    # What a metadata refresh can change once a connection is established.
+    REFRESHABLE = {"keys", "jwks_uri", "token_endpoint"}
+
+    @classmethod
+    def identical(cls, record, retry, *, verified_outside_origin=()):
+        # A changed endpoint matches only if a metadata refresh could make the change.
+        moved = {k: retry[k] for k in cls.REFRESHABLE | {"issuer"}}
+        try:
+            current = cls.refresh(record, moved,
+                                  verified_outside_origin=verified_outside_origin)
+        except ValueError:
+            return False
+        return current == retry
 
     @staticmethod
-    def identical(record, retry):
-        # Verified keys may rotate. Identifiers and endpoints may not change.
-        return all(record[k] == retry[k] for k in record if k != "keys")
+    def may_continue(approved, current):
+        return all(approved[k] == current[k] for k in approved if k != "keys")
+
+    @classmethod
+    def refresh(cls, record, metadata, *, verified_outside_origin=()):
+        if metadata["issuer"] != record["issuer"]:
+            raise ValueError("issuer")
+        for name in ("jwks_uri", "token_endpoint"):
+            url = metadata.get(name, record[name])
+            if (url != record[name] and url not in verified_outside_origin
+                    and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
+                raise ValueError(name)
+        if not set(metadata) <= cls.REFRESHABLE | {"issuer"}:
+            raise ValueError("fixed value")
+        return dict(record, **metadata)
+
+    def test_refresh_moves_oauth_endpoints_only(self):
+        issuer = self.record["issuer"]
+        moved = self.refresh(self.record, {"issuer": issuer,
+                                           "jwks_uri": issuer + "/keys/2",
+                                           "token_endpoint": issuer + "/v2/token"})
+        self.assertEqual(moved["jwks_uri"], issuer + "/keys/2")
+        self.assertTrue(self.identical(self.record, moved))
+        outside = "https://keys.example/jwks"
+        for bad in ({"issuer": "https://other.example"},
+                    {"issuer": issuer, "jwks_uri": outside},
+                    {"issuer": issuer, "acs": ("https://payroll.example/acs/new",)}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.refresh(self.record, bad)
+        self.refresh(self.record, {"issuer": issuer, "jwks_uri": outside},
+                     verified_outside_origin=(outside,))
+        retry = dict(self.record, jwks_uri=outside)
+        self.assertFalse(self.identical(self.record, retry))
+        self.assertTrue(self.identical(self.record, retry,
+                                       verified_outside_origin=(outside,)))
 
     def test_changed_acs_behind_unchanged_metadata_url(self):
         retry = dict(self.record, acs=("https://payroll.example/acs/new",))
@@ -1068,17 +1215,57 @@ class IdenticalRetry(unittest.TestCase):
         self.assertFalse(self.identical(self.record, retry))
 
     def test_change_between_approval_and_commit(self):
-        # The same comparison applies within one transaction.
+        # Within one transaction, only verified keys can change.
         approved = dict(self.record)
         for change in ({"entity_id": "https://payroll.example/sp/other"},
-                       {"acs": ("https://payroll.example/acs/new",)}):
+                       {"acs": ("https://payroll.example/acs/new",)},
+                       {"jwks_uri": "https://login.example/keys/2"},
+                       {"token_endpoint": "https://login.example/v2/token"}):
             with self.subTest(change=change):
-                self.assertFalse(self.identical(approved, dict(approved, **change)))
-        self.assertTrue(self.identical(approved, dict(approved, keys=("k2",))))
+                self.assertFalse(self.may_continue(approved, dict(approved, **change)))
+        self.assertTrue(self.may_continue(approved, dict(approved, keys=("k2",))))
 
     def test_verified_key_rotation_keeps_retry_identical(self):
         self.assertTrue(self.identical(self.record, dict(self.record)))
         self.assertTrue(self.identical(self.record, dict(self.record, keys=("k2",))))
+
+
+class MetadataRoles(unittest.TestCase):
+    """Refreshed metadata is checked for the server's role, not for setup."""
+
+    ASSERTIONS = {"grant_types_supported": "urn:ietf:params:oauth:grant-type:jwt-pop",
+                  "jwt_grant_cnf_methods_supported": "jkt"}
+    PRESENT = {
+        "publisher": {"authorization_endpoint", "token_endpoint",
+                      "pushed_authorization_request_endpoint",
+                      "tenant_configuration_endpoint"},
+        "application": {"token_endpoint"},
+        "OpenID Provider": {"authorization_endpoint", "token_endpoint", "jwks_uri"},
+        "workload issuer": {"jwks_uri"},
+    }
+
+    @classmethod
+    def valid(cls, role, issuer, metadata):
+        if metadata.get("issuer") != issuer or not cls.PRESENT[role] <= set(metadata):
+            return False
+        return role in ("OpenID Provider", "workload issuer") or all(
+            value in metadata.get(name, ()) for name, value in cls.ASSERTIONS.items())
+
+    def test_each_role_has_its_own_requirements(self):
+        publisher = fixture("authorization-server-metadata.json")
+        issuer = publisher["issuer"]
+        self.assertTrue(self.valid("publisher", issuer, publisher))
+        application = {k: publisher[k] for k in ("issuer", "token_endpoint", *self.ASSERTIONS)}
+        self.assertTrue(self.valid("application", issuer, application))
+        self.assertFalse(self.valid("publisher", issuer, application))
+        provider = {k: publisher[k] for k in ("issuer", *self.PRESENT["OpenID Provider"])}
+        self.assertTrue(self.valid("OpenID Provider", issuer, provider))
+        self.assertTrue(self.valid("workload issuer", issuer,
+                                   {"issuer": issuer, "jwks_uri": issuer + "/jwks"}))
+        for role in self.PRESENT:
+            self.assertFalse(self.valid(role, "https://other.example", publisher))
+        without = dict(application, grant_types_supported=["authorization_code"])
+        self.assertFalse(self.valid("application", issuer, without))
 
 
 class SharedRecipient(unittest.TestCase):

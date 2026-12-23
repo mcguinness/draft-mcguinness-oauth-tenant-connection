@@ -125,7 +125,7 @@ publisher's trusted operator information for Payroll maps `P42` to
 The application completes its checks before sending the pushed
 authorization request. If a check by the publisher fails, the
 authorization endpoint returns the `access_denied` error code. Both
-providers repeat their checks before they commit.
+providers recheck these requirements before they commit.
 
 # Configuration Response {#configuration}
 
@@ -147,8 +147,13 @@ contains the following members:
   The `value` member is the exact value of that claim for the approved
   tenant. The application MUST reject a missing or unexpected selector.
 
-The `issuer` member also identifies the workload issuer. The following
-is an example of the content of the response:
+The `issuer` member also identifies the workload issuer. This profile
+does not support a workload issuer that differs from the issuer of the
+publisher's authorization server, such as a separate issuer for each
+cluster. Setup verifies the operator and tenant only for the publisher's
+issuer, so a different workload issuer would need its own verification.
+
+The following is an example of the content of the response:
 
 ~~~ json
 {
@@ -191,6 +196,12 @@ following values together:
   selector if the issuer is shared.
 * For the target, the issuer identifier of the receiving authorization
   server and the exact application tenant.
+
+The application can update the stored `jwks_uri` value when the metadata
+of the same workload issuer changes, as described in
+{{Section 14.1 of TENANT-CONNECTION}}. For this purpose, the metadata
+only needs an `issuer` value that matches exactly and a `jwks_uri`
+value. The other values do not change without a new authorization.
 
 ## Grant Contents
 

@@ -278,9 +278,10 @@ parameter in step (A):
 ]
 ~~~
 
-The identity provider verifies the tenants using its own records. The
-following example shows the configuration that Payroll receives in step
-(E):
+The identity provider verifies the tenants using its own records. Its
+operator information for Payroll shows that each metadata URL serves a
+single tenant. The following example shows the configuration that
+Payroll receives in step (E):
 
 ~~~ json
 {
@@ -383,14 +384,22 @@ using the `authorization_details_types` client metadata parameter
 ## Authorization Server Metadata {#discovery}
 
 The client starts setup with trusted information about the operator of
-the publisher, for example from an application catalog. An administrator
-can suggest an issuer identifier. Before retrieving metadata, the client
-MUST verify the exact issuer identifier, including any path, against
-trusted operator information that is independent of the browser. For a
-per-tenant issuer, the client MUST also verify that the operator
-assigned that exact issuer identifier to the requested `tenant`. Browser
-input, a matching hostname, and metadata retrieved from the suggested
-issuer cannot establish either binding, even in combination.
+the publisher, for example from an application catalog. After
+authenticating at the application, an administrator can suggest an
+issuer identifier and enter the publisher's identifier for the tenant.
+Both values are untrusted input. The client verifies the issuer
+identifier as described in this section and the tenant as described in
+{{evidence}}.
+
+Before retrieving metadata, the client MUST verify the exact issuer
+identifier, including any path, against trusted operator information
+that is independent of the browser. For a per-tenant issuer, the client
+MUST also verify that the operator assigned that exact issuer identifier
+to the requested `tenant`. If the service permits first contact, a check
+described in {{contact}} can establish this assignment if it covers both
+the exact issuer identifier and the tenant. Browser input, a matching
+hostname, and metadata retrieved from the suggested issuer cannot
+establish either binding, even in combination.
 
 The client MUST obtain authorization server metadata as defined in
 {{RFC8414}}. If an OpenID Provider responds with HTTP status code 404,
@@ -417,6 +426,7 @@ The client MUST verify that the metadata contains the following values:
 | `authorization_endpoint` | Present |
 | `token_endpoint` | Present |
 | `pushed_authorization_request_endpoint` | Present |
+| `tenant_configuration_endpoint` | Present, and meets the requirements in this section |
 | `authorization_details_types_supported` | Includes the requested type |
 | `authorization_response_iss_parameter_supported` | `true` |
 | `code_challenge_methods_supported` | Includes `S256` |
@@ -458,8 +468,12 @@ third tenant is not by itself a contradiction. If verification fails at
 the application, the application MUST stop before sending the pushed
 authorization request. The publisher verifies tenant correspondence
 before approval and MUST deny the authorization request with the
-`access_denied` error code if verification fails. Both providers MUST
-repeat the verification when they commit.
+`access_denied` error code if verification fails.
+
+Both providers MUST recheck the evidence when they commit. The recheck
+confirms that the evidence is still valid, that it covers the same
+identity values, and that no independently verified source contradicts
+it. It does not require another check with a customer contact.
 
 ## Ownership Evidence
 
@@ -471,7 +485,7 @@ as its own customer record and directory evidence for the peer tenant.
 Consulting ownership evidence during setup does not make it a setup
 check.
 
-## Setup Checks
+## Setup Checks {#setup-checks}
 
 A provider MAY reuse a setup check while local policy accepts it. The
 provider MUST NOT reuse the check for a different identity value,
@@ -494,7 +508,26 @@ At first contact, a provider MUST verify the peer tenant through a
 trusted directory that is independent of the peer or through a
 previously verified customer contact for its own tenant. The customer
 contact checks the operator and the tenant directly with the peer,
-outside the initiating browser.
+outside the initiating browser. The provider MUST NOT rely on a customer
+contact whom it has identified as an administrator who approves or
+completes the setup, even if that person uses a different account.
+
+This restriction applies each time that the provider relies on the
+check, including when it reuses the check for a later request and when
+it rechecks the evidence at commit. For example, a contact who confirmed
+the tenant for an earlier request can be the administrator of a later
+one. The earlier check is then no longer independent, and the provider
+needs a new check with another contact or other evidence. A provider
+MUST retain enough information to identify the customer contact for as
+long as it relies on the check.
+
+A check with a customer contact can take longer than an authorization
+request remains open. The application completes its check before sending
+the pushed authorization request. A publisher that cannot complete its
+check in time denies the authorization request with the `access_denied`
+error code. It can then complete the check and, subject to the same
+restriction, reuse the result when an administrator starts setup again
+({{setup-checks}}).
 
 # Administrator Authorization {#approval}
 
@@ -895,11 +928,29 @@ identifies it.
 
 If the `authorization_server` member is present, the publisher MUST
 verify that the application designated that authorization server for
-`aud_tenant`. If the authorization server is outside the application
-origin, the publisher uses a trusted mapping, or independently confirms
-the application, tenant, and authorization server with a previously
-verified customer contact. This confirms only the designation. Tenant
-correspondence still requires verification as described in {{evidence}}.
+`aud_tenant`. The designation is established as follows:
+
+* If the issuer identifier of the authorization server has the
+  application origin, the authenticated pushed authorization request is
+  sufficient if the client's registration or the publisher's policy
+  records that the operator has authorized the client to designate
+  authorization servers ({{client}}).
+* Otherwise, the publisher uses a trusted mapping, or independently
+  confirms the application, tenant, and authorization server with a
+  previously verified customer contact. The restriction in {{contact}}
+  on who can be the customer contact also applies here.
+
+An origin can host several issuers. For a per-tenant issuer, the
+publisher MUST also verify, using trusted operator information or a
+confirmation by a customer contact, that the operator assigned that
+exact issuer identifier to `aud_tenant`. Neither the origin nor the
+pushed authorization request establishes this assignment. The publisher
+treats an issuer as a per-tenant issuer unless trusted operator
+information shows that it serves several tenants.
+
+These checks confirm only the designation and the assignment. Tenant
+correspondence still requires verification as described in
+{{evidence}}.
 
 The application MUST ensure that each `aud_tenant` value identifies
 exactly one application tenant under that issuer identifier, across all
@@ -915,8 +966,16 @@ matches exactly. The publisher MUST NOT send an assertion unless
 
 A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
-parameter MUST identify an asymmetric digital signature algorithm. The
-JWT contains the following claims:
+parameter MUST identify an asymmetric digital signature algorithm.
+
+Callers and recipients MUST support the `RS256` algorithm for signing
+and verifying connection assertions, respectively. This is the algorithm that {{Section 5 of RFC7523}} makes
+mandatory to implement for JWT authorization grants. The `jwt-pop` grant
+type uses the processing rules of {{RFC7523}} but does not itself select
+an algorithm. Providers MAY agree to use another asymmetric algorithm,
+such as `ES256`, and are not required to enable `RS256` in a deployment.
+
+The JWT contains the following claims:
 
 `iss`
 : REQUIRED. The caller's identifier for this connection.
@@ -1176,9 +1235,10 @@ conditions are met:
 * The verified identifiers and endpoints, including those from
   referenced metadata, match the record.
 
-Verified key rotation ({{tenant-substitution}}) preserves the match. A
-changed identifier or endpoint is a configuration conflict, even when
-the authorization details object is unchanged.
+Verified key rotation and the other changes that a metadata refresh can
+make ({{tenant-substitution}}) preserve the match. Any other changed
+identifier or endpoint is a configuration conflict, even when the
+authorization details object is unchanged.
 
 After an identical retry is approved, each provider MUST reuse its
 active record if one is present. The publisher returns the configuration
@@ -1322,7 +1382,14 @@ SAML certificate MUST NOT be used to verify OAuth tokens.
 The identity provider registers only exact HTTPS ACS locations that it
 has verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or trusted
-operator information. Service provider metadata can list several ACS
+operator information. Metadata is tenant-specific if its URL serves only
+that application tenant. The identity provider establishes this from
+trusted operator information, such as documentation of a separate URL for
+each tenant, or by including the URL in a setup check
+({{setup-checks}}). Neither the presence of the URL in the request nor a
+tenant identifier within the URL is sufficient.
+
+Service provider metadata can list several ACS
 locations (Section 2.4.4 of {{SAML2-METADATA}}). If shared metadata
 lists locations for several tenants, the listing alone does not
 establish which tenant a location serves. If no location qualifies,
@@ -1507,10 +1574,23 @@ authorized to manage the identity bindings of that account.
 An account binding established through one route MUST NOT authorize
 sign-in through another route unless the application independently
 establishes the binding for that route. An identical retry ({{retry}})
-or a verified key rotation preserves the route. Key rotation MUST NOT
-change approved entity identifiers, ACS locations, or redirect URIs. A
-route that is set up after removal is a new route, even between the same
-tenants.
+or a change that a metadata refresh can make ({{tenant-substitution}})
+preserves the route. Key rotation MUST NOT change approved entity
+identifiers, ACS locations, or redirect URIs. A route that is set up
+after the application removes the earlier route is a new route, even
+between the same tenants.
+
+If the application removes a sign-in route, existing accounts therefore
+have to be linked again before their users can sign in through a newly
+established route, even if no identifier changed. Disabling a route at
+the application has the same result, because restoration requires removal
+and a new setup ({{signin-lifecycle}}). An authorized application
+administrator can assign the bindings of several accounts in one
+operation.
+
+If only the publisher removes the route, the application reuses its
+active route in an identical retry, and the account bindings are
+preserved.
 
 Account creation and the assignment of privileges require independent
 policy.
@@ -1557,16 +1637,41 @@ section describes additional considerations for tenant connections.
 An administrator employed by a managed service provider can have valid
 credentials for unrelated customers at both providers. Independent
 verification ({{evidence}}) helps detect a request that connects tenants
-of different customers. The permission check at the PAR endpoint
+of different customers. A check with a customer contact does not help if
+the contact is the same person. A provider rejects a contact whom it has
+identified as the administrator ({{contact}}), but it cannot always
+detect that two accounts belong to one person. The permission check at the PAR endpoint
 ({{par}}) prevents a client from acting for a tenant that it is not
 authorized to represent.
 
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
 operator assignments, including independent verification of values
-outside the peer's origin. A metadata refresh MAY rotate verified keys.
-It MUST NOT change identifiers, endpoints, redirect URIs, tenant
-assignments, or selectors without a new authorization.
+outside the peer's origin.
+
+After a connection is established, a metadata refresh MAY rotate
+verified keys. A refresh of authorization server or OpenID Provider
+metadata MAY also change the `jwks_uri` value and the endpoints that the
+metadata contains, if the metadata is obtained for the same issuer
+identifier, its `issuer` value matches exactly, and it meets the
+requirements for the role in which the server is used:
+
+* For the publisher's authorization server, the requirements in
+  {{discovery}}.
+* For the application's authorization server, the requirements in
+  {{app-as}}.
+* For the OpenID Provider on a sign-in route, the requirements in
+  {{oidc-processing}}.
+
+A profile specifies the requirements for any other role. A changed value
+outside the peer's origin still requires independent verification. A
+metadata refresh MUST NOT expand the resources or operations that were
+approved for the connection.
+
+A metadata refresh MUST NOT change any other endpoint, or any
+identifier, redirect URI, tenant assignment, or selector, without a new
+authorization. SAML endpoints, including ACS locations, are therefore
+fixed.
 
 ## Browser and Token Security {#browser}
 
@@ -1583,8 +1688,8 @@ issuer, client identifier, redirect URI, PKCE code verifier, and
 approved terms to the transaction. Both providers MUST protect local
 actions against request forgery, framing, and replay. Providers keep
 secrets and authorization responses out of logs, referrers, and
-third-party content. The endpoints of a service MUST NOT accept an
-access token issued for setup.
+third-party content. An endpoint other than the tenant configuration
+endpoint MUST NOT accept an access token issued for setup.
 
 ## Connection Assertion Misuse {#assertion-security}
 
@@ -1930,15 +2035,15 @@ In this variation, neither provider has a record for the peer tenant.
 The providers rely on first contact ({{contact}}):
 
 1. Payroll actively authenticates the administrator and obtains
-   approval. It asks the contact it verified for `P42` when Acme
-   subscribed whether `A17` at `https://login.example` belongs to
-   Acme. The contact checks directly with the identity provider
-   outside the initiating browser.
+   approval. It asks the customer contact it verified for `P42` when
+   Acme subscribed, who is not the administrator, whether `A17` at
+   `https://login.example` belongs to Acme. The customer contact checks
+   directly with the identity provider outside the initiating browser.
 2. If the check succeeds, Payroll pushes the request shown above.
    Otherwise it sends no request.
 3. The identity provider actively authenticates the administrator.
-   Before approval, it confirms through its verified contact for
-   `A17` that `P42` at Payroll belongs to Acme. On failure, it
-   returns the `access_denied` error code and does
-   not commit any configuration.
+   Before approval, it confirms through its verified customer contact
+   for `A17`, who is also not the administrator, that `P42` at Payroll
+   belongs to Acme. On failure, it returns the `access_denied` error
+   code and does not commit any configuration.
 4. The administrator approves SAML sign-in at the identity provider.
