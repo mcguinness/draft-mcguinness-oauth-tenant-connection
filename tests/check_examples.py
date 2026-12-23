@@ -155,11 +155,25 @@ class Examples(unittest.TestCase):
         self.assertIn("S256", m["code_challenge_methods_supported"])
         self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
         self.assertTrue(m["dpop_signing_alg_values_supported"])
-        self.assertCountEqual(m["grant_types_supported"], ["authorization_code", JWT_POP])
+        self.assertCountEqual(m["grant_types_supported"], [
+            "authorization_code", JWT_POP, "urn:ietf:params:oauth:grant-type:deferred"])
+        self.assertIs(m["deferred_token_response_supported"], True)
+        self.assertEqual(m["revocation_endpoint_token_type_values_supported"],
+                         ["urn:ietf:params:oauth:token-type:deferral-code"])
         self.assertIn("jkt", m["jwt_grant_cnf_methods_supported"])
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
-                     "token_endpoint", "tenant_configuration_endpoint", "jwks_uri"):
+                     "token_endpoint", "tenant_configuration_endpoint", "jwks_uri",
+                     "revocation_endpoint"):
             self.assertTrue(m[name].startswith(DIRECTORY + "/"), name)
+
+    def test_deferred_response(self):
+        block, = re.findall(r"~~~ http-message\n(.*?)\n~~~", section("deferral"), re.S)
+        start, fields, body = message(block)
+        self.assertEqual(start, "HTTP/1.1 400 Bad Request")
+        self.assertEqual(fields["Cache-Control"], "no-store")
+        self.assertEqual(set(body), {"error", "deferral_code", "expires_in", "interval"})
+        self.assertEqual(body["error"], "authorization_pending")
+        self.assertLess(body["interval"], body["expires_in"])
 
     def test_registered_client(self):
         client = self.registration

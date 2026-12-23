@@ -414,7 +414,7 @@ class CustomerContact(unittest.TestCase):
         self.assertFalse(self.may_confirm("kim@msp", ["kim@msp"], person_of))
         # Another account of the same person.
         self.assertFalse(self.may_confirm("msp@acme", ["kim@msp"], person_of))
-        # Advance approval: neither the approver nor the completing administrator.
+        # Neither the requester nor the administrator who approves.
         self.assertFalse(self.may_confirm("it@acme", ["it@acme", "kim@msp"], person_of))
 
 
@@ -643,81 +643,217 @@ class PublisherInitiatedSetup(unittest.TestCase):
             self.start(self.request(), admin, approved_in_advance=approved)
 
 
-class AdvanceApproval(unittest.TestCase):
-    """Another application administrator approves an OIDC configuration in advance."""
+class SeparateApproval(unittest.TestCase):
+    """An administrator other than the requester approves at one provider."""
 
-    def setUp(self):
-        (detail,), _ = examples(OIDC)
-        self.values = dict(detail, issuer="https://login.example",
-                           client_id="https://payroll.example/clients/P42")
-        self.approval = dict(values=dict(self.values), expires=100,
-                             revoked=False, approver_authorized=True)
+    TERMS = {"issuer": "https://login.example", "tenant": "A17", "aud_tenant": "P42",
+             "application": "https://payroll.example", "client_id": CLIENT}
 
     @staticmethod
-    def valid(approval, values, now):
-        return (values["type"] == TYPE_PREFIX + "oidc"
-                and approval["values"] == values and now < approval["expires"]
-                and not approval["revoked"] and approval["approver_authorized"])
+    def approve(terms, *, authority=True, authenticated=True, requester_shown=True):
+        if not (authority and authenticated and requester_shown):
+            raise PermissionError
+        return {"terms": dict(terms), "expires": 100, "revoked": False, "authority": True}
 
-    @classmethod
-    def may_install(cls, approval, values, now, *, fresh=True, immediate=True):
-        # The completing administrator needs fresh authentication, not authority.
-        return cls.valid(approval, values, now) and fresh and immediate
+    @staticmethod
+    def valid(approval, terms, now):
+        return (approval is not None and approval["terms"] == terms
+                and now < approval["expires"] and not approval["revoked"]
+                and approval["authority"])
+
+    def test_every_service_allows_another_administrator(self):
+        for service in ("saml", "oidc", "workload"):
+            with self.subTest(service=service):
+                terms = dict(self.TERMS, type=TYPE_PREFIX + service)
+                self.assertTrue(self.valid(self.approve(terms), terms, now=10))
+
+    def test_approval_needs_an_authenticated_authorized_and_informed_administrator(self):
+        for missing in ("authority", "authenticated", "requester_shown"):
+            with self.subTest(missing=missing), self.assertRaises(PermissionError):
+                self.approve(self.TERMS, **{missing: False})
+
+    def test_changed_value_expiry_revocation_and_lost_authority(self):
+        approval = self.approve(self.TERMS)
+        for field in self.TERMS:
+            with self.subTest(field=field):
+                self.assertFalse(self.valid(approval, dict(self.TERMS, **{field: "other"}), 10))
+        self.assertFalse(self.valid(approval, self.TERMS, now=100))
+        for change in ({"revoked": True}, {"authority": False}):
+            with self.subTest(change=change):
+                self.assertFalse(self.valid(dict(approval, **change), self.TERMS, now=10))
 
     def steps(self, revoke_before):
-        # The application rechecks the approval before each step.
-        approval, reached = self.approval, []
-        for step in ("par", "redeem", "install"):
+        # The application rechecks its approval before each step.
+        approval, reached = self.approve(self.TERMS), []
+        for step in ("par", "redeem", "poll", "install"):
             if step == revoke_before:
-                approval = dict(approval, revoked=True)
-            if not self.valid(approval, self.values, now=10):
+                approval["revoked"] = True
+            if not self.valid(approval, self.TERMS, now=10):
                 break
             reached.append(step)
         return reached
 
-    def test_approval_checked_before_par_redemption_and_installation(self):
-        self.assertEqual(self.steps(None), ["par", "redeem", "install"])
-        self.assertEqual(self.steps("par"), [])
-        # No redemption, so the publisher commits no configuration.
-        self.assertEqual(self.steps("redeem"), ["par"])
-        self.assertEqual(self.steps("install"), ["par", "redeem"])
-
-    def test_valid_advance_approval(self):
-        self.assertTrue(self.may_install(self.approval, self.values, now=10))
-
-    def test_changed_value_invalidates_approval(self):
-        for field in self.values:
-            with self.subTest(field=field):
-                changed = dict(self.values, **{field: "other"})
-                self.assertFalse(self.may_install(self.approval, changed, now=10))
-
-    def test_lifetime_revocation_and_approver_authority(self):
-        self.assertFalse(self.may_install(self.approval, self.values, now=100))
-        for change in ({"revoked": True}, {"approver_authorized": False}):
-            with self.subTest(change=change):
-                approval = dict(self.approval, **change)
-                self.assertFalse(self.may_install(approval, self.values, now=10))
-
-    def test_fresh_authentication_and_immediate_installation(self):
-        self.assertFalse(self.may_install(self.approval, self.values, now=10, fresh=False))
-        self.assertFalse(self.may_install(self.approval, self.values, now=10,
-                                          immediate=False))
+    def test_application_rechecks_before_every_step(self):
+        steps = ["par", "redeem", "poll", "install"]
+        self.assertEqual(self.steps(None), steps)
+        for index, step in enumerate(steps):
+            with self.subTest(step=step):
+                self.assertEqual(self.steps(step), steps[:index])
 
     @staticmethod
-    def may_decide(permissions, decision, approval):
-        # Approval in advance confers no other decision at the application.
+    def may_decide(permissions, decision):
+        # The approval of a setup confers no other decision.
         return decision in ("lift prohibition", "confirm configuration owner") and \
             "configure" in permissions
 
     def test_approval_confers_no_other_decisions(self):
         for decision in ("lift prohibition", "confirm configuration owner"):
             with self.subTest(decision=decision):
-                self.assertFalse(self.may_decide(set(), decision, self.approval))
-                self.assertTrue(self.may_decide({"configure"}, decision, self.approval))
+                self.assertFalse(self.may_decide(set(), decision))
+                self.assertTrue(self.may_decide({"configure"}, decision))
 
-    def test_saml_needs_one_administrator(self):
-        saml = dict(self.values, type=TYPE_PREFIX + "saml")
-        self.assertFalse(self.may_install(dict(self.approval, values=saml), saml, now=10))
+
+class Publisher:
+    """Authorization server state for a token response that can be deferred."""
+
+    def __init__(self):
+        self.committed, self.codes, self.pending = [], {}, {}
+
+    def authorize(self, terms, *, approval=None, checks="pending", accepts_deferral=False,
+                  requester=True):
+        # A code for a pending request shows only who asked for the service.
+        complete = SeparateApproval.valid(approval, terms, 10) and checks == "passed"
+        if not requester or checks == "failed" or not (complete or accepts_deferral):
+            return "access_denied"
+        code = f"code-{len(self.codes)}"
+        self.codes[code] = {"terms": terms, "approval": approval, "checks": checks,
+                            "hint": accepts_deferral}
+        return code
+
+    def redeem(self, code, *, client=CLIENT, key="k1", accepts_deferral=False):
+        if self.codes.get(code) is None:
+            return "invalid_grant"
+        if self.codes[code]["hint"] and not accepts_deferral:
+            return "invalid_request"
+        request, self.codes[code] = self.codes[code], None
+        if request["checks"] == "passed" and request["approval"]:
+            return self.finish(request, now=10) or "invalid_grant"
+        deferral = f"deferral-{len(self.pending)}"
+        self.pending[deferral] = dict(request, client=client, key=key, expires=1000)
+        return deferral
+
+    def approve(self, deferral):
+        request = self.pending[deferral]
+        if request["checks"] != "passed":
+            raise PermissionError  # Verify the tenants before asking for approval.
+        request["approval"] = SeparateApproval.approve(request["terms"])
+
+    def finish(self, request, now):
+        if not SeparateApproval.valid(request["approval"], request["terms"], now):
+            return None
+        self.committed.append(request["terms"])
+        return "token"
+
+    def poll(self, deferral, *, client=CLIENT, key="k1", now=10, available=True):
+        request = self.pending.get(deferral)
+        if request is None or request["client"] != client:
+            return "invalid_grant"
+        if request["key"] != key:
+            return "invalid_dpop_proof"
+        if now >= request["expires"]:
+            return "expired_token"
+        if request["checks"] == "failed" or request.get("denied"):
+            return "access_denied"
+        if not request["approval"]:
+            return "authorization_pending"
+        if not available:
+            return "HTTP 5xx"
+        self.pending[deferral] = None
+        return self.finish(request, now) or "access_denied"
+
+
+class DeferredTokenResponse(unittest.TestCase):
+    TERMS = dict(SeparateApproval.TERMS, type=TYPE_PREFIX + "saml")
+
+    def setUp(self):
+        self.publisher = Publisher()
+
+    def defer(self, **changes):
+        code = self.publisher.authorize(self.TERMS, accepts_deferral=True, **changes)
+        return self.publisher.redeem(code, accepts_deferral=True)
+
+    def resolve(self, deferral, **changes):
+        self.publisher.pending[deferral]["checks"] = "passed"
+        self.publisher.approve(deferral)
+        self.publisher.pending[deferral].update(changes)
+
+    def test_commit_happens_on_a_poll_after_approval(self):
+        deferral = self.defer()
+        self.assertEqual(self.publisher.poll(deferral), "authorization_pending")
+        self.resolve(deferral)
+        self.assertEqual(self.publisher.committed, [])  # Approval alone commits nothing.
+        self.assertEqual(self.publisher.poll(deferral), "token")
+        self.assertEqual(self.publisher.committed, [self.TERMS])
+        self.assertEqual(self.publisher.poll(deferral), "invalid_grant")
+        self.assertEqual(len(self.publisher.committed), 1)
+
+    def test_code_needs_approval_unless_the_client_accepts_deferral(self):
+        approval = SeparateApproval.approve(self.TERMS)
+        self.assertEqual(self.publisher.authorize(self.TERMS), "access_denied")
+        self.assertEqual(self.publisher.authorize(self.TERMS, approval=approval),
+                         "access_denied")  # Tenant verification is pending.
+        code = self.publisher.authorize(self.TERMS, approval=approval, checks="passed")
+        self.assertEqual(self.publisher.redeem(code), "token")
+
+    def test_failed_check_or_requester_without_permission_gets_no_code(self):
+        for change in ({"checks": "failed"}, {"requester": False}):
+            with self.subTest(change=change):
+                self.assertEqual(self.publisher.authorize(
+                    self.TERMS, accepts_deferral=True, **change), "access_denied")
+
+    def test_token_request_repeats_the_hint(self):
+        code = self.publisher.authorize(self.TERMS, accepts_deferral=True)
+        self.assertEqual(self.publisher.redeem(code), "invalid_request")
+
+    def test_tenants_are_verified_before_approval(self):
+        deferral = self.defer()
+        with self.assertRaises(PermissionError):
+            self.publisher.approve(deferral)
+        self.publisher.pending[deferral]["checks"] = "passed"
+        self.assertEqual(self.publisher.poll(deferral), "authorization_pending")
+        self.publisher.approve(deferral)
+        self.assertEqual(self.publisher.poll(deferral), "token")
+
+    def test_failed_verification_ends_the_pending_request(self):
+        deferral = self.defer()
+        self.publisher.pending[deferral]["checks"] = "failed"
+        self.assertEqual(self.publisher.poll(deferral), "access_denied")
+        self.assertEqual(self.publisher.committed, [])
+
+    def test_denial_expiry_and_revoked_approval_commit_nothing(self):
+        revoked = dict(SeparateApproval.approve(self.TERMS), revoked=True)
+        for change, now, error in [({"denied": True}, 10, "access_denied"),
+                                   ({}, 1000, "expired_token"),
+                                   ({"approval": revoked}, 10, "access_denied")]:
+            with self.subTest(change=change, now=now):
+                deferral = self.defer()
+                self.resolve(deferral, **change)
+                self.assertEqual(self.publisher.poll(deferral, now=now), error)
+        self.assertEqual(self.publisher.committed, [])
+
+    def test_deferral_code_is_bound_to_client_and_key(self):
+        deferral = self.defer()
+        self.resolve(deferral)
+        self.assertEqual(self.publisher.poll(deferral, client="other"), "invalid_grant")
+        self.assertEqual(self.publisher.poll(deferral, key="k2"), "invalid_dpop_proof")
+        self.assertEqual(self.publisher.committed, [])
+
+    def test_server_failure_leaves_the_deferral_code_usable(self):
+        deferral = self.defer()
+        self.resolve(deferral)
+        self.assertEqual(self.publisher.poll(deferral, available=False), "HTTP 5xx")
+        self.assertEqual(self.publisher.committed, [])
+        self.assertEqual(self.publisher.poll(deferral), "token")
 
 
 class CodeConsumption(unittest.TestCase):
