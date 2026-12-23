@@ -220,7 +220,9 @@ The process of establishing a connection is called setup. {{fig-flow}}
 shows the protocol flow. Before the flow begins, the application
 verifies tenant correspondence ({{evidence}}) and obtains the
 administrator's approval ({{approval}}). The administrator can start at
-the application or follow a link from the publisher ({{initiation}}).
+the application or follow a link from the publisher ({{initiation}}). In
+both cases, the application completes its verification and obtains the
+approval before step (A).
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -286,7 +288,10 @@ parameter in step (A):
 
 The identity provider verifies the tenants using its own records. Its
 operator information for Payroll shows that each metadata URL serves a
-single tenant. The following example shows the configuration that
+single tenant. Before it asks for approval in step (B), the identity
+provider retrieves the metadata directly from `sp_metadata_uri`, not
+through the browser. It selects the ACS locations to register from that
+metadata ({{acs}}). The following example shows the configuration that
 Payroll receives in step (E):
 
 ~~~ json
