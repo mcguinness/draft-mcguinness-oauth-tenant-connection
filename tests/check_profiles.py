@@ -1197,6 +1197,44 @@ class IdenticalRetry(unittest.TestCase):
         self.assertTrue(self.identical(self.record, dict(self.record, keys=("k2",))))
 
 
+class MetadataRoles(unittest.TestCase):
+    """Refreshed metadata is checked for the server's role, not for setup."""
+
+    ASSERTIONS = {"grant_types_supported": "urn:ietf:params:oauth:grant-type:jwt-pop",
+                  "jwt_grant_cnf_methods_supported": "jkt"}
+    PRESENT = {
+        "publisher": {"authorization_endpoint", "token_endpoint",
+                      "pushed_authorization_request_endpoint",
+                      "tenant_configuration_endpoint"},
+        "application": {"token_endpoint"},
+        "OpenID Provider": {"authorization_endpoint", "token_endpoint", "jwks_uri"},
+        "workload issuer": {"jwks_uri"},
+    }
+
+    @classmethod
+    def valid(cls, role, issuer, metadata):
+        if metadata.get("issuer") != issuer or not cls.PRESENT[role] <= set(metadata):
+            return False
+        return role in ("OpenID Provider", "workload issuer") or all(
+            value in metadata.get(name, ()) for name, value in cls.ASSERTIONS.items())
+
+    def test_each_role_has_its_own_requirements(self):
+        publisher = fixture("authorization-server-metadata.json")
+        issuer = publisher["issuer"]
+        self.assertTrue(self.valid("publisher", issuer, publisher))
+        application = {k: publisher[k] for k in ("issuer", "token_endpoint", *self.ASSERTIONS)}
+        self.assertTrue(self.valid("application", issuer, application))
+        self.assertFalse(self.valid("publisher", issuer, application))
+        provider = {k: publisher[k] for k in ("issuer", *self.PRESENT["OpenID Provider"])}
+        self.assertTrue(self.valid("OpenID Provider", issuer, provider))
+        self.assertTrue(self.valid("workload issuer", issuer,
+                                   {"issuer": issuer, "jwks_uri": issuer + "/jwks"}))
+        for role in self.PRESENT:
+            self.assertFalse(self.valid(role, "https://other.example", publisher))
+        without = dict(application, grant_types_supported=["authorization_code"])
+        self.assertFalse(self.valid("application", issuer, without))
+
+
 class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider, self.grant = examples(WORKLOAD)

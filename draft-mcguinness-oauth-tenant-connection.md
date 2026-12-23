@@ -1638,8 +1638,20 @@ After a connection is established, a metadata refresh MAY rotate
 verified keys. A refresh of authorization server or OpenID Provider
 metadata MAY also change the `jwks_uri` value and the endpoints that the
 metadata contains, if the metadata is obtained for the same issuer
-identifier and validated as described in {{discovery}}. A changed value
-outside the peer's origin still requires independent verification.
+identifier, its `issuer` value matches exactly, and it meets the
+requirements for the role in which the server is used:
+
+* For the publisher's authorization server, the requirements in
+  {{discovery}}.
+* For the application's authorization server, the requirements in
+  {{app-as}}.
+* For the OpenID Provider on a sign-in route, the requirements in
+  {{oidc-processing}}.
+
+A profile specifies the requirements for any other role. A changed value
+outside the peer's origin still requires independent verification. A
+metadata refresh MUST NOT expand the resources or operations that were
+approved for the connection.
 
 A metadata refresh MUST NOT change any other endpoint, or any
 identifier, redirect URI, tenant assignment, or selector, without a new

@@ -199,8 +199,9 @@ following values together:
 
 The application can update the stored `jwks_uri` value when the metadata
 of the same workload issuer changes, as described in
-{{Section 14.1 of TENANT-CONNECTION}}. The other values do not change
-without a new authorization.
+{{Section 14.1 of TENANT-CONNECTION}}. For this purpose, the metadata
+only needs an `issuer` value that matches exactly and a `jwks_uri`
+value. The other values do not change without a new authorization.
 
 ## Grant Contents
 
