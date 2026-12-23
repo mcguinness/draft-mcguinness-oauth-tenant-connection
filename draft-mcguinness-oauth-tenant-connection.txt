@@ -21,9 +21,9 @@ Abstract
    service-specific trust relationships between tenants.  Each provider
    independently verifies tenant correspondence and authorizes the
    requested service.  The protocol uses Rich Authorization Requests and
-   a protected configuration resource.  After setup, either provider can
-   use a JWT authorization grant to obtain access tokens for the
-   connection.
+   a protected configuration resource.  After setup, a provider can use
+   a JWT authorization grant to obtain access tokens for the connection,
+   if the other provider supports it.
 
    This document defines authorization details types for single sign-on
    using SAML 2.0 and OpenID Connect, and for registering workload
@@ -221,12 +221,13 @@ Table of Contents
       resource (Section 9).  The access token is bound to a key with
       Demonstrating Proof of Possession (DPoP) [RFC9449].
 
-   *  After the connection is established, either provider can obtain an
+   *  After the connection is established, a provider can obtain an
       access token for it by presenting a signed JSON Web Token (JWT)
-      [RFC7519] as an authorization grant (Section 10).  The publisher
-      can do so only if the approved request identifies an authorization
-      server for the application.  Neither provider needs to retain a
-      long-lived credential issued by the other.
+      [RFC7519] as an authorization grant (Section 10), if the other
+      provider supports this.  The publisher can do so only if the
+      approved request identifies an authorization server for the
+      application.  Neither provider needs to retain a long-lived
+      credential issued by the other.
 
    This document defines three optional services: SSO using SAML 2.0,
    SSO using OpenID Connect (Section 12), and registration of a workload
@@ -586,12 +587,6 @@ Table of Contents
    |dpop_signing_alg_values_supported               |A supported         |
    |                                                |algorithm           |
    +------------------------------------------------+--------------------+
-   |grant_types_supported                           |Includes the jwt-pop|
-   |                                                |grant type          |
-   |                                                |(Section 10)        |
-   +------------------------------------------------+--------------------+
-   |jwt_grant_cnf_methods_supported                 |Includes jkt        |
-   +------------------------------------------------+--------------------+
    |jwks_uri                                        |Present, if the     |
    |                                                |request will contain|
    |                                                |the                 |
@@ -600,6 +595,11 @@ Table of Contents
    +------------------------------------------------+--------------------+
 
                                   Table 1
+
+   Setup does not require the publisher to accept connection assertions
+   (Section 10).  The client MUST NOT send a connection assertion unless
+   grant_types_supported includes the jwt-pop grant type and
+   jwt_grant_cnf_methods_supported includes jkt.
 
 5.  Tenant Verification
 
@@ -1230,9 +1230,9 @@ Table of Contents
 
    The resource server MUST validate the access token, its audience and
    expiration, the underlying grant, and the DPoP proof.  It MUST select
-   the configuration solely from the grant and MUST reject a request in
-   which the client attempts to select a configuration.  A request does
-   not change the publisher's configuration.
+   the configuration solely from the grant and MUST reject a request
+   whose target URI contains a query component.  A request does not
+   change the publisher's configuration.
 
 9.2.  Configuration Response
 
@@ -1264,7 +1264,8 @@ Table of Contents
    codes and error codes apply to the conditions defined in this
    document:
 
-   400 invalid_request  The client attempted to select a configuration.
+   400 invalid_request  The target URI of the request contains a query
+      component.
 
    401 invalid_token  The access token is invalid, expired, or revoked,
       or is bound to a different key.
@@ -1308,6 +1309,10 @@ Table of Contents
       has expired, the application MUST repeat the configuration request
       and verify that the result is unchanged.  If the access token has
       expired, the application first obtains another one (Section 10).
+      If it cannot, it starts a new authorization (Section 11.2).
+      Confirmation that can take longer than the lifetime of the access
+      token therefore depends on a publisher that accepts connection
+      assertions.
 
    Before installation, with or without confirmation, the application
    MUST recheck the following:
@@ -1328,11 +1333,18 @@ Table of Contents
 
 10.  Connection Assertions
 
-   While a connection is active, either provider can obtain an access
-   token for it without an administrator.  The provider signs a JWT for
-   its own tenant, called a connection assertion, and presents it to the
+   While a connection is active, a provider can obtain an access token
+   for it without an administrator.  The provider signs a JWT for its
+   own tenant, called a connection assertion, and presents it to the
    other provider's authorization server using the jwt-pop grant type
-   (Section 3 of [I-D.mcguinness-oauth-jwt-grant-pop]).
+   (Section 3 of [I-D.mcguinness-oauth-jwt-grant-pop]).  Support for
+   connection assertions is OPTIONAL for both providers.
+
+   A provider can use them only if the other provider's authorization
+   server meets the metadata requirements in Section 4.2 or
+   Section 10.1.  Meeting these requirements does not show that the
+   server accepts connection assertions, because it can support the same
+   values for another grant profile.
 
    In this section, the caller is the provider that signs the assertion,
    and the recipient is the other provider.  The connection determines
@@ -1601,10 +1613,11 @@ Table of Contents
 10.7.  Reading the Configuration of a Connection
 
    The application can read the publisher's tenant configuration
-   endpoint at any time while the connection is active.  The publisher
-   can likewise read the application's tenant configuration endpoint if
-   the application accepts connection assertions and its authorization
-   server metadata contains the tenant_configuration_endpoint parameter.
+   endpoint at any time while the connection is active, if the publisher
+   accepts connection assertions.  The publisher can likewise read the
+   application's tenant configuration endpoint if the application
+   accepts connection assertions and its authorization server metadata
+   contains the tenant_configuration_endpoint parameter.
 
    The caller sends a configuration request to the recipient's endpoint,
    and the recipient processes it and responds as defined in
@@ -1675,6 +1688,11 @@ Table of Contents
    requires a new transaction, except after a nonce challenge or while a
    deferred token response is pending (Section 8.4).
 
+   Error responses do not always identify the check that failed.  A
+   provider SHOULD show the reason for a failed setup to its own
+   administrators who are authorized to configure the service, but not
+   to the peer.
+
    The client recovers from an interrupted setup as follows:
 
    *  If a configuration request is interrupted, the client can retry it
@@ -1691,7 +1709,8 @@ Table of Contents
       token expires before installation, the client can obtain another
       access token using a connection assertion (Section 10).
       Installation is then deferred and requires confirmation
-      (Section 9.4).  If the assertion is rejected or deferral is not
+      (Section 9.4).  If the publisher does not accept connection
+      assertions, the assertion is rejected, or deferral is not
       permitted, the client starts a new authorization with the same
       authorization details.
 
@@ -1744,7 +1763,8 @@ Table of Contents
 11.5.  Restoration
 
    Disablement creates a local prohibition on new setup, which remains
-   in effect after removal.  While a prohibition applies, the provider
+   in effect after removal.  Removal of an active service record does
+   not create a prohibition.  While a prohibition applies, the provider
    MUST reject setup unless a local administrator who is authorized to
    configure the service explicitly lifts the prohibition.  The provider
    MAY obtain this decision during administrator authorization
@@ -1784,14 +1804,20 @@ Table of Contents
 
       A profile specifies the requirements for any other role.
 
+   *  A refresh of a SAML identity provider's metadata MAY also change
+      the locations of its single sign-on service (Section 2.4.3 of
+      [SAML2-METADATA]), if the metadata is obtained from the approved
+      idp_metadata_uri and passes the checks in Section 12.2.3 for the
+      approved idp_entity_id and tenant.
+
    A changed value outside the peer's origin still requires independent
    verification.
 
    A metadata refresh MUST NOT change any other endpoint, or any
-   identifier or tenant assignment, without a new authorization.  SAML
-   endpoints, including ACS locations, are therefore fixed.  A metadata
-   refresh MUST NOT expand the resources or operations that were
-   approved for the connection.
+   identifier or tenant assignment, without a new authorization.  All
+   other SAML endpoints, including ACS locations, are therefore fixed.
+   A metadata refresh MUST NOT expand the resources or operations that
+   were approved for the connection.
 
    The client registration governs redirect URIs (Section 4.1).  They
    are not part of the approved configuration, and a change to them does
@@ -1863,6 +1889,9 @@ Table of Contents
 
    This service is identified by the type urn:ietf:params:oauth:tenant-
    connection:saml.  The application acts as the SAML service provider.
+   The name identifier formats and attributes used in assertions are
+   outside the scope of this document.  Providers can state them in SAML
+   metadata ([SAML2-METADATA]) or configure them separately.
 
 12.2.1.  Authorization Details
 
@@ -2366,13 +2395,18 @@ Table of Contents
    Replacement of a disabled registration requires an explicit decision
    to lift the local prohibition and a new setup (Section 11.5).
 
-   To replace an active or disabled registration at commit, the client,
+   In an identical retry, the application reuses its active registration
+   (Section 11.3).  It can then record the issuer as a verified per-
+   tenant issuer if the requirements in Section 13.4 are met.  An active
+   registration cannot otherwise be replaced.
+
+   To replace a disabled registration at commit, the client,
    authorization details, issuer, and authorization server MUST all
    remain unchanged.  Otherwise, the registration is removed first.
 
    The application MUST reject a registration if a grant could also
    match another active or disabled registration, other than the
-   registration being replaced.
+   registration being reused or replaced.
 
 14.  Defining Additional Services
 
