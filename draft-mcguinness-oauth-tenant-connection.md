@@ -1680,22 +1680,8 @@ providers recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
-The publisher derives the configuration from its records and the
-approved request. The configuration response ({{config-response}})
-contains the following additional members:
-
-`issuer_tenancy`
-: REQUIRED. The value `dedicated` identifies an issuer that signs grants
-  only for this tenant and has never signed grants for another tenant.
-  The value `shared` identifies any other issuer. The application MUST
-  reject any other value.
-
-`selector`
-: REQUIRED for a shared issuer and prohibited for a dedicated issuer. An
-  object with two REQUIRED string members. The `claim` member is the
-  name of a signed top-level claim whose values the publisher assigns.
-  The `value` member is the exact value of that claim for the approved
-  tenant. The application MUST reject a missing or unexpected selector.
+The configuration response contains only the four members defined in
+{{config-response}}.
 
 The `issuer` member also identifies the workload issuer. This service
 does not support a workload issuer that differs from the issuer of the
@@ -1710,22 +1696,9 @@ The following is an example of the content of the response:
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
-  "tenant": "B9",
-  "issuer_tenancy": "shared",
-  "selector": {"claim": "org_id", "value": "84729361"}
+  "tenant": "B9"
 }
 ~~~
-
-In this example, the `org_id` claim has the immutable value `84729361`
-for tenant `B9`. A mutable value, such as an organization name, is
-unsuitable. {{Section 6.3 of I-D.carleton-workload-authz-grant}}
-recommends a dedicated issuer or the `tenant` claim defined in
-{{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}.
-
-The publisher MUST NOT reassign a selector value to another tenant under
-the same issuer and claim. The publisher MUST NOT use a dedicated issuer
-for another tenant, even after the removal of all registrations that
-rely on it.
 
 ## Installation {#workload-install}
 
@@ -1740,18 +1713,45 @@ Each registration binds a source to a target. The application stores the
 following values together:
 
 * For the source, the verified workload issuer, the `jwks_uri` value
-  from its authorization server metadata, the workload tenant, and the
-  selector if the issuer is shared.
+  from its authorization server metadata, the workload tenant, and
+  whether the issuer is a verified per-tenant issuer.
 * For the target, the issuer identifier of the application's
   authorization server and the exact application tenant.
 
 The application can update the stored `jwks_uri` value when the metadata
-of the same workload issuer changes ({{tenant-substitution}}). The other
-values do not change without a new authorization.
+of the same workload issuer changes ({{tenant-substitution}}). It can
+also stop treating an issuer as a per-tenant issuer at any time. No
+other change is permitted without a new authorization.
+
+For this service, a workload issuer is a per-tenant issuer only if the
+operator assigned it to a single tenant and it has never signed grants
+for another tenant. The application records the issuer as a verified
+per-tenant issuer only if trusted operator information shows that it
+meets both conditions for the approved `tenant`, and the application
+verified the assignment as described in {{discovery}}. Otherwise, the
+application validates grants as for a multi-tenant issuer. Neither the
+configuration response nor a grant without a `tenant` claim shows that
+an issuer is a per-tenant issuer.
 
 ## Workload Authorization Grants {#workload-grants}
 
 ### Grant Contents
+
+Unless the workload issuer is a per-tenant issuer
+({{workload-install}}), the workload identity provider MUST include the
+approved workload tenant as the `tenant` claim (Section 2.2 of
+{{OIDC-ENTERPRISE}}) in every signed grant for the registration. The
+claim is RECOMMENDED for a per-tenant issuer, because an application
+that has not verified the assignment of the issuer rejects a grant
+without it. {{Section 6.3 of I-D.carleton-workload-authz-grant}} also
+recommends this claim for issuers that serve several tenants.
+
+While a registration relies on a workload issuer, a `tenant` claim in
+any grant that the issuer signs for the same authorization server MUST
+identify the tenant for which the grant is signed. The workload identity
+provider assigns the value and MUST NOT let a workload or a tenant
+choose it. The publisher MUST NOT use a per-tenant issuer for another
+tenant, even after the removal of all registrations that rely on it.
 
 The workload identity provider MUST include the approved application
 tenant as the `aud_tenant` claim in every signed grant for the
@@ -1768,7 +1768,7 @@ in {{workload-response}}. The other claims of the grant are omitted:
 ~~~ json
 {
   "iss": "https://build.example",
-  "org_id": "84729361",
+  "tenant": "B9",
   "aud": "https://as.payroll.example",
   "aud_tenant": "P42"
 }
@@ -1782,14 +1782,18 @@ and the following rules. It does not treat routing hints supplied by the
 caller as evidence of either tenant.
 
 1. The authorization server verifies that it is the audience of the
-   grant. It verifies the signed issuer and, for a shared issuer, the
-   exact registered selector claim and value.
-2. The authorization server MUST reject a grant that does not contain
+   grant and verifies the signed issuer.
+2. If the grant contains a `tenant` claim, its value MUST exactly match
+   the workload tenant of the registration, even for a per-tenant
+   issuer. The authorization server MUST reject a grant without a
+   `tenant` claim unless the registration records that the issuer is a
+   verified per-tenant issuer ({{workload-install}}).
+3. The authorization server MUST reject a grant that does not contain
    the `aud_tenant` claim, even if only one registration matches the
    source. The signed `aud_tenant` value MUST match the tenant of the
    requested resource and any tenant that the authorization server
    selects independently.
-3. The authorization server MUST find exactly one active registration
+4. The authorization server MUST find exactly one active registration
    for the source and target. If the match is missing, conflicting, or
    ambiguous, it returns the `invalid_grant` error code. It evaluates
    permissions only in that tenant and MUST NOT retry a failed grant
@@ -1824,8 +1828,7 @@ Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition ({{restoration}}) and a new setup.
 
 To replace a registration at commit, the client, authorization details,
-issuer, issuer tenancy, selector (if any), and authorization server MUST
-all remain unchanged. Otherwise, the registration is removed first. This
+issuer, and authorization server MUST all remain unchanged. Otherwise, the registration is removed first. This
 rule applies to both active and disabled registrations.
 
 The application MUST reject a registration if a grant could also match
@@ -1911,8 +1914,8 @@ outside the peer's origin still requires independent verification. A
 metadata refresh MUST NOT expand the resources or operations that were
 approved for the connection.
 
-A metadata refresh MUST NOT change any other endpoint, or any
-identifier, tenant assignment, or selector, without a new authorization.
+A metadata refresh MUST NOT change any other endpoint, or any identifier
+or tenant assignment, without a new authorization.
 SAML endpoints, including ACS locations, are therefore fixed. The client
 registration governs redirect URIs ({{client}}). They are not part of
 the approved configuration, and a change to them does not require a new

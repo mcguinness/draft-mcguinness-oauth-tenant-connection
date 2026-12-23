@@ -120,7 +120,7 @@ class Examples(unittest.TestCase):
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [
             (self.wag, self.workload, "workload", BUILD, "B9",
-             {"authorization_server"}, {"issuer_tenancy", "selector"}),
+             {"authorization_server"}, set()),
             (self.saml, self.sign_in, "saml", DIRECTORY, "A17",
              {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri", "acs_locations"}),
             (self.oidc, self.oidc_result, "oidc", DIRECTORY, "A17",
@@ -238,8 +238,6 @@ class Examples(unittest.TestCase):
 
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)
-        self.assertEqual(self.workload["issuer_tenancy"], "shared")
-        self.assertEqual(self.workload["selector"], {"claim": "org_id", "value": "84729361"})
         self.assertEqual(self.wag[0]["authorization_server"], "https://as.payroll.example")
         self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
 
