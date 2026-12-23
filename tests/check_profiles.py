@@ -935,7 +935,7 @@ class Installation(unittest.TestCase):
         return {"type": details[0]["type"], **{k: result[k] for k in Tenants.__annotations__}}
 
     def test_response_for_another_service_is_refused(self):
-        # OIDC and workload responses differ only in type.
+        # The five common members differ only in type.
         workload, result, _ = examples(WORKLOAD)
         other = dict(result, type=self.oidc[0]["type"])
         with self.assertRaises(PermissionError):
@@ -1095,7 +1095,8 @@ class ConnectionAssertions(unittest.TestCase):
         self.publisher = self.claims(self.issuer, "A17", self.server, "P42")
 
     def claims(self, iss, tenant, aud, aud_tenant):
-        return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant, aud=aud, aud_tenant=aud_tenant,
+        return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant,
+                    aud=aud, aud_tenant=aud_tenant, resource=aud + "/tenant-configuration",
                     iat=1000, exp=1300, jti="1", jkt="caller-key")
 
     def issue(self, recipient, claims, *, key=None, proof="caller-key",
@@ -1123,6 +1124,7 @@ class ConnectionAssertions(unittest.TestCase):
                 or (key or trusted) != trusted
                 or claims["sub"] != claims["tenant"]
                 or claims["sub"] == claims["iss"] or claims["aud"] != own
+                or not isinstance(claims.get("resource"), str)
                 or claims["jkt"] != proof
                 or claims["iat"] > self.NOW + self.SKEW
                 or claims["exp"] <= self.NOW - self.SKEW
@@ -1130,12 +1132,15 @@ class ConnectionAssertions(unittest.TestCase):
             return "invalid_grant"
         if recipient == "publisher" and (tenant, detail["type"]) not in self.permitted:
             return "invalid_grant"
-        if (resource or endpoint) != endpoint:
+        # The caller repeats the signed value unless a test changes it.
+        if (resource or claims["resource"]) != claims["resource"]:
+            return "invalid_target"
+        if claims["resource"] != endpoint:
             return "invalid_target"
         if (claims["iss"], claims["jti"]) in self.seen:
             return "invalid_grant"
         self.seen.add((claims["iss"], claims["jti"]))
-        return resource or endpoint, caller, detail["type"], proof
+        return claims["resource"], caller, detail["type"], proof
 
     def test_either_provider_can_call(self):
         self.assertEqual(self.issue("publisher", self.app),
@@ -1215,6 +1220,22 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertEqual(self.issue("publisher", dict(claims, jti="2")), "invalid_grant")
         self.assertEqual(self.issue("publisher", self.app,
                                     resource="https://login.example/users"), "invalid_target")
+
+    def test_signed_resource_limits_the_request(self):
+        users = "https://login.example/users"
+        # The redeeming component cannot replace the resource the signer chose.
+        self.assertEqual(self.issue("publisher", dict(self.app, resource=users),
+                                    resource=self.READ), "invalid_target")
+        self.assertEqual(self.issue("publisher", self.app, resource=self.READ + "/"),
+                         "invalid_target")
+        # Signing a resource does not make the service allow it.
+        self.assertEqual(self.issue("publisher", dict(self.app, resource=users)),
+                         "invalid_target")
+        for value in (None, [self.READ], [self.READ, users]):
+            with self.subTest(value=value):
+                self.assertEqual(self.issue("publisher", dict(self.app, resource=value),
+                                            resource=self.READ), "invalid_grant")
+        self.assertEqual(self.issue("publisher", self.app, resource=self.READ)[0], self.READ)
 
     def test_disabled_connection_or_withdrawn_permission(self):
         self.permitted.clear()
@@ -1457,7 +1478,7 @@ class ReplaceUninstalled(unittest.TestCase):
 
 
 class PublisherSamlIsolation(unittest.TestCase):
-    """Only the configuration's publisher tenant can yield assertions accepted for it."""
+    """Only the configuration's two tenants can yield assertions accepted for it."""
 
     ISSUER = "https://login.example/saml"  # shared by A17 and A66
     AUDIENCE = "https://payroll.example/sp"
@@ -1470,24 +1491,49 @@ class PublisherSamlIsolation(unittest.TestCase):
                 if (r["issuer"], r["audience"], r["acs"]) == (issuer, audience, acs)
                 and key in r["keys"]]
 
-    def may_configure(self, configs, tenant, issuer, audience, acs, key):
-        # Applies to every configuration, including a manual one.
-        return all(r["tenant"] == tenant for r in
-                   self.accepted_for(configs, issuer, audience, acs, key))
+    def may_configure(self, configs, tenants, issuer, audience, acs, key):
+        # Applies to every configuration, including a manual one. A removed one
+        # counts until the application is known to have removed it too.
+        held = [r for r in configs
+                if r.get("state") != "removed" or not r.get("peer_removed")]
+        return all((r["tenant"], r["aud_tenant"]) == tenants for r in
+                   self.accepted_for(held, issuer, audience, acs, key))
 
     def test_manual_configuration_cannot_mimic_another_tenants_configuration(self):
-        configs = [{"tenant": "A17", "issuer": self.ISSUER,
+        configs = [{"tenant": "A17", "aud_tenant": "P42", "issuer": self.ISSUER,
                    "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
         values = (self.AUDIENCE, self.ACS)
+        own, other = ("A17", "P42"), ("A66", "P99")
         self.assertFalse(
-            self.may_configure(configs, "A66", self.ISSUER, *values, "k1"))
+            self.may_configure(configs, other, self.ISSUER, *values, "k1"))
         self.assertTrue(
-            self.may_configure(configs, "A17", self.ISSUER, *values, "k1"))
+            self.may_configure(configs, own, self.ISSUER, *values, "k1"))
         # A distinct issuer or signing key yields assertions the configuration rejects.
         self.assertTrue(self.may_configure(
-            configs, "A66", self.ISSUER + "/A66", *values, "k1"))
+            configs, other, self.ISSUER + "/A66", *values, "k1"))
         self.assertTrue(
-            self.may_configure(configs, "A66", self.ISSUER, *values, "k2"))
+            self.may_configure(configs, other, self.ISSUER, *values, "k2"))
+
+    def test_removed_configuration_still_blocks_other_tenants(self):
+        application = [{"tenant": "A17", "aud_tenant": "P42", "issuer": self.ISSUER,
+                        "audience": self.AUDIENCE, "acs": self.ACS, "keys": {"k1"}}]
+        values = (self.ISSUER, self.AUDIENCE, self.ACS, "k1")
+        # The application would sign any user with these values in to P42.
+        selected, = self.accepted_for(application, *values)
+        self.assertEqual(selected["aud_tenant"], "P42")
+        removed = dict(application[0], state="removed")
+        self.assertTrue(self.may_configure([removed], ("A17", "P42"), *values))
+        for tenants in (("A66", "P99"), ("A66", "P42"), ("A17", "P99")):
+            with self.subTest(tenants=tenants):
+                self.assertFalse(self.may_configure([removed], tenants, *values))
+                self.assertTrue(self.may_configure([removed], tenants, *values[:2],
+                                                   self.ACS + "/P99", "k1"))
+                self.assertTrue(self.may_configure([removed], tenants, *values[:3], "k2"))
+                self.assertTrue(self.may_configure([dict(removed, peer_removed=True)],
+                                                   tenants, *values))
+                # The metadata for the removed configuration may not add k2 later.
+                rotated = dict(removed, keys={"k1", "k2"})
+                self.assertFalse(self.may_configure([rotated], tenants, *values[:3], "k2"))
 
 
 class AccountBindings(unittest.TestCase):
@@ -1840,6 +1886,25 @@ class MetadataRoles(unittest.TestCase):
         # A capability. It does not authorize assertions for any connection.
         return all(value in metadata.get(name, ()) for name, value in cls.ASSERTIONS.items())
 
+    @classmethod
+    def may_start(cls, metadata, server=None):
+        # The publisher needs keys only to sign assertions for the named server.
+        return (cls.valid("publisher", metadata["issuer"], metadata)
+                and ("jwks_uri" in metadata or server is None
+                     or not cls.can_receive_assertions(server)))
+
+    def test_publisher_needs_keys_only_to_sign_assertions(self):
+        publisher = fixture("authorization-server-metadata.json")
+        without = {k: v for k, v in publisher.items() if k != "jwks_uri"}
+        workload_only = {"grant_types_supported":
+                         ["urn:ietf:params:oauth:grant-type:jwt-bearer"]}
+        for server in (None, workload_only):
+            with self.subTest(server=server):
+                self.assertTrue(self.may_start(without, server))
+        accepts = {name: [value] for name, value in self.ASSERTIONS.items()}
+        self.assertFalse(self.may_start(without, accepts))
+        self.assertTrue(self.may_start(publisher, accepts))
+
     def test_each_role_has_its_own_requirements(self):
         publisher = fixture("authorization-server-metadata.json")
         issuer = publisher["issuer"]
@@ -1961,7 +2026,7 @@ class SharedRecipient(unittest.TestCase):
     def setUp(self):
         details, provider, self.grant = examples(WORKLOAD)
         self.assertEqual(self.grant, {
-            "iss": provider["issuer"], "aud": details[0]["authorization_server"],
+            "iss": provider["workload_issuer"], "aud": details[0]["authorization_server"],
             "tenant": provider["tenant"], "aud_tenant": details[0]["aud_tenant"],
         })
         self.registrations = [self.grant.copy()]
@@ -2048,11 +2113,12 @@ class ReceivingNamespace(unittest.TestCase):
 class IssuerAssignment(unittest.TestCase):
     """The tenant claim of multi-tenant and per-tenant workload issuers."""
 
-    ISSUER = "https://build.example"
+    ISSUER = "https://workloads.build.example"
 
     def setUp(self):
         _, provider, self.grant = examples(WORKLOAD)
-        self.registration = {"iss": provider["issuer"], "tenant": provider["tenant"]}
+        self.registration = {"iss": provider["workload_issuer"],
+                             "tenant": provider["tenant"]}
 
     @staticmethod
     def per_tenant(signed_for, issuer, tenant):
@@ -2123,11 +2189,92 @@ class IssuerAssignment(unittest.TestCase):
         self.assertTrue(self.may_sign(issuers, self.ISSUER + "/B10", "B10"))
 
 
+class WorkloadIssuer(unittest.TestCase):
+    """The response names the workload issuer but does not show who operates it."""
+
+    def setUp(self):
+        _, self.result, self.grant = examples(WORKLOAD)
+        self.operators = {self.result["issuer"]: "Build",
+                          self.result["workload_issuer"]: "Build",
+                          "https://other.example": "Other"}
+        self.fetched = []
+
+    def accept(self, result, metadata):
+        issuer = result["workload_issuer"]
+        operator = self.operators.get(issuer)
+        if issuer != result["issuer"] and (
+                operator is None or operator != self.operators[result["issuer"]]):
+            return None
+        self.fetched.append(issuer)
+        document = metadata.get(issuer, {})
+        if document.get("issuer") != issuer or "jwks_uri" not in document:
+            return None
+        return issuer, document["jwks_uri"]
+
+    @staticmethod
+    def metadata(url, **changes):
+        return {url: {"issuer": url, "jwks_uri": url + "/jwks", **changes}}
+
+    def test_separate_issuer_signs_the_grants(self):
+        issuer = self.result["workload_issuer"]
+        self.assertNotEqual(issuer, self.result["issuer"])
+        self.assertEqual(self.accept(self.result, self.metadata(issuer)),
+                         (issuer, issuer + "/jwks"))
+        self.assertEqual(self.grant["iss"], issuer)
+
+    @staticmethod
+    def may_return(tenants, issuer, workload_issuer, tenant):
+        # One operator can assign the same identifier to two tenants at two issuers.
+        named = tenants.get((workload_issuer, tenant))
+        return named is not None and named == tenants[issuer, tenant]
+
+    def test_tenant_is_the_same_at_both_issuers(self):
+        issuer, workload = self.result["issuer"], self.result["workload_issuer"]
+        tenants = {(issuer, "B9"): "Acme", (workload, "B9"): "Acme"}
+        self.assertTrue(self.may_return(tenants, issuer, workload, "B9"))
+        self.assertFalse(self.may_return(tenants | {(workload, "B9"): "Other"},
+                                         issuer, workload, "B9"))
+        self.assertFalse(self.may_return({(issuer, "B9"): "Acme"}, issuer, workload, "B9"))
+
+    def test_same_issuer_needs_no_further_operator_check(self):
+        issuer = self.result["issuer"]
+        result = dict(self.result, workload_issuer=issuer)
+        self.assertIsNotNone(self.accept(result, self.metadata(issuer)))
+
+    def test_issuer_of_another_operator_is_never_contacted(self):
+        for issuer in ("https://other.example", "https://unknown.example"):
+            with self.subTest(issuer=issuer):
+                result = dict(self.result, workload_issuer=issuer)
+                self.assertIsNone(self.accept(result, self.metadata(issuer)))
+        self.assertEqual(self.fetched, [])
+
+    def test_only_current_keys_of_the_workload_issuer_verify_grants(self):
+        issuer, workload = self.result["issuer"], self.result["workload_issuer"]
+        published = {issuer + "/jwks": {"setup"}, workload + "/jwks": {"w1"}}
+        source = self.accept(self.result, self.metadata(issuer) | self.metadata(workload))
+
+        def verifies(key):
+            return key in published[source[1]]
+
+        self.assertTrue(verifies("w1"))
+        self.assertFalse(verifies("setup"))
+        published[workload + "/jwks"] = {"w2"}  # Rotation leaves the source unchanged.
+        self.assertEqual([verifies(key) for key in ("w1", "w2", "setup")],
+                         [False, True, False])
+
+    def test_metadata_must_match_and_name_a_key_source(self):
+        issuer = self.result["workload_issuer"]
+        other = self.metadata(issuer, issuer=self.result["issuer"])
+        self.assertIsNone(self.accept(self.result, other))
+        self.assertIsNone(self.accept(self.result, {issuer: {"issuer": issuer}}))
+
+
 class WorkloadResumption(unittest.TestCase):
     """A suspended registration returns only through a permitted, fresh approval."""
 
     TERMS = {"tenant": "B9", "aud_tenant": "P42",
              "authorization_server": "https://as.payroll.example"}
+    WORKLOAD_ISSUER = "https://workloads.build.example"
 
     @staticmethod
     def overlaps(a, b):
@@ -2135,21 +2282,25 @@ class WorkloadResumption(unittest.TestCase):
         return (a["tenant"], a["aud_tenant"]) == (b["tenant"], b["aud_tenant"])
 
     def approve(self, registrations, client, terms, *, fresh, verified,
-                permitted=True):
+                permitted=True, workload_issuer=WORKLOAD_ISSUER):
         if not (fresh and verified and permitted):
             raise PermissionError
+        # The response, not the request, supplies the workload issuer.
         identical = [r for r in registrations
-                     if r["client"] == client and r["terms"] == terms]
+                     if r["client"] == client and r["terms"] == terms
+                     and r["workload_issuer"] == workload_issuer]
         if any(self.overlaps(r["terms"], terms)
                for r in registrations if r not in identical):
             raise PermissionError
         if any(r["state"] == "active" for r in identical):
             return registrations  # An identical retry reuses the active record.
         kept = [r for r in registrations if r not in identical]
-        return kept + [{"client": client, "terms": terms, "state": "active"}]
+        return kept + [{"client": client, "terms": terms, "state": "active",
+                        "workload_issuer": workload_issuer}]
 
     def test_identical_retry_reuses_active_registration(self):
-        active = {"client": "payroll", "terms": self.TERMS, "state": "active"}
+        active = {"client": "payroll", "terms": self.TERMS, "state": "active",
+                  "workload_issuer": self.WORKLOAD_ISSUER}
         after = self.approve([active], "payroll", dict(self.TERMS), fresh=True, verified=True)
         self.assertEqual(len(after), 1)
         self.assertIs(after[0], active)
@@ -2157,8 +2308,22 @@ class WorkloadResumption(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.approve([active], "payroll", other, fresh=True, verified=True)
 
+    def test_changed_workload_issuer_requires_removal(self):
+        changed = dict(fresh=True, verified=True,
+                       workload_issuer="https://workloads2.build.example")
+        for state in ("active", "suspended"):
+            with self.subTest(state=state):
+                existing = {"client": "payroll", "terms": self.TERMS, "state": state,
+                            "workload_issuer": self.WORKLOAD_ISSUER}
+                with self.assertRaises(PermissionError):
+                    self.approve([existing], "payroll", dict(self.TERMS), **changed)
+                self.assertEqual(existing["state"], state)
+        after, = self.approve([], "payroll", self.TERMS, **changed)
+        self.assertEqual(after["workload_issuer"], changed["workload_issuer"])
+
     def test_conflicting_registration_prevents_replacement(self):
-        suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended"}
+        suspended = {"client": "payroll", "terms": self.TERMS, "state": "suspended",
+                     "workload_issuer": self.WORKLOAD_ISSUER}
         other = dict(suspended, client="another", state="active")
         with self.assertRaises(PermissionError):
             self.approve([suspended, other], "payroll", self.TERMS,
@@ -2167,15 +2332,16 @@ class WorkloadResumption(unittest.TestCase):
 
     def test_fresh_approval_replaces_identical_suspended_registration(self):
         suspended = [{"client": "payroll", "terms": self.TERMS,
-                      "state": "suspended"}]
+                      "state": "suspended", "workload_issuer": self.WORKLOAD_ISSUER}]
         for fresh, verified, permitted in [(True, False, True), (False, True, True),
                                            (True, True, False)]:
             with self.assertRaises(PermissionError):
                 self.approve(suspended, "payroll", self.TERMS, fresh=fresh,
                              verified=verified, permitted=permitted)
         replaced = self.approve(suspended, "payroll", self.TERMS, fresh=True, verified=True)
-        self.assertEqual(replaced, [{"client": "payroll",
-                                     "terms": self.TERMS, "state": "active"}])
+        self.assertEqual(replaced, [{"client": "payroll", "terms": self.TERMS,
+                                     "state": "active",
+                                     "workload_issuer": self.WORKLOAD_ISSUER}])
         with self.assertRaises(PermissionError):
             self.approve(suspended, "payroll-2", self.TERMS, fresh=True, verified=True)
         other = dict(self.TERMS, authorization_server="https://as2.example")
@@ -2260,6 +2426,39 @@ class SharedSignInValues(unittest.TestCase):
         if selected is None or intended not in (None, selected):
             return None
         return selected
+
+    @staticmethod
+    def id_token_tenant(configs, client, token):
+        # The audience is a string or an array. The client identifier selects.
+        audience = token.get("aud", [])
+        if client not in ([audience] if isinstance(audience, str) else audience):
+            return None
+        # The aud_tenant claim is compared with the configuration. It selects nothing.
+        selected = configs.get((token.get("iss"), client, token.get("tenant")))
+        if selected is None or token.get("aud_tenant") != selected:
+            return None
+        return selected
+
+    def test_id_token_names_the_application_tenant(self):
+        _, result = examples(OIDC)
+        key = (result["issuer"], "payroll", result["tenant"])
+        application = {key: result["aud_tenant"]}
+        token = dict(zip(("iss", "aud", "tenant"), key), aud_tenant="P42")
+        for audience in ("payroll", ["payroll"]):
+            with self.subTest(audience=audience):
+                self.assertEqual(self.id_token_tenant(
+                    application, "payroll", dict(token, aud=audience)), "P42")
+        for audience in ("payroll-P99", ["payroll-P99"], []):
+            with self.subTest(audience=audience):
+                self.assertIsNone(self.id_token_tenant(
+                    application, "payroll", dict(token, aud=audience)))
+        # Only the publisher removed P42. It then configured P99 with the same client.
+        self.assertIsNone(self.id_token_tenant(
+            application, "payroll", dict(token, aud_tenant="P99")))
+        for claim in token:
+            with self.subTest(missing=claim):
+                self.assertIsNone(self.id_token_tenant(
+                    application, "payroll", {k: v for k, v in token.items() if k != claim}))
 
     def test_sign_in_through_another_tenants_configuration(self):
         _, result = examples(OIDC)

@@ -506,7 +506,7 @@ and MUST abort setup if any of these checks fails:
 | `token_endpoint_auth_methods_supported` | Includes `private_key_jwt` |
 | `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
 | `dpop_signing_alg_values_supported` | A supported algorithm |
-| `jwks_uri` | Present, if the request will contain the `authorization_server` member |
+| `jwks_uri` | Present, if the request will name an `authorization_server` that accepts connection assertions |
 
 Setup does not require the publisher to accept connection assertions
 ({{access}}), unless the service requires this, as in {{scim-access}}.
@@ -1348,6 +1348,10 @@ The JWT contains the following claims:
 `aud_tenant`
 : REQUIRED. The recipient's tenant identifier.
 
+`resource`
+: REQUIRED. The URL of the one protected resource at the recipient that
+  the caller will access ({{RFC8707}}), as a single string.
+
 `authorization_details`
 : REQUIRED. The complete `authorization_details` array approved for the
   connection ({{RFC9396}}), unchanged. This claim limits the assertion
@@ -1373,7 +1377,8 @@ the `tenant` claim identifies the issuing side's tenant and the
 `aud_tenant` claim identifies the receiving side's tenant. In the
 authorization details object, `tenant` always identifies the publisher's
 tenant ({{details}}). When the application is the caller, the two values
-are therefore exchanged.
+are therefore exchanged. The `resource` claim also has the meaning
+defined there, but this document requires it and permits only one value.
 
 The following is an example of the claims that Payroll signs to call the
 identity provider in the example in {{overview-example}}:
@@ -1385,6 +1390,7 @@ identity provider in the example in {{overview-example}}:
   "tenant": "P42",
   "aud": "https://login.example",
   "aud_tenant": "A17",
+  "resource": "https://login.example/tenant-configuration",
   "authorization_details": [
     {
       "type": "urn:ietf:params:oauth:tenant-connection:saml",
@@ -1415,14 +1421,15 @@ identified in the `cnf` claim and with the following parameters:
 : REQUIRED. The connection assertion.
 
 `resource`
-: REQUIRED. The URL of one protected resource at the recipient
+: REQUIRED. The value of the `resource` claim in the assertion
   ({{RFC8707}}).
 
 The caller MUST NOT include the `authorization_details`, `scope`, or
 `client_id` parameter or separate client authentication. A DPoP proof
-does not protect the integrity of these parameters
-({{Section 11.7 of RFC9449}}). The signature on the assertion
-authenticates the caller. The connection authorizes the caller to use
+does not protect the integrity of the request parameters
+({{Section 11.7 of RFC9449}}), so the assertion contains the requested
+resource. The signature on the assertion authenticates the caller. The
+connection authorizes the caller to use
 this grant type, so the grant type does not need to be registered for
 the client.
 
@@ -1445,14 +1452,16 @@ complete the following checks before issuing an access token:
    * The `aud` claim is the authorization server's own issuer
      identifier.
    * The `cnf` claim contains only the `jkt` member.
+   * The `resource` claim is a single string.
 
 4. The `iat` value is not in the future, and the `exp` value has not
    passed, allowing for clock skew. The `exp` value is later than the
    `iat` value by at most 300 seconds, regardless of clock skew.
 5. If the application is the caller, the client still has permission for
    its tenant and the service type ({{client}}).
-6. The specification that defines the service allows the caller to
-   access the requested `resource`.
+6. The `resource` parameter exactly matches the `resource` claim
+   ({{Section 6.2.1 of RFC3986}}), and the specification that defines
+   the service allows the caller to access that resource.
 7. The `jti` value has not already been accepted from this `iss`. The
    check and the recording of the value are atomic.
 
@@ -1490,8 +1499,9 @@ to the conditions defined in this document:
   the `invalid_grant` error code in {{token-error}} also applies here.
 
 `invalid_target`
-: The assertion is valid, but the service does not allow the caller to
-  access the requested `resource`.
+: The assertion is valid, but the `resource` parameter does not match
+  the `resource` claim, or the service does not allow the caller to
+  access that resource.
 
 If the authorization server is unable to complete a check because of a
 server failure, it responds with an HTTP 5xx status code.
@@ -1685,7 +1695,8 @@ make the following changes:
   the approved `idp_entity_id` and tenant.
 
 A changed value outside the peer's origin still requires independent
-verification.
+verification. For the metadata of a workload identity provider, this is
+the origin of the workload issuer.
 
 A metadata refresh MUST NOT change any other endpoint, or any identifier
 or tenant assignment, without a new authorization. All other SAML
@@ -1946,6 +1957,23 @@ protocol. If tenants that share an issuer and signing key cannot be
 isolated in this way, each tenant needs a distinct issuer, signing key,
 or other independently verified routing value.
 
+The application can still have an SSO configuration that the identity
+provider has removed ({{state}}). The identity provider therefore
+MUST NOT use the issuer, the service provider entity identifier, and an
+ACS location of a removed configuration together in a configuration for
+a different publisher tenant or application tenant, unless it has
+verified one of the following:
+
+* The application would reject the assertions of the new configuration
+  for the removed one, for example because they are signed with a key
+  that is not in the metadata for the removed configuration. This MUST
+  remain true when either configuration's keys are rotated.
+* The application no longer has the removed configuration.
+
+To apply this rule, the identity provider only needs to retain the two
+tenants, these three values, and any restriction on signing keys. It can
+delete the rest of the removed configuration.
+
 ## OpenID Connect {#oidc}
 
 This service is identified by the type
@@ -2012,10 +2040,22 @@ Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
 
-Each ID Token issued for sign-in MUST contain a stable `tenant` claim
-(Section 2.2 of {{OIDC-ENTERPRISE}}) whose value equals the approved
-`tenant`. The client rejects an ID Token in which this claim is missing,
-does not identify a specific tenant, or does not match.
+Each ID Token issued for sign-in MUST contain the following claims:
+
+`tenant`
+: The approved `tenant` value, as a stable identifier of a specific
+  tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
+
+`aud_tenant`
+: The approved `aud_tenant` value, as a string. It has the same meaning
+  as in a connection assertion ({{assertion}}).
+
+The client MUST reject an ID Token if either claim is missing or does
+not match the SSO configuration that the ID Token selects. The
+`aud_tenant` claim does not select the configuration. It reveals a
+difference between the providers, for example if only the publisher
+removed a configuration and then created one for another application
+tenant with the same client identifier.
 
 The issuer identifier, client identifier, and publisher tenant MUST
 together identify one SSO configuration. A publisher tenant therefore
@@ -2301,9 +2341,15 @@ Both providers recheck these requirements before they commit.
 
 ## Configuration Response {#workload-response}
 
-The configuration response contains only the five members defined in
-{{config-response}}. The following is an example of the content of the
-response:
+The configuration response ({{config-response}}) contains the following
+additional member:
+
+`workload_issuer`
+: REQUIRED. A string containing the issuer identifier, an HTTPS URL, of
+  the workload identity provider that signs grants for `tenant`. This
+  is the workload issuer. It can be the same as `issuer`.
+
+The following is an example of the content of the response:
 
 ~~~ json
 {
@@ -2311,15 +2357,34 @@ response:
   "application": "https://payroll.example",
   "aud_tenant": "P42",
   "issuer": "https://build.example",
-  "tenant": "B9"
+  "tenant": "B9",
+  "workload_issuer": "https://workloads.build.example"
 }
 ~~~
 
-The `issuer` member also identifies the workload issuer. This service
-does not support a workload issuer that differs from the issuer of the
-publisher's authorization server, such as a separate issuer for each
-cluster, because setup verifies the operator and tenant only for the
-publisher's issuer.
+The publisher MUST return a workload issuer only if `tenant` identifies
+the same tenant at that issuer as at `issuer`.
+
+If the workload issuer differs from `issuer`, the application MUST
+verify, before it retrieves metadata from the workload issuer, that the
+publisher's operator also operates the workload issuer. The publisher
+cannot vouch for the tenant identifiers of another operator. The
+application MUST use trusted operator information that is independent of
+the response. This information can cover several issuers, for example
+all issuers at an origin that the operator uses only for its own
+workload issuers. If the verification fails, the application MUST reject
+the response.
+
+The application retrieves the metadata of the workload issuer using the
+procedure in {{discovery}}, including the fallback to OpenID Connect
+discovery. The `issuer` value in the metadata MUST exactly match
+`workload_issuer`, and the metadata MUST contain the `jwks_uri`
+parameter. The other requirements in {{discovery}} do not apply to this
+metadata.
+
+Each connection has one workload issuer. This service does not support
+several issuers for one workload tenant, such as a separate issuer for
+each cluster.
 
 ## Installation {#workload-install}
 
@@ -2333,8 +2398,8 @@ in an issuer that the publisher has just withdrawn.
 Each registration binds a source to a target:
 
 * The source consists of the verified workload issuer, the `jwks_uri`
-  value from its authorization server metadata, the workload tenant, and
-  whether the issuer is a verified per-tenant issuer.
+  value from its metadata, the workload tenant, and whether the workload
+  issuer is a verified per-tenant issuer.
 * The target consists of the issuer identifier of the application's
   authorization server and the exact application tenant.
 
@@ -2353,7 +2418,8 @@ per-tenant issuer only if both of the following are true:
 * Trusted operator information shows that the operator assigned the
   issuer only to the approved `tenant` and that the issuer has never
   signed grants for another tenant.
-* The application verified the assignment as described in {{discovery}}.
+* The application verified the assignment of the exact workload issuer
+  as described for per-tenant issuers in {{discovery}}.
 
 Otherwise, the application validates grants as for a multi-tenant
 issuer. Neither the configuration response nor a grant without a
@@ -2362,6 +2428,9 @@ issuer. Neither the configuration response nor a grant without a
 ## Workload Authorization Grants {#workload-grants}
 
 ### Grant Contents
+
+The `iss` claim of every signed grant for the registration MUST be the
+workload issuer.
 
 The workload identity provider MUST include the approved workload tenant
 as the `tenant` claim (Section 2.2 of {{OIDC-ENTERPRISE}}) in every
@@ -2391,7 +2460,7 @@ in {{workload-response}}. The other claims of the grant are omitted:
 
 ~~~ json
 {
-  "iss": "https://build.example",
+  "iss": "https://workloads.build.example",
   "tenant": "B9",
   "aud": "https://as.payroll.example",
   "aud_tenant": "P42"
@@ -2456,7 +2525,8 @@ issuer if the requirements in {{workload-install}} are met. An active
 registration cannot otherwise be replaced.
 
 To replace a disabled registration at commit, the client, authorization
-details, issuer, and authorization server MUST all remain unchanged.
+details, issuer, workload issuer, and authorization server MUST all
+remain unchanged.
 Otherwise, the registration is removed first.
 
 The application MUST reject a registration if a grant could also match
@@ -2598,6 +2668,10 @@ provider acted, and that provider alone determines the tenant. Each
 provider MUST sign an assertion only when acting for the tenant named in
 it and MUST prevent one tenant from causing it to sign for another.
 
+The component that signs an assertion can differ from the one that
+redeems it. The `resource` claim prevents the redeeming component from
+using the assertion for a resource that the signer did not choose.
+
 An attacker who obtains a signing key can use every connection that
 relies on the key until the peer stops trusting it. The attacker cannot
 create or change a connection using the key ({{access}}).
@@ -2674,6 +2748,11 @@ subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
 evidence of the permitted assignment.
+
+The application can verify who operates the workload issuer, but relies
+on the publisher to ensure that `tenant` identifies the same tenant
+there ({{workload-response}}). If it does not, workloads of another
+customer could obtain access.
 
 The following rules keep workload trust separate from other uses:
 
