@@ -18,13 +18,16 @@ protected configuration resource. After setup, a provider can use a JWT
 authorization grant to obtain access tokens for the connection, if the
 other provider supports it. 
        This document defines authorization details types for single sign-on
-using SAML 2.0 and OpenID Connect, and for registering workload identity
-providers. Additional specifications can define other services. 
+using SAML 2.0 and OpenID Connect, for provisioning users with the
+System for Cross-domain Identity Management (SCIM), and for registering
+workload identity providers. Additional specifications can define other
+services. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="federation" name="keyword">
 <meta content="SAML" name="keyword">
 <meta content="OpenID Connect" name="keyword">
+<meta content="SCIM" name="keyword">
 <meta content="workload identity" name="keyword">
 <meta content="bootstrap" name="keyword">
 <meta content="OAuth" name="keyword">
@@ -1104,8 +1107,10 @@ protected configuration resource. After setup, a provider can use a JWT
 authorization grant to obtain access tokens for the connection, if the
 other provider supports it.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
 <p id="section-abstract-3">This document defines authorization details types for single sign-on
-using SAML 2.0 and OpenID Connect, and for registering workload identity
-providers. Additional specifications can define other services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
+using SAML 2.0 and OpenID Connect, for provisioning users with the
+System for Cross-domain Identity Management (SCIM), and for registering
+workload identity providers. Additional specifications can define other
+services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-discussion-venues">
@@ -1383,130 +1388,156 @@ providers. Additional specifications can define other services.<a href="#section
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
-            <p id="section-toc.1-1.13.1"><a href="#section-13" class="auto internal xref">13</a>. <a href="#name-workload-identity-provider-" class="internal xref">Workload Identity Provider Registration</a></p>
+            <p id="section-toc.1-1.13.1"><a href="#section-13" class="auto internal xref">13</a>. <a href="#name-user-provisioning" class="internal xref">User Provisioning</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.1">
                 <p id="section-toc.1-1.13.2.1.1"><a href="#section-13.1" class="auto internal xref">13.1</a>.  <a href="#name-authorization-details-4" class="internal xref">Authorization Details</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.2">
-                <p id="section-toc.1-1.13.2.2.1"><a href="#section-13.2" class="auto internal xref">13.2</a>.  <a href="#name-tenant-verification-and-app" class="internal xref">Tenant Verification and Approval</a></p>
+                <p id="section-toc.1-1.13.2.2.1"><a href="#section-13.2" class="auto internal xref">13.2</a>.  <a href="#name-administrator-authority" class="internal xref">Administrator Authority</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.3">
                 <p id="section-toc.1-1.13.2.3.1"><a href="#section-13.3" class="auto internal xref">13.3</a>.  <a href="#name-configuration-response-4" class="internal xref">Configuration Response</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.4">
-                <p id="section-toc.1-1.13.2.4.1"><a href="#section-13.4" class="auto internal xref">13.4</a>.  <a href="#name-installation-2" class="internal xref">Installation</a></p>
+                <p id="section-toc.1-1.13.2.4.1"><a href="#section-13.4" class="auto internal xref">13.4</a>.  <a href="#name-access-to-the-scim-service-" class="internal xref">Access to the SCIM Service Provider</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.5">
-                <p id="section-toc.1-1.13.2.5.1"><a href="#section-13.5" class="auto internal xref">13.5</a>.  <a href="#name-workload-authorization-gran" class="internal xref">Workload Authorization Grants</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.5.2.1">
-                    <p id="section-toc.1-1.13.2.5.2.1.1"><a href="#section-13.5.1" class="auto internal xref">13.5.1</a>.  <a href="#name-grant-contents" class="internal xref">Grant Contents</a></p>
-</li>
-                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.5.2.2">
-                    <p id="section-toc.1-1.13.2.5.2.2.1"><a href="#section-13.5.2" class="auto internal xref">13.5.2</a>.  <a href="#name-grant-validation" class="internal xref">Grant Validation</a></p>
-</li>
-                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.5.2.3">
-                    <p id="section-toc.1-1.13.2.5.2.3.1"><a href="#section-13.5.3" class="auto internal xref">13.5.3</a>.  <a href="#name-application-tenant-identifi" class="internal xref">Application Tenant Identifiers</a></p>
-</li>
-                </ul>
+                <p id="section-toc.1-1.13.2.5.1"><a href="#section-13.5" class="auto internal xref">13.5</a>.  <a href="#name-provisioned-accounts" class="internal xref">Provisioned Accounts</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.6">
-                <p id="section-toc.1-1.13.2.6.1"><a href="#section-13.6" class="auto internal xref">13.6</a>.  <a href="#name-disabling-and-replacing-reg" class="internal xref">Disabling and Replacing Registrations</a></p>
+                <p id="section-toc.1-1.13.2.6.1"><a href="#section-13.6" class="auto internal xref">13.6</a>.  <a href="#name-disabling-provisioning" class="internal xref">Disabling Provisioning</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
-            <p id="section-toc.1-1.14.1"><a href="#section-14" class="auto internal xref">14</a>. <a href="#name-defining-additional-service" class="internal xref">Defining Additional Services</a></p>
+            <p id="section-toc.1-1.14.1"><a href="#section-14" class="auto internal xref">14</a>. <a href="#name-workload-identity-provider-" class="internal xref">Workload Identity Provider Registration</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.1">
+                <p id="section-toc.1-1.14.2.1.1"><a href="#section-14.1" class="auto internal xref">14.1</a>.  <a href="#name-authorization-details-5" class="internal xref">Authorization Details</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.2">
+                <p id="section-toc.1-1.14.2.2.1"><a href="#section-14.2" class="auto internal xref">14.2</a>.  <a href="#name-tenant-verification-and-app" class="internal xref">Tenant Verification and Approval</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.3">
+                <p id="section-toc.1-1.14.2.3.1"><a href="#section-14.3" class="auto internal xref">14.3</a>.  <a href="#name-configuration-response-5" class="internal xref">Configuration Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.4">
+                <p id="section-toc.1-1.14.2.4.1"><a href="#section-14.4" class="auto internal xref">14.4</a>.  <a href="#name-installation-2" class="internal xref">Installation</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.5">
+                <p id="section-toc.1-1.14.2.5.1"><a href="#section-14.5" class="auto internal xref">14.5</a>.  <a href="#name-workload-authorization-gran" class="internal xref">Workload Authorization Grants</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.5.2.1">
+                    <p id="section-toc.1-1.14.2.5.2.1.1"><a href="#section-14.5.1" class="auto internal xref">14.5.1</a>.  <a href="#name-grant-contents" class="internal xref">Grant Contents</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.5.2.2">
+                    <p id="section-toc.1-1.14.2.5.2.2.1"><a href="#section-14.5.2" class="auto internal xref">14.5.2</a>.  <a href="#name-grant-validation" class="internal xref">Grant Validation</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.5.2.3">
+                    <p id="section-toc.1-1.14.2.5.2.3.1"><a href="#section-14.5.3" class="auto internal xref">14.5.3</a>.  <a href="#name-application-tenant-identifi" class="internal xref">Application Tenant Identifiers</a></p>
+</li>
+                </ul>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.6">
+                <p id="section-toc.1-1.14.2.6.1"><a href="#section-14.6" class="auto internal xref">14.6</a>.  <a href="#name-disabling-and-replacing-reg" class="internal xref">Disabling and Replacing Registrations</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
-            <p id="section-toc.1-1.15.1"><a href="#section-15" class="auto internal xref">15</a>. <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.1">
-                <p id="section-toc.1-1.15.2.1.1"><a href="#section-15.1" class="auto internal xref">15.1</a>.  <a href="#name-tenant-substitution" class="internal xref">Tenant Substitution</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.2">
-                <p id="section-toc.1-1.15.2.2.1"><a href="#section-15.2" class="auto internal xref">15.2</a>.  <a href="#name-browser-and-token-security" class="internal xref">Browser and Token Security</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.3">
-                <p id="section-toc.1-1.15.2.3.1"><a href="#section-15.3" class="auto internal xref">15.3</a>.  <a href="#name-separate-approval" class="internal xref">Separate Approval</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.4">
-                <p id="section-toc.1-1.15.2.4.1"><a href="#section-15.4" class="auto internal xref">15.4</a>.  <a href="#name-connection-assertion-misuse" class="internal xref">Connection Assertion Misuse</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.5">
-                <p id="section-toc.1-1.15.2.5.1"><a href="#section-15.5" class="auto internal xref">15.5</a>.  <a href="#name-server-side-request-forgery" class="internal xref">Server-Side Request Forgery</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.6">
-                <p id="section-toc.1-1.15.2.6.1"><a href="#section-15.6" class="auto internal xref">15.6</a>.  <a href="#name-independent-provider-state" class="internal xref">Independent Provider State</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.7">
-                <p id="section-toc.1-1.15.2.7.1"><a href="#section-15.7" class="auto internal xref">15.7</a>.  <a href="#name-account-linking" class="internal xref">Account Linking</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.8">
-                <p id="section-toc.1-1.15.2.8.1"><a href="#section-15.8" class="auto internal xref">15.8</a>.  <a href="#name-workload-trust" class="internal xref">Workload Trust</a></p>
-</li>
-            </ul>
+            <p id="section-toc.1-1.15.1"><a href="#section-15" class="auto internal xref">15</a>. <a href="#name-defining-additional-service" class="internal xref">Defining Additional Services</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16">
-            <p id="section-toc.1-1.16.1"><a href="#section-16" class="auto internal xref">16</a>. <a href="#name-privacy-considerations" class="internal xref">Privacy Considerations</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
-            <p id="section-toc.1-1.17.1"><a href="#section-17" class="auto internal xref">17</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+            <p id="section-toc.1-1.16.1"><a href="#section-16" class="auto internal xref">16</a>. <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
 <ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17.2.1">
-                <p id="section-toc.1-1.17.2.1.1"><a href="#section-17.1" class="auto internal xref">17.1</a>.  <a href="#name-oauth-uri-registration" class="internal xref">OAuth URI Registration</a></p>
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.1">
+                <p id="section-toc.1-1.16.2.1.1"><a href="#section-16.1" class="auto internal xref">16.1</a>.  <a href="#name-tenant-substitution" class="internal xref">Tenant Substitution</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17.2.2">
-                <p id="section-toc.1-1.17.2.2.1"><a href="#section-17.2" class="auto internal xref">17.2</a>.  <a href="#name-oauth-authorization-server-" class="internal xref">OAuth Authorization Server Metadata Registration</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.2">
+                <p id="section-toc.1-1.16.2.2.1"><a href="#section-16.2" class="auto internal xref">16.2</a>.  <a href="#name-browser-and-token-security" class="internal xref">Browser and Token Security</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17.2.3">
-                <p id="section-toc.1-1.17.2.3.1"><a href="#section-17.3" class="auto internal xref">17.3</a>.  <a href="#name-oauth-dynamic-client-regist" class="internal xref">OAuth Dynamic Client Registration Metadata Registration</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.3">
+                <p id="section-toc.1-1.16.2.3.1"><a href="#section-16.3" class="auto internal xref">16.3</a>.  <a href="#name-separate-approval" class="internal xref">Separate Approval</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17.2.4">
-                <p id="section-toc.1-1.17.2.4.1"><a href="#section-17.4" class="auto internal xref">17.4</a>.  <a href="#name-media-type-registration" class="internal xref">Media Type Registration</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.4">
+                <p id="section-toc.1-1.16.2.4.1"><a href="#section-16.4" class="auto internal xref">16.4</a>.  <a href="#name-connection-assertion-misuse" class="internal xref">Connection Assertion Misuse</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.5">
+                <p id="section-toc.1-1.16.2.5.1"><a href="#section-16.5" class="auto internal xref">16.5</a>.  <a href="#name-server-side-request-forgery" class="internal xref">Server-Side Request Forgery</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.6">
+                <p id="section-toc.1-1.16.2.6.1"><a href="#section-16.6" class="auto internal xref">16.6</a>.  <a href="#name-independent-provider-state" class="internal xref">Independent Provider State</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.7">
+                <p id="section-toc.1-1.16.2.7.1"><a href="#section-16.7" class="auto internal xref">16.7</a>.  <a href="#name-account-linking" class="internal xref">Account Linking</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.8">
+                <p id="section-toc.1-1.16.2.8.1"><a href="#section-16.8" class="auto internal xref">16.8</a>.  <a href="#name-user-provisioning-2" class="internal xref">User Provisioning</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.9">
+                <p id="section-toc.1-1.16.2.9.1"><a href="#section-16.9" class="auto internal xref">16.9</a>.  <a href="#name-workload-trust" class="internal xref">Workload Trust</a></p>
 </li>
             </ul>
 </li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
+            <p id="section-toc.1-1.17.1"><a href="#section-17" class="auto internal xref">17</a>. <a href="#name-privacy-considerations" class="internal xref">Privacy Considerations</a></p>
+</li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18">
-            <p id="section-toc.1-1.18.1"><a href="#section-18" class="auto internal xref">18</a>. <a href="#name-references" class="internal xref">References</a></p>
+            <p id="section-toc.1-1.18.1"><a href="#section-18" class="auto internal xref">18</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.1">
-                <p id="section-toc.1-1.18.2.1.1"><a href="#section-18.1" class="auto internal xref">18.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+                <p id="section-toc.1-1.18.2.1.1"><a href="#section-18.1" class="auto internal xref">18.1</a>.  <a href="#name-oauth-uri-registration" class="internal xref">OAuth URI Registration</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.2">
-                <p id="section-toc.1-1.18.2.2.1"><a href="#section-18.2" class="auto internal xref">18.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+                <p id="section-toc.1-1.18.2.2.1"><a href="#section-18.2" class="auto internal xref">18.2</a>.  <a href="#name-oauth-authorization-server-" class="internal xref">OAuth Authorization Server Metadata Registration</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.3">
+                <p id="section-toc.1-1.18.2.3.1"><a href="#section-18.3" class="auto internal xref">18.3</a>.  <a href="#name-oauth-dynamic-client-regist" class="internal xref">OAuth Dynamic Client Registration Metadata Registration</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.4">
+                <p id="section-toc.1-1.18.2.4.1"><a href="#section-18.4" class="auto internal xref">18.4</a>.  <a href="#name-media-type-registration" class="internal xref">Media Type Registration</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19">
-            <p id="section-toc.1-1.19.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-example-of-single-sign-on-s" class="internal xref">Example of Single Sign-On Setup Using SAML</a></p>
+            <p id="section-toc.1-1.19.1"><a href="#section-19" class="auto internal xref">19</a>. <a href="#name-references" class="internal xref">References</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.1">
-                <p id="section-toc.1-1.19.2.1.1"><a href="#appendix-A.1" class="auto internal xref">A.1</a>.  <a href="#name-pushed-authorization-request" class="internal xref">Pushed Authorization Request</a></p>
+                <p id="section-toc.1-1.19.2.1.1"><a href="#section-19.1" class="auto internal xref">19.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.2">
-                <p id="section-toc.1-1.19.2.2.1"><a href="#appendix-A.2" class="auto internal xref">A.2</a>.  <a href="#name-authorization-request-and-r" class="internal xref">Authorization Request and Response</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.3">
-                <p id="section-toc.1-1.19.2.3.1"><a href="#appendix-A.3" class="auto internal xref">A.3</a>.  <a href="#name-token-request-and-response-2" class="internal xref">Token Request and Response</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.4">
-                <p id="section-toc.1-1.19.2.4.1"><a href="#appendix-A.4" class="auto internal xref">A.4</a>.  <a href="#name-configuration-request-and-r" class="internal xref">Configuration Request and Response</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.5">
-                <p id="section-toc.1-1.19.2.5.1"><a href="#appendix-A.5" class="auto internal xref">A.5</a>.  <a href="#name-later-access" class="internal xref">Later Access</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.6">
-                <p id="section-toc.1-1.19.2.6.1"><a href="#appendix-A.6" class="auto internal xref">A.6</a>.  <a href="#name-error-response" class="internal xref">Error Response</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.7">
-                <p id="section-toc.1-1.19.2.7.1"><a href="#appendix-A.7" class="auto internal xref">A.7</a>.  <a href="#name-first-contact-2" class="internal xref">First Contact</a></p>
+                <p id="section-toc.1-1.19.2.2.1"><a href="#section-19.2" class="auto internal xref">19.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20">
-            <p id="section-toc.1-1.20.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
+            <p id="section-toc.1-1.20.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-example-of-single-sign-on-s" class="internal xref">Example of Single Sign-On Setup Using SAML</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20.2.1">
+                <p id="section-toc.1-1.20.2.1.1"><a href="#appendix-A.1" class="auto internal xref">A.1</a>.  <a href="#name-pushed-authorization-request" class="internal xref">Pushed Authorization Request</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20.2.2">
+                <p id="section-toc.1-1.20.2.2.1"><a href="#appendix-A.2" class="auto internal xref">A.2</a>.  <a href="#name-authorization-request-and-r" class="internal xref">Authorization Request and Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20.2.3">
+                <p id="section-toc.1-1.20.2.3.1"><a href="#appendix-A.3" class="auto internal xref">A.3</a>.  <a href="#name-token-request-and-response-2" class="internal xref">Token Request and Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20.2.4">
+                <p id="section-toc.1-1.20.2.4.1"><a href="#appendix-A.4" class="auto internal xref">A.4</a>.  <a href="#name-configuration-request-and-r" class="internal xref">Configuration Request and Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20.2.5">
+                <p id="section-toc.1-1.20.2.5.1"><a href="#appendix-A.5" class="auto internal xref">A.5</a>.  <a href="#name-later-access" class="internal xref">Later Access</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20.2.6">
+                <p id="section-toc.1-1.20.2.6.1"><a href="#appendix-A.6" class="auto internal xref">A.6</a>.  <a href="#name-error-response" class="internal xref">Error Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20.2.7">
+                <p id="section-toc.1-1.20.2.7.1"><a href="#appendix-A.7" class="auto internal xref">A.7</a>.  <a href="#name-first-contact-2" class="internal xref">First Contact</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.21">
+            <p id="section-toc.1-1.21.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
 </li>
         </ul>
 </nav>
@@ -1553,7 +1584,8 @@ roles:<a href="#section-1-4" class="pilcrow">¶</a></p>
         <li class="normal" id="section-1-5.2">
           <p id="section-1-5.2.1">The publisher operates the authorization server and publishes the
 configuration of the service. For SSO, the publisher is the identity
-provider. For workloads, it operates the workload identity provider.<a href="#section-1-5.2.1" class="pilcrow">¶</a></p>
+provider. For user provisioning, it is the provider that receives the
+users. For workloads, it operates the workload identity provider.<a href="#section-1-5.2.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-1-6">The protocol has the following characteristics:<a href="#section-1-6" class="pilcrow">¶</a></p>
@@ -1583,10 +1615,10 @@ an authorization server for the application. Neither provider needs to
 retain a long-lived credential issued by the other.<a href="#section-1-7.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-1-8">This document defines three optional services: SSO using SAML 2.0, SSO
-using OpenID Connect (<a href="#sso" class="auto internal xref">Section 12</a>), and registration of a workload identity
-provider (<a href="#workload" class="auto internal xref">Section 13</a>). Other specifications can define additional
-services (<a href="#profiles" class="auto internal xref">Section 14</a>).<a href="#section-1-8" class="pilcrow">¶</a></p>
+<p id="section-1-8">This document defines four optional services: SSO using SAML 2.0, SSO
+using OpenID Connect (<a href="#sso" class="auto internal xref">Section 12</a>), user provisioning using SCIM (<a href="#scim" class="auto internal xref">Section 13</a>),
+and registration of a workload identity provider (<a href="#workload" class="auto internal xref">Section 14</a>). Other
+specifications can define additional services (<a href="#profiles" class="auto internal xref">Section 15</a>).<a href="#section-1-8" class="pilcrow">¶</a></p>
 <p id="section-1-9">The FastFed handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) combines the
 establishment of a relationship between providers with the configuration
 of services. In contrast, this protocol authorizes each service
@@ -1682,8 +1714,9 @@ tenants can have several connections.<a href="#section-1.2-3.14.1" class="pilcro
 </dl>
 <p id="section-1.2-4">The application and the publisher are roles in one connection. A
 provider can be the application in one connection and the publisher in
-another. The roles do not depend on which provider initiates setup
-(<a href="#initiation" class="auto internal xref">Section 7.1</a>).<a href="#section-1.2-4" class="pilcrow">¶</a></p>
+another. For example, an identity provider is the publisher for SSO and
+the application for user provisioning (<a href="#scim" class="auto internal xref">Section 13</a>). The roles do not
+depend on which provider initiates setup (<a href="#initiation" class="auto internal xref">Section 7.1</a>).<a href="#section-1.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1862,7 +1895,7 @@ reassign them. A tenant identifier is an opaque string to the peer. The
 <p id="section-3-4">The client identifier, the publisher's issuer identifier, <code>tenant</code>, and
 <code>aud_tenant</code> provide the values of the <code>iss</code> and <code>sub</code> claims of
 connection assertions (<a href="#assertion" class="auto internal xref">Section 10.2</a>), which always differ from each
-other (<a href="#assertion-security" class="auto internal xref">Section 15.4</a>). The following restrictions therefore
+other (<a href="#assertion-security" class="auto internal xref">Section 16.4</a>). The following restrictions therefore
 apply:<a href="#section-3-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3-5.1">
@@ -2101,7 +2134,8 @@ and <span class="bcp14">MUST</span> abort setup if any of these checks fails:<a 
           </tbody>
         </table>
 <p id="section-4.2-10">Setup does not require the publisher to accept connection assertions
-(<a href="#access" class="auto internal xref">Section 10</a>). The client <span class="bcp14">MUST NOT</span> send a connection assertion unless
+(<a href="#access" class="auto internal xref">Section 10</a>), unless the service requires this, as in <a href="#scim-access" class="auto internal xref">Section 13.4</a>.
+The client <span class="bcp14">MUST NOT</span> send a connection assertion unless
 <code>grant_types_supported</code> includes the <code>jwt-pop</code> grant type and
 <code>jwt_grant_cnf_methods_supported</code> includes <code>jkt</code>.<a href="#section-4.2-10" class="pilcrow">¶</a></p>
 </section>
@@ -3044,7 +3078,7 @@ not contain supported authentication information
 <a href="#section-9.4" class="section-number selfRef">9.4. </a><a href="#name-installation" class="section-name selfRef">Installation</a>
         </h3>
 <p id="section-9.4-1">The application commits by installing the verified configuration.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
-<p id="section-9.4-2">If the service permits immediate installation (<a href="#profiles" class="auto internal xref">Section 14</a>), the
+<p id="section-9.4-2">If the service permits immediate installation (<a href="#profiles" class="auto internal xref">Section 15</a>), the
 application <span class="bcp14">MAY</span> install the configuration while processing the
 configuration response, provided that the approval obtained before the
 pushed authorization request is still valid.<a href="#section-9.4-2" class="pilcrow">¶</a></p>
@@ -3109,7 +3143,8 @@ it without an administrator. The provider signs a JWT for its own
 tenant, called a connection assertion, and presents it to the other
 provider's authorization server using the <code>jwt-pop</code> grant type
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3" class="relref">Section 3</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>). Support for
-connection assertions is <span class="bcp14">OPTIONAL</span> for both providers.<a href="#section-10-1" class="pilcrow">¶</a></p>
+connection assertions is <span class="bcp14">OPTIONAL</span> for both providers, unless the service
+requires it.<a href="#section-10-1" class="pilcrow">¶</a></p>
 <p id="section-10-2">A provider can use them only if the other provider's authorization
 server meets the metadata requirements in <a href="#discovery" class="auto internal xref">Section 4.2</a> or <a href="#app-as" class="auto internal xref">Section 10.1</a>.
 Meeting these requirements does not show that the server accepts
@@ -3147,7 +3182,7 @@ no administrator authority and is not evidence of tenant correspondence
 token obtained with one, to establish, change, or restore a connection
 or to lift a prohibition on setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-10-5" class="pilcrow">¶</a></p>
 <p id="section-10-6">The service determines the resources that each provider can access
-(<a href="#profiles" class="auto internal xref">Section 14</a>). Unless the specification that defines the service states
+(<a href="#profiles" class="auto internal xref">Section 15</a>). Unless the specification that defines the service states
 otherwise, each provider can only read the other provider's tenant
 configuration endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-6" class="pilcrow">¶</a></p>
 <p id="section-10-7">The recipient evaluates an assertion against the connection that is
@@ -3209,7 +3244,7 @@ matches exactly. The publisher <span class="bcp14">MUST NOT</span> send an asser
 <code>grant_types_supported</code> includes the <code>jwt-pop</code> grant type and
 <code>jwt_grant_cnf_methods_supported</code> includes <code>jkt</code>. For example, an
 authorization server that accepts only workload authorization grants
-(<a href="#workload-grants" class="auto internal xref">Section 13.5</a>) does not include these values. Advertising these
+(<a href="#workload-grants" class="auto internal xref">Section 14.5</a>) does not include these values. Advertising these
 values does not by itself authorize the publisher to use connection
 assertions for a particular connection.<a href="#section-10.1-7" class="pilcrow">¶</a></p>
 </section>
@@ -3772,7 +3807,7 @@ or OpenID Connect. The term includes the following:<a href="#section-12.1-1" cla
 </li>
           <li class="normal" id="section-12.1-2.2">
             <p id="section-12.1-2.2.1">Configurations created manually or by a profile of this document
-(<a href="#profiles" class="auto internal xref">Section 14</a>).<a href="#section-12.1-2.2.1" class="pilcrow">¶</a></p>
+(<a href="#profiles" class="auto internal xref">Section 15</a>).<a href="#section-12.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-2.3">
             <p id="section-12.1-2.3.1">Disabled configurations (<a href="#disable" class="auto internal xref">Section 11.4</a>).<a href="#section-12.1-2.3.1" class="pilcrow">¶</a></p>
@@ -3995,7 +4030,7 @@ role (<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</sp
 </li>
             <li class="normal" id="section-12.2.3-3.2">
               <p id="section-12.2.3-3.2.1">Verify the keys, identifiers, and endpoints for the operator and
-tenant (<a href="#tenant-substitution" class="auto internal xref">Section 15.1</a>).<a href="#section-12.2.3-3.2.1" class="pilcrow">¶</a></p>
+tenant (<a href="#tenant-substitution" class="auto internal xref">Section 16.1</a>).<a href="#section-12.2.3-3.2.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 <p id="section-12.2.3-4">The service provider's origin is the application origin, and the
@@ -4087,7 +4122,7 @@ protocol. If tenants that share an issuer and signing key cannot be
 isolated in this way, each tenant needs a distinct issuer, signing key,
 or other independently verified routing value.<a href="#section-12.2.5-4" class="pilcrow">¶</a></p>
 <p id="section-12.2.5-5">The application can still have an SSO configuration that the identity
-provider has removed (<a href="#state" class="auto internal xref">Section 15.6</a>). The identity provider therefore
+provider has removed (<a href="#state" class="auto internal xref">Section 16.6</a>). The identity provider therefore
 <span class="bcp14">MUST NOT</span> use the issuer, the service provider entity identifier, and an
 ACS location of a removed configuration together in a configuration for
 a different publisher tenant or application tenant, unless it has
@@ -4374,12 +4409,252 @@ policy.<a href="#section-12.5-5" class="pilcrow">¶</a></p>
 </div>
 </section>
 </div>
-<div id="workload">
+<div id="scim">
 <section id="section-13">
-      <h2 id="name-workload-identity-provider-">
-<a href="#section-13" class="section-number selfRef">13. </a><a href="#name-workload-identity-provider-" class="section-name selfRef">Workload Identity Provider Registration</a>
+      <h2 id="name-user-provisioning">
+<a href="#section-13" class="section-number selfRef">13. </a><a href="#name-user-provisioning" class="section-name selfRef">User Provisioning</a>
       </h2>
-<p id="section-13-1">This section defines a service that registers a workload identity
+<p id="section-13-1">This section defines a service that lets one provider create and manage
+users and groups at another using SCIM (<span>[<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>, <span>[<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>).
+Support for this service is <span class="bcp14">OPTIONAL</span>. It permits first contact
+(<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-13-1" class="pilcrow">¶</a></p>
+<p id="section-13-2">The application is the SCIM client, and the publisher is the SCIM
+service provider. If an identity provider supplies the users, the roles
+are the reverse of those for SSO between the same two tenants:<a href="#section-13-2" class="pilcrow">¶</a></p>
+<table class="center" id="table-5">
+        <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
+<thead>
+          <tr>
+            <th class="text-left" rowspan="1" colspan="1">Service</th>
+            <th class="text-left" rowspan="1" colspan="1">Application</th>
+            <th class="text-left" rowspan="1" colspan="1">Publisher</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">SSO</td>
+            <td class="text-left" rowspan="1" colspan="1">Payroll (<code>P42</code>)</td>
+            <td class="text-left" rowspan="1" colspan="1">Identity provider (<code>A17</code>)</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">User provisioning</td>
+            <td class="text-left" rowspan="1" colspan="1">Identity provider (<code>A17</code>)</td>
+            <td class="text-left" rowspan="1" colspan="1">Payroll (<code>P42</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+<p id="section-13-4">The two connections are independent. Neither one requires the other or
+grants authority for it, and a setup check made for one is not evidence
+for the other (<a href="#evidence" class="auto internal xref">Section 5</a>).<a href="#section-13-4" class="pilcrow">¶</a></p>
+<div id="scim-details">
+<section id="section-13.1">
+        <h3 id="name-authorization-details-4">
+<a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-authorization-details-4" class="section-name selfRef">Authorization Details</a>
+        </h3>
+<p id="section-13.1-1">This service is identified by the type
+<code>urn:ietf:params:oauth:tenant-connection:scim</code>. The authorization
+details object contains only the members defined in <a href="#details" class="auto internal xref">Section 3</a>. In the
+following example of the decoded <code>authorization_details</code> parameter,
+Acme's identity provider requests access to Payroll:<a href="#section-13.1-1" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-13.1-2">
+<pre>
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-connection:scim",
+    "tenant": "P42",
+    "aud_tenant": "A17"
+  }
+]
+</pre><a href="#section-13.1-2" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+<div id="scim-approval">
+<section id="section-13.2">
+        <h3 id="name-administrator-authority">
+<a href="#section-13.2" class="section-number selfRef">13.2. </a><a href="#name-administrator-authority" class="section-name selfRef">Administrator Authority</a>
+        </h3>
+<p id="section-13.2-1">In addition to the requirements in <a href="#approval" class="auto internal xref">Section 6</a>, each provider <span class="bcp14">MUST</span>
+verify the following:<a href="#section-13.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.2-2.1">
+            <p id="section-13.2-2.1.1">At the publisher, the administrator has authority to manage the users
+and groups of <code>tenant</code>.<a href="#section-13.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.2-2.2">
+            <p id="section-13.2-2.2.1">At the application, the administrator has authority to disclose the
+users and groups of <code>aud_tenant</code> to the publisher.<a href="#section-13.2-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="scim-response">
+<section id="section-13.3">
+        <h3 id="name-configuration-response-4">
+<a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-configuration-response-4" class="section-name selfRef">Configuration Response</a>
+        </h3>
+<p id="section-13.3-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>) contains the following
+additional member:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-13.3-2">
+          <dt id="section-13.3-2.1"><code>scim_base_uri</code></dt>
+          <dd style="margin-left: 1.5em" id="section-13.3-2.2">
+            <p id="section-13.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the base URI of the SCIM service
+provider for <code>tenant</code> (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-1.3" class="relref">Section 1.3</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). The value is an
+absolute HTTPS URL and <span class="bcp14">MUST NOT</span> contain user information, a query
+component, or a fragment component. It <span class="bcp14">MUST</span> differ from the
+<code>tenant_configuration_endpoint</code> value of the publisher
+(<a href="#discovery" class="auto internal xref">Section 4.2</a>).<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-13.3-3">The following is an example of the content of the response:<a href="#section-13.3-3" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-13.3-4">
+<pre>
+{
+  "type": "urn:ietf:params:oauth:tenant-connection:scim",
+  "application": "https://login.example",
+  "aud_tenant": "A17",
+  "issuer": "https://as.payroll.example",
+  "tenant": "P42",
+  "scim_base_uri": "https://payroll.example/scim/v2/P42"
+}
+</pre><a href="#section-13.3-4" class="pilcrow">¶</a>
+</div>
+<p id="section-13.3-5">If the origin of the base URI differs from that of <code>issuer</code>, the
+application <span class="bcp14">MUST</span> verify, using trusted operator information that is
+independent of the response, that the publisher's operator operates the
+base URI. Otherwise, the application <span class="bcp14">MUST</span> reject the response. A change
+to the base URI requires a new authorization.<a href="#section-13.3-5" class="pilcrow">¶</a></p>
+<p id="section-13.3-6">This service does not permit immediate installation (<a href="#install" class="auto internal xref">Section 9.4</a>).<a href="#section-13.3-6" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="scim-access">
+<section id="section-13.4">
+        <h3 id="name-access-to-the-scim-service-">
+<a href="#section-13.4" class="section-number selfRef">13.4. </a><a href="#name-access-to-the-scim-service-" class="section-name selfRef">Access to the SCIM Service Provider</a>
+        </h3>
+<p id="section-13.4-1">The application obtains access tokens for SCIM requests using connection
+assertions (<a href="#access" class="auto internal xref">Section 10</a>). The publisher <span class="bcp14">MUST</span> accept them. Before sending
+the pushed authorization request, the application <span class="bcp14">MUST</span> verify that the
+publisher's metadata contains the values that <a href="#discovery" class="auto internal xref">Section 4.2</a> requires for
+connection assertions. Otherwise, it <span class="bcp14">MUST</span> abort setup.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
+<p id="section-13.4-2">The value of the <code>resource</code> claim in the assertion (<a href="#assertion" class="auto internal xref">Section 10.2</a>) is
+the exact <code>scim_base_uri</code> value. The access token is valid for the SCIM
+endpoints under that URI (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.2" class="relref">Section 3.2</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). The publisher
+<span class="bcp14">MUST NOT</span> accept it at the tenant configuration endpoint, and <span class="bcp14">MUST NOT</span>
+accept an access token for that endpoint in a SCIM request. The
+application <span class="bcp14">MUST NOT</span> send a SCIM request before it has installed the
+configuration.<a href="#section-13.4-2" class="pilcrow">¶</a></p>
+<p id="section-13.4-3">An access token is valid for at most 300 seconds (<a href="#token-response" class="auto internal xref">Section 8.2</a>).
+During a long synchronization, the application obtains further access
+tokens, each with a new assertion. If the publisher rejects a SCIM
+request because the access token has expired, the application can repeat
+that request with a new one.<a href="#section-13.4-3" class="pilcrow">¶</a></p>
+<p id="section-13.4-4">For each SCIM request, the publisher <span class="bcp14">MUST</span> do the following:<a href="#section-13.4-4" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.4-5.1">
+            <p id="section-13.4-5.1.1">Verify the access token and its DPoP proof (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="relref">Section 7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).
+It <span class="bcp14">MUST NOT</span> accept the access token as a bearer token.<a href="#section-13.4-5.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.4-5.2">
+            <p id="section-13.4-5.2.1">Restrict the request to the <code>tenant</code> of the connection, whatever the
+request URI or content identifies. The base URI can serve several
+tenants (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-6" class="relref">Section 6</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>).<a href="#section-13.4-5.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.4-5.3">
+            <p id="section-13.4-5.3.1">Permit only operations on users and groups (<span><a href="https://rfc-editor.org/rfc/rfc7643#section-4" class="relref">Section 4</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>)
+and retrieval from the service provider configuration endpoints
+(<span><a href="https://rfc-editor.org/rfc/rfc7644#section-4" class="relref">Section 4</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). Access to any other resource type requires
+a separately defined service.<a href="#section-13.4-5.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.4-5.4">
+            <p id="section-13.4-5.4.1">Reject the following changes, unless an administrator with authority
+over the affected accounts and groups has explicitly permitted them
+for this connection. Approval of the service alone does not permit
+them:<a href="#section-13.4-5.4.1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.4-5.4.2.1">
+                <p id="section-13.4-5.4.2.1.1">Creating, changing, or deleting an account or group that is
+privileged before the operation or would be privileged after it,
+including a change to the membership of a privileged group.<a href="#section-13.4-5.4.2.1.1" class="pilcrow">¶</a></p>
+</li>
+              <li class="normal" id="section-13.4-5.4.2.2">
+                <p id="section-13.4-5.4.2.2.1">Changing or deleting an account that was not provisioned through
+this connection.<a href="#section-13.4-5.4.2.2.1" class="pilcrow">¶</a></p>
+</li>
+            </ul>
+</li>
+        </ul>
+<p id="section-13.4-6">In a bulk request (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.7" class="relref">Section 3.7</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>), the publisher <span class="bcp14">MUST</span> apply
+these requirements to each operation. The publisher determines which
+accounts and groups are privileged. It <span class="bcp14">MUST</span> consider the effects of
+changes to attributes, such as <code>roles</code> and <code>entitlements</code>, and to group
+memberships, including nested and dynamically calculated ones
+(<span><a href="https://rfc-editor.org/rfc/rfc7643#section-4.1.2" class="relref">Section 4.1.2</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>). It can further restrict the operations
+and attributes that it permits. The connection gives the publisher no
+access to users or groups at the application.<a href="#section-13.4-6" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="scim-accounts">
+<section id="section-13.5">
+        <h3 id="name-provisioned-accounts">
+<a href="#section-13.5" class="section-number selfRef">13.5. </a><a href="#name-provisioned-accounts" class="section-name selfRef">Provisioned Accounts</a>
+        </h3>
+<p id="section-13.5-1">Creating or updating a user does not link the account to an identity
+used for SSO. Linking requires the same proof or assignment as for any
+other account (<a href="#accounts" class="auto internal xref">Section 12.5</a>). The administrator who makes an assignment
+is the one at the provider that has the accounts. That provider is the
+publisher in the provisioning connection, but the application in the SSO
+connection.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+<p id="section-13.5-2">An assignment can cover all accounts provisioned through a connection,
+for example by specifying that their <code>externalId</code> attribute contains the
+subject identifier used for SSO. The following requirements apply to an
+assignment that uses a SCIM attribute:<a href="#section-13.5-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.5-3.1">
+            <p id="section-13.5-3.1.1">The assignment <span class="bcp14">MUST</span> identify both the provisioning connection and the
+SSO configuration to which it applies.<a href="#section-13.5-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.5-3.2">
+            <p id="section-13.5-3.2.1">The value <span class="bcp14">MUST NOT</span> be used to bind an account if several accounts
+provisioned through the connection have it. SCIM does not ensure that
+<code>externalId</code> values are unique (<span><a href="https://rfc-editor.org/rfc/rfc7643#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>).<a href="#section-13.5-3.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.5-3.3">
+            <p id="section-13.5-3.3.1">The assignment <span class="bcp14">MUST NOT</span> bind a subject that is already bound to
+another account through the same SSO configuration, however that
+binding was established. An exception requires a separate decision by
+the administrator.<a href="#section-13.5-3.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.5-3.4">
+            <p id="section-13.5-3.4.1">A later change to the attribute <span class="bcp14">MUST NOT</span> add, change, or move the
+binding of an account that is already bound. Such a change requires
+new proof or a new assignment.<a href="#section-13.5-3.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="scim-disable">
+<section id="section-13.6">
+        <h3 id="name-disabling-provisioning">
+<a href="#section-13.6" class="section-number selfRef">13.6. </a><a href="#name-disabling-provisioning" class="section-name selfRef">Disabling Provisioning</a>
+        </h3>
+<p id="section-13.6-1">When a provider disables or removes the connection, the application
+stops sending SCIM requests, or the publisher rejects them
+(<a href="#disable" class="auto internal xref">Section 11.4</a>). This does not delete, deactivate, or change users,
+groups, or sessions, and does not affect SSO. A disabled connection
+cannot be re-enabled. Restoration requires a new setup
+(<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-13.6-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="workload">
+<section id="section-14">
+      <h2 id="name-workload-identity-provider-">
+<a href="#section-14" class="section-number selfRef">14. </a><a href="#name-workload-identity-provider-" class="section-name selfRef">Workload Identity Provider Registration</a>
+      </h2>
+<p id="section-14-1">This section defines a service that registers a workload identity
 provider with an authorization server of the application. A workload
 identity provider (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-2" class="relref">Section 2</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>)
 signs authorization grants for the workloads of its tenants. Before an
@@ -4387,33 +4662,33 @@ authorization server accepts these grants, it needs a registration of
 the workload identity provider
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6" class="relref">Section 6</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>). That document
 leaves the registration step out of scope. Support for this service is
-<span class="bcp14">OPTIONAL</span>.<a href="#section-13-1" class="pilcrow">¶</a></p>
-<p id="section-13-2">The publisher operates the workload identity provider, and <code>tenant</code>
+<span class="bcp14">OPTIONAL</span>.<a href="#section-14-1" class="pilcrow">¶</a></p>
+<p id="section-14-2">The publisher operates the workload identity provider, and <code>tenant</code>
 identifies the workload tenant. Workloads present their grants to the
 application's authorization server (<a href="#app-as" class="auto internal xref">Section 10.1</a>). Each registration is
 between one workload tenant and one application tenant. It does not
-grant permissions and does not create a workload client or credential.<a href="#section-13-2" class="pilcrow">¶</a></p>
-<p id="section-13-3">If the application's authorization server serves several tenants,
+grant permissions and does not create a workload client or credential.<a href="#section-14-2" class="pilcrow">¶</a></p>
+<p id="section-14-3">If the application's authorization server serves several tenants,
 identifying the workload tenant alone does not indicate which of those
 tenants a grant is for. Every grant for a registration established by
 this service therefore also identifies the application tenant
-(<a href="#workload-grants" class="auto internal xref">Section 13.5</a>). The application's authorization server verifies
+(<a href="#workload-grants" class="auto internal xref">Section 14.5</a>). The application's authorization server verifies
 both tenants and applies its authorization policy to each grant. This
 service does not change the processing of other workload authorization
-grants.<a href="#section-13-3" class="pilcrow">¶</a></p>
+grants.<a href="#section-14-3" class="pilcrow">¶</a></p>
 <div id="workload-details">
-<section id="section-13.1">
-        <h3 id="name-authorization-details-4">
-<a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-authorization-details-4" class="section-name selfRef">Authorization Details</a>
+<section id="section-14.1">
+        <h3 id="name-authorization-details-5">
+<a href="#section-14.1" class="section-number selfRef">14.1. </a><a href="#name-authorization-details-5" class="section-name selfRef">Authorization Details</a>
         </h3>
-<p id="section-13.1-1">This service is identified by the type
+<p id="section-14.1-1">This service is identified by the type
 <code>urn:ietf:params:oauth:tenant-connection:workload</code>. The authorization
 details object <span class="bcp14">MUST</span> contain the <code>authorization_server</code> member
-(<a href="#details" class="auto internal xref">Section 3</a>), which identifies the application's authorization server.<a href="#section-13.1-1" class="pilcrow">¶</a></p>
-<p id="section-13.1-2">The following is an example of the decoded <code>authorization_details</code>
+(<a href="#details" class="auto internal xref">Section 3</a>), which identifies the application's authorization server.<a href="#section-14.1-1" class="pilcrow">¶</a></p>
+<p id="section-14.1-2">The following is an example of the decoded <code>authorization_details</code>
 parameter. Acme's workloads run in tenant <code>B9</code> of the workload identity
-provider and need access to tenant <code>P42</code> of Payroll:<a href="#section-13.1-2" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-13.1-3">
+provider and need access to tenant <code>P42</code> of Payroll:<a href="#section-14.1-2" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-14.1-3">
 <pre>
 [
   {
@@ -4424,59 +4699,59 @@ provider and need access to tenant <code>P42</code> of Payroll:<a href="#section
     "authorization_server": "https://as.payroll.example"
   }
 ]
-</pre><a href="#section-13.1-3" class="pilcrow">¶</a>
+</pre><a href="#section-14.1-3" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
 <div id="workload-verification">
-<section id="section-13.2">
+<section id="section-14.2">
         <h3 id="name-tenant-verification-and-app">
-<a href="#section-13.2" class="section-number selfRef">13.2. </a><a href="#name-tenant-verification-and-app" class="section-name selfRef">Tenant Verification and Approval</a>
+<a href="#section-14.2" class="section-number selfRef">14.2. </a><a href="#name-tenant-verification-and-app" class="section-name selfRef">Tenant Verification and Approval</a>
         </h3>
-<p id="section-13.2-1">First contact is prohibited (<a href="#contact" class="auto internal xref">Section 5.3</a>), so each provider needs
-ownership evidence.<a href="#section-13.2-1" class="pilcrow">¶</a></p>
-<p id="section-13.2-2">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
+<p id="section-14.2-1">First contact is prohibited (<a href="#contact" class="auto internal xref">Section 5.3</a>), so each provider needs
+ownership evidence.<a href="#section-14.2-1" class="pilcrow">¶</a></p>
+<p id="section-14.2-2">Each provider <span class="bcp14">MUST</span> verify that the administrator is authorized to
 establish workload trust between the specified workload and application
 tenants. A provider <span class="bcp14">MAY</span> require additional evidence of the assignment
 under local policy. An SSO configuration establishes neither workload
-trust nor authority to approve it.<a href="#section-13.2-2" class="pilcrow">¶</a></p>
-<p id="section-13.2-3">The publisher verifies the application's authorization server as
+trust nor authority to approve it.<a href="#section-14.2-2" class="pilcrow">¶</a></p>
+<p id="section-14.2-3">The publisher verifies the application's authorization server as
 described in <a href="#app-as" class="auto internal xref">Section 10.1</a>. In the example, the publisher's trusted
 operator information for Payroll maps <code>P42</code> to
-<code>https://as.payroll.example</code>, which is outside the application origin.<a href="#section-13.2-3" class="pilcrow">¶</a></p>
-<p id="section-13.2-4">The application completes its checks before sending the pushed
+<code>https://as.payroll.example</code>, which is outside the application origin.<a href="#section-14.2-3" class="pilcrow">¶</a></p>
+<p id="section-14.2-4">The application completes its checks before sending the pushed
 authorization request. If a check by the publisher fails, the publisher
-returns one of the following error codes:<a href="#section-13.2-4" class="pilcrow">¶</a></p>
+returns one of the following error codes:<a href="#section-14.2-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-13.2-5.1">
-            <p id="section-13.2-5.1.1"><code>access_denied</code> at the authorization endpoint or in response to a
-polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-13.2-5.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-14.2-5.1">
+            <p id="section-14.2-5.1.1"><code>access_denied</code> at the authorization endpoint or in response to a
+polling request (<a href="#deferral" class="auto internal xref">Section 8.4</a>).<a href="#section-14.2-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-13.2-5.2">
-            <p id="section-13.2-5.2.1"><code>invalid_grant</code> when an authorization code is redeemed.<a href="#section-13.2-5.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-14.2-5.2">
+            <p id="section-14.2-5.2.1"><code>invalid_grant</code> when an authorization code is redeemed.<a href="#section-14.2-5.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-13.2-6">Both providers recheck these requirements before they commit.<a href="#section-13.2-6" class="pilcrow">¶</a></p>
+<p id="section-14.2-6">Both providers recheck these requirements before they commit.<a href="#section-14.2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-response">
-<section id="section-13.3">
-        <h3 id="name-configuration-response-4">
-<a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-configuration-response-4" class="section-name selfRef">Configuration Response</a>
+<section id="section-14.3">
+        <h3 id="name-configuration-response-5">
+<a href="#section-14.3" class="section-number selfRef">14.3. </a><a href="#name-configuration-response-5" class="section-name selfRef">Configuration Response</a>
         </h3>
-<p id="section-13.3-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>) contains the following
-additional member:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-13.3-2">
-          <dt id="section-13.3-2.1"><code>workload_issuer</code></dt>
-          <dd style="margin-left: 1.5em" id="section-13.3-2.2">
-            <p id="section-13.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the issuer identifier, an HTTPS URL, of
+<p id="section-14.3-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>) contains the following
+additional member:<a href="#section-14.3-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-14.3-2">
+          <dt id="section-14.3-2.1"><code>workload_issuer</code></dt>
+          <dd style="margin-left: 1.5em" id="section-14.3-2.2">
+            <p id="section-14.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the issuer identifier, an HTTPS URL, of
 the workload identity provider that signs grants for <code>tenant</code>. This
-is the workload issuer. It can be the same as <code>issuer</code>.<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
+is the workload issuer. It can be the same as <code>issuer</code>.<a href="#section-14.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-13.3-3">The following is an example of the content of the response:<a href="#section-13.3-3" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-13.3-4">
+<p id="section-14.3-3">The following is an example of the content of the response:<a href="#section-14.3-3" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-14.3-4">
 <pre>
 {
   "type": "urn:ietf:params:oauth:tenant-connection:workload",
@@ -4486,11 +4761,11 @@ is the workload issuer. It can be the same as <code>issuer</code>.<a href="#sect
   "tenant": "B9",
   "workload_issuer": "https://workloads.build.example"
 }
-</pre><a href="#section-13.3-4" class="pilcrow">¶</a>
+</pre><a href="#section-14.3-4" class="pilcrow">¶</a>
 </div>
-<p id="section-13.3-5">The publisher <span class="bcp14">MUST</span> return a workload issuer only if <code>tenant</code> identifies
-the same tenant at that issuer as at <code>issuer</code>.<a href="#section-13.3-5" class="pilcrow">¶</a></p>
-<p id="section-13.3-6">If the workload issuer differs from <code>issuer</code>, the application <span class="bcp14">MUST</span>
+<p id="section-14.3-5">The publisher <span class="bcp14">MUST</span> return a workload issuer only if <code>tenant</code> identifies
+the same tenant at that issuer as at <code>issuer</code>.<a href="#section-14.3-5" class="pilcrow">¶</a></p>
+<p id="section-14.3-6">If the workload issuer differs from <code>issuer</code>, the application <span class="bcp14">MUST</span>
 verify, before it retrieves metadata from the workload issuer, that the
 publisher's operator also operates the workload issuer. The publisher
 cannot vouch for the tenant identifiers of another operator. The
@@ -4498,107 +4773,107 @@ application <span class="bcp14">MUST</span> use trusted operator information tha
 the response. This information can cover several issuers, for example
 all issuers at an origin that the operator uses only for its own
 workload issuers. If the verification fails, the application <span class="bcp14">MUST</span> reject
-the response.<a href="#section-13.3-6" class="pilcrow">¶</a></p>
-<p id="section-13.3-7">The application retrieves the metadata of the workload issuer using the
+the response.<a href="#section-14.3-6" class="pilcrow">¶</a></p>
+<p id="section-14.3-7">The application retrieves the metadata of the workload issuer using the
 procedure in <a href="#discovery" class="auto internal xref">Section 4.2</a>, including the fallback to OpenID Connect
 discovery. The <code>issuer</code> value in the metadata <span class="bcp14">MUST</span> exactly match
 <code>workload_issuer</code>, and the metadata <span class="bcp14">MUST</span> contain the <code>jwks_uri</code>
 parameter. The other requirements in <a href="#discovery" class="auto internal xref">Section 4.2</a> do not apply to this
-metadata.<a href="#section-13.3-7" class="pilcrow">¶</a></p>
-<p id="section-13.3-8">Each connection has one workload issuer. This service does not support
+metadata.<a href="#section-14.3-7" class="pilcrow">¶</a></p>
+<p id="section-14.3-8">Each connection has one workload issuer. This service does not support
 several issuers for one workload tenant, such as a separate issuer for
-each cluster.<a href="#section-13.3-8" class="pilcrow">¶</a></p>
+each cluster.<a href="#section-14.3-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-install">
-<section id="section-13.4">
+<section id="section-14.4">
         <h3 id="name-installation-2">
-<a href="#section-13.4" class="section-number selfRef">13.4. </a><a href="#name-installation-2" class="section-name selfRef">Installation</a>
+<a href="#section-14.4" class="section-number selfRef">14.4. </a><a href="#name-installation-2" class="section-name selfRef">Installation</a>
         </h3>
-<p id="section-13.4-1">The application <span class="bcp14">MUST</span> verify the <code>type</code> value and the four identity
+<p id="section-14.4-1">The application <span class="bcp14">MUST</span> verify the <code>type</code> value and the four identity
 values and bind the configuration to the requested authorization server.
 After confirmation (<a href="#install" class="auto internal xref">Section 9.4</a>) and immediately before installation,
 the application <span class="bcp14">MUST</span> repeat the configuration request and verify that
 the result is unchanged. Otherwise, the application could install trust
-in an issuer that the publisher has just withdrawn.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
-<p id="section-13.4-2">Each registration binds a source to a target:<a href="#section-13.4-2" class="pilcrow">¶</a></p>
+in an issuer that the publisher has just withdrawn.<a href="#section-14.4-1" class="pilcrow">¶</a></p>
+<p id="section-14.4-2">Each registration binds a source to a target:<a href="#section-14.4-2" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-13.4-3.1">
-            <p id="section-13.4-3.1.1">The source consists of the verified workload issuer, the <code>jwks_uri</code>
+<li class="normal" id="section-14.4-3.1">
+            <p id="section-14.4-3.1.1">The source consists of the verified workload issuer, the <code>jwks_uri</code>
 value from its metadata, the workload tenant, and whether the workload
-issuer is a verified per-tenant issuer.<a href="#section-13.4-3.1.1" class="pilcrow">¶</a></p>
+issuer is a verified per-tenant issuer.<a href="#section-14.4-3.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-13.4-3.2">
-            <p id="section-13.4-3.2.1">The target consists of the issuer identifier of the application's
-authorization server and the exact application tenant.<a href="#section-13.4-3.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-14.4-3.2">
+            <p id="section-14.4-3.2.1">The target consists of the issuer identifier of the application's
+authorization server and the exact application tenant.<a href="#section-14.4-3.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-13.4-4">Only the following changes are permitted without a new authorization:<a href="#section-13.4-4" class="pilcrow">¶</a></p>
+<p id="section-14.4-4">Only the following changes are permitted without a new authorization:<a href="#section-14.4-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-13.4-5.1">
-            <p id="section-13.4-5.1.1">The application can update the <code>jwks_uri</code> value when the metadata of
-the same workload issuer changes (<a href="#metadata-refresh" class="auto internal xref">Section 11.6</a>).<a href="#section-13.4-5.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-14.4-5.1">
+            <p id="section-14.4-5.1.1">The application can update the <code>jwks_uri</code> value when the metadata of
+the same workload issuer changes (<a href="#metadata-refresh" class="auto internal xref">Section 11.6</a>).<a href="#section-14.4-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-13.4-5.2">
-            <p id="section-13.4-5.2.1">The application can stop treating an issuer as a per-tenant issuer at
-any time.<a href="#section-13.4-5.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-14.4-5.2">
+            <p id="section-14.4-5.2.1">The application can stop treating an issuer as a per-tenant issuer at
+any time.<a href="#section-14.4-5.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-13.4-6">For this service, a workload issuer is a per-tenant issuer only if the
+<p id="section-14.4-6">For this service, a workload issuer is a per-tenant issuer only if the
 operator assigned it to a single tenant and it has never signed grants
 for another tenant. The application records the issuer as a verified
-per-tenant issuer only if both of the following are true:<a href="#section-13.4-6" class="pilcrow">¶</a></p>
+per-tenant issuer only if both of the following are true:<a href="#section-14.4-6" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-13.4-7.1">
-            <p id="section-13.4-7.1.1">Trusted operator information shows that the operator assigned the
+<li class="normal" id="section-14.4-7.1">
+            <p id="section-14.4-7.1.1">Trusted operator information shows that the operator assigned the
 issuer only to the approved <code>tenant</code> and that the issuer has never
-signed grants for another tenant.<a href="#section-13.4-7.1.1" class="pilcrow">¶</a></p>
+signed grants for another tenant.<a href="#section-14.4-7.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-13.4-7.2">
-            <p id="section-13.4-7.2.1">The application verified the assignment of the exact workload issuer
-as described for per-tenant issuers in <a href="#discovery" class="auto internal xref">Section 4.2</a>.<a href="#section-13.4-7.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-14.4-7.2">
+            <p id="section-14.4-7.2.1">The application verified the assignment of the exact workload issuer
+as described for per-tenant issuers in <a href="#discovery" class="auto internal xref">Section 4.2</a>.<a href="#section-14.4-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-13.4-8">Otherwise, the application validates grants as for a multi-tenant
+<p id="section-14.4-8">Otherwise, the application validates grants as for a multi-tenant
 issuer. Neither the configuration response nor a grant without a
-<code>tenant</code> claim shows that an issuer is a per-tenant issuer.<a href="#section-13.4-8" class="pilcrow">¶</a></p>
+<code>tenant</code> claim shows that an issuer is a per-tenant issuer.<a href="#section-14.4-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-grants">
-<section id="section-13.5">
+<section id="section-14.5">
         <h3 id="name-workload-authorization-gran">
-<a href="#section-13.5" class="section-number selfRef">13.5. </a><a href="#name-workload-authorization-gran" class="section-name selfRef">Workload Authorization Grants</a>
+<a href="#section-14.5" class="section-number selfRef">14.5. </a><a href="#name-workload-authorization-gran" class="section-name selfRef">Workload Authorization Grants</a>
         </h3>
 <div id="grant-contents">
-<section id="section-13.5.1">
+<section id="section-14.5.1">
           <h4 id="name-grant-contents">
-<a href="#section-13.5.1" class="section-number selfRef">13.5.1. </a><a href="#name-grant-contents" class="section-name selfRef">Grant Contents</a>
+<a href="#section-14.5.1" class="section-number selfRef">14.5.1. </a><a href="#name-grant-contents" class="section-name selfRef">Grant Contents</a>
           </h4>
-<p id="section-13.5.1-1">The <code>iss</code> claim of every signed grant for the registration <span class="bcp14">MUST</span> be the
-workload issuer.<a href="#section-13.5.1-1" class="pilcrow">¶</a></p>
-<p id="section-13.5.1-2">The workload identity provider <span class="bcp14">MUST</span> include the approved workload tenant
+<p id="section-14.5.1-1">The <code>iss</code> claim of every signed grant for the registration <span class="bcp14">MUST</span> be the
+workload issuer.<a href="#section-14.5.1-1" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-2">The workload identity provider <span class="bcp14">MUST</span> include the approved workload tenant
 as the <code>tenant</code> claim (Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-ENTERPRISE</a>]</span>) in every
 signed grant for the registration, unless the workload issuer is a
-per-tenant issuer (<a href="#workload-install" class="auto internal xref">Section 13.4</a>). The claim is <span class="bcp14">RECOMMENDED</span> for a
+per-tenant issuer (<a href="#workload-install" class="auto internal xref">Section 14.4</a>). The claim is <span class="bcp14">RECOMMENDED</span> for a
 per-tenant issuer, because an application that has not verified the
-assignment of the issuer rejects a grant without it.<a href="#section-13.5.1-2" class="pilcrow">¶</a></p>
-<p id="section-13.5.1-3">While a registration relies on a workload issuer, a <code>tenant</code> claim in
+assignment of the issuer rejects a grant without it.<a href="#section-14.5.1-2" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-3">While a registration relies on a workload issuer, a <code>tenant</code> claim in
 any grant that the issuer signs for the same authorization server <span class="bcp14">MUST</span>
 identify the tenant for which the grant is signed. The workload identity
 provider assigns the value and <span class="bcp14">MUST NOT</span> let a workload or a tenant
 choose it. The publisher <span class="bcp14">MUST NOT</span> use a per-tenant issuer for another
-tenant, even after the removal of all registrations that rely on it.<a href="#section-13.5.1-3" class="pilcrow">¶</a></p>
-<p id="section-13.5.1-4">The workload identity provider <span class="bcp14">MUST</span> include the approved application
+tenant, even after the removal of all registrations that rely on it.<a href="#section-14.5.1-3" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-4">The workload identity provider <span class="bcp14">MUST</span> include the approved application
 tenant as the <code>aud_tenant</code> claim in every signed grant for the
 registration, even if the application's authorization server has a
 single tenant. This requirement is stricter than
 <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>, which permits the
 claim to be omitted, and
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>, which
-uses it only for multi-tenant recipients.<a href="#section-13.5.1-4" class="pilcrow">¶</a></p>
-<p id="section-13.5.1-5">The following is an example of the claims that select the registration
-in <a href="#workload-response" class="auto internal xref">Section 13.3</a>. The other claims of the grant are omitted:<a href="#section-13.5.1-5" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-13.5.1-6">
+uses it only for multi-tenant recipients.<a href="#section-14.5.1-4" class="pilcrow">¶</a></p>
+<p id="section-14.5.1-5">The following is an example of the claims that select the registration
+in <a href="#workload-response" class="auto internal xref">Section 14.3</a>. The other claims of the grant are omitted:<a href="#section-14.5.1-5" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-14.5.1-6">
 <pre>
 {
   "iss": "https://workloads.build.example",
@@ -4606,247 +4881,250 @@ in <a href="#workload-response" class="auto internal xref">Section 13.3</a>. The
   "aud": "https://as.payroll.example",
   "aud_tenant": "P42"
 }
-</pre><a href="#section-13.5.1-6" class="pilcrow">¶</a>
+</pre><a href="#section-14.5.1-6" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
 <div id="workload-validation">
-<section id="section-13.5.2">
+<section id="section-14.5.2">
           <h4 id="name-grant-validation">
-<a href="#section-13.5.2" class="section-number selfRef">13.5.2. </a><a href="#name-grant-validation" class="section-name selfRef">Grant Validation</a>
+<a href="#section-14.5.2" class="section-number selfRef">14.5.2. </a><a href="#name-grant-validation" class="section-name selfRef">Grant Validation</a>
           </h4>
-<p id="section-13.5.2-1">Before issuing an access token, the application's authorization server
+<p id="section-14.5.2-1">Before issuing an access token, the application's authorization server
 applies all checks in <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6" class="relref">Section 6</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>
 and the following rules. It does not treat routing hints supplied by the
-caller as evidence of either tenant.<a href="#section-13.5.2-1" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-13.5.2-2">
-<li id="section-13.5.2-2.1">
-              <p id="section-13.5.2-2.1.1">The authorization server verifies that it is the audience of the
-grant and verifies the signed issuer.<a href="#section-13.5.2-2.1.1" class="pilcrow">¶</a></p>
+caller as evidence of either tenant.<a href="#section-14.5.2-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-14.5.2-2">
+<li id="section-14.5.2-2.1">
+              <p id="section-14.5.2-2.1.1">The authorization server verifies that it is the audience of the
+grant and verifies the signed issuer.<a href="#section-14.5.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li id="section-13.5.2-2.2">
-              <p id="section-13.5.2-2.2.1">If the grant contains a <code>tenant</code> claim, its value <span class="bcp14">MUST</span> exactly match
+            <li id="section-14.5.2-2.2">
+              <p id="section-14.5.2-2.2.1">If the grant contains a <code>tenant</code> claim, its value <span class="bcp14">MUST</span> exactly match
 the workload tenant of the registration, even for a per-tenant
 issuer. The authorization server <span class="bcp14">MUST</span> reject a grant without a
 <code>tenant</code> claim unless the registration records that the issuer is a
-verified per-tenant issuer (<a href="#workload-install" class="auto internal xref">Section 13.4</a>).<a href="#section-13.5.2-2.2.1" class="pilcrow">¶</a></p>
+verified per-tenant issuer (<a href="#workload-install" class="auto internal xref">Section 14.4</a>).<a href="#section-14.5.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li id="section-13.5.2-2.3">
-              <p id="section-13.5.2-2.3.1">The authorization server <span class="bcp14">MUST</span> reject a grant that does not contain
+            <li id="section-14.5.2-2.3">
+              <p id="section-14.5.2-2.3.1">The authorization server <span class="bcp14">MUST</span> reject a grant that does not contain
 the <code>aud_tenant</code> claim, even if only one registration matches the
 source. The signed <code>aud_tenant</code> value <span class="bcp14">MUST</span> match the tenant of the
 requested resource and any tenant that the authorization server
-selects independently.<a href="#section-13.5.2-2.3.1" class="pilcrow">¶</a></p>
+selects independently.<a href="#section-14.5.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
-            <li id="section-13.5.2-2.4">
-              <p id="section-13.5.2-2.4.1">The authorization server <span class="bcp14">MUST</span> find exactly one active registration
+            <li id="section-14.5.2-2.4">
+              <p id="section-14.5.2-2.4.1">The authorization server <span class="bcp14">MUST</span> find exactly one active registration
 for the source and target. If the match is missing, conflicting, or
 ambiguous, it returns the <code>invalid_grant</code> error code. It evaluates
 permissions only in that tenant and <span class="bcp14">MUST NOT</span> retry a failed grant
-against another tenant's registration.<a href="#section-13.5.2-2.4.1" class="pilcrow">¶</a></p>
+against another tenant's registration.<a href="#section-14.5.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
-<p id="section-13.5.2-3">For example, the authorization server rejects the grant shown above for
+<p id="section-14.5.2-3">For example, the authorization server rejects the grant shown above for
 a resource in Payroll tenant <code>P99</code>, even if <code>B9</code> also has a registration
-for <code>P99</code>.<a href="#section-13.5.2-3" class="pilcrow">¶</a></p>
+for <code>P99</code>.<a href="#section-14.5.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="application-tenant-identifiers">
-<section id="section-13.5.3">
+<section id="section-14.5.3">
           <h4 id="name-application-tenant-identifi">
-<a href="#section-13.5.3" class="section-number selfRef">13.5.3. </a><a href="#name-application-tenant-identifi" class="section-name selfRef">Application Tenant Identifiers</a>
+<a href="#section-14.5.3" class="section-number selfRef">14.5.3. </a><a href="#name-application-tenant-identifi" class="section-name selfRef">Application Tenant Identifiers</a>
           </h4>
-<p id="section-13.5.3-1">A grant identifies the recipient by its <code>aud</code> and <code>aud_tenant</code> claims
+<p id="section-14.5.3-1">A grant identifies the recipient by its <code>aud</code> and <code>aud_tenant</code> claims
 and does not contain the application origin. The application's
 authorization server <span class="bcp14">MUST</span> ensure that each <code>aud_tenant</code> value identifies
 exactly one application tenant under its issuer identifier, across all
 application origins. It <span class="bcp14">MUST NOT</span> reassign that value to another tenant,
 even after the removal of every registration that uses it. Applications
 that share an authorization server can use distinct tenant identifiers
-or separate issuer identifiers.<a href="#section-13.5.3-1" class="pilcrow">¶</a></p>
+or separate issuer identifiers.<a href="#section-14.5.3-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="workload-disable">
-<section id="section-13.6">
+<section id="section-14.6">
         <h3 id="name-disabling-and-replacing-reg">
-<a href="#section-13.6" class="section-number selfRef">13.6. </a><a href="#name-disabling-and-replacing-reg" class="section-name selfRef">Disabling and Replacing Registrations</a>
+<a href="#section-14.6" class="section-number selfRef">14.6. </a><a href="#name-disabling-and-replacing-reg" class="section-name selfRef">Disabling and Replacing Registrations</a>
         </h3>
-<p id="section-13.6-1">Each provider can disable a registration locally (<a href="#disable" class="auto internal xref">Section 11.4</a>). The
+<p id="section-14.6-1">Each provider can disable a registration locally (<a href="#disable" class="auto internal xref">Section 11.4</a>). The
 publisher stops issuing grants for a registration that it disables. The
 application's authorization server <span class="bcp14">MUST</span> check the status of the
 registration for every grant and reject grants for registrations that
 the application has disabled. Other registrations and SSO configurations
-are unaffected.<a href="#section-13.6-1" class="pilcrow">¶</a></p>
-<p id="section-13.6-2">Replacement of a disabled registration requires an explicit decision to
-lift the local prohibition and a new setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-13.6-2" class="pilcrow">¶</a></p>
-<p id="section-13.6-3">In an identical retry, the application reuses its active registration
+are unaffected.<a href="#section-14.6-1" class="pilcrow">¶</a></p>
+<p id="section-14.6-2">Replacement of a disabled registration requires an explicit decision to
+lift the local prohibition and a new setup (<a href="#restoration" class="auto internal xref">Section 11.5</a>).<a href="#section-14.6-2" class="pilcrow">¶</a></p>
+<p id="section-14.6-3">In an identical retry, the application reuses its active registration
 (<a href="#retry" class="auto internal xref">Section 11.3</a>). It can then record the issuer as a verified per-tenant
-issuer if the requirements in <a href="#workload-install" class="auto internal xref">Section 13.4</a> are met. An active
-registration cannot otherwise be replaced.<a href="#section-13.6-3" class="pilcrow">¶</a></p>
-<p id="section-13.6-4">To replace a disabled registration at commit, the client, authorization
+issuer if the requirements in <a href="#workload-install" class="auto internal xref">Section 14.4</a> are met. An active
+registration cannot otherwise be replaced.<a href="#section-14.6-3" class="pilcrow">¶</a></p>
+<p id="section-14.6-4">To replace a disabled registration at commit, the client, authorization
 details, issuer, workload issuer, and authorization server <span class="bcp14">MUST</span> all
 remain unchanged.
-Otherwise, the registration is removed first.<a href="#section-13.6-4" class="pilcrow">¶</a></p>
-<p id="section-13.6-5">The application <span class="bcp14">MUST</span> reject a registration if a grant could also match
+Otherwise, the registration is removed first.<a href="#section-14.6-4" class="pilcrow">¶</a></p>
+<p id="section-14.6-5">The application <span class="bcp14">MUST</span> reject a registration if a grant could also match
 another active or disabled registration, other than the registration
-being reused or replaced.<a href="#section-13.6-5" class="pilcrow">¶</a></p>
+being reused or replaced.<a href="#section-14.6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="profiles">
-<section id="section-14">
+<section id="section-15">
       <h2 id="name-defining-additional-service">
-<a href="#section-14" class="section-number selfRef">14. </a><a href="#name-defining-additional-service" class="section-name selfRef">Defining Additional Services</a>
+<a href="#section-15" class="section-number selfRef">15. </a><a href="#name-defining-additional-service" class="section-name selfRef">Defining Additional Services</a>
       </h2>
-<p id="section-14-1">A profile of this document can define an additional service. The profile
-specifies the following information:<a href="#section-14-1" class="pilcrow">¶</a></p>
+<p id="section-15-1">A profile of this document can define an additional service. The profile
+specifies the following information:<a href="#section-15-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-14-2.1">
-          <p id="section-14-2.1.1">Which provider is the application and which is the publisher.<a href="#section-14-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-15-2.1">
+          <p id="section-15-2.1.1">Which provider is the application and which is the publisher.<a href="#section-15-2.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-2.2">
-          <p id="section-14-2.2.1">A distinct authorization details type.<a href="#section-14-2.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-15-2.2">
+          <p id="section-15-2.2.1">A distinct authorization details type.<a href="#section-15-2.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-2.3">
-          <p id="section-14-2.3.1">The members of the authorization details object, which convey the
-application's settings to the publisher.<a href="#section-14-2.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-15-2.3">
+          <p id="section-15-2.3.1">The members of the authorization details object, which convey the
+application's settings to the publisher.<a href="#section-15-2.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-2.4">
-          <p id="section-14-2.4.1">The members of the configuration response, which convey the
-publisher's settings to the application.<a href="#section-14-2.4.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-15-2.4">
+          <p id="section-15-2.4.1">The members of the configuration response, which convey the
+publisher's settings to the application.<a href="#section-15-2.4.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-2.5">
-          <p id="section-14-2.5.1">Any resources and operations, other than reading the tenant
+        <li class="normal" id="section-15-2.5">
+          <p id="section-15-2.5.1">Any resources and operations, other than reading the tenant
 configuration endpoint, that each provider can access using a
-connection assertion (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-14-2.5.1" class="pilcrow">¶</a></p>
+connection assertion (<a href="#access" class="auto internal xref">Section 10</a>). Each protected resource <span class="bcp14">MUST</span> have
+its own resource identifier, which differs from the URL of the tenant
+configuration endpoint. An access token for one <span class="bcp14">MUST NOT</span> be accepted
+at another.<a href="#section-15-2.5.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-2.6">
-          <p id="section-14-2.6.1">The required evidence and administrator permissions, and whether the
-service permits first contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-14-2.6.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-15-2.6">
+          <p id="section-15-2.6.1">The required evidence and administrator permissions, and whether the
+service permits first contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-15-2.6.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-2.7">
-          <p id="section-14-2.7.1">The effects of disablement on the service, sessions, and credentials,
+        <li class="normal" id="section-15-2.7">
+          <p id="section-15-2.7.1">The effects of disablement on the service, sessions, and credentials,
 whether a provider can re-enable a disabled record, and any other
-restrictions on restoration.<a href="#section-14-2.7.1" class="pilcrow">¶</a></p>
+restrictions on restoration.<a href="#section-15-2.7.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-14-3">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
+<p id="section-15-3">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
 configurations are handled and <span class="bcp14">MUST</span> apply the prohibitions in
-<a href="#sso-disable" class="auto internal xref">Section 12.4</a>.<a href="#section-14-3" class="pilcrow">¶</a></p>
-<p id="section-14-4">A profile <span class="bcp14">MAY</span> permit immediate installation only if it defines no
+<a href="#sso-disable" class="auto internal xref">Section 12.4</a>.<a href="#section-15-3" class="pilcrow">¶</a></p>
+<p id="section-15-4">A profile <span class="bcp14">MAY</span> permit immediate installation only if it defines no
 additional members for the configuration response (<a href="#config-response" class="auto internal xref">Section 9.2</a>).
 Without explicit permission, the application obtains confirmation as
 described in <a href="#install" class="auto internal xref">Section 9.4</a>. A profile can require another configuration
-request after confirmation.<a href="#section-14-4" class="pilcrow">¶</a></p>
-<p id="section-14-5">A profile <span class="bcp14">MAY</span> require an existing service. The profile then specifies
+request after confirmation.<a href="#section-15-4" class="pilcrow">¶</a></p>
+<p id="section-15-5">A profile <span class="bcp14">MAY</span> require an existing service. The profile then specifies
 how to identify the service record, when to check it, and the effect of
 its disablement, removal, or replacement. Neither such a dependency nor
 control of a service record establishes tenant correspondence
 (<a href="#evidence" class="auto internal xref">Section 5</a>). Acceptance of an issuer, key, or configuration for one
-service does not authorize another service.<a href="#section-14-5" class="pilcrow">¶</a></p>
+service does not authorize another service.<a href="#section-15-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security">
-<section id="section-15">
+<section id="section-16">
       <h2 id="name-security-considerations">
-<a href="#section-15" class="section-number selfRef">15. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+<a href="#section-16" class="section-number selfRef">16. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
       </h2>
-<p id="section-15-1">The security considerations of <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span>, <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>, <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>,
+<p id="section-16-1">The security considerations of <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span>, <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>, <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>,
 <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>, and <span>[<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span> apply. For
 workload identity providers, the security considerations of
 <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> also apply. This
-section describes additional considerations for tenant connections.<a href="#section-15-1" class="pilcrow">¶</a></p>
+section describes additional considerations for tenant connections.<a href="#section-16-1" class="pilcrow">¶</a></p>
 <div id="tenant-substitution">
-<section id="section-15.1">
+<section id="section-16.1">
         <h3 id="name-tenant-substitution">
-<a href="#section-15.1" class="section-number selfRef">15.1. </a><a href="#name-tenant-substitution" class="section-name selfRef">Tenant Substitution</a>
+<a href="#section-16.1" class="section-number selfRef">16.1. </a><a href="#name-tenant-substitution" class="section-name selfRef">Tenant Substitution</a>
         </h3>
-<p id="section-15.1-1">An administrator employed by a managed service provider can have valid
+<p id="section-16.1-1">An administrator employed by a managed service provider can have valid
 credentials for unrelated customers at both providers. The following
-checks help prevent a connection between tenants of different customers:<a href="#section-15.1-1" class="pilcrow">¶</a></p>
+checks help prevent a connection between tenants of different customers:<a href="#section-16.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-15.1-2.1">
-            <p id="section-15.1-2.1.1">Independent verification (<a href="#evidence" class="auto internal xref">Section 5</a>) helps detect such a request. A
+<li class="normal" id="section-16.1-2.1">
+            <p id="section-16.1-2.1.1">Independent verification (<a href="#evidence" class="auto internal xref">Section 5</a>) helps detect such a request. A
 check with a customer contact does not help if the contact is the same
 person. A provider rejects a contact whom it has identified as the
 requester or administrator (<a href="#contact" class="auto internal xref">Section 5.3</a>), but it cannot always detect
-that two accounts belong to one person.<a href="#section-15.1-2.1.1" class="pilcrow">¶</a></p>
+that two accounts belong to one person.<a href="#section-16.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.1-2.2">
-            <p id="section-15.1-2.2.1">The permission check at the PAR endpoint (<a href="#par" class="auto internal xref">Section 7.2</a>) prevents a client
-from acting for a tenant that it is not authorized to represent.<a href="#section-15.1-2.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-16.1-2.2">
+            <p id="section-16.1-2.2.1">The permission check at the PAR endpoint (<a href="#par" class="auto internal xref">Section 7.2</a>) prevents a client
+from acting for a tenant that it is not authorized to represent.<a href="#section-16.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-15.1-3">A shared hostname, or a key in metadata that a tenant can edit, does not
+<p id="section-16.1-3">A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider <span class="bcp14">MUST</span> verify
 operator assignments, including independent verification of values
 outside the peer's origin. <a href="#metadata-refresh" class="auto internal xref">Section 11.6</a> limits the changes that
-a later metadata refresh can make.<a href="#section-15.1-3" class="pilcrow">¶</a></p>
+a later metadata refresh can make.<a href="#section-16.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="browser">
-<section id="section-15.2">
+<section id="section-16.2">
         <h3 id="name-browser-and-token-security">
-<a href="#section-15.2" class="section-number selfRef">15.2. </a><a href="#name-browser-and-token-security" class="section-name selfRef">Browser and Token Security</a>
+<a href="#section-16.2" class="section-number selfRef">16.2. </a><a href="#name-browser-and-token-security" class="section-name selfRef">Browser and Token Security</a>
         </h3>
-<p id="section-15.2-1">An attacker can send a user of the application a setup initiation
+<p id="section-16.2-1">An attacker can send a user of the application a setup initiation
 request (<a href="#initiation" class="auto internal xref">Section 7.1</a>) that names a publisher tenant controlled by the
 attacker. If setup succeeded, users of that tenant could sign in to the
 user's application tenant. The independent verification of tenant
 correspondence by the application prevents this. The application <span class="bcp14">MUST NOT</span> let the request change an existing connection, a pending
-transaction, or a session, other than by authenticating the requester.<a href="#section-15.2-1" class="pilcrow">¶</a></p>
-<p id="section-15.2-2">The client <span class="bcp14">MUST</span> bind the browser session, requester, approval, tenants,
+transaction, or a session, other than by authenticating the requester.<a href="#section-16.2-1" class="pilcrow">¶</a></p>
+<p id="section-16.2-2">The client <span class="bcp14">MUST</span> bind the browser session, requester, approval, tenants,
 issuer, client identifier, redirect URI, PKCE code verifier, and
-approved terms to the transaction.<a href="#section-15.2-2" class="pilcrow">¶</a></p>
-<p id="section-15.2-3">The same client and redirect URI can serve both setup and sign-in, and
+approved terms to the transaction.<a href="#section-16.2-2" class="pilcrow">¶</a></p>
+<p id="section-16.2-3">The same client and redirect URI can serve both setup and sign-in, and
 both return an authorization code. The client <span class="bcp14">MUST</span> therefore bind each
 authorization response to the purpose of the transaction that it
 initiated. It <span class="bcp14">MUST NOT</span> process a response to a setup request as a
 sign-in response, or a sign-in response as a response to a setup
-request.<a href="#section-15.2-3" class="pilcrow">¶</a></p>
-<p id="section-15.2-4">Approval of SSO using OpenID Connect does not limit which registered
+request.<a href="#section-16.2-3" class="pilcrow">¶</a></p>
+<p id="section-16.2-4">Approval of SSO using OpenID Connect does not limit which registered
 redirect URI the client uses. Every redirect URI in the client
 registration is trusted for every tenant that the client represents,
 including one that is registered after approval. A deployment that needs
 to separate the redirect URIs of application tenants can use a different
-client identifier for each tenant.<a href="#section-15.2-4" class="pilcrow">¶</a></p>
-<p id="section-15.2-5">Both providers <span class="bcp14">MUST</span> protect local actions against request forgery,
+client identifier for each tenant.<a href="#section-16.2-4" class="pilcrow">¶</a></p>
+<p id="section-16.2-5">Both providers <span class="bcp14">MUST</span> protect local actions against request forgery,
 framing, and replay. Providers keep secrets and authorization responses
 out of logs, referrers, and third-party content. An endpoint other than
 the tenant configuration endpoint <span class="bcp14">MUST NOT</span> accept an access token issued
-for setup.<a href="#section-15.2-5" class="pilcrow">¶</a></p>
+for setup.<a href="#section-16.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="separate-security">
-<section id="section-15.3">
+<section id="section-16.3">
         <h3 id="name-separate-approval">
-<a href="#section-15.3" class="section-number selfRef">15.3. </a><a href="#name-separate-approval" class="section-name selfRef">Separate Approval</a>
+<a href="#section-16.3" class="section-number selfRef">16.3. </a><a href="#name-separate-approval" class="section-name selfRef">Separate Approval</a>
         </h3>
-<p id="section-15.3-1">A requester does not need the authority to configure the service. A
+<p id="section-16.3-1">A requester does not need the authority to configure the service. A
 malicious user, or an attacker who controls a user's account, can
 therefore request a service and rely on an administrator to approve it
 without examining it. The administrator did not start setup and knows
 only what the provider displays. The provider therefore verifies tenant
 correspondence before it asks for approval (<a href="#evidence" class="auto internal xref">Section 5</a>) and shows the
-administrator who made the request (<a href="#separate-approval" class="auto internal xref">Section 6.1</a>).<a href="#section-15.3-1" class="pilcrow">¶</a></p>
-<p id="section-15.3-2">A provider can notify administrators about a pending request. Following
+administrator who made the request (<a href="#separate-approval" class="auto internal xref">Section 6.1</a>).<a href="#section-16.3-1" class="pilcrow">¶</a></p>
+<p id="section-16.3-2">A provider can notify administrators about a pending request. Following
 a link in a notification <span class="bcp14">MUST NOT</span> by itself approve the request.
 Providers <span class="bcp14">SHOULD</span> limit the number of pending requests for each tenant
-and requester.<a href="#section-15.3-2" class="pilcrow">¶</a></p>
-<p id="section-15.3-3">A deferral code can remain valid for days. The client protects it, and
+and requester.<a href="#section-16.3-2" class="pilcrow">¶</a></p>
+<p id="section-16.3-3">A deferral code can remain valid for days. The client protects it, and
 the DPoP key to which it is bound, as described in
-<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11" class="relref">Section 11</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>.<a href="#section-15.3-3" class="pilcrow">¶</a></p>
+<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11" class="relref">Section 11</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>.<a href="#section-16.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion-security">
-<section id="section-15.4">
+<section id="section-16.4">
         <h3 id="name-connection-assertion-misuse">
-<a href="#section-15.4" class="section-number selfRef">15.4. </a><a href="#name-connection-assertion-misuse" class="section-name selfRef">Connection Assertion Misuse</a>
+<a href="#section-16.4" class="section-number selfRef">16.4. </a><a href="#name-connection-assertion-misuse" class="section-name selfRef">Connection Assertion Misuse</a>
         </h3>
-<p id="section-15.4-1">The keys that sign connection assertions can also sign client
+<p id="section-16.4-1">The keys that sign connection assertions can also sign client
 assertions, ID Tokens, or other grants. An authorization server <span class="bcp14">MUST</span>
 apply mutually exclusive validation rules to each kind of JWT that it
 accepts (<span><a href="https://rfc-editor.org/rfc/rfc8725#section-3.12" class="relref">Section 3.12</a> of [<a href="#RFC8725" class="cite xref">RFC8725</a>]</span>). It <span class="bcp14">MUST NOT</span> accept a connection
@@ -4854,85 +5132,104 @@ assertion for client authentication or as a user or workload grant, and
 <span class="bcp14">MUST NOT</span> accept any other JWT as a connection assertion. The <code>sub</code> claim
 also distinguishes the two uses of a client's key: a client assertion
 contains the client identifier, and a connection assertion contains a
-tenant identifier.<a href="#section-15.4-1" class="pilcrow">¶</a></p>
-<p id="section-15.4-2">One key can sign for many tenants. The signature then proves which
+tenant identifier.<a href="#section-16.4-1" class="pilcrow">¶</a></p>
+<p id="section-16.4-2">One key can sign for many tenants. The signature then proves which
 provider acted, and that provider alone determines the tenant. Each
 provider <span class="bcp14">MUST</span> sign an assertion only when acting for the tenant named in
-it and <span class="bcp14">MUST</span> prevent one tenant from causing it to sign for another.<a href="#section-15.4-2" class="pilcrow">¶</a></p>
-<p id="section-15.4-3">The component that signs an assertion can differ from the one that
+it and <span class="bcp14">MUST</span> prevent one tenant from causing it to sign for another.<a href="#section-16.4-2" class="pilcrow">¶</a></p>
+<p id="section-16.4-3">The component that signs an assertion can differ from the one that
 redeems it. The <code>resource</code> claim prevents the redeeming component from
-using the assertion for a resource that the signer did not choose.<a href="#section-15.4-3" class="pilcrow">¶</a></p>
-<p id="section-15.4-4">An attacker who obtains a signing key can use every connection that
+using the assertion for a resource that the signer did not choose.<a href="#section-16.4-3" class="pilcrow">¶</a></p>
+<p id="section-16.4-4">An attacker who obtains a signing key can use every connection that
 relies on the key until the peer stops trusting it. The attacker cannot
-create or change a connection using the key (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-15.4-4" class="pilcrow">¶</a></p>
+create or change a connection using the key (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-16.4-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="ssrf">
-<section id="section-15.5">
+<section id="section-16.5">
         <h3 id="name-server-side-request-forgery">
-<a href="#section-15.5" class="section-number selfRef">15.5. </a><a href="#name-server-side-request-forgery" class="section-name selfRef">Server-Side Request Forgery</a>
+<a href="#section-16.5" class="section-number selfRef">16.5. </a><a href="#name-server-side-request-forgery" class="section-name selfRef">Server-Side Request Forgery</a>
         </h3>
-<p id="section-15.5-1">Providers retrieve metadata and keys from URLs that the peer supplies.
+<p id="section-16.5-1">Providers retrieve metadata and keys from URLs that the peer supplies.
 Both providers <span class="bcp14">MUST</span> use HTTPS and verify the certificate and host. For
 each back-channel request, including a refresh, the provider does the
-following:<a href="#section-15.5-1" class="pilcrow">¶</a></p>
+following:<a href="#section-16.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-15.5-2.1">
-            <p id="section-15.5-2.1.1">It checks the actual destination address after DNS resolution and
+<li class="normal" id="section-16.5-2.1">
+            <p id="section-16.5-2.1.1">It checks the actual destination address after DNS resolution and
 excludes private, loopback, link-local, special-use, and
-infrastructure addresses unless they are separately provisioned.<a href="#section-15.5-2.1.1" class="pilcrow">¶</a></p>
+infrastructure addresses unless they are separately provisioned.<a href="#section-16.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.5-2.2">
-            <p id="section-15.5-2.2.1">It does not follow redirects or send ambient credentials.<a href="#section-15.5-2.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-16.5-2.2">
+            <p id="section-16.5-2.2.1">It does not follow redirects or send ambient credentials.<a href="#section-16.5-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.5-2.3">
-            <p id="section-15.5-2.3.1">It limits the duration of the request, the size of the response, and
-the resources used for decompression and parsing.<a href="#section-15.5-2.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-16.5-2.3">
+            <p id="section-16.5-2.3.1">It limits the duration of the request, the size of the response, and
+the resources used for decompression and parsing.<a href="#section-16.5-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-15.5-3">XML parsers disable external entities and references.<a href="#section-15.5-3" class="pilcrow">¶</a></p>
+<p id="section-16.5-3">XML parsers disable external entities and references.<a href="#section-16.5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="state">
-<section id="section-15.6">
+<section id="section-16.6">
         <h3 id="name-independent-provider-state">
-<a href="#section-15.6" class="section-number selfRef">15.6. </a><a href="#name-independent-provider-state" class="section-name selfRef">Independent Provider State</a>
+<a href="#section-16.6" class="section-number selfRef">16.6. </a><a href="#name-independent-provider-state" class="section-name selfRef">Independent Provider State</a>
         </h3>
-<p id="section-15.6-1">A publisher can retain a configuration that the application never
+<p id="section-16.6-1">A publisher can retain a configuration that the application never
 installed. A publisher that can read the application's configuration
 (<a href="#access-read" class="auto internal xref">Section 10.7</a>) can confirm installation, but cannot infer from a
-rejected assertion that the installation is missing.<a href="#section-15.6-1" class="pilcrow">¶</a></p>
-<p id="section-15.6-2">This protocol does not define a notification between providers. A peer
+rejected assertion that the installation is missing.<a href="#section-16.6-1" class="pilcrow">¶</a></p>
+<p id="section-16.6-2">This protocol does not define a notification between providers. A peer
 can learn that a connection is unavailable only when an assertion fails.
 Disabling a service locally therefore cannot guarantee revocation at the
 peer. When this matters, operators are advised to coordinate removal
-directly.<a href="#section-15.6-2" class="pilcrow">¶</a></p>
+directly.<a href="#section-16.6-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="linking">
-<section id="section-15.7">
+<section id="section-16.7">
         <h3 id="name-account-linking">
-<a href="#section-15.7" class="section-number selfRef">15.7. </a><a href="#name-account-linking" class="section-name selfRef">Account Linking</a>
+<a href="#section-16.7" class="section-number selfRef">16.7. </a><a href="#name-account-linking" class="section-name selfRef">Account Linking</a>
         </h3>
-<p id="section-15.7-1">An attacker who controls a tenant at an identity provider could assert
+<p id="section-16.7-1">An attacker who controls a tenant at an identity provider could assert
 the email address of another person's account at the application
 (Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). If a new SSO configuration caused
 existing accounts to be linked automatically, the attacker could take
-over that account. The requirements in <a href="#accounts" class="auto internal xref">Section 12.5</a> prevent this.<a href="#section-15.7-1" class="pilcrow">¶</a></p>
-<p id="section-15.7-2">Re-enabling an SSO configuration makes its account bindings usable
+over that account. The requirements in <a href="#accounts" class="auto internal xref">Section 12.5</a> prevent this.<a href="#section-16.7-1" class="pilcrow">¶</a></p>
+<p id="section-16.7-2">Re-enabling an SSO configuration makes its account bindings usable
 again. After a suspected compromise, operators are advised to review the
-bindings first, because an attacker might have added some.<a href="#section-15.7-2" class="pilcrow">¶</a></p>
+bindings first, because an attacker might have added some.<a href="#section-16.7-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="scim-security">
+<section id="section-16.8">
+        <h3 id="name-user-provisioning-2">
+<a href="#section-16.8" class="section-number selfRef">16.8. </a><a href="#name-user-provisioning-2" class="section-name selfRef">User Provisioning</a>
+        </h3>
+<p id="section-16.8-1">An application that provisions users can create accounts, change group
+memberships, and replace attributes that are used for account recovery,
+such as an email address. An attacker who obtains a key that signs its
+connection assertions can do the same without an administrator, until
+the publisher disables the connection or stops trusting the key. The
+changes remain after the connection ends. The restrictions in
+<a href="#scim-access" class="auto internal xref">Section 13.4</a> protect privileged accounts and accounts from other
+sources. Publishers <span class="bcp14">SHOULD</span> also permit only the operations and
+attributes that the service needs.<a href="#section-16.8-1" class="pilcrow">¶</a></p>
+<p id="section-16.8-2">While provisioning is disabled, the publisher does not learn that a user
+has left, and the user's account remains active. Operators are advised
+to deactivate such accounts by other means.<a href="#section-16.8-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-security">
-<section id="section-15.8">
+<section id="section-16.9">
         <h3 id="name-workload-trust">
-<a href="#section-15.8" class="section-number selfRef">15.8. </a><a href="#name-workload-trust" class="section-name selfRef">Workload Trust</a>
+<a href="#section-16.9" class="section-number selfRef">16.9. </a><a href="#name-workload-trust" class="section-name selfRef">Workload Trust</a>
         </h3>
-<p id="section-15.8-1"><span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-10" class="relref">Section 10</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> describes the risk
+<p id="section-16.9-1"><span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-10" class="relref">Section 10</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> describes the risk
 of a registration created by the wrong organization. Independent tenant
-verification (<a href="#workload-verification" class="auto internal xref">Section 13.2</a>) addresses that risk.<a href="#section-15.8-1" class="pilcrow">¶</a></p>
-<p id="section-15.8-2">Tenant verification shows only that both tenants belong to one customer.
+verification (<a href="#workload-verification" class="auto internal xref">Section 14.2</a>) addresses that risk.<a href="#section-16.9-1" class="pilcrow">¶</a></p>
+<p id="section-16.9-2">Tenant verification shows only that both tenants belong to one customer.
 A customer can contain several security boundaries, such as development
 and production environments, subsidiaries, or separately administered
 units. Workload trust lets the application's authorization server accept
@@ -4940,240 +5237,257 @@ grants from agents in the workload tenant without user interaction,
 subject to its authorization policy. Connecting the wrong boundary can
 therefore expose resources without any user noticing. For this reason,
 each provider authorizes the specific pair of tenants and can require
-evidence of the permitted assignment.<a href="#section-15.8-2" class="pilcrow">¶</a></p>
-<p id="section-15.8-3">The application can verify who operates the workload issuer, but relies
+evidence of the permitted assignment.<a href="#section-16.9-2" class="pilcrow">¶</a></p>
+<p id="section-16.9-3">The application can verify who operates the workload issuer, but relies
 on the publisher to ensure that <code>tenant</code> identifies the same tenant
-there (<a href="#workload-response" class="auto internal xref">Section 13.3</a>). If it does not, workloads of another
-customer could obtain access.<a href="#section-15.8-3" class="pilcrow">¶</a></p>
-<p id="section-15.8-4">The following rules keep workload trust separate from other uses:<a href="#section-15.8-4" class="pilcrow">¶</a></p>
+there (<a href="#workload-response" class="auto internal xref">Section 14.3</a>). If it does not, workloads of another
+customer could obtain access.<a href="#section-16.9-3" class="pilcrow">¶</a></p>
+<p id="section-16.9-4">The following rules keep workload trust separate from other uses:<a href="#section-16.9-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-15.8-5.1">
-            <p id="section-15.8-5.1.1">The application's authorization server verifies the grant signature
+<li class="normal" id="section-16.9-5.1">
+            <p id="section-16.9-5.1.1">The application's authorization server verifies the grant signature
 using only keys obtained from the registered key source and validates
-the grant as described in <a href="#workload-validation" class="auto internal xref">Section 13.5.2</a>.<a href="#section-15.8-5.1.1" class="pilcrow">¶</a></p>
+the grant as described in <a href="#workload-validation" class="auto internal xref">Section 14.5.2</a>.<a href="#section-16.9-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.8-5.2">
-            <p id="section-15.8-5.2.1">The application never forwards the access token issued for setup to
-that server.<a href="#section-15.8-5.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-16.9-5.2">
+            <p id="section-16.9-5.2.1">The application never forwards the access token issued for setup to
+that server.<a href="#section-16.9-5.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-15.8-5.3">
-            <p id="section-15.8-5.3.1">A workload registration conveys no authority to issue user grants, and
+          <li class="normal" id="section-16.9-5.3">
+            <p id="section-16.9-5.3.1">A workload registration conveys no authority to issue user grants, and
 a connection assertion is not a workload grant
-(<a href="#assertion-security" class="auto internal xref">Section 15.4</a>).<a href="#section-15.8-5.3.1" class="pilcrow">¶</a></p>
+(<a href="#assertion-security" class="auto internal xref">Section 16.4</a>).<a href="#section-16.9-5.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-15.8-6">After a registration is disabled, the peer can continue to accept
+<p id="section-16.9-6">After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire. Access tokens, sessions, and
 credentials remain subject to their own expiration and revocation rules.
 Operators are advised to coordinate emergency removal directly with the
-peer (<a href="#state" class="auto internal xref">Section 15.6</a>).<a href="#section-15.8-6" class="pilcrow">¶</a></p>
+peer (<a href="#state" class="auto internal xref">Section 16.6</a>).<a href="#section-16.9-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="privacy-considerations">
-<section id="section-16">
+<section id="section-17">
       <h2 id="name-privacy-considerations">
-<a href="#section-16" class="section-number selfRef">16. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
+<a href="#section-17" class="section-number selfRef">17. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
       </h2>
-<p id="section-16-1">The use of PAR keeps tenant identifiers out of the authorization request
+<p id="section-17-1">The use of PAR keeps tenant identifiers out of the authorization request
 URL. Setup requires no user identifiers, and configuration responses
-contain no lists of users or workloads.<a href="#section-16-1" class="pilcrow">¶</a></p>
-<p id="section-16-2">Tenant identifiers can nevertheless reveal which customers use a
+contain no lists of users or workloads.<a href="#section-17-1" class="pilcrow">¶</a></p>
+<p id="section-17-2">Tenant identifiers can nevertheless reveal which customers use a
 provider and allow a customer to be correlated across providers.
 Providers <span class="bcp14">SHOULD</span> use opaque tenant identifiers, retain only the approved
 terms and the evidence needed for audit, and discard transaction secrets
 after use. Tenant identifiers and sign-in endpoints are disclosed only
-to the parties that administer the connection.<a href="#section-16-2" class="pilcrow">¶</a></p>
-<p id="section-16-3">A setup initiation request (<a href="#initiation" class="auto internal xref">Section 7.1</a>) can disclose the publisher's
+to the parties that administer the connection.<a href="#section-17-2" class="pilcrow">¶</a></p>
+<p id="section-17-3">After setup, user provisioning (<a href="#scim" class="auto internal xref">Section 13</a>) transfers personal data. The
+application <span class="bcp14">SHOULD</span> send only the users, groups, and attributes that the
+publisher needs.<a href="#section-17-3" class="pilcrow">¶</a></p>
+<p id="section-17-4">A setup initiation request (<a href="#initiation" class="auto internal xref">Section 7.1</a>) can disclose the publisher's
 tenant to the application, in a URL, before setup begins. The <code>tenant</code>
 parameter identifies the tenant directly, but the publisher can omit it.
 The <code>iss</code> parameter also identifies the tenant if the issuer is a
-per-tenant issuer. The following requirements limit this disclosure:<a href="#section-16-3" class="pilcrow">¶</a></p>
+per-tenant issuer. The following requirements limit this disclosure:<a href="#section-17-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-16-4.1">
-          <p id="section-16-4.1.1">The publisher <span class="bcp14">MUST</span> send this request only when the requester chooses
-to connect the application.<a href="#section-16-4.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-17-5.1">
+          <p id="section-17-5.1.1">The publisher <span class="bcp14">MUST</span> send this request only when the requester chooses
+to connect the application.<a href="#section-17-5.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-16-4.2">
-          <p id="section-16-4.2.1">The application <span class="bcp14">SHOULD</span> keep the parameters out of logs.<a href="#section-16-4.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-17-5.2">
+          <p id="section-17-5.2.1">The application <span class="bcp14">SHOULD</span> keep the parameters out of logs.<a href="#section-17-5.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-16-4.3">
-          <p id="section-16-4.3.1">The application <span class="bcp14">SHOULD</span> suppress the <code>Referer</code> header field, for
+        <li class="normal" id="section-17-5.3">
+          <p id="section-17-5.3.1">The application <span class="bcp14">SHOULD</span> suppress the <code>Referer</code> header field, for
 example by including <code>Referrer-Policy: no-referrer</code> in its response
-(<span><a href="https://rfc-editor.org/rfc/rfc9700#section-4.2.4" class="relref">Section 4.2.4</a> of [<a href="#RFC9700" class="cite xref">RFC9700</a>]</span>).<a href="#section-16-4.3.1" class="pilcrow">¶</a></p>
+(<span><a href="https://rfc-editor.org/rfc/rfc9700#section-4.2.4" class="relref">Section 4.2.4</a> of [<a href="#RFC9700" class="cite xref">RFC9700</a>]</span>).<a href="#section-17-5.3.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 </section>
 </div>
 <div id="iana-considerations">
-<section id="section-17">
+<section id="section-18">
       <h2 id="name-iana-considerations">
-<a href="#section-17" class="section-number selfRef">17. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+<a href="#section-18" class="section-number selfRef">18. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
       </h2>
 <div id="oauth-uri-registration">
-<section id="section-17.1">
+<section id="section-18.1">
         <h3 id="name-oauth-uri-registration">
-<a href="#section-17.1" class="section-number selfRef">17.1. </a><a href="#name-oauth-uri-registration" class="section-name selfRef">OAuth URI Registration</a>
+<a href="#section-18.1" class="section-number selfRef">18.1. </a><a href="#name-oauth-uri-registration" class="section-name selfRef">OAuth URI Registration</a>
         </h3>
-<p id="section-17.1-1">IANA is requested to register the following URNs in the "OAuth URI"
+<p id="section-18.1-1">IANA is requested to register the following URNs in the "OAuth URI"
 registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>. Until IANA registers them, the
-values are provisional.<a href="#section-17.1-1" class="pilcrow">¶</a></p>
+values are provisional.<a href="#section-18.1-1" class="pilcrow">¶</a></p>
 <ul class="compact">
-<li class="compact" id="section-17.1-2.1">
-            <p id="section-17.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:saml</code><a href="#section-17.1-2.1.1" class="pilcrow">¶</a></p>
+<li class="compact" id="section-18.1-2.1">
+            <p id="section-18.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:saml</code><a href="#section-18.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-2.2">
-            <p id="section-17.1-2.2.1">Common Name: Tenant Connection Authorization for SAML Single Sign-On<a href="#section-17.1-2.2.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-2.2">
+            <p id="section-18.1-2.2.1">Common Name: Tenant Connection Authorization for SAML Single Sign-On<a href="#section-18.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-2.3">
-            <p id="section-17.1-2.3.1">Change Controller: IETF<a href="#section-17.1-2.3.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-2.3">
+            <p id="section-18.1-2.3.1">Change Controller: IETF<a href="#section-18.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-2.4">
-            <p id="section-17.1-2.4.1">Specification Document(s): <a href="#saml" class="auto internal xref">Section 12.2</a> of this document<a href="#section-17.1-2.4.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-2.4">
+            <p id="section-18.1-2.4.1">Specification Document(s): <a href="#saml" class="auto internal xref">Section 12.2</a> of this document<a href="#section-18.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <ul class="compact">
-<li class="compact" id="section-17.1-3.1">
-            <p id="section-17.1-3.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:oidc</code><a href="#section-17.1-3.1.1" class="pilcrow">¶</a></p>
+<li class="compact" id="section-18.1-3.1">
+            <p id="section-18.1-3.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:oidc</code><a href="#section-18.1-3.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-3.2">
-            <p id="section-17.1-3.2.1">Common Name: Tenant Connection Authorization for OpenID Connect Single
-Sign-On<a href="#section-17.1-3.2.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-3.2">
+            <p id="section-18.1-3.2.1">Common Name: Tenant Connection Authorization for OpenID Connect Single
+Sign-On<a href="#section-18.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-3.3">
-            <p id="section-17.1-3.3.1">Change Controller: IETF<a href="#section-17.1-3.3.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-3.3">
+            <p id="section-18.1-3.3.1">Change Controller: IETF<a href="#section-18.1-3.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-3.4">
-            <p id="section-17.1-3.4.1">Specification Document(s): <a href="#oidc" class="auto internal xref">Section 12.3</a> of this document<a href="#section-17.1-3.4.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-3.4">
+            <p id="section-18.1-3.4.1">Specification Document(s): <a href="#oidc" class="auto internal xref">Section 12.3</a> of this document<a href="#section-18.1-3.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <ul class="compact">
-<li class="compact" id="section-17.1-4.1">
-            <p id="section-17.1-4.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:workload</code><a href="#section-17.1-4.1.1" class="pilcrow">¶</a></p>
+<li class="compact" id="section-18.1-4.1">
+            <p id="section-18.1-4.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:scim</code><a href="#section-18.1-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-4.2">
-            <p id="section-17.1-4.2.1">Common Name: Tenant Connection Authorization for Workload Identity
-Provider Registration<a href="#section-17.1-4.2.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-4.2">
+            <p id="section-18.1-4.2.1">Common Name: Tenant Connection Authorization for User Provisioning<a href="#section-18.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-4.3">
-            <p id="section-17.1-4.3.1">Change Controller: IETF<a href="#section-17.1-4.3.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-4.3">
+            <p id="section-18.1-4.3.1">Change Controller: IETF<a href="#section-18.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.1-4.4">
-            <p id="section-17.1-4.4.1">Specification Document(s): <a href="#workload" class="auto internal xref">Section 13</a> of this document<a href="#section-17.1-4.4.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.1-4.4">
+            <p id="section-18.1-4.4.1">Specification Document(s): <a href="#scim" class="auto internal xref">Section 13</a> of this document<a href="#section-18.1-4.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<ul class="compact">
+<li class="compact" id="section-18.1-5.1">
+            <p id="section-18.1-5.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:workload</code><a href="#section-18.1-5.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="compact" id="section-18.1-5.2">
+            <p id="section-18.1-5.2.1">Common Name: Tenant Connection Authorization for Workload Identity
+Provider Registration<a href="#section-18.1-5.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="compact" id="section-18.1-5.3">
+            <p id="section-18.1-5.3.1">Change Controller: IETF<a href="#section-18.1-5.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="compact" id="section-18.1-5.4">
+            <p id="section-18.1-5.4.1">Specification Document(s): <a href="#workload" class="auto internal xref">Section 14</a> of this document<a href="#section-18.1-5.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="oauth-authorization-server-metadata-registration">
-<section id="section-17.2">
+<section id="section-18.2">
         <h3 id="name-oauth-authorization-server-">
-<a href="#section-17.2" class="section-number selfRef">17.2. </a><a href="#name-oauth-authorization-server-" class="section-name selfRef">OAuth Authorization Server Metadata Registration</a>
+<a href="#section-18.2" class="section-number selfRef">18.2. </a><a href="#name-oauth-authorization-server-" class="section-name selfRef">OAuth Authorization Server Metadata Registration</a>
         </h3>
-<p id="section-17.2-1">IANA is requested to register the following parameter in the "OAuth
+<p id="section-18.2-1">IANA is requested to register the following parameter in the "OAuth
 Authorization Server Metadata" registry established by <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>.
-Until IANA registers it, the parameter name is provisional.<a href="#section-17.2-1" class="pilcrow">¶</a></p>
+Until IANA registers it, the parameter name is provisional.<a href="#section-18.2-1" class="pilcrow">¶</a></p>
 <ul class="compact">
-<li class="compact" id="section-17.2-2.1">
-            <p id="section-17.2-2.1.1">Metadata Name: <code>tenant_configuration_endpoint</code><a href="#section-17.2-2.1.1" class="pilcrow">¶</a></p>
+<li class="compact" id="section-18.2-2.1">
+            <p id="section-18.2-2.1.1">Metadata Name: <code>tenant_configuration_endpoint</code><a href="#section-18.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.2-2.2">
-            <p id="section-17.2-2.2.1">Metadata Description: URL of the tenant configuration endpoint<a href="#section-17.2-2.2.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.2-2.2">
+            <p id="section-18.2-2.2.1">Metadata Description: URL of the tenant configuration endpoint<a href="#section-18.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.2-2.3">
-            <p id="section-17.2-2.3.1">Change Controller: IESG<a href="#section-17.2-2.3.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.2-2.3">
+            <p id="section-18.2-2.3.1">Change Controller: IESG<a href="#section-18.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.2-2.4">
-            <p id="section-17.2-2.4.1">Specification Document(s): <a href="#discovery" class="auto internal xref">Section 4.2</a> and <a href="#read" class="auto internal xref">Section 9</a> of this document<a href="#section-17.2-2.4.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.2-2.4">
+            <p id="section-18.2-2.4.1">Specification Document(s): <a href="#discovery" class="auto internal xref">Section 4.2</a> and <a href="#read" class="auto internal xref">Section 9</a> of this document<a href="#section-18.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="oauth-dynamic-client-registration-metadata-registration">
-<section id="section-17.3">
+<section id="section-18.3">
         <h3 id="name-oauth-dynamic-client-regist">
-<a href="#section-17.3" class="section-number selfRef">17.3. </a><a href="#name-oauth-dynamic-client-regist" class="section-name selfRef">OAuth Dynamic Client Registration Metadata Registration</a>
+<a href="#section-18.3" class="section-number selfRef">18.3. </a><a href="#name-oauth-dynamic-client-regist" class="section-name selfRef">OAuth Dynamic Client Registration Metadata Registration</a>
         </h3>
-<p id="section-17.3-1">IANA is requested to register the following parameter in the "OAuth
+<p id="section-18.3-1">IANA is requested to register the following parameter in the "OAuth
 Dynamic Client Registration Metadata" registry established by
-<span>[<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>. Until IANA registers it, the parameter name is provisional.<a href="#section-17.3-1" class="pilcrow">¶</a></p>
+<span>[<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>. Until IANA registers it, the parameter name is provisional.<a href="#section-18.3-1" class="pilcrow">¶</a></p>
 <ul class="compact">
-<li class="compact" id="section-17.3-2.1">
-            <p id="section-17.3-2.1.1">Client Metadata Name: <code>initiate_tenant_connection_uri</code><a href="#section-17.3-2.1.1" class="pilcrow">¶</a></p>
+<li class="compact" id="section-18.3-2.1">
+            <p id="section-18.3-2.1.1">Client Metadata Name: <code>initiate_tenant_connection_uri</code><a href="#section-18.3-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.3-2.2">
-            <p id="section-17.3-2.2.1">Client Metadata Description: URL at which the client accepts requests
-to start the setup of a tenant connection<a href="#section-17.3-2.2.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.3-2.2">
+            <p id="section-18.3-2.2.1">Client Metadata Description: URL at which the client accepts requests
+to start the setup of a tenant connection<a href="#section-18.3-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.3-2.3">
-            <p id="section-17.3-2.3.1">Change Controller: IESG<a href="#section-17.3-2.3.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.3-2.3">
+            <p id="section-18.3-2.3.1">Change Controller: IESG<a href="#section-18.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.3-2.4">
-            <p id="section-17.3-2.4.1">Specification Document(s): <a href="#client" class="auto internal xref">Section 4.1</a> and <a href="#initiation" class="auto internal xref">Section 7.1</a> of this
-document<a href="#section-17.3-2.4.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.3-2.4">
+            <p id="section-18.3-2.4.1">Specification Document(s): <a href="#client" class="auto internal xref">Section 4.1</a> and <a href="#initiation" class="auto internal xref">Section 7.1</a> of this
+document<a href="#section-18.3-2.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="media-type-registration">
-<section id="section-17.4">
+<section id="section-18.4">
         <h3 id="name-media-type-registration">
-<a href="#section-17.4" class="section-number selfRef">17.4. </a><a href="#name-media-type-registration" class="section-name selfRef">Media Type Registration</a>
+<a href="#section-18.4" class="section-number selfRef">18.4. </a><a href="#name-media-type-registration" class="section-name selfRef">Media Type Registration</a>
         </h3>
-<p id="section-17.4-1">IANA is requested to register the following media type in the "Media
+<p id="section-18.4-1">IANA is requested to register the following media type in the "Media
 Types" registry (<span>[<a href="#RFC6838" class="cite xref">RFC6838</a>]</span>). It is the <code>typ</code> value of a connection
-assertion without the <code>application/</code> prefix.<a href="#section-17.4-1" class="pilcrow">¶</a></p>
+assertion without the <code>application/</code> prefix.<a href="#section-18.4-1" class="pilcrow">¶</a></p>
 <ul class="compact">
-<li class="compact" id="section-17.4-2.1">
-            <p id="section-17.4-2.1.1">Type name: application<a href="#section-17.4-2.1.1" class="pilcrow">¶</a></p>
+<li class="compact" id="section-18.4-2.1">
+            <p id="section-18.4-2.1.1">Type name: application<a href="#section-18.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.2">
-            <p id="section-17.4-2.2.1">Subtype name: oauth-tenant-connection+jwt<a href="#section-17.4-2.2.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.2">
+            <p id="section-18.4-2.2.1">Subtype name: oauth-tenant-connection+jwt<a href="#section-18.4-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.3">
-            <p id="section-17.4-2.3.1">Required parameters: N/A<a href="#section-17.4-2.3.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.3">
+            <p id="section-18.4-2.3.1">Required parameters: N/A<a href="#section-18.4-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.4">
-            <p id="section-17.4-2.4.1">Optional parameters: N/A<a href="#section-17.4-2.4.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.4">
+            <p id="section-18.4-2.4.1">Optional parameters: N/A<a href="#section-18.4-2.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.5">
-            <p id="section-17.4-2.5.1">Encoding considerations: Binary. A connection assertion is a JWT, a
-series of base64url-encoded values separated by periods.<a href="#section-17.4-2.5.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.5">
+            <p id="section-18.4-2.5.1">Encoding considerations: Binary. A connection assertion is a JWT, a
+series of base64url-encoded values separated by periods.<a href="#section-18.4-2.5.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.6">
-            <p id="section-17.4-2.6.1">Security considerations: <a href="#assertion-security" class="auto internal xref">Section 15.4</a> of this document<a href="#section-17.4-2.6.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.6">
+            <p id="section-18.4-2.6.1">Security considerations: <a href="#assertion-security" class="auto internal xref">Section 16.4</a> of this document<a href="#section-18.4-2.6.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.7">
-            <p id="section-17.4-2.7.1">Interoperability considerations: N/A<a href="#section-17.4-2.7.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.7">
+            <p id="section-18.4-2.7.1">Interoperability considerations: N/A<a href="#section-18.4-2.7.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.8">
-            <p id="section-17.4-2.8.1">Published specification: <a href="#assertion" class="auto internal xref">Section 10.2</a> of this document<a href="#section-17.4-2.8.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.8">
+            <p id="section-18.4-2.8.1">Published specification: <a href="#assertion" class="auto internal xref">Section 10.2</a> of this document<a href="#section-18.4-2.8.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.9">
-            <p id="section-17.4-2.9.1">Applications that use this media type: Authorization servers and
-providers that use connection assertions<a href="#section-17.4-2.9.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.9">
+            <p id="section-18.4-2.9.1">Applications that use this media type: Authorization servers and
+providers that use connection assertions<a href="#section-18.4-2.9.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.10">
-            <p id="section-17.4-2.10.1">Fragment identifier considerations: N/A<a href="#section-17.4-2.10.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.10">
+            <p id="section-18.4-2.10.1">Fragment identifier considerations: N/A<a href="#section-18.4-2.10.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.11">
-            <p id="section-17.4-2.11.1">Additional information: N/A<a href="#section-17.4-2.11.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.11">
+            <p id="section-18.4-2.11.1">Additional information: N/A<a href="#section-18.4-2.11.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.12">
-            <p id="section-17.4-2.12.1">Person &amp; email address to contact for further information: Karl
-McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.12.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.12">
+            <p id="section-18.4-2.12.1">Person &amp; email address to contact for further information: Karl
+McGuinness, public@karlmcguinness.com<a href="#section-18.4-2.12.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.13">
-            <p id="section-17.4-2.13.1">Intended usage: COMMON<a href="#section-17.4-2.13.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.13">
+            <p id="section-18.4-2.13.1">Intended usage: COMMON<a href="#section-18.4-2.13.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.14">
-            <p id="section-17.4-2.14.1">Restrictions on usage: None<a href="#section-17.4-2.14.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.14">
+            <p id="section-18.4-2.14.1">Restrictions on usage: None<a href="#section-18.4-2.14.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.15">
-            <p id="section-17.4-2.15.1">Author: Karl McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.15.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.15">
+            <p id="section-18.4-2.15.1">Author: Karl McGuinness, public@karlmcguinness.com<a href="#section-18.4-2.15.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="compact" id="section-17.4-2.16">
-            <p id="section-17.4-2.16.1">Change controller: IETF<a href="#section-17.4-2.16.1" class="pilcrow">¶</a></p>
+          <li class="compact" id="section-18.4-2.16">
+            <p id="section-18.4-2.16.1">Change controller: IETF<a href="#section-18.4-2.16.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -5181,14 +5495,14 @@ McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.12.1" class="pilcr
 </section>
 </div>
 <div id="sec-combined-references">
-<section id="section-18">
+<section id="section-19">
       <h2 id="name-references">
-<a href="#section-18" class="section-number selfRef">18. </a><a href="#name-references" class="section-name selfRef">References</a>
+<a href="#section-19" class="section-number selfRef">19. </a><a href="#name-references" class="section-name selfRef">References</a>
       </h2>
 <div id="sec-normative-references">
-<section id="section-18.1">
+<section id="section-19.1">
         <h3 id="name-normative-references">
-<a href="#section-18.1" class="section-number selfRef">18.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+<a href="#section-19.1" class="section-number selfRef">19.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
         </h3>
 <dl class="references">
 <dt id="I-D.carleton-workload-authz-grant">[I-D.carleton-workload-authz-grant]</dt>
@@ -5242,6 +5556,14 @@ McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.12.1" class="pilcr
 <dt id="RFC7636">[RFC7636]</dt>
         <dd>
 <span class="refAuthor">Sakimura, N., Ed.</span>, <span class="refAuthor">Bradley, J.</span>, and <span class="refAuthor">N. Agarwal</span>, <span class="refTitle">"Proof Key for Code Exchange by OAuth Public Clients"</span>, <span class="seriesInfo">RFC 7636</span>, <span class="seriesInfo">DOI 10.17487/RFC7636</span>, <time datetime="2015-09" class="refDate">September 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7636">https://www.rfc-editor.org/rfc/rfc7636</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7643">[RFC7643]</dt>
+        <dd>
+<span class="refAuthor">Hunt, P., Ed.</span>, <span class="refAuthor">Grizzle, K.</span>, <span class="refAuthor">Wahlstroem, E.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"System for Cross-domain Identity Management: Core Schema"</span>, <span class="seriesInfo">RFC 7643</span>, <span class="seriesInfo">DOI 10.17487/RFC7643</span>, <time datetime="2015-09" class="refDate">September 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7643">https://www.rfc-editor.org/rfc/rfc7643</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7644">[RFC7644]</dt>
+        <dd>
+<span class="refAuthor">Hunt, P., Ed.</span>, <span class="refAuthor">Grizzle, K.</span>, <span class="refAuthor">Ansari, M.</span>, <span class="refAuthor">Wahlstroem, E.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"System for Cross-domain Identity Management: Protocol"</span>, <span class="seriesInfo">RFC 7644</span>, <span class="seriesInfo">DOI 10.17487/RFC7644</span>, <time datetime="2015-09" class="refDate">September 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7644">https://www.rfc-editor.org/rfc/rfc7644</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC8174">[RFC8174]</dt>
         <dd>
@@ -5303,9 +5625,9 @@ McGuinness, public@karlmcguinness.com<a href="#section-17.4-2.12.1" class="pilcr
 </section>
 </div>
 <div id="sec-informative-references">
-<section id="section-18.2">
+<section id="section-19.2">
         <h3 id="name-informative-references">
-<a href="#section-18.2" class="section-number selfRef">18.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+<a href="#section-19.2" class="section-number selfRef">19.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
         </h3>
 <dl class="references">
 <dt id="FASTFED">[FASTFED]</dt>

@@ -26,9 +26,10 @@ Abstract
    if the other provider supports it.
 
    This document defines authorization details types for single sign-on
-   using SAML 2.0 and OpenID Connect, and for registering workload
-   identity providers.  Additional specifications can define other
-   services.
+   using SAML 2.0 and OpenID Connect, for provisioning users with the
+   System for Cross-domain Identity Management (SCIM), and for
+   registering workload identity providers.  Additional specifications
+   can define other services.
 
 Discussion Venues
 
@@ -134,35 +135,43 @@ Table of Contents
      12.4.  Disabling Single Sign-On
        12.4.1.  Re-enabling Single Sign-On
      12.5.  Existing Accounts
-   13. Workload Identity Provider Registration
+   13. User Provisioning
      13.1.  Authorization Details
-     13.2.  Tenant Verification and Approval
+     13.2.  Administrator Authority
      13.3.  Configuration Response
-     13.4.  Installation
-     13.5.  Workload Authorization Grants
-       13.5.1.  Grant Contents
-       13.5.2.  Grant Validation
-       13.5.3.  Application Tenant Identifiers
-     13.6.  Disabling and Replacing Registrations
-   14. Defining Additional Services
-   15. Security Considerations
-     15.1.  Tenant Substitution
-     15.2.  Browser and Token Security
-     15.3.  Separate Approval
-     15.4.  Connection Assertion Misuse
-     15.5.  Server-Side Request Forgery
-     15.6.  Independent Provider State
-     15.7.  Account Linking
-     15.8.  Workload Trust
-   16. Privacy Considerations
-   17. IANA Considerations
-     17.1.  OAuth URI Registration
-     17.2.  OAuth Authorization Server Metadata Registration
-     17.3.  OAuth Dynamic Client Registration Metadata Registration
-     17.4.  Media Type Registration
-   18. References
-     18.1.  Normative References
-     18.2.  Informative References
+     13.4.  Access to the SCIM Service Provider
+     13.5.  Provisioned Accounts
+     13.6.  Disabling Provisioning
+   14. Workload Identity Provider Registration
+     14.1.  Authorization Details
+     14.2.  Tenant Verification and Approval
+     14.3.  Configuration Response
+     14.4.  Installation
+     14.5.  Workload Authorization Grants
+       14.5.1.  Grant Contents
+       14.5.2.  Grant Validation
+       14.5.3.  Application Tenant Identifiers
+     14.6.  Disabling and Replacing Registrations
+   15. Defining Additional Services
+   16. Security Considerations
+     16.1.  Tenant Substitution
+     16.2.  Browser and Token Security
+     16.3.  Separate Approval
+     16.4.  Connection Assertion Misuse
+     16.5.  Server-Side Request Forgery
+     16.6.  Independent Provider State
+     16.7.  Account Linking
+     16.8.  User Provisioning
+     16.9.  Workload Trust
+   17. Privacy Considerations
+   18. IANA Considerations
+     18.1.  OAuth URI Registration
+     18.2.  OAuth Authorization Server Metadata Registration
+     18.3.  OAuth Dynamic Client Registration Metadata Registration
+     18.4.  Media Type Registration
+   19. References
+     19.1.  Normative References
+     19.2.  Informative References
    Appendix A.  Example of Single Sign-On Setup Using SAML
      A.1.  Pushed Authorization Request
      A.2.  Authorization Request and Response
@@ -206,7 +215,8 @@ Table of Contents
 
    *  The publisher operates the authorization server and publishes the
       configuration of the service.  For SSO, the publisher is the
-      identity provider.  For workloads, it operates the workload
+      identity provider.  For user provisioning, it is the provider that
+      receives the users.  For workloads, it operates the workload
       identity provider.
 
    The protocol has the following characteristics:
@@ -232,10 +242,11 @@ Table of Contents
       application.  Neither provider needs to retain a long-lived
       credential issued by the other.
 
-   This document defines three optional services: SSO using SAML 2.0,
-   SSO using OpenID Connect (Section 12), and registration of a workload
-   identity provider (Section 13).  Other specifications can define
-   additional services (Section 14).
+   This document defines four optional services: SSO using SAML 2.0, SSO
+   using OpenID Connect (Section 12), user provisioning using SCIM
+   (Section 13), and registration of a workload identity provider
+   (Section 14).  Other specifications can define additional services
+   (Section 15).
 
    The FastFed handshake (Section 7.2 of [FASTFED]) combines the
    establishment of a relationship between providers with the
@@ -299,8 +310,9 @@ Table of Contents
 
    The application and the publisher are roles in one connection.  A
    provider can be the application in one connection and the publisher
-   in another.  The roles do not depend on which provider initiates
-   setup (Section 7.1).
+   in another.  For example, an identity provider is the publisher for
+   SSO and the application for user provisioning (Section 13).  The
+   roles do not depend on which provider initiates setup (Section 7.1).
 
 2.  Protocol Overview
 
@@ -433,7 +445,7 @@ Table of Contents
    The client identifier, the publisher's issuer identifier, tenant, and
    aud_tenant provide the values of the iss and sub claims of connection
    assertions (Section 10.2), which always differ from each other
-   (Section 15.4).  The following restrictions therefore apply:
+   (Section 16.4).  The following restrictions therefore apply:
 
    *  Each of these values MUST be a StringOrURI value (Section 2 of
       [RFC7519]).
@@ -601,7 +613,8 @@ Table of Contents
                                   Table 1
 
    Setup does not require the publisher to accept connection assertions
-   (Section 10).  The client MUST NOT send a connection assertion unless
+   (Section 10), unless the service requires this, as in Section 13.4.
+   The client MUST NOT send a connection assertion unless
    grant_types_supported includes the jwt-pop grant type and
    jwt_grant_cnf_methods_supported includes jkt.
 
@@ -1290,7 +1303,7 @@ Table of Contents
 
    The application commits by installing the verified configuration.
 
-   If the service permits immediate installation (Section 14), the
+   If the service permits immediate installation (Section 15), the
    application MAY install the configuration while processing the
    configuration response, provided that the approval obtained before
    the pushed authorization request is still valid.
@@ -1342,7 +1355,8 @@ Table of Contents
    own tenant, called a connection assertion, and presents it to the
    other provider's authorization server using the jwt-pop grant type
    (Section 3 of [I-D.mcguinness-oauth-jwt-grant-pop]).  Support for
-   connection assertions is OPTIONAL for both providers.
+   connection assertions is OPTIONAL for both providers, unless the
+   service requires it.
 
    A provider can use them only if the other provider's authorization
    server meets the metadata requirements in Section 4.2 or
@@ -1379,7 +1393,7 @@ Table of Contents
    (Section 11.5).
 
    The service determines the resources that each provider can access
-   (Section 14).  Unless the specification that defines the service
+   (Section 15).  Unless the specification that defines the service
    states otherwise, each provider can only read the other provider's
    tenant configuration endpoint (Section 10.7).
 
@@ -1437,7 +1451,7 @@ Table of Contents
    grant_types_supported includes the jwt-pop grant type and
    jwt_grant_cnf_methods_supported includes jkt.  For example, an
    authorization server that accepts only workload authorization grants
-   (Section 13.5) does not include these values.  Advertising these
+   (Section 14.5) does not include these values.  Advertising these
    values does not by itself authorize the publisher to use connection
    assertions for a particular connection.
 
@@ -1860,7 +1874,7 @@ Table of Contents
    *  Connections established as described in this section.
 
    *  Configurations created manually or by a profile of this document
-      (Section 14).
+      (Section 15).
 
    *  Disabled configurations (Section 11.4).
 
@@ -2027,7 +2041,7 @@ Table of Contents
       role ([SAML2-METADATA]).
 
    *  Verify the keys, identifiers, and endpoints for the operator and
-      tenant (Section 15.1).
+      tenant (Section 16.1).
 
    The service provider's origin is the application origin, and the
    identity provider's origin is the origin of the authorization
@@ -2107,7 +2121,7 @@ Table of Contents
    key, or other independently verified routing value.
 
    The application can still have an SSO configuration that the identity
-   provider has removed (Section 15.6).  The identity provider therefore
+   provider has removed (Section 16.6).  The identity provider therefore
    MUST NOT use the issuer, the service provider entity identifier, and
    an ACS location of a removed configuration together in a
    configuration for a different publisher tenant or application tenant,
@@ -2306,7 +2320,189 @@ Table of Contents
    Account creation and the assignment of privileges require independent
    policy.
 
-13.  Workload Identity Provider Registration
+13.  User Provisioning
+
+   This section defines a service that lets one provider create and
+   manage users and groups at another using SCIM ([RFC7643], [RFC7644]).
+   Support for this service is OPTIONAL.  It permits first contact
+   (Section 5.3).
+
+   The application is the SCIM client, and the publisher is the SCIM
+   service provider.  If an identity provider supplies the users, the
+   roles are the reverse of those for SSO between the same two tenants:
+
+     +===================+================+=========================+
+     | Service           | Application    | Publisher               |
+     +===================+================+=========================+
+     | SSO               | Payroll (P42)  | Identity provider (A17) |
+     +-------------------+----------------+-------------------------+
+     | User provisioning | Identity       | Payroll (P42)           |
+     |                   | provider (A17) |                         |
+     +-------------------+----------------+-------------------------+
+
+                                 Table 5
+
+   The two connections are independent.  Neither one requires the other
+   or grants authority for it, and a setup check made for one is not
+   evidence for the other (Section 5).
+
+13.1.  Authorization Details
+
+   This service is identified by the type urn:ietf:params:oauth:tenant-
+   connection:scim.  The authorization details object contains only the
+   members defined in Section 3.  In the following example of the
+   decoded authorization_details parameter, Acme's identity provider
+   requests access to Payroll:
+
+   [
+     {
+       "type": "urn:ietf:params:oauth:tenant-connection:scim",
+       "tenant": "P42",
+       "aud_tenant": "A17"
+     }
+   ]
+
+13.2.  Administrator Authority
+
+   In addition to the requirements in Section 6, each provider MUST
+   verify the following:
+
+   *  At the publisher, the administrator has authority to manage the
+      users and groups of tenant.
+
+   *  At the application, the administrator has authority to disclose
+      the users and groups of aud_tenant to the publisher.
+
+13.3.  Configuration Response
+
+   The configuration response (Section 9.2) contains the following
+   additional member:
+
+   scim_base_uri  REQUIRED.  A string containing the base URI of the
+      SCIM service provider for tenant (Section 1.3 of [RFC7644]).  The
+      value is an absolute HTTPS URL and MUST NOT contain user
+      information, a query component, or a fragment component.  It MUST
+      differ from the tenant_configuration_endpoint value of the
+      publisher (Section 4.2).
+
+   The following is an example of the content of the response:
+
+   {
+     "type": "urn:ietf:params:oauth:tenant-connection:scim",
+     "application": "https://login.example",
+     "aud_tenant": "A17",
+     "issuer": "https://as.payroll.example",
+     "tenant": "P42",
+     "scim_base_uri": "https://payroll.example/scim/v2/P42"
+   }
+
+   If the origin of the base URI differs from that of issuer, the
+   application MUST verify, using trusted operator information that is
+   independent of the response, that the publisher's operator operates
+   the base URI.  Otherwise, the application MUST reject the response.
+   A change to the base URI requires a new authorization.
+
+   This service does not permit immediate installation (Section 9.4).
+
+13.4.  Access to the SCIM Service Provider
+
+   The application obtains access tokens for SCIM requests using
+   connection assertions (Section 10).  The publisher MUST accept them.
+   Before sending the pushed authorization request, the application MUST
+   verify that the publisher's metadata contains the values that
+   Section 4.2 requires for connection assertions.  Otherwise, it MUST
+   abort setup.
+
+   The value of the resource claim in the assertion (Section 10.2) is
+   the exact scim_base_uri value.  The access token is valid for the
+   SCIM endpoints under that URI (Section 3.2 of [RFC7644]).  The
+   publisher MUST NOT accept it at the tenant configuration endpoint,
+   and MUST NOT accept an access token for that endpoint in a SCIM
+   request.  The application MUST NOT send a SCIM request before it has
+   installed the configuration.
+
+   An access token is valid for at most 300 seconds (Section 8.2).
+   During a long synchronization, the application obtains further access
+   tokens, each with a new assertion.  If the publisher rejects a SCIM
+   request because the access token has expired, the application can
+   repeat that request with a new one.
+
+   For each SCIM request, the publisher MUST do the following:
+
+   *  Verify the access token and its DPoP proof (Section 7 of
+      [RFC9449]).  It MUST NOT accept the access token as a bearer
+      token.
+
+   *  Restrict the request to the tenant of the connection, whatever the
+      request URI or content identifies.  The base URI can serve several
+      tenants (Section 6 of [RFC7644]).
+
+   *  Permit only operations on users and groups (Section 4 of
+      [RFC7643]) and retrieval from the service provider configuration
+      endpoints (Section 4 of [RFC7644]).  Access to any other resource
+      type requires a separately defined service.
+
+   *  Reject the following changes, unless an administrator with
+      authority over the affected accounts and groups has explicitly
+      permitted them for this connection.  Approval of the service alone
+      does not permit them:
+
+      -  Creating, changing, or deleting an account or group that is
+         privileged before the operation or would be privileged after
+         it, including a change to the membership of a privileged group.
+
+      -  Changing or deleting an account that was not provisioned
+         through this connection.
+
+   In a bulk request (Section 3.7 of [RFC7644]), the publisher MUST
+   apply these requirements to each operation.  The publisher determines
+   which accounts and groups are privileged.  It MUST consider the
+   effects of changes to attributes, such as roles and entitlements, and
+   to group memberships, including nested and dynamically calculated
+   ones (Section 4.1.2 of [RFC7643]).  It can further restrict the
+   operations and attributes that it permits.  The connection gives the
+   publisher no access to users or groups at the application.
+
+13.5.  Provisioned Accounts
+
+   Creating or updating a user does not link the account to an identity
+   used for SSO.  Linking requires the same proof or assignment as for
+   any other account (Section 12.5).  The administrator who makes an
+   assignment is the one at the provider that has the accounts.  That
+   provider is the publisher in the provisioning connection, but the
+   application in the SSO connection.
+
+   An assignment can cover all accounts provisioned through a
+   connection, for example by specifying that their externalId attribute
+   contains the subject identifier used for SSO.  The following
+   requirements apply to an assignment that uses a SCIM attribute:
+
+   *  The assignment MUST identify both the provisioning connection and
+      the SSO configuration to which it applies.
+
+   *  The value MUST NOT be used to bind an account if several accounts
+      provisioned through the connection have it.  SCIM does not ensure
+      that externalId values are unique (Section 3.1 of [RFC7643]).
+
+   *  The assignment MUST NOT bind a subject that is already bound to
+      another account through the same SSO configuration, however that
+      binding was established.  An exception requires a separate
+      decision by the administrator.
+
+   *  A later change to the attribute MUST NOT add, change, or move the
+      binding of an account that is already bound.  Such a change
+      requires new proof or a new assignment.
+
+13.6.  Disabling Provisioning
+
+   When a provider disables or removes the connection, the application
+   stops sending SCIM requests, or the publisher rejects them
+   (Section 11.4).  This does not delete, deactivate, or change users,
+   groups, or sessions, and does not affect SSO.  A disabled connection
+   cannot be re-enabled.  Restoration requires a new setup
+   (Section 11.5).
+
+14.  Workload Identity Provider Registration
 
    This section defines a service that registers a workload identity
    provider with an authorization server of the application.  A workload
@@ -2329,12 +2525,12 @@ Table of Contents
    identifying the workload tenant alone does not indicate which of
    those tenants a grant is for.  Every grant for a registration
    established by this service therefore also identifies the application
-   tenant (Section 13.5).  The application's authorization server
+   tenant (Section 14.5).  The application's authorization server
    verifies both tenants and applies its authorization policy to each
    grant.  This service does not change the processing of other workload
    authorization grants.
 
-13.1.  Authorization Details
+14.1.  Authorization Details
 
    This service is identified by the type urn:ietf:params:oauth:tenant-
    connection:workload.  The authorization details object MUST contain
@@ -2355,7 +2551,7 @@ Table of Contents
      }
    ]
 
-13.2.  Tenant Verification and Approval
+14.2.  Tenant Verification and Approval
 
    First contact is prohibited (Section 5.3), so each provider needs
    ownership evidence.
@@ -2382,7 +2578,7 @@ Table of Contents
 
    Both providers recheck these requirements before they commit.
 
-13.3.  Configuration Response
+14.3.  Configuration Response
 
    The configuration response (Section 9.2) contains the following
    additional member:
@@ -2427,7 +2623,7 @@ Table of Contents
    support several issuers for one workload tenant, such as a separate
    issuer for each cluster.
 
-13.4.  Installation
+14.4.  Installation
 
    The application MUST verify the type value and the four identity
    values and bind the configuration to the requested authorization
@@ -2470,9 +2666,9 @@ Table of Contents
    issuer.  Neither the configuration response nor a grant without a
    tenant claim shows that an issuer is a per-tenant issuer.
 
-13.5.  Workload Authorization Grants
+14.5.  Workload Authorization Grants
 
-13.5.1.  Grant Contents
+14.5.1.  Grant Contents
 
    The iss claim of every signed grant for the registration MUST be the
    workload issuer.
@@ -2480,7 +2676,7 @@ Table of Contents
    The workload identity provider MUST include the approved workload
    tenant as the tenant claim (Section 2.2 of [OIDC-ENTERPRISE]) in
    every signed grant for the registration, unless the workload issuer
-   is a per-tenant issuer (Section 13.4).  The claim is RECOMMENDED for
+   is a per-tenant issuer (Section 14.4).  The claim is RECOMMENDED for
    a per-tenant issuer, because an application that has not verified the
    assignment of the issuer rejects a grant without it.
 
@@ -2502,7 +2698,7 @@ Table of Contents
    for multi-tenant recipients.
 
    The following is an example of the claims that select the
-   registration in Section 13.3.  The other claims of the grant are
+   registration in Section 14.3.  The other claims of the grant are
    omitted:
 
    {
@@ -2512,7 +2708,7 @@ Table of Contents
      "aud_tenant": "P42"
    }
 
-13.5.2.  Grant Validation
+14.5.2.  Grant Validation
 
    Before issuing an access token, the application's authorization
    server applies all checks in Section 6 of
@@ -2527,7 +2723,7 @@ Table of Contents
        match the workload tenant of the registration, even for a per-
        tenant issuer.  The authorization server MUST reject a grant
        without a tenant claim unless the registration records that the
-       issuer is a verified per-tenant issuer (Section 13.4).
+       issuer is a verified per-tenant issuer (Section 14.4).
 
    3.  The authorization server MUST reject a grant that does not
        contain the aud_tenant claim, even if only one registration
@@ -2545,7 +2741,7 @@ Table of Contents
    for a resource in Payroll tenant P99, even if B9 also has a
    registration for P99.
 
-13.5.3.  Application Tenant Identifiers
+14.5.3.  Application Tenant Identifiers
 
    A grant identifies the recipient by its aud and aud_tenant claims and
    does not contain the application origin.  The application's
@@ -2557,7 +2753,7 @@ Table of Contents
    server can use distinct tenant identifiers or separate issuer
    identifiers.
 
-13.6.  Disabling and Replacing Registrations
+14.6.  Disabling and Replacing Registrations
 
    Each provider can disable a registration locally (Section 11.4).  The
    publisher stops issuing grants for a registration that it disables.
@@ -2571,7 +2767,7 @@ Table of Contents
 
    In an identical retry, the application reuses its active registration
    (Section 11.3).  It can then record the issuer as a verified per-
-   tenant issuer if the requirements in Section 13.4 are met.  An active
+   tenant issuer if the requirements in Section 14.4 are met.  An active
    registration cannot otherwise be replaced.
 
    To replace a disabled registration at commit, the client,
@@ -2583,7 +2779,7 @@ Table of Contents
    match another active or disabled registration, other than the
    registration being reused or replaced.
 
-14.  Defining Additional Services
+15.  Defining Additional Services
 
    A profile of this document can define an additional service.  The
    profile specifies the following information:
@@ -2600,7 +2796,10 @@ Table of Contents
 
    *  Any resources and operations, other than reading the tenant
       configuration endpoint, that each provider can access using a
-      connection assertion (Section 10).
+      connection assertion (Section 10).  Each protected resource MUST
+      have its own resource identifier, which differs from the URL of
+      the tenant configuration endpoint.  An access token for one MUST
+      NOT be accepted at another.
 
    *  The required evidence and administrator permissions, and whether
       the service permits first contact (Section 5.3).
@@ -2626,7 +2825,7 @@ Table of Contents
    correspondence (Section 5).  Acceptance of an issuer, key, or
    configuration for one service does not authorize another service.
 
-15.  Security Considerations
+16.  Security Considerations
 
    The security considerations of [RFC9700], [RFC9126], [RFC9396],
    [RFC9449], and [I-D.mcguinness-oauth-jwt-grant-pop] apply.  For
@@ -2634,7 +2833,7 @@ Table of Contents
    [I-D.carleton-workload-authz-grant] also apply.  This section
    describes additional considerations for tenant connections.
 
-15.1.  Tenant Substitution
+16.1.  Tenant Substitution
 
    An administrator employed by a managed service provider can have
    valid credentials for unrelated customers at both providers.  The
@@ -2657,7 +2856,7 @@ Table of Contents
    values outside the peer's origin.  Section 11.6 limits the changes
    that a later metadata refresh can make.
 
-15.2.  Browser and Token Security
+16.2.  Browser and Token Security
 
    An attacker can send a user of the application a setup initiation
    request (Section 7.1) that names a publisher tenant controlled by the
@@ -2692,7 +2891,7 @@ Table of Contents
    endpoint other than the tenant configuration endpoint MUST NOT accept
    an access token issued for setup.
 
-15.3.  Separate Approval
+16.3.  Separate Approval
 
    A requester does not need the authority to configure the service.  A
    malicious user, or an attacker who controls a user's account, can
@@ -2712,7 +2911,7 @@ Table of Contents
    and the DPoP key to which it is bound, as described in Section 11 of
    [I-D.ietf-oauth-deferred-token-response].
 
-15.4.  Connection Assertion Misuse
+16.4.  Connection Assertion Misuse
 
    The keys that sign connection assertions can also sign client
    assertions, ID Tokens, or other grants.  An authorization server MUST
@@ -2738,7 +2937,7 @@ Table of Contents
    relies on the key until the peer stops trusting it.  The attacker
    cannot create or change a connection using the key (Section 10).
 
-15.5.  Server-Side Request Forgery
+16.5.  Server-Side Request Forgery
 
    Providers retrieve metadata and keys from URLs that the peer
    supplies.  Both providers MUST use HTTPS and verify the certificate
@@ -2756,7 +2955,7 @@ Table of Contents
 
    XML parsers disable external entities and references.
 
-15.6.  Independent Provider State
+16.6.  Independent Provider State
 
    A publisher can retain a configuration that the application never
    installed.  A publisher that can read the application's configuration
@@ -2769,7 +2968,7 @@ Table of Contents
    guarantee revocation at the peer.  When this matters, operators are
    advised to coordinate removal directly.
 
-15.7.  Account Linking
+16.7.  Account Linking
 
    An attacker who controls a tenant at an identity provider could
    assert the email address of another person's account at the
@@ -2782,11 +2981,27 @@ Table of Contents
    again.  After a suspected compromise, operators are advised to review
    the bindings first, because an attacker might have added some.
 
-15.8.  Workload Trust
+16.8.  User Provisioning
+
+   An application that provisions users can create accounts, change
+   group memberships, and replace attributes that are used for account
+   recovery, such as an email address.  An attacker who obtains a key
+   that signs its connection assertions can do the same without an
+   administrator, until the publisher disables the connection or stops
+   trusting the key.  The changes remain after the connection ends.  The
+   restrictions in Section 13.4 protect privileged accounts and accounts
+   from other sources.  Publishers SHOULD also permit only the
+   operations and attributes that the service needs.
+
+   While provisioning is disabled, the publisher does not learn that a
+   user has left, and the user's account remains active.  Operators are
+   advised to deactivate such accounts by other means.
+
+16.9.  Workload Trust
 
    Section 10 of [I-D.carleton-workload-authz-grant] describes the risk
    of a registration created by the wrong organization.  Independent
-   tenant verification (Section 13.2) addresses that risk.
+   tenant verification (Section 14.2) addresses that risk.
 
    Tenant verification shows only that both tenants belong to one
    customer.  A customer can contain several security boundaries, such
@@ -2801,28 +3016,28 @@ Table of Contents
 
    The application can verify who operates the workload issuer, but
    relies on the publisher to ensure that tenant identifies the same
-   tenant there (Section 13.3).  If it does not, workloads of another
+   tenant there (Section 14.3).  If it does not, workloads of another
    customer could obtain access.
 
    The following rules keep workload trust separate from other uses:
 
    *  The application's authorization server verifies the grant
       signature using only keys obtained from the registered key source
-      and validates the grant as described in Section 13.5.2.
+      and validates the grant as described in Section 14.5.2.
 
    *  The application never forwards the access token issued for setup
       to that server.
 
    *  A workload registration conveys no authority to issue user grants,
-      and a connection assertion is not a workload grant (Section 15.4).
+      and a connection assertion is not a workload grant (Section 16.4).
 
    After a registration is disabled, the peer can continue to accept
    outstanding grants until they expire.  Access tokens, sessions, and
    credentials remain subject to their own expiration and revocation
    rules.  Operators are advised to coordinate emergency removal
-   directly with the peer (Section 15.6).
+   directly with the peer (Section 16.6).
 
-16.  Privacy Considerations
+17.  Privacy Considerations
 
    The use of PAR keeps tenant identifiers out of the authorization
    request URL.  Setup requires no user identifiers, and configuration
@@ -2835,6 +3050,10 @@ Table of Contents
    transaction secrets after use.  Tenant identifiers and sign-in
    endpoints are disclosed only to the parties that administer the
    connection.
+
+   After setup, user provisioning (Section 13) transfers personal data.
+   The application SHOULD send only the users, groups, and attributes
+   that the publisher needs.
 
    A setup initiation request (Section 7.1) can disclose the publisher's
    tenant to the application, in a URL, before setup begins.  The tenant
@@ -2851,9 +3070,9 @@ Table of Contents
       example by including Referrer-Policy: no-referrer in its response
       (Section 4.2.4 of [RFC9700]).
 
-17.  IANA Considerations
+18.  IANA Considerations
 
-17.1.  OAuth URI Registration
+18.1.  OAuth URI Registration
 
    IANA is requested to register the following URNs in the "OAuth URI"
    registry established by [RFC6755].  Until IANA registers them, the
@@ -2871,13 +3090,18 @@ Table of Contents
    *  Change Controller: IETF
    *  Specification Document(s): Section 12.3 of this document
 
+   *  URN: urn:ietf:params:oauth:tenant-connection:scim
+   *  Common Name: Tenant Connection Authorization for User Provisioning
+   *  Change Controller: IETF
+   *  Specification Document(s): Section 13 of this document
+
    *  URN: urn:ietf:params:oauth:tenant-connection:workload
    *  Common Name: Tenant Connection Authorization for Workload Identity
       Provider Registration
    *  Change Controller: IETF
-   *  Specification Document(s): Section 13 of this document
+   *  Specification Document(s): Section 14 of this document
 
-17.2.  OAuth Authorization Server Metadata Registration
+18.2.  OAuth Authorization Server Metadata Registration
 
    IANA is requested to register the following parameter in the "OAuth
    Authorization Server Metadata" registry established by [RFC8414].
@@ -2889,7 +3113,7 @@ Table of Contents
    *  Specification Document(s): Section 4.2 and Section 9 of this
       document
 
-17.3.  OAuth Dynamic Client Registration Metadata Registration
+18.3.  OAuth Dynamic Client Registration Metadata Registration
 
    IANA is requested to register the following parameter in the "OAuth
    Dynamic Client Registration Metadata" registry established by
@@ -2903,7 +3127,7 @@ Table of Contents
    *  Specification Document(s): Section 4.1 and Section 7.1 of this
       document
 
-17.4.  Media Type Registration
+18.4.  Media Type Registration
 
    IANA is requested to register the following media type in the "Media
    Types" registry ([RFC6838]).  It is the typ value of a connection
@@ -2915,7 +3139,7 @@ Table of Contents
    *  Optional parameters: N/A
    *  Encoding considerations: Binary.  A connection assertion is a JWT,
       a series of base64url-encoded values separated by periods.
-   *  Security considerations: Section 15.4 of this document
+   *  Security considerations: Section 16.4 of this document
    *  Interoperability considerations: N/A
    *  Published specification: Section 10.2 of this document
    *  Applications that use this media type: Authorization servers and
@@ -2929,9 +3153,9 @@ Table of Contents
    *  Author: Karl McGuinness, public@karlmcguinness.com
    *  Change controller: IETF
 
-18.  References
+19.  References
 
-18.1.  Normative References
+19.1.  Normative References
 
    [I-D.carleton-workload-authz-grant]
               Carleton, P., Steele, N., Parecki, A., Schwenkschuster,
@@ -3008,6 +3232,16 @@ Table of Contents
               DOI 10.17487/RFC7636, September 2015,
               <https://www.rfc-editor.org/rfc/rfc7636>.
 
+   [RFC7643]  Hunt, P., Ed., Grizzle, K., Wahlstroem, E., and C.
+              Mortimore, "System for Cross-domain Identity Management:
+              Core Schema", RFC 7643, DOI 10.17487/RFC7643, September
+              2015, <https://www.rfc-editor.org/rfc/rfc7643>.
+
+   [RFC7644]  Hunt, P., Ed., Grizzle, K., Ansari, M., Wahlstroem, E.,
+              and C. Mortimore, "System for Cross-domain Identity
+              Management: Protocol", RFC 7644, DOI 10.17487/RFC7644,
+              September 2015, <https://www.rfc-editor.org/rfc/rfc7644>.
+
    [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
@@ -3078,7 +3312,7 @@ Table of Contents
               Language (SAML) V2.0", 2005, <https://docs.oasis-
               open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf>.
 
-18.2.  Informative References
+19.2.  Informative References
 
    [FASTFED]  McAdams, D., "FastFed Core 1.0 - draft 03", 7 October
               2020, <https://openid.net/specs/fastfed-core-1_0.html>.
