@@ -304,7 +304,10 @@ class Examples(unittest.TestCase):
         claims = {name: value for names, value in rows
                   for name in re.findall(r"`([^`]+)`", names)}
         server = self.wag[0]["authorization_server"]
-        path = urlsplit(self.metadata["tenant_configuration_endpoint"]).path
+        # Payroll advertises its own endpoint, at the origin of its server.
+        endpoint, = re.findall(r"`tenant_configuration_endpoint`\s+value\s+`([^`]+)`",
+                               section("assertion"))
+        self.assertEqual(urlsplit(endpoint)[:2], urlsplit(server)[:2])
         # The publisher is the caller, so the tenant values are not exchanged.
         self.assertEqual(claims, {
             "iss": self.metadata["issuer"],
@@ -312,7 +315,7 @@ class Examples(unittest.TestCase):
             "tenant": self.saml[0]["tenant"],
             "aud": server,
             "aud_tenant": self.saml[0]["aud_tenant"],
-            "resource": server + path,
+            "resource": endpoint,
         })
 
     def test_assertion_media_type(self):

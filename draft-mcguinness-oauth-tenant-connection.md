@@ -1435,10 +1435,13 @@ identity provider in the example in {{overview-example}}:
 }
 ~~~
 
-If the approved request had also contained the `authorization_server`
-value `https://as.payroll.example`, the identity provider could call
-Payroll. The claims that identify the providers, tenants, and resource
-would then have the following values:
+Suppose that the approved request also contained the
+`authorization_server` value `https://as.payroll.example`, that Payroll
+accepts connection assertions, and that the metadata of its
+authorization server contains the `tenant_configuration_endpoint` value
+`https://as.payroll.example/connection`. When the identity provider
+calls Payroll, the claims that identify the providers, tenants, and
+resource have the following values:
 
 | Claim | Value when the identity provider is the caller |
 | --- | --- |
@@ -1446,7 +1449,7 @@ would then have the following values:
 | `sub`, `tenant` | `A17` |
 | `aud` | `https://as.payroll.example` |
 | `aud_tenant` | `P42` |
-| `resource` | `https://as.payroll.example/tenant-configuration` |
+| `resource` | `https://as.payroll.example/connection` |
 
 The `authorization_details` claim is the approved array in both
 directions, so its `tenant` value remains `A17`.
