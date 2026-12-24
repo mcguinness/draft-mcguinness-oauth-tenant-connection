@@ -328,14 +328,23 @@ what each service needs in addition:
 | --- | --- | --- |
 | SSO using SAML 2.0 ({{saml}}) | SAML service provider | SAML identity provider |
 | SSO using OpenID Connect ({{oidc}}) | Relying Party | OpenID Provider |
-| User provisioning ({{scim}}) | SCIM client that signs connection assertions | SCIM service provider, and an authorization server that accepts connection assertions |
+| User provisioning ({{scim}}) | SCIM client | SCIM service provider |
 | Workload identity provider registration ({{workload}}) | Authorization server that accepts workload authorization grants | Workload identity provider |
 
-The following functions are optional, except where the table lists them:
+The services also differ in whether they permit first contact
+({{contact}}), and in whether they require an administrator to confirm
+the result before installation ({{install}}) or the publisher to accept
+connection assertions ({{access}}):
 
-* Connection assertions ({{access}}).
-* Deferred token responses ({{deferral}}).
-* Setup initiated by the publisher ({{initiation}}).
+| Service | First contact | Confirmation | Connection assertions |
+| --- | --- | --- | --- |
+| SAML 2.0 | Permitted | Required | Optional |
+| OpenID Connect | Permitted | Required only if installation is delayed | Optional |
+| User provisioning | Permitted | Required | Required |
+| Workload | Prohibited | Required | Optional |
+
+Deferred token responses ({{deferral}}) and setup initiated by the
+publisher ({{initiation}}) are optional for every service.
 
 ## Example {#overview-example}
 
