@@ -27,7 +27,6 @@ normative:
   RFC6749:
   RFC7519:
   RFC7523:
-  RFC7591:
   RFC7636:
   RFC7643:
   RFC7644:
@@ -89,6 +88,7 @@ informative:
   RFC6750:
   RFC6755:
   RFC6838:
+  RFC7591:
   I-D.ietf-oauth-identity-assertion-authz-grant:
   FASTFED:
     title: "FastFed Core 1.0 - draft 03"
@@ -2157,21 +2157,30 @@ change the state at the other provider.
 ## User Attributes {#sso-attributes}
 
 An application usually needs attributes of the users who sign in, such
-as an email address. It SHOULD state them as follows, so that the
-publisher can configure them during setup:
+as an email address. The publisher can use the following information to
+configure them during setup:
 
-* For SAML, the service provider's metadata lists each attribute in a
-  `RequestedAttribute` element and the supported name identifier formats
-  in `NameIDFormat` elements (Sections 2.4.4.2 and 2.4.2 of
-  {{SAML2-METADATA}}).
+* For SAML, the service provider's metadata SHOULD list the attributes
+  in `RequestedAttribute` elements and use `isRequired` to mark those
+  that the application cannot work without (Section 2.4.4.2 of
+  {{SAML2-METADATA}}). It SHOULD also list the supported name identifier
+  formats in `NameIDFormat` elements (Section 2.4.2 of
+  {{SAML2-METADATA}}). If there are several `AttributeConsumingService`
+  elements, the publisher uses the one that `isDefault` marks or lets
+  the administrator choose.
 * For OpenID Connect, the `scope` client metadata parameter
-  ({{Section 2 of RFC7591}}) contains the scope values that the client
-  will use to request claims (Section 5.4 of {{OIDC-CORE}}).
+  ({{Section 2 of RFC7591}}) indicates which claims the client might
+  request (Section 5.4 of {{OIDC-CORE}}). It does not indicate which
+  claims the application requires.
 
-The publisher MUST NOT release an attribute only because the application
-states it. An administrator of the publisher decides which attributes to
-release, and can do so when approving the service. A later change to the
-metadata or registration does not change this decision.
+This information does not authorize the release of an attribute. The
+publisher MUST NOT release an attribute of a user through an SSO
+configuration unless an administrator of the publisher has permitted it
+for that configuration, for example when approving the service. This
+applies to SAML assertions, ID Tokens, and UserInfo responses, even if
+several SSO configurations share metadata or a client registration. A
+change to the metadata or registration MUST NOT add to the attributes
+that are released.
 
 This document does not define attribute names or how they correspond
 between the providers. Attributes that need such a mapping are
