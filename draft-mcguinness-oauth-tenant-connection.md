@@ -97,6 +97,18 @@ informative:
       - ins: D. McAdams
         org: Amazon
     date: 2020-10-07
+  OIDC-FEDERATION:
+    title: "OpenID Federation 1.0"
+    target: "https://openid.net/specs/openid-federation-1_0-final.html"
+    author:
+      - ins: R. Hedberg
+        role: editor
+      - ins: M.B. Jones
+      - ins: A.Å. Solberg
+      - ins: J. Bradley
+      - ins: G. De Marco
+      - ins: V. Dzhuvinov
+    date: 2026-02-17
 
 --- abstract
 
@@ -189,7 +201,10 @@ correspondence within its original scope.
 The following are outside the scope of this document:
 
 * Discovery of a peer provider from an email address or domain.
-* Establishment of trust between the operators of the two providers.
+* Establishment of trust between the operators of the two providers, for
+  example through a bilateral agreement, an application catalog, or
+  OpenID Federation {{OIDC-FEDERATION}}. Such trust does not establish
+  tenant correspondence.
 * Services between tenants that belong to different customers.
 * Migration of existing SSO configurations, and account continuity.
 
