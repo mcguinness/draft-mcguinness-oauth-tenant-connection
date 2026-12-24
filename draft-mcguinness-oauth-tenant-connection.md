@@ -344,7 +344,7 @@ connection assertions ({{access}}):
 | Service | First contact | Confirmation | Connection assertions |
 | --- | --- | --- | --- |
 | SAML 2.0 | Permitted | Required | Optional |
-| OpenID Connect | Permitted | Required only if installation is delayed | Optional |
+| OpenID Connect | Permitted | Required after the original token expires | Optional |
 | User provisioning | Permitted | Required | Required |
 | Workload | Prohibited | Required | Optional |
 
@@ -1258,17 +1258,15 @@ not contain supported authentication information
 
 The application commits by installing the verified configuration.
 
-If the service permits immediate installation ({{profiles}}), the
-application MAY install the configuration while processing the
-configuration response, provided that the approval obtained before the
-pushed authorization request is still valid.
+If the service permits installation without confirmation ({{profiles}}),
+the application MAY install the verified configuration while the
+original setup access token and the approval obtained before PAR are
+both valid. Queuing local work does not extend this window. The
+application still performs all the checks below.
 
-In all other cases, the application MUST obtain an administrator's
-confirmation of the request and the verified result before installation.
-This includes any delay of installation, even by queuing it. The
-application can also choose to obtain confirmation, for example after a
-lengthy authorization. The following requirements apply to a
-confirmation:
+Otherwise, an administrator MUST confirm the request and the verified
+result before installation. Confirmation cannot replace an expired or
+revoked approval. The following rules apply:
 
 * The administrator who confirms can differ from the one who approved
   the service, but MUST have the authority to configure it.
@@ -1698,13 +1696,12 @@ The client recovers from an interrupted setup as follows:
   authorization details. The client MUST NOT use a connection assertion
   to complete the transaction, because the publisher might have rejected
   the authorization code while an earlier connection remained active.
-* If the client received a successful token response and the access
-  token expires before installation, the client can obtain another
-  access token using a connection assertion ({{access}}). Installation
-  is then deferred and requires confirmation ({{install}}). If the
-  publisher does not accept connection assertions, the assertion is
-  rejected, or deferral is not permitted, the client starts a new
-  authorization with the same authorization details.
+* If the setup access token expires after a successful token response,
+  the client can obtain a new token using a connection assertion
+  ({{access}}). Installation then requires confirmation ({{install}}).
+  This applies whether or not the token response was deferred. If the
+  client cannot obtain a new token, it starts a new authorization with
+  the same authorization details.
 
 ## Identical Retries {#retry}
 
@@ -1827,15 +1824,11 @@ or OpenID Connect. The term includes the following:
 
 It does not include password login.
 
-For either service, each provider MUST reject setup if an SSO
-configuration already exists between the two tenants. The only
-exceptions are the following:
-
-* An identical retry ({{retry}}) of an active connection that was
-  established as described in this section. This exception applies to
-  every check, even if only the publisher has committed the connection.
-* At the publisher, the replacement of a connection that is not installed
-  at the application ({{sso-replace}}).
+Each provider MUST reject setup if the tenants already have any SSO
+configuration. The only exception is an identical retry ({{retry}}) of
+an active connection established under this section, even if only the
+publisher has committed it. Different terms require prior removal of
+the conflicting configuration wherever it exists ({{sso-disable}}).
 
 The checks occur at the following times:
 
@@ -1901,33 +1894,6 @@ this wait.
 A new setup by the same client with the same authorization details
 ({{recovery}}) does not compete with the earlier setup. The application
 discards the earlier one.
-
-### Replacing a Connection That Is Not Installed {#sso-replace}
-
-The publisher can have an active connection that the application does
-not have, for example because setup stopped before installation. An
-identical retry reuses it. If a request between the same tenants has
-different authorization details, the publisher MAY replace the
-connection when it commits the new one, if all of the following
-conditions are met:
-
-* The existing connection is active, was established as described in this
-  section for the same client and the same four identity values, and is
-  the only SSO configuration between the two tenants.
-* The administrator has authority over both the existing and the new
-  service, and explicitly approves the replacement ({{approval}}).
-* The publisher has not learned from the application's configuration that
-  the existing connection is installed ({{access-read}}).
-
-The application does not send such a request while it has, or can still
-install, another SSO configuration between the two tenants
-({{sso-concurrent}}), but the publisher cannot verify this. A request
-with the same authorization details does not indicate this, so a changed
-endpoint remains a configuration conflict ({{retry}}).
-
-The publisher MUST replace the connection atomically. The requirements
-for removal in {{disable}} and {{sso-disable}} apply to the existing
-connection, but do not cancel the new setup.
 
 ## SAML 2.0 {#saml}
 
@@ -2114,8 +2080,8 @@ Before sending the pushed authorization request, the application MUST
 obtain explicit administrator approval ({{approval}}) of the exact
 issuer identifier, client identifier, both tenants, and the
 `authorization_server` value if present. The application MUST install
-only the approved configuration. This service permits immediate
-installation ({{install}}).
+only the approved configuration. This service permits installation
+without confirmation under the conditions in {{install}}.
 
 ### Authentication Request and ID Token Processing {#oidc-processing}
 
@@ -2347,7 +2313,7 @@ independent of the response, that the publisher's operator operates the
 base URI. Otherwise, the application MUST reject the response. A change
 to the base URI requires a new authorization.
 
-This service does not permit immediate installation ({{install}}).
+Installation requires confirmation ({{install}}).
 
 ## Access to the SCIM Service Provider {#scim-access}
 
@@ -2573,62 +2539,35 @@ in an issuer that the publisher has just withdrawn.
 Each registration binds a source to a target:
 
 * The source consists of the verified workload issuer, the `jwks_uri`
-  value from its metadata, the workload tenant, and whether the workload
-  issuer is a verified per-tenant issuer.
+  value from its metadata, and the workload tenant.
 * The target consists of the issuer identifier of the application's
   authorization server and the exact application tenant.
 
-Only the following changes are permitted without a new authorization:
-
-* The application can update the `jwks_uri` value when the metadata of
-  the same workload issuer changes ({{metadata-refresh}}).
-* The application can stop treating an issuer as a per-tenant issuer at
-  any time.
-
-For this service, a workload issuer is a per-tenant issuer only if the
-operator assigned it to a single tenant and it has never signed grants
-for another tenant. The application records the issuer as a verified
-per-tenant issuer only if both of the following are true:
-
-* Trusted operator information shows that the operator assigned the
-  issuer only to the approved `tenant` and that the issuer has never
-  signed grants for another tenant.
-* The application verified the assignment of the exact workload issuer
-  as described for per-tenant issuers in {{discovery}}.
-
-Otherwise, the application validates grants as for a multi-tenant
-issuer. Neither the configuration response nor a grant without a
-`tenant` claim shows that an issuer is a per-tenant issuer.
+Only the `jwks_uri` value can change without a new authorization, as
+described in {{metadata-refresh}}.
 
 ## Workload Authorization Grants {#workload-grants}
 
 ### Grant Contents
 
-The `iss` claim of every signed grant for the registration MUST be the
-workload issuer.
+The workload identity provider MUST include the following signed
+claims in every grant for the registration, even if the issuer or the
+recipient serves only one tenant:
 
-The workload identity provider MUST include the approved workload tenant
-as the `tenant` claim (Section 2.2 of {{OIDC-ENTERPRISE}}) in every
-signed grant for the registration, unless the workload issuer is a
-per-tenant issuer ({{workload-install}}). The claim is RECOMMENDED for a
-per-tenant issuer, because an application that has not verified the
-assignment of the issuer rejects a grant without it.
+* `iss` identifies the workload issuer.
+* `tenant` identifies the approved workload tenant
+  (Section 2.2 of {{OIDC-ENTERPRISE}}).
+* `aud_tenant` identifies the approved application tenant.
 
-While a registration relies on a workload issuer, a `tenant` claim in
-any grant that the issuer signs for the same authorization server MUST
-identify the tenant for which the grant is signed. The workload identity
-provider assigns the value and MUST NOT let a workload or a tenant
-choose it. The publisher MUST NOT use a per-tenant issuer for another
-tenant, even after the removal of all registrations that rely on it.
+While a registration relies on an issuer, a `tenant` claim in any grant
+that the issuer signs for that authorization server MUST identify the
+tenant for which the grant is signed. The issuer MUST NOT let a workload
+or tenant choose the value. A publisher that dedicates an issuer to one
+tenant MUST NOT reassign that issuer, even after removal.
 
-The workload identity provider MUST include the approved application
-tenant as the `aud_tenant` claim in every signed grant for the
-registration, even if the application's authorization server has a
-single tenant. This requirement is stricter than
-{{Section 6.3 of I-D.carleton-workload-authz-grant}}, which permits the
-claim to be omitted, and
-{{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}, which
-uses it only for multi-tenant recipients.
+Requiring `aud_tenant` even for a single tenant is stricter than
+{{Section 6.3 of I-D.carleton-workload-authz-grant}} and
+{{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}.
 
 The following is an example of the claims that select the registration
 in {{workload-response}}. The other claims of the grant are omitted:
@@ -2651,11 +2590,8 @@ caller as evidence of either tenant.
 
 1. The authorization server verifies that it is the audience of the
    grant and verifies the signed issuer.
-2. If the grant contains a `tenant` claim, its value MUST exactly match
-   the workload tenant of the registration, even for a per-tenant
-   issuer. The authorization server MUST reject a grant without a
-   `tenant` claim unless the registration records that the issuer is a
-   verified per-tenant issuer ({{workload-install}}).
+2. The authorization server MUST reject a grant if `tenant` is absent
+   or does not exactly match the registered workload tenant.
 3. The authorization server MUST reject a grant that does not contain
    the `aud_tenant` claim, even if only one registration matches the
    source. The signed `aud_tenant` value MUST match the tenant of the
@@ -2694,10 +2630,8 @@ are unaffected.
 Replacement of a disabled registration requires an explicit decision to
 lift the local prohibition and a new setup ({{restoration}}).
 
-In an identical retry, the application reuses its active registration
-({{retry}}). It can then record the issuer as a verified per-tenant
-issuer if the requirements in {{workload-install}} are met. An active
-registration cannot otherwise be replaced.
+An identical retry reuses the active registration ({{retry}}). An
+active registration cannot otherwise be replaced.
 
 To replace a disabled registration at commit, the client, authorization
 details, issuer, workload issuer, and authorization server MUST all
@@ -2737,8 +2671,8 @@ A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the prohibitions in
 {{sso-disable}}.
 
-A profile MAY permit immediate installation only if it defines no
-additional members for the configuration response ({{config-response}}).
+A profile MAY permit installation without confirmation only if the
+configuration response has no additional members ({{config-response}}).
 Without explicit permission, the application obtains confirmation as
 described in {{install}}. A profile can require another configuration
 request after confirmation.
