@@ -1284,9 +1284,9 @@ configuration endpoint ({{access-read}}).
 
 The recipient evaluates an assertion against the connection that is
 active in its own service records ({{records}}) when the assertion is
-presented. The application can therefore present an assertion before it
-has a service record, to complete an approved installation
-({{recovery}}).
+presented. An application that received a successful token response can
+therefore use an assertion to obtain another access token if the first
+one expires before installation ({{recovery}}).
 
 If a connection is removed and set up again with the same details, the
 recipient can accept an unexpired assertion that was signed before the
