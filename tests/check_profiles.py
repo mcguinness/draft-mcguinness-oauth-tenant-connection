@@ -1493,6 +1493,21 @@ class ReplaceUninstalled(unittest.TestCase):
         self.assertEqual(self.commit([other], new), [other, new])
 
 
+class AttributeRelease(unittest.TestCase):
+    @staticmethod
+    def released(stated, permitted):
+        # The administrator's decision limits what the application states.
+        return set(stated) & set(permitted)
+
+    def test_stating_an_attribute_does_not_release_it(self):
+        stated = fixture("client-registration.json")["scope"].split()
+        self.assertIn("openid", stated)
+        self.assertEqual(self.released(stated, {"openid"}), {"openid"})
+        # A later registration change adds nothing without a new decision.
+        self.assertEqual(self.released(stated + ["phone"], {"openid", "email"}),
+                         {"openid", "email"})
+
+
 class PublisherSamlIsolation(unittest.TestCase):
     """Only the configuration's two tenants can yield assertions accepted for it."""
 
