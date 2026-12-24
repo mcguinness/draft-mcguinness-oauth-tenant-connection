@@ -565,6 +565,11 @@ Sources of ownership evidence include the following:
 * A trusted directory that is independent of the peer and authoritative
   for tenant ownership.
 
+Other specifications can define further sources, including automated
+ones. The requirements in {{evidence}} apply to every source. A source
+that identifies only the operator of a provider, and not the customer
+that owns a tenant, is not ownership evidence.
+
 A provider can combine sources, such as its own customer record and
 directory evidence for the peer tenant. Consulting ownership evidence
 during setup does not make it a setup check.
