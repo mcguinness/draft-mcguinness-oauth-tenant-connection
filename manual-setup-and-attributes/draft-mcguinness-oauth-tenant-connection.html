@@ -4444,25 +4444,34 @@ change the state at the other provider.<a href="#section-12.4.1-3" class="pilcro
 <a href="#section-12.5" class="section-number selfRef">12.5. </a><a href="#name-user-attributes" class="section-name selfRef">User Attributes</a>
         </h3>
 <p id="section-12.5-1">An application usually needs attributes of the users who sign in, such
-as an email address. It <span class="bcp14">SHOULD</span> state them as follows, so that the
-publisher can configure them during setup:<a href="#section-12.5-1" class="pilcrow">¶</a></p>
+as an email address. The publisher can use the following information to
+configure them during setup:<a href="#section-12.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.5-2.1">
-            <p id="section-12.5-2.1.1">For SAML, the service provider's metadata lists each attribute in a
-<code>RequestedAttribute</code> element and the supported name identifier formats
-in <code>NameIDFormat</code> elements (Sections 2.4.4.2 and 2.4.2 of
-<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>).<a href="#section-12.5-2.1.1" class="pilcrow">¶</a></p>
+            <p id="section-12.5-2.1.1">For SAML, the service provider's metadata <span class="bcp14">SHOULD</span> list the attributes
+in <code>RequestedAttribute</code> elements and use <code>isRequired</code> to mark those
+that the application cannot work without (Section 2.4.4.2 of
+<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). It <span class="bcp14">SHOULD</span> also list the supported name identifier
+formats in <code>NameIDFormat</code> elements (Section 2.4.2 of
+<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). If there are several <code>AttributeConsumingService</code>
+elements, the publisher uses the one that <code>isDefault</code> marks or lets
+the administrator choose.<a href="#section-12.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.5-2.2">
             <p id="section-12.5-2.2.1">For OpenID Connect, the <code>scope</code> client metadata parameter
-(<span><a href="https://rfc-editor.org/rfc/rfc7591#section-2" class="relref">Section 2</a> of [<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>) contains the scope values that the client
-will use to request claims (Section 5.4 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-12.5-2.2.1" class="pilcrow">¶</a></p>
+(<span><a href="https://rfc-editor.org/rfc/rfc7591#section-2" class="relref">Section 2</a> of [<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>) indicates which claims the client might
+request (Section 5.4 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). It does not indicate which
+claims the application requires.<a href="#section-12.5-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-12.5-3">The publisher <span class="bcp14">MUST NOT</span> release an attribute only because the application
-states it. An administrator of the publisher decides which attributes to
-release, and can do so when approving the service. A later change to the
-metadata or registration does not change this decision.<a href="#section-12.5-3" class="pilcrow">¶</a></p>
+<p id="section-12.5-3">This information does not authorize the release of an attribute. The
+publisher <span class="bcp14">MUST NOT</span> release an attribute of a user through an SSO
+configuration unless an administrator of the publisher has permitted it
+for that configuration, for example when approving the service. This
+applies to SAML assertions, ID Tokens, and UserInfo responses, even if
+several SSO configurations share metadata or a client registration. A
+change to the metadata or registration <span class="bcp14">MUST NOT</span> add to the attributes
+that are released.<a href="#section-12.5-3" class="pilcrow">¶</a></p>
 <p id="section-12.5-4">This document does not define attribute names or how they correspond
 between the providers. Attributes that need such a mapping are
 configured separately.<a href="#section-12.5-4" class="pilcrow">¶</a></p>
@@ -5669,10 +5678,6 @@ McGuinness, public@karlmcguinness.com<a href="#section-18.4-2.12.1" class="pilcr
         <dd>
 <span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Campbell, B.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants"</span>, <span class="seriesInfo">RFC 7523</span>, <span class="seriesInfo">DOI 10.17487/RFC7523</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7523">https://www.rfc-editor.org/rfc/rfc7523</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="RFC7591">[RFC7591]</dt>
-        <dd>
-<span class="refAuthor">Richer, J., Ed.</span>, <span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Machulak, M.</span>, and <span class="refAuthor">P. Hunt</span>, <span class="refTitle">"OAuth 2.0 Dynamic Client Registration Protocol"</span>, <span class="seriesInfo">RFC 7591</span>, <span class="seriesInfo">DOI 10.17487/RFC7591</span>, <time datetime="2015-07" class="refDate">July 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7591">https://www.rfc-editor.org/rfc/rfc7591</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="RFC7636">[RFC7636]</dt>
         <dd>
 <span class="refAuthor">Sakimura, N., Ed.</span>, <span class="refAuthor">Bradley, J.</span>, and <span class="refAuthor">N. Agarwal</span>, <span class="refTitle">"Proof Key for Code Exchange by OAuth Public Clients"</span>, <span class="seriesInfo">RFC 7636</span>, <span class="seriesInfo">DOI 10.17487/RFC7636</span>, <time datetime="2015-09" class="refDate">September 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7636">https://www.rfc-editor.org/rfc/rfc7636</a>&gt;</span>. </dd>
@@ -5771,8 +5776,12 @@ McGuinness, public@karlmcguinness.com<a href="#section-18.4-2.12.1" class="pilcr
 <span class="refAuthor">Campbell, B.</span> and <span class="refAuthor">H. Tschofenig</span>, <span class="refTitle">"An IETF URN Sub-Namespace for OAuth"</span>, <span class="seriesInfo">RFC 6755</span>, <span class="seriesInfo">DOI 10.17487/RFC6755</span>, <time datetime="2012-10" class="refDate">October 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6755">https://www.rfc-editor.org/rfc/rfc6755</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC6838">[RFC6838]</dt>
-      <dd>
+        <dd>
 <span class="refAuthor">Freed, N.</span>, <span class="refAuthor">Klensin, J.</span>, and <span class="refAuthor">T. Hansen</span>, <span class="refTitle">"Media Type Specifications and Registration Procedures"</span>, <span class="seriesInfo">BCP 13</span>, <span class="seriesInfo">RFC 6838</span>, <span class="seriesInfo">DOI 10.17487/RFC6838</span>, <time datetime="2013-01" class="refDate">January 2013</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6838">https://www.rfc-editor.org/rfc/rfc6838</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7591">[RFC7591]</dt>
+      <dd>
+<span class="refAuthor">Richer, J., Ed.</span>, <span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">Machulak, M.</span>, and <span class="refAuthor">P. Hunt</span>, <span class="refTitle">"OAuth 2.0 Dynamic Client Registration Protocol"</span>, <span class="seriesInfo">RFC 7591</span>, <span class="seriesInfo">DOI 10.17487/RFC7591</span>, <time datetime="2015-07" class="refDate">July 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7591">https://www.rfc-editor.org/rfc/rfc7591</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 </dl>
 </section>
