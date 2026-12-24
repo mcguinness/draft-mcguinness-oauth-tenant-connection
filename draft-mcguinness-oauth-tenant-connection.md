@@ -1262,11 +1262,16 @@ otherwise, each provider can only read the other provider's tenant
 configuration endpoint ({{access-read}}).
 
 The recipient evaluates an assertion against the connection that is
-active when the assertion is presented. If a connection is removed and
-set up again with the same details, the recipient can accept an
-unexpired assertion that was signed before the removal. A service that
-restricts access to one particular authorization needs an additional
-binding, which the definition of the service specifies.
+active in its own service records ({{records}}) when the assertion is
+presented. The application can therefore present an assertion before it
+has a service record, to complete an approved installation
+({{recovery}}).
+
+If a connection is removed and set up again with the same details, the
+recipient can accept an unexpired assertion that was signed before the
+removal. A service that restricts access to one particular authorization
+needs an additional binding, which the definition of the service
+specifies.
 
 ## Application Authorization Server {#app-as}
 
