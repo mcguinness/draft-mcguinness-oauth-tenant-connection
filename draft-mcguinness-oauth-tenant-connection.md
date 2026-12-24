@@ -556,6 +556,12 @@ verification:
 Common ownership alone grants no authority for a service. Each provider
 MUST separately verify any other evidence that the service requires.
 
+Common ownership also does not show that two tenants are the intended
+pair. A customer can have several tenants at one provider, for example
+for production and development, for subsidiaries, or for separately
+administered units. The administrators who approve the service authorize
+one specific pair ({{approval}}).
+
 Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
 third tenant is not by itself a contradiction.
@@ -2839,15 +2845,13 @@ to deactivate such accounts by other means.
 of a registration created by the wrong organization. Independent tenant
 verification ({{workload-verification}}) addresses that risk.
 
-Tenant verification shows only that both tenants belong to one customer.
-A customer can contain several security boundaries, such as development
-and production environments, subsidiaries, or separately administered
-units. Workload trust lets the application's authorization server accept
-grants from agents in the workload tenant without user interaction,
-subject to its authorization policy. Connecting the wrong boundary can
-therefore expose resources without any user noticing. For this reason,
-each provider authorizes the specific pair of tenants and can require
-evidence of the permitted assignment.
+Two tenants of one customer are not necessarily the intended pair
+({{evidence}}). Workload trust lets the application's authorization
+server accept grants from agents in the workload tenant without user
+interaction, subject to its authorization policy. Connecting the wrong
+pair can therefore expose resources without any user noticing. For this
+reason, each provider can require evidence of the permitted assignment
+in addition to approval.
 
 The application can verify who operates the workload issuer, but relies
 on the publisher to ensure that `tenant` identifies the same tenant
