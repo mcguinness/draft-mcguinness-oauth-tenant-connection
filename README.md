@@ -13,10 +13,12 @@ This experimental draft has not been submitted.
 | --- | --- | --- |
 | Tenant Connection Authorization | [HTML](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html), [text](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.txt), [source](draft-mcguinness-oauth-tenant-connection.md) | The OAuth exchange and [single sign-on](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html#sso) using SAML 2.0 or OpenID Connect (OIDC), [user provisioning](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html#scim) using SCIM, and [registration of a workload identity provider](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html#workload) |
 
-The [wiki](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki)
-has an [FAQ](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki/FAQ)
-on how setup works and which services are defined, and the
-[interoperability cases](https://github.com/mcguinness/draft-mcguinness-oauth-tenant-connection/wiki/Interoperability-Cases).
+## Implementing the draft
+
+Start with the [minimal OIDC setup](examples/README.md#start-with-openid-connect).
+The [FAQ](docs/faq.md) explains the roles, approval and recovery rules.
+Use the [interoperability cases](docs/interoperability.md) from the same
+revision as the draft. These versioned guides supersede the wiki copies.
 
 ## Checks
 

@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
@@ -186,6 +187,7 @@ class Examples(unittest.TestCase):
     def test_deferred_response(self):
         block, = re.findall(r"~~~ http-message\n(.*?)\n~~~", section("deferral"), re.S)
         start, fields, body = message(block)
+        self.assertEqual(body, fixture("deferred.json")["response"])
         self.assertEqual(start, "HTTP/1.1 400 Bad Request")
         self.assertEqual(fields["Cache-Control"], "no-store")
         self.assertEqual(set(body), {"error", "deferral_code", "expires_in", "interval"})
@@ -222,7 +224,7 @@ class Examples(unittest.TestCase):
         detail, = self.saml
         self.assertEqual(form(urlsplit(target).query), {
             "iss": self.metadata["issuer"], "tenant": detail["tenant"], "type": detail["type"]})
-        defined = re.findall(r"^`(\w+)`\n: ", INITIATION, re.M)
+        defined = re.findall(r"^`(\w+)`\n: ", section("initiation-request"), re.M)
         self.assertEqual(defined, ["iss", "tenant", "type"])
         self.assertIn("* Client Metadata Name: `initiate_tenant_connection_uri`\n", DRAFT)
 
@@ -234,6 +236,8 @@ class Examples(unittest.TestCase):
         self.assertEqual((method, version, body), ("GET", "HTTP/1.1", ""))
         # The publisher of the SCIM service sends the browser to the application.
         detail, = self.scim
+        initiation = fixture("scim.json")["client_registration"]["initiate_tenant_connection_uri"]
+        self.assertEqual(initiation, f"https://{fields['Host']}{urlsplit(target).path}")
         self.assertEqual(f"https://{fields['Host']}", self.scim_result["application"])
         self.assertEqual(form(urlsplit(target).query), {
             "iss": self.scim_result["issuer"], "tenant": detail["tenant"],
@@ -326,6 +330,89 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.workload["issuer"], BUILD)
         self.assertEqual(self.wag[0]["authorization_server"], "https://as.payroll.example")
         self.assertNotEqual(self.wag[0]["authorization_server"], self.metadata["issuer"])
+
+    def test_service_examples_match_setup(self):
+        for name, profile in (("oidc", OIDC), ("scim", SCIM), ("workload", WORKLOAD)):
+            with self.subTest(name=name):
+                ex = fixture(name + ".json")
+                details, result, *_ = examples(profile)
+                self.assertEqual(ex["authorization_details"], details)
+                self.assertEqual(ex["configuration"], result)
+                server, client = ex["publisher_metadata"], ex["client_registration"]
+                self.assertEqual(server["issuer"], result["issuer"])
+                self.assertEqual(server["authorization_details_types_supported"], [result["type"]])
+                self.assertEqual(client["authorization_details_types"], [result["type"]])
+                self.assertEqual(client["token_endpoint_auth_method"], "private_key_jwt")
+                self.assertIn(client["token_endpoint_auth_method"],
+                              server["token_endpoint_auth_methods_supported"])
+                self.assertIn(client["token_endpoint_auth_signing_alg"],
+                              server["token_endpoint_auth_signing_alg_values_supported"])
+                self.assertIn("S256", server["code_challenge_methods_supported"])
+                self.assertTrue(server["dpop_signing_alg_values_supported"])
+                self.assertIs(server["authorization_response_iss_parameter_supported"], True)
+                for key in ("token_endpoint", "authorization_endpoint",
+                            "pushed_authorization_request_endpoint", "tenant_configuration_endpoint"):
+                    self.assertTrue(server[key].startswith(result["issuer"] + "/"))
+                for uri in client["redirect_uris"]:
+                    self.assertTrue(uri.startswith(result["application"] + "/"))
+
+    def test_minimal_oidc(self):
+        ex = fixture("oidc.json")
+        claims, reg = ex["id_token_claims"], ex["client_registration"]
+        self.assertEqual(ex["publisher_metadata"]["grant_types_supported"], ["authorization_code"])
+        self.assertNotIn("authorization_server", ex["authorization_details"][0])
+        self.assertEqual(claims["aud"], reg["client_id"])
+        self.assertEqual(claims["iss"], self.oidc_result["issuer"])
+        for key in ("tenant", "aud_tenant"):
+            self.assertEqual(claims[key], self.oidc_result[key])
+
+    def test_saml_metadata(self):
+        sp = ET.parse(EXAMPLES / "saml-sp.xml").getroot()
+        idp = ET.parse(EXAMPLES / "saml-idp.xml").getroot()
+        ns = {"m": "urn:oasis:names:tc:SAML:2.0:metadata"}
+        self.assertEqual(sp.get("entityID"), self.saml[0]["sp_entity_id"])
+        self.assertEqual(idp.get("entityID"), self.sign_in["idp_entity_id"])
+        self.assertEqual(sp.findtext(".//m:NameIDFormat", namespaces=ns),
+                         idp.findtext(".//m:NameIDFormat", namespaces=ns))
+        locations = [a.get("Location") for a in sp.findall(".//m:AssertionConsumerService", ns)]
+        self.assertEqual(locations, self.sign_in["acs_locations"])
+        service = sp.find(".//m:AttributeConsumingService[@isDefault='true']", ns)
+        email = service.find("m:RequestedAttribute[@isRequired='true']", ns)
+        self.assertEqual(email.get("Name"), "urn:oid:0.9.2342.19200300.100.1.3")
+
+    def test_provisioning_access(self):
+        ex = fixture("scim.json")
+        server, reg = ex["publisher_metadata"], ex["client_registration"]
+        self.assertIn(JWT_POP, server["grant_types_supported"])
+        self.assertIn("jkt", server["jwt_grant_cnf_methods_supported"])
+        claims, request = ex["connection_assertion"], ex["token_request"]
+        self.assertEqual(claims["iss"], reg["client_id"])
+        self.assertEqual(claims["aud"], server["issuer"])
+        self.assertEqual(claims["tenant"], claims["sub"])
+        self.assertEqual(claims["tenant"], self.scim_result["aud_tenant"])
+        self.assertEqual(claims["aud_tenant"], self.scim_result["tenant"])
+        self.assertEqual(claims["authorization_details"], self.scim)
+        self.assertTrue(0 < claims["exp"] - claims["iat"] <= 300)
+        self.assertEqual(set(claims["cnf"]), {"jkt"})
+        self.assertEqual(set(request), {"resource", "grant_type", "assertion"})
+        self.assertEqual(request["grant_type"], JWT_POP)
+        base = self.scim_result["scim_base_uri"]
+        self.assertNotEqual(base, server["tenant_configuration_endpoint"])
+        self.assertEqual(request["resource"], base)
+        self.assertEqual(claims["resource"], base)
+        response, call = ex["token_response"], ex["scim_request"]
+        self.assertEqual(response["authorization_details"], self.scim)
+        self.assertEqual(response["token_type"], "DPoP")
+        self.assertTrue(0 < response["expires_in"] <= 300)
+        self.assertEqual(call["authorization"], "DPoP " + response["access_token"])
+        self.assertEqual((call["method"], call["url"]), ("GET", base + "/Users"))
+
+    def test_registered_workload(self):
+        ex = fixture("workload.json")
+        self.assertEqual(ex["workload_metadata"]["issuer"], self.workload["workload_issuer"])
+        self.assertEqual(ex["registration_claims"], examples(WORKLOAD)[2])
+        self.assertEqual(ex["registration_claims"]["tenant"], self.workload["tenant"])
+        self.assertEqual(ex["registration_claims"]["aud_tenant"], self.workload["aud_tenant"])
 
     def test_sso_configuration(self):
         app, issuer = self.sign_in["application"], self.sign_in["issuer"]

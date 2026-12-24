@@ -1,0 +1,79 @@
+{
+  "publisher_metadata": {
+    "issuer": "https://login.example",
+    "authorization_endpoint": "https://login.example/authorize",
+    "pushed_authorization_request_endpoint": "https://login.example/par",
+    "token_endpoint": "https://login.example/token",
+    "jwks_uri": "https://login.example/jwks",
+    "response_types_supported": [
+      "code"
+    ],
+    "grant_types_supported": [
+      "authorization_code"
+    ],
+    "token_endpoint_auth_methods_supported": [
+      "private_key_jwt"
+    ],
+    "token_endpoint_auth_signing_alg_values_supported": [
+      "ES256"
+    ],
+    "code_challenge_methods_supported": [
+      "S256"
+    ],
+    "dpop_signing_alg_values_supported": [
+      "ES256"
+    ],
+    "authorization_response_iss_parameter_supported": true,
+    "authorization_details_types_supported": [
+      "urn:ietf:params:oauth:tenant-connection:oidc"
+    ],
+    "tenant_configuration_endpoint": "https://login.example/tenant-configuration",
+    "subject_types_supported": [
+      "public"
+    ],
+    "id_token_signing_alg_values_supported": [
+      "RS256"
+    ],
+    "scopes_supported": [
+      "openid",
+      "email"
+    ],
+    "userinfo_endpoint": "https://login.example/userinfo"
+  },
+  "client_registration": {
+    "client_id": "https://payroll.example/clients/P42",
+    "redirect_uris": [
+      "https://payroll.example/connection/callback",
+      "https://payroll.example/signin/callback"
+    ],
+    "scope": "openid email",
+    "token_endpoint_auth_method": "private_key_jwt",
+    "token_endpoint_auth_signing_alg": "ES256",
+    "authorization_details_types": [
+      "urn:ietf:params:oauth:tenant-connection:oidc"
+    ]
+  },
+  "authorization_details": [
+    {
+      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
+      "tenant": "A17",
+      "aud_tenant": "P42"
+    }
+  ],
+  "configuration": {
+    "type": "urn:ietf:params:oauth:tenant-connection:oidc",
+    "application": "https://payroll.example",
+    "aud_tenant": "P42",
+    "issuer": "https://login.example",
+    "tenant": "A17"
+  },
+  "id_token_claims": {
+    "iss": "https://login.example",
+    "aud": "https://payroll.example/clients/P42",
+    "sub": "worker-317",
+    "tenant": "A17",
+    "aud_tenant": "P42",
+    "iat": 1798000000,
+    "exp": 1798000300
+  }
+}
