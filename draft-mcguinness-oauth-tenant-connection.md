@@ -125,9 +125,9 @@ services.
 Organizations commonly use services from several providers, each of
 which represents the organization as a separate tenant. Examples of a
 service between two of these tenants are single sign-on (SSO) from an
-identity provider to an application, and access to an application by
-workloads that run on another platform. Before such a service is
-enabled:
+identity provider to an application, provisioning of users from one
+provider to another, and access to an application by workloads that run
+on another platform. Before such a service is enabled:
 
 * The two providers exchange identifiers, metadata, and keys.
 * Each provider determines that the two tenants belong to the same
@@ -190,6 +190,7 @@ The following are outside the scope of this document:
 
 * Discovery of a peer provider from an email address or domain.
 * Establishment of trust between the operators of the two providers.
+* Services between tenants that belong to different customers.
 * Migration of existing SSO configurations, and account continuity.
 
 ## Requirements Notation and Conventions
