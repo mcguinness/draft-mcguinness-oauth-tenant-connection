@@ -180,6 +180,7 @@ Table of Contents
      A.5.  Later Access
      A.6.  Error Response
      A.7.  First Contact
+     A.8.  SSO Followed by User Provisioning
    Author's Address
 
 1.  Introduction
@@ -2344,7 +2345,8 @@ Table of Contents
 
    The two connections are independent.  Neither one requires the other
    or grants authority for it, and a setup check made for one is not
-   evidence for the other (Section 5).
+   evidence for the other (Section 5).  Appendix A.8 shows how an
+   administrator can set up both in one browser session.
 
 13.1.  Authorization Details
 
@@ -3559,6 +3561,44 @@ A.7.  First Contact
 
    4.  The administrator approves SSO using SAML at the identity
        provider.
+
+A.8.  SSO Followed by User Provisioning
+
+   In this example, one person is the requester and the administrator at
+   both providers, and sets up SSO and then user provisioning in one
+   browser session.  Because the roles are reversed (Section 13), these
+   are two separate setups:
+
+   1.  After Payroll installs the SSO configuration, it offers to
+       receive users from the identity provider.  The administrator
+       accepts.
+
+   2.  Payroll, which is the publisher for provisioning, redirects the
+       browser to the initiate_tenant_connection_uri value registered
+       for the identity provider's client (Section 7.1):
+
+      GET /connection/start?iss=https%3A%2F%2Fas.payroll.example
+        &tenant=P42
+        &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Ascim
+        HTTP/1.1
+      Host: login.example
+
+   3.  The identity provider, which is now the application, actively
+       authenticates the administrator, who selects A17.  It verifies
+       Payroll's issuer identifier and that the two tenants correspond.
+       Ownership evidence can be the same as for SSO if it covers
+       provisioning, but a setup check made for SSO cannot be reused
+       (Section 5.2).  The administrator approves provisioning.
+
+   4.  The identity provider pushes the request shown in Section 13.1 to
+       Payroll.  Payroll actively authenticates the administrator, makes
+       its own checks, and obtains approval.
+
+   5.  The identity provider retrieves the configuration shown in
+       Section 13.3.  The administrator confirms it, and the identity
+       provider installs it.
+
+   If the second setup fails or is abandoned, SSO is not affected.
 
 Author's Address
 
