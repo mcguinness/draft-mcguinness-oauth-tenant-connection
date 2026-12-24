@@ -154,10 +154,15 @@ corresponding tenant at the other provider. An administrator who has
 access to the tenants of several customers can also select the wrong
 one.
 
-This document defines a protocol that uses the OAuth 2.0 authorization
-code grant to establish a connection, which is a trust relationship for
-one service between two tenants. The two providers have the following
-roles:
+Administrators often copy the identifiers, metadata, and keys from one
+provider to the other by hand. Some providers automate the exchange with
+proprietary integrations, each of which works only with particular
+products.
+
+This document defines a common protocol as an alternative to both. It
+uses the OAuth 2.0 authorization code grant to establish a connection,
+which is a trust relationship for one service between two tenants. The
+two providers have the following roles:
 
 * The application operates the OAuth client.
 * The publisher operates the authorization server and publishes the
