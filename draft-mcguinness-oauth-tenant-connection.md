@@ -317,6 +317,25 @@ correspondence ({{evidence}}) and obtains an administrator's approval
 {{lifecycle}} describes how providers recover from failures and disable,
 remove, and restore connections.
 
+## Functions Needed for Each Service {#functions}
+
+A provider implements only the services and roles that it needs. Every
+service uses the flow in {{fig-flow}}. The following table summarizes
+what each service needs in addition:
+
+| Service | Application | Publisher |
+| --- | --- | --- |
+| SSO using SAML 2.0 ({{saml}}) | SAML service provider | SAML identity provider |
+| SSO using OpenID Connect ({{oidc}}) | Relying Party | OpenID Provider |
+| User provisioning ({{scim}}) | SCIM client that signs connection assertions | SCIM service provider, and an authorization server that accepts connection assertions |
+| Workload identity provider registration ({{workload}}) | Authorization server that accepts workload authorization grants | Workload identity provider |
+
+The following functions are optional, except where the table lists them:
+
+* Connection assertions ({{access}}).
+* Deferred token responses ({{deferral}}).
+* Setup initiated by the publisher ({{initiation}}).
+
 ## Example {#overview-example}
 
 Acme is a customer of an identity provider and of Payroll, an
