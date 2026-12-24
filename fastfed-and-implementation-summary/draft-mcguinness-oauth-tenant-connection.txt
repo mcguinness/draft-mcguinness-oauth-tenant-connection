@@ -259,16 +259,17 @@ Table of Contents
    *  Each provider verifies that the two tenants belong to the same
       customer, and can reuse the evidence within its original scope.
 
-   *  Each service is authorized separately.  The FastFed handshake
-      (Section 7.2 of [FASTFED]) establishes one relationship that
-      covers several services.
+   *  Each service has its own authorization and lifecycle.  A FastFed
+      handshake (Section 7.2 of [FASTFED]) can configure several
+      services within one federation relationship.
 
    *  The protocol is not limited to SSO and user provisioning.  For
       example, it can establish trust in a workload identity provider.
 
-   *  A connection can authorize later access between the providers for
-      any service.  A provider that disables the connection ends the
-      access that it granted.
+   *  Any service can use connection assertions (Section 10) for later
+      access to specific resources.  The recipient accepts them only
+      while the connection is active, and limits access to what the
+      service permits.
 
    The following are outside the scope of this document:
 
@@ -395,39 +396,49 @@ Table of Contents
    Every service uses the flow in Figure 1.  The following table
    summarizes what each service needs in addition:
 
-   +===================+======================+========================+
-   | Service           | Application          | Publisher              |
-   +===================+======================+========================+
-   | SSO using SAML    | SAML service         | SAML identity provider |
-   | 2.0               | provider             |                        |
-   | (Section 12.2)    |                      |                        |
-   +-------------------+----------------------+------------------------+
-   | SSO using OpenID  | Relying Party        | OpenID Provider        |
-   | Connect           |                      |                        |
-   | (Section 12.3)    |                      |                        |
-   +-------------------+----------------------+------------------------+
-   | User provisioning | SCIM client that     | SCIM service provider, |
-   | (Section 13)      | signs connection     | and an authorization   |
-   |                   | assertions           | server that accepts    |
-   |                   |                      | connection assertions  |
-   +-------------------+----------------------+------------------------+
-   | Workload identity | Authorization        | Workload identity      |
-   | provider          | server that          | provider               |
-   | registration      | accepts workload     |                        |
-   | (Section 14)      | authorization        |                        |
-   |                   | grants               |                        |
-   +-------------------+----------------------+------------------------+
+    +========================+=======================+===============+
+    | Service                | Application           | Publisher     |
+    +========================+=======================+===============+
+    | SSO using SAML 2.0     | SAML service provider | SAML identity |
+    | (Section 12.2)         |                       | provider      |
+    +------------------------+-----------------------+---------------+
+    | SSO using OpenID       | Relying Party         | OpenID        |
+    | Connect (Section 12.3) |                       | Provider      |
+    +------------------------+-----------------------+---------------+
+    | User provisioning      | SCIM client           | SCIM service  |
+    | (Section 13)           |                       | provider      |
+    +------------------------+-----------------------+---------------+
+    | Workload identity      | Authorization server  | Workload      |
+    | provider registration  | that accepts workload | identity      |
+    | (Section 14)           | authorization grants  | provider      |
+    +------------------------+-----------------------+---------------+
 
-                                  Table 1
+                                 Table 1
 
-   The following functions are optional, except where the table lists
-   them:
+   The services also differ in whether they permit first contact
+   (Section 5.3), and in whether they require an administrator to
+   confirm the result before installation (Section 9.4) or the publisher
+   to accept connection assertions (Section 10):
 
-   *  Connection assertions (Section 10).
+   +==============+============+=========================+============+
+   | Service      | First      | Confirmation            | Connection |
+   |              | contact    |                         | assertions |
+   +==============+============+=========================+============+
+   | SAML 2.0     | Permitted  | Required                | Optional   |
+   +--------------+------------+-------------------------+------------+
+   | OpenID       | Permitted  | Required only if        | Optional   |
+   | Connect      |            | installation is delayed |            |
+   +--------------+------------+-------------------------+------------+
+   | User         | Permitted  | Required                | Required   |
+   | provisioning |            |                         |            |
+   +--------------+------------+-------------------------+------------+
+   | Workload     | Prohibited | Required                | Optional   |
+   +--------------+------------+-------------------------+------------+
 
-   *  Deferred token responses (Section 8.4).
+                                 Table 2
 
-   *  Setup initiated by the publisher (Section 7.1).
+   Deferred token responses (Section 8.4) and setup initiated by the
+   publisher (Section 7.1) are optional for every service.
 
 2.2.  Example
 
@@ -671,7 +682,7 @@ Table of Contents
    |                                                |assertions          |
    +------------------------------------------------+--------------------+
 
-                                  Table 2
+                                  Table 3
 
    Setup does not require the publisher to accept connection assertions
    (Section 10), unless the service requires this, as in Section 13.4.
@@ -702,7 +713,7 @@ Table of Contents
       |           | setup                | local policy accepts it |
       +-----------+----------------------+-------------------------+
 
-                                 Table 3
+                                 Table 4
 
    A provider MUST NOT substitute any of the following for independent
    verification:
@@ -1455,7 +1466,7 @@ Table of Contents
     |             | (Section 4.2)              |                      |
     +-------------+----------------------------+----------------------+
 
-                                  Table 4
+                                  Table 5
 
    A connection assertion identifies the caller and its tenant.  It
    conveys no administrator authority and is not evidence of tenant
@@ -1635,7 +1646,7 @@ Table of Contents
      | resource    | https://as.payroll.example/connection          |
      +-------------+------------------------------------------------+
 
-                                 Table 5
+                                 Table 6
 
    The authorization_details claim is the approved array in both
    directions, so its tenant value remains A17.
@@ -2344,7 +2355,7 @@ Table of Contents
      | A17       | P99         | payroll-P99 | Yes                   |
      +-----------+-------------+-------------+-----------------------+
 
-                                  Table 6
+                                  Table 7
 
 12.4.  Disabling Single Sign-On
 
@@ -2444,7 +2455,7 @@ Table of Contents
      |                   | provider (A17) |                         |
      +-------------------+----------------+-------------------------+
 
-                                 Table 7
+                                 Table 8
 
    The two connections are independent.  Neither one requires the other
    or grants authority for it, and a setup check made for one is not
