@@ -4,8 +4,8 @@
 
 Network Working Group                                      K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        23 December 2026
-Expires: 26 June 2027
+Intended status: Standards Track                        24 December 2026
+Expires: 27 June 2027
 
 
             Tenant Connection Authorization Using OAuth 2.0
@@ -53,7 +53,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 26 June 2027.
+   This Internet-Draft will expire on 27 June 2027.
 
 Copyright Notice
 
@@ -1467,6 +1467,10 @@ Table of Contents
 
    aud_tenant  REQUIRED.  The recipient's tenant identifier.
 
+   resource  REQUIRED.  The URL of the one protected resource at the
+      recipient that the caller will access ([RFC8707]), as a single
+      string.
+
    authorization_details  REQUIRED.  The complete authorization_details
       array approved for the connection ([RFC9396]), unchanged.  This
       claim limits the assertion to one connection.
@@ -1487,7 +1491,9 @@ Table of Contents
    aud_tenant claim identifies the receiving side's tenant.  In the
    authorization details object, tenant always identifies the
    publisher's tenant (Section 3).  When the application is the caller,
-   the two values are therefore exchanged.
+   the two values are therefore exchanged.  The resource claim also has
+   the meaning defined there, but this document requires it and permits
+   only one value.
 
    The following is an example of the claims that Payroll signs to call
    the identity provider in the example in Section 2.1:
@@ -1498,6 +1504,7 @@ Table of Contents
      "tenant": "P42",
      "aud": "https://login.example",
      "aud_tenant": "A17",
+     "resource": "https://login.example/tenant-configuration",
      "authorization_details": [
        {
          "type": "urn:ietf:params:oauth:tenant-connection:saml",
@@ -1525,13 +1532,15 @@ Table of Contents
 
    assertion  REQUIRED.  The connection assertion.
 
-   resource  REQUIRED.  The URL of one protected resource at the
-      recipient ([RFC8707]).
+   resource  REQUIRED.  The value of the resource claim in the assertion
+      ([RFC8707]).  The request MUST contain exactly one resource
+      parameter, although [RFC8707] permits several.
 
    The caller MUST NOT include the authorization_details, scope, or
    client_id parameter or separate client authentication.  A DPoP proof
-   does not protect the integrity of these parameters (Section 11.7 of
-   [RFC9449]).  The signature on the assertion authenticates the caller.
+   does not protect the integrity of the request parameters
+   (Section 11.7 of [RFC9449]), so the assertion contains the requested
+   resource.  The signature on the assertion authenticates the caller.
    The connection authorizes the caller to use this grant type, so the
    grant type does not need to be registered for the client.
 
@@ -1559,6 +1568,8 @@ Table of Contents
 
        *  The cnf claim contains only the jkt member.
 
+       *  The resource claim is a single string.
+
    4.  The iat value is not in the future, and the exp value has not
        passed, allowing for clock skew.  The exp value is later than the
        iat value by at most 300 seconds, regardless of clock skew.
@@ -1566,8 +1577,9 @@ Table of Contents
    5.  If the application is the caller, the client still has permission
        for its tenant and the service type (Section 4.1).
 
-   6.  The specification that defines the service allows the caller to
-       access the requested resource.
+   6.  The resource parameter exactly matches the resource claim
+       (Section 6.2.1 of [RFC3986]), and the specification that defines
+       the service allows the caller to access that resource.
 
    7.  The jti value has not already been accepted from this iss.  The
        check and the recording of the value are atomic.
@@ -1592,9 +1604,10 @@ Table of Contents
    [I-D.mcguinness-oauth-jwt-grant-pop].  The following error codes
    apply to the conditions defined in this document:
 
-   invalid_request  A required parameter is missing, or the request
-      contains the authorization_details, scope, or client_id parameter
-      or client authentication.
+   invalid_request  A required parameter is missing, the request
+      contains more than one resource parameter, even with identical
+      values, or the request contains the authorization_details, scope,
+      or client_id parameter or client authentication.
 
    invalid_dpop_proof  The DPoP proof is invalid.
 
@@ -1603,8 +1616,9 @@ Table of Contents
       permission.  The restriction on the invalid_grant error code in
       Section 8.3 also applies here.
 
-   invalid_target  The assertion is valid, but the service does not
-      allow the caller to access the requested resource.
+   invalid_target  The assertion is valid, but the resource parameter
+      does not match the resource claim, or the service does not allow
+      the caller to access that resource.
 
    If the authorization server is unable to complete a check because of
    a server failure, it responds with an HTTP 5xx status code.
@@ -2715,6 +2729,10 @@ Table of Contents
    provider MUST sign an assertion only when acting for the tenant named
    in it and MUST prevent one tenant from causing it to sign for
    another.
+
+   The component that signs an assertion can differ from the one that
+   redeems it.  The resource claim prevents the redeeming component from
+   using the assertion for a resource that the signer did not choose.
 
    An attacker who obtains a signing key can use every connection that
    relies on the key until the peer stops trusting it.  The attacker
