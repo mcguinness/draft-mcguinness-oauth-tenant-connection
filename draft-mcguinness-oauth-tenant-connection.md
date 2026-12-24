@@ -2642,6 +2642,8 @@ specifies the following information:
   its own resource identifier, which differs from the URL of the tenant
   configuration endpoint. An access token for one MUST NOT be accepted
   at another.
+* Which provider, if any, is required to accept connection assertions.
+  Support is otherwise optional ({{access}}).
 * The required evidence and administrator permissions, and whether the
   service permits first contact ({{contact}}).
 * The effects of disablement on the service, sessions, and credentials,
