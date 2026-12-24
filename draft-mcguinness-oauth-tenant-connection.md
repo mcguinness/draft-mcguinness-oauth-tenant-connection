@@ -197,11 +197,23 @@ using OpenID Connect ({{sso}}), user provisioning using SCIM ({{scim}}),
 and registration of a workload identity provider ({{workload}}). Other
 specifications can define additional services ({{profiles}}).
 
-The FastFed handshake (Section 7.2 of {{FASTFED}}) combines the
-establishment of a relationship between providers with the configuration
-of services. In contrast, this protocol authorizes each service
-separately, and allows providers to reuse evidence of tenant
-correspondence within its original scope.
+FastFed {{FASTFED}} also automates the setup of SSO and user
+provisioning, and requires the confirmation of an administrator at both
+providers. It additionally defines provider discovery, the negotiation
+of capabilities, and a common format for attribute requirements. This
+protocol differs in the following ways:
+
+* Each provider verifies that the two tenants belong to the same
+  customer, and can reuse the evidence within its original scope.
+* Each service has its own authorization and lifecycle. A FastFed
+  handshake (Section 7.2 of {{FASTFED}}) can configure several services
+  within one federation relationship.
+* The protocol is not limited to SSO and user provisioning. For example,
+  it can establish trust in a workload identity provider.
+* Any service can use connection assertions ({{access}}) for later
+  access to specific resources. The recipient accepts them only while
+  the connection is active, and limits access to what the service
+  permits.
 
 The following are outside the scope of this document:
 
@@ -310,6 +322,34 @@ correspondence ({{evidence}}) and obtains an administrator's approval
 
 {{lifecycle}} describes how providers recover from failures and disable,
 remove, and restore connections.
+
+## Functions Needed for Each Service {#functions}
+
+A provider implements only the services and roles that it needs. Every
+service uses the flow in {{fig-flow}}. The following table summarizes
+what each service needs in addition:
+
+| Service | Application | Publisher |
+| --- | --- | --- |
+| SSO using SAML 2.0 ({{saml}}) | SAML service provider | SAML identity provider |
+| SSO using OpenID Connect ({{oidc}}) | Relying Party | OpenID Provider |
+| User provisioning ({{scim}}) | SCIM client | SCIM service provider |
+| Workload identity provider registration ({{workload}}) | Authorization server that accepts workload authorization grants | Workload identity provider |
+
+The services also differ in whether they permit first contact
+({{contact}}), and in whether they require an administrator to confirm
+the result before installation ({{install}}) or the publisher to accept
+connection assertions ({{access}}):
+
+| Service | First contact | Confirmation | Connection assertions |
+| --- | --- | --- | --- |
+| SAML 2.0 | Permitted | Required | Optional |
+| OpenID Connect | Permitted | Required only if installation is delayed | Optional |
+| User provisioning | Permitted | Required | Required |
+| Workload | Prohibited | Required | Optional |
+
+Deferred token responses ({{deferral}}) and setup initiated by the
+publisher ({{initiation}}) are optional for every service.
 
 ## Example {#overview-example}
 
@@ -560,6 +600,12 @@ verification:
 
 Common ownership alone grants no authority for a service. Each provider
 MUST separately verify any other evidence that the service requires.
+
+Common ownership also does not show that two tenants are the intended
+pair. A customer can have several tenants at one provider, for example
+for production and development, for subsidiaries, or for separately
+administered units. The administrators who approve the service authorize
+one specific pair ({{approval}}).
 
 Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
@@ -2873,15 +2919,13 @@ to deactivate such accounts by other means.
 of a registration created by the wrong organization. Independent tenant
 verification ({{workload-verification}}) addresses that risk.
 
-Tenant verification shows only that both tenants belong to one customer.
-A customer can contain several security boundaries, such as development
-and production environments, subsidiaries, or separately administered
-units. Workload trust lets the application's authorization server accept
-grants from agents in the workload tenant without user interaction,
-subject to its authorization policy. Connecting the wrong boundary can
-therefore expose resources without any user noticing. For this reason,
-each provider authorizes the specific pair of tenants and can require
-evidence of the permitted assignment.
+Two tenants of one customer are not necessarily the intended pair
+({{evidence}}). Workload trust lets the application's authorization
+server accept grants from agents in the workload tenant without user
+interaction, subject to its authorization policy. Connecting the wrong
+pair can therefore expose resources without any user noticing. For this
+reason, each provider can require evidence of the permitted assignment
+in addition to approval.
 
 The application can verify who operates the workload issuer, but relies
 on the publisher to ensure that `tenant` identifies the same tenant
