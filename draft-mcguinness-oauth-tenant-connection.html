@@ -1383,7 +1383,10 @@ services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
                 </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.5">
-                <p id="section-toc.1-1.12.2.5.1"><a href="#section-12.5" class="auto internal xref">12.5</a>.  <a href="#name-existing-accounts" class="internal xref">Existing Accounts</a></p>
+                <p id="section-toc.1-1.12.2.5.1"><a href="#section-12.5" class="auto internal xref">12.5</a>.  <a href="#name-user-attributes" class="internal xref">User Attributes</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.6">
+                <p id="section-toc.1-1.12.2.6.1"><a href="#section-12.6" class="auto internal xref">12.6</a>.  <a href="#name-existing-accounts" class="internal xref">Existing Accounts</a></p>
 </li>
             </ul>
 </li>
@@ -1576,73 +1579,77 @@ not the application tenant for which the client acts or the
 corresponding tenant at the other provider. An administrator who has
 access to the tenants of several customers can also select the wrong
 one.<a href="#section-1-3" class="pilcrow">¶</a></p>
-<p id="section-1-4">This document defines a protocol that uses the OAuth 2.0 authorization
-code grant to establish a connection, which is a trust relationship for
-one service between two tenants. The two providers have the following
-roles:<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-4">Administrators often copy the identifiers, metadata, and keys from one
+provider to the other by hand. Some providers automate the exchange with
+proprietary integrations, each of which works only with particular
+products.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-5">This document defines a common protocol as an alternative to both. It
+uses the OAuth 2.0 authorization code grant to establish a connection,
+which is a trust relationship for one service between two tenants. The
+two providers have the following roles:<a href="#section-1-5" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-1-5.1">
-          <p id="section-1-5.1.1">The application operates the OAuth client.<a href="#section-1-5.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-1-6.1">
+          <p id="section-1-6.1.1">The application operates the OAuth client.<a href="#section-1-6.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-5.2">
-          <p id="section-1-5.2.1">The publisher operates the authorization server and publishes the
+        <li class="normal" id="section-1-6.2">
+          <p id="section-1-6.2.1">The publisher operates the authorization server and publishes the
 configuration of the service. For SSO, the publisher is the identity
 provider. For user provisioning, it is the provider that receives the
-users. For workloads, it operates the workload identity provider.<a href="#section-1-5.2.1" class="pilcrow">¶</a></p>
+users. For workloads, it operates the workload identity provider.<a href="#section-1-6.2.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-1-6">The protocol has the following characteristics:<a href="#section-1-6" class="pilcrow">¶</a></p>
+<p id="section-1-7">The protocol has the following characteristics:<a href="#section-1-7" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-1-7.1">
-          <p id="section-1-7.1.1">The client identifies the service and both tenants using Rich
+<li class="normal" id="section-1-8.1">
+          <p id="section-1-8.1.1">The client identifies the service and both tenants using Rich
 Authorization Requests (RAR) <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span> and sends the request using
-Pushed Authorization Requests (PAR) <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>.<a href="#section-1-7.1.1" class="pilcrow">¶</a></p>
+Pushed Authorization Requests (PAR) <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>.<a href="#section-1-8.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-7.2">
-          <p id="section-1-7.2.1">Each provider independently verifies that the tenants belong to the
+        <li class="normal" id="section-1-8.2">
+          <p id="section-1-8.2.1">Each provider independently verifies that the tenants belong to the
 same customer (<a href="#evidence" class="auto internal xref">Section 5</a>) and obtains the authorization of an
 administrator (<a href="#approval" class="auto internal xref">Section 6</a>), who can be someone other than the person
-who requests the service.<a href="#section-1-7.2.1" class="pilcrow">¶</a></p>
+who requests the service.<a href="#section-1-8.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-7.3">
-          <p id="section-1-7.3.1">The client retrieves the approved configuration from a protected
+        <li class="normal" id="section-1-8.3">
+          <p id="section-1-8.3.1">The client retrieves the approved configuration from a protected
 resource (<a href="#read" class="auto internal xref">Section 9</a>). The access token is bound to a key with
-Demonstrating Proof of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1-7.3.1" class="pilcrow">¶</a></p>
+Demonstrating Proof of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1-8.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-7.4">
-          <p id="section-1-7.4.1">After the connection is established, a provider can obtain an access
+        <li class="normal" id="section-1-8.4">
+          <p id="section-1-8.4.1">After the connection is established, a provider can obtain an access
 token for it by presenting a signed JSON Web Token (JWT) <span>[<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>
 as an authorization grant (<a href="#access" class="auto internal xref">Section 10</a>), if the other provider supports
 this. The publisher can do so only if the approved request identifies
 an authorization server for the application. Neither provider needs to
-retain a long-lived credential issued by the other.<a href="#section-1-7.4.1" class="pilcrow">¶</a></p>
+retain a long-lived credential issued by the other.<a href="#section-1-8.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-1-8">This document defines four optional services: SSO using SAML 2.0, SSO
+<p id="section-1-9">This document defines four optional services: SSO using SAML 2.0, SSO
 using OpenID Connect (<a href="#sso" class="auto internal xref">Section 12</a>), user provisioning using SCIM (<a href="#scim" class="auto internal xref">Section 13</a>),
 and registration of a workload identity provider (<a href="#workload" class="auto internal xref">Section 14</a>). Other
-specifications can define additional services (<a href="#profiles" class="auto internal xref">Section 15</a>).<a href="#section-1-8" class="pilcrow">¶</a></p>
-<p id="section-1-9">The FastFed handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) combines the
+specifications can define additional services (<a href="#profiles" class="auto internal xref">Section 15</a>).<a href="#section-1-9" class="pilcrow">¶</a></p>
+<p id="section-1-10">The FastFed handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) combines the
 establishment of a relationship between providers with the configuration
 of services. In contrast, this protocol authorizes each service
 separately, and allows providers to reuse evidence of tenant
-correspondence within its original scope.<a href="#section-1-9" class="pilcrow">¶</a></p>
-<p id="section-1-10">The following are outside the scope of this document:<a href="#section-1-10" class="pilcrow">¶</a></p>
+correspondence within its original scope.<a href="#section-1-10" class="pilcrow">¶</a></p>
+<p id="section-1-11">The following are outside the scope of this document:<a href="#section-1-11" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-1-11.1">
-          <p id="section-1-11.1.1">Discovery of a peer provider from an email address or domain.<a href="#section-1-11.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-1-12.1">
+          <p id="section-1-12.1.1">Discovery of a peer provider from an email address or domain.<a href="#section-1-12.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-11.2">
-          <p id="section-1-11.2.1">Establishment of trust between the operators of the two providers, for
+        <li class="normal" id="section-1-12.2">
+          <p id="section-1-12.2.1">Establishment of trust between the operators of the two providers, for
 example through a bilateral agreement, an application catalog, or
 OpenID Federation <span>[<a href="#OIDC-FEDERATION" class="cite xref">OIDC-FEDERATION</a>]</span>. Such trust does not establish
-tenant correspondence.<a href="#section-1-11.2.1" class="pilcrow">¶</a></p>
+tenant correspondence.<a href="#section-1-12.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-11.3">
-          <p id="section-1-11.3.1">Services between tenants that belong to different customers.<a href="#section-1-11.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-1-12.3">
+          <p id="section-1-12.3.1">Services between tenants that belong to different customers.<a href="#section-1-12.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-11.4">
-          <p id="section-1-11.4.1">Migration of existing SSO configurations, and account continuity.<a href="#section-1-11.4.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-1-12.4">
+          <p id="section-1-12.4.1">Migration of existing SSO configurations, and account continuity.<a href="#section-1-12.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <div id="requirements-notation-and-conventions">
@@ -4033,10 +4040,7 @@ connection, but do not cancel the new setup.<a href="#section-12.1.2-4" class="p
         </h3>
 <p id="section-12.2-1">This service is identified by the type
 <code>urn:ietf:params:oauth:tenant-connection:saml</code>. The application acts as
-the SAML service provider. The name identifier formats and attributes
-used in assertions are outside the scope of this document. Providers can
-state them in SAML metadata (<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>) or configure them
-separately.<a href="#section-12.2-1" class="pilcrow">¶</a></p>
+the SAML service provider.<a href="#section-12.2-1" class="pilcrow">¶</a></p>
 <div id="saml-details">
 <section id="section-12.2.1">
           <h4 id="name-authorization-details-2">
@@ -4434,54 +4438,93 @@ change the state at the other provider.<a href="#section-12.4.1-3" class="pilcro
 </div>
 </section>
 </div>
-<div id="accounts">
+<div id="sso-attributes">
 <section id="section-12.5">
-        <h3 id="name-existing-accounts">
-<a href="#section-12.5" class="section-number selfRef">12.5. </a><a href="#name-existing-accounts" class="section-name selfRef">Existing Accounts</a>
+        <h3 id="name-user-attributes">
+<a href="#section-12.5" class="section-number selfRef">12.5. </a><a href="#name-user-attributes" class="section-name selfRef">User Attributes</a>
         </h3>
-<p id="section-12.5-1">Setup does not change how an existing account is identified, and a new
-SSO configuration <span class="bcp14">MUST NOT</span> by itself authorize the linking of an
-existing account. Only linking adds an account binding. Linking requires
-one of the following:<a href="#section-12.5-1" class="pilcrow">¶</a></p>
+<p id="section-12.5-1">An application usually needs attributes of the users who sign in, such
+as an email address. The publisher can use the following information to
+configure them during setup:<a href="#section-12.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.5-2.1">
-            <p id="section-12.5-2.1.1">Proof of account ownership.<a href="#section-12.5-2.1.1" class="pilcrow">¶</a></p>
+            <p id="section-12.5-2.1.1">For SAML, the service provider's metadata <span class="bcp14">SHOULD</span> list the attributes
+in <code>RequestedAttribute</code> elements and use <code>isRequired</code> to mark those
+that the application cannot work without (Section 2.4.4.2 of
+<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). It <span class="bcp14">SHOULD</span> also list the supported name identifier
+formats in <code>NameIDFormat</code> elements (Section 2.4.2 of
+<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). If there are several <code>AttributeConsumingService</code>
+elements, the publisher uses the one that <code>isDefault</code> marks or lets
+the administrator choose.<a href="#section-12.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.5-2.2">
-            <p id="section-12.5-2.2.1">An assignment, which can cover several accounts, by an application
-administrator who is authorized to manage the identity bindings of
-those accounts.<a href="#section-12.5-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-12.5-2.2.1">For OpenID Connect, the <code>scope</code> client metadata parameter
+(<span><a href="https://rfc-editor.org/rfc/rfc7591#section-2" class="relref">Section 2</a> of [<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>) indicates which claims the client might
+request (Section 5.4 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). It does not indicate which
+claims the application requires.<a href="#section-12.5-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-12.5-3">An account binding established through one SSO configuration <span class="bcp14">MUST NOT</span>
+<p id="section-12.5-3">This information does not authorize the release of an attribute. The
+publisher <span class="bcp14">MUST NOT</span> release an attribute of a user through an SSO
+configuration unless an administrator of the publisher has permitted it
+for that configuration, for example when approving the service. This
+applies to SAML assertions, ID Tokens, and UserInfo responses, even if
+several SSO configurations share metadata or a client registration. A
+change to the metadata or registration <span class="bcp14">MUST NOT</span> add to the attributes
+that are released.<a href="#section-12.5-3" class="pilcrow">¶</a></p>
+<p id="section-12.5-4">This document does not define attribute names or how they correspond
+between the providers. Attributes that need such a mapping are
+configured separately.<a href="#section-12.5-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="accounts">
+<section id="section-12.6">
+        <h3 id="name-existing-accounts">
+<a href="#section-12.6" class="section-number selfRef">12.6. </a><a href="#name-existing-accounts" class="section-name selfRef">Existing Accounts</a>
+        </h3>
+<p id="section-12.6-1">Setup does not change how an existing account is identified, and a new
+SSO configuration <span class="bcp14">MUST NOT</span> by itself authorize the linking of an
+existing account. Only linking adds an account binding. Linking requires
+one of the following:<a href="#section-12.6-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12.6-2.1">
+            <p id="section-12.6-2.1.1">Proof of account ownership.<a href="#section-12.6-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-12.6-2.2">
+            <p id="section-12.6-2.2.1">An assignment, which can cover several accounts, by an application
+administrator who is authorized to manage the identity bindings of
+those accounts.<a href="#section-12.6-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-12.6-3">An account binding established through one SSO configuration <span class="bcp14">MUST NOT</span>
 authorize sign-in through another unless the application independently
 establishes the binding for that other configuration. Changes to an SSO
-configuration affect existing bindings as follows:<a href="#section-12.5-3" class="pilcrow">¶</a></p>
+configuration affect existing bindings as follows:<a href="#section-12.6-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-12.5-4.1">
-            <p id="section-12.5-4.1.1">An identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>) or a change that a metadata refresh can
+<li class="normal" id="section-12.6-4.1">
+            <p id="section-12.6-4.1.1">An identical retry (<a href="#retry" class="auto internal xref">Section 11.3</a>) or a change that a metadata refresh can
 make (<a href="#metadata-refresh" class="auto internal xref">Section 11.6</a>) preserves the SSO configuration and its
 bindings. Key rotation <span class="bcp14">MUST NOT</span> change approved entity identifiers or
-ACS locations.<a href="#section-12.5-4.1.1" class="pilcrow">¶</a></p>
+ACS locations.<a href="#section-12.6-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.5-4.2">
-            <p id="section-12.5-4.2.1">If only the publisher removes the connection, the application reuses
+          <li class="normal" id="section-12.6-4.2">
+            <p id="section-12.6-4.2.1">If only the publisher removes the connection, the application reuses
 its active connection in an identical retry, and the bindings are
-preserved.<a href="#section-12.5-4.2.1" class="pilcrow">¶</a></p>
+preserved.<a href="#section-12.6-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.5-4.3">
-            <p id="section-12.5-4.3.1">If the application removes an SSO configuration, one that is set up
+          <li class="normal" id="section-12.6-4.3">
+            <p id="section-12.6-4.3.1">If the application removes an SSO configuration, one that is set up
 later is new, even between the same tenants and with the same
 identifiers. Existing accounts have to be linked again before their
-users can sign in through it.<a href="#section-12.5-4.3.1" class="pilcrow">¶</a></p>
+users can sign in through it.<a href="#section-12.6-4.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-12.5-4.4">
-            <p id="section-12.5-4.4.1">If the application disables an SSO configuration, its bindings do not
-authorize sign-in until it is re-enabled (<a href="#sso-enable" class="auto internal xref">Section 12.4.1</a>).<a href="#section-12.5-4.4.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.6-4.4">
+            <p id="section-12.6-4.4.1">If the application disables an SSO configuration, its bindings do not
+authorize sign-in until it is re-enabled (<a href="#sso-enable" class="auto internal xref">Section 12.4.1</a>).<a href="#section-12.6-4.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-12.5-5">Account creation and the assignment of privileges require independent
-policy.<a href="#section-12.5-5" class="pilcrow">¶</a></p>
+<p id="section-12.6-5">Account creation and the assignment of privileges require independent
+policy.<a href="#section-12.6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4680,7 +4723,7 @@ access to users or groups at the application.<a href="#section-13.4-6" class="pi
         </h3>
 <p id="section-13.5-1">Creating or updating a user does not link the account to an identity
 used for SSO. Linking requires the same proof or assignment as for any
-other account (<a href="#accounts" class="auto internal xref">Section 12.5</a>). The administrator who makes an assignment
+other account (<a href="#accounts" class="auto internal xref">Section 12.6</a>). The administrator who makes an assignment
 is the one at the provider that has the accounts. That provider is the
 publisher in the provisioning connection, but the application in the SSO
 connection.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
@@ -5278,7 +5321,7 @@ directly.<a href="#section-16.6-2" class="pilcrow">¶</a></p>
 the email address of another person's account at the application
 (Section 5.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>). If a new SSO configuration caused
 existing accounts to be linked automatically, the attacker could take
-over that account. The requirements in <a href="#accounts" class="auto internal xref">Section 12.5</a> prevent this.<a href="#section-16.7-1" class="pilcrow">¶</a></p>
+over that account. The requirements in <a href="#accounts" class="auto internal xref">Section 12.6</a> prevent this.<a href="#section-16.7-1" class="pilcrow">¶</a></p>
 <p id="section-16.7-2">Re-enabling an SSO configuration makes its account bindings usable
 again. After a suspected compromise, operators are advised to review the
 bindings first, because an attacker might have added some.<a href="#section-16.7-2" class="pilcrow">¶</a></p>
