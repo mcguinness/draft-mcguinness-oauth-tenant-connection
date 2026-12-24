@@ -1410,9 +1410,9 @@ Table of Contents
 
    The recipient evaluates an assertion against the connection that is
    active in its own service records (Section 11.1) when the assertion
-   is presented.  The application can therefore present an assertion
-   before it has a service record, to complete an approved installation
-   (Section 11.2).
+   is presented.  An application that received a successful token
+   response can therefore use an assertion to obtain another access
+   token if the first one expires before installation (Section 11.2).
 
    If a connection is removed and set up again with the same details,
    the recipient can accept an unexpired assertion that was signed
@@ -1552,26 +1552,29 @@ Table of Contents
      }
    }
 
-   If the approved request had also contained the authorization_server
-   value https://as.payroll.example, the identity provider could call
-   Payroll.  The claims that identify the providers, tenants, and
-   resource would then have the following values:
+   Suppose that the approved request also contained the
+   authorization_server value https://as.payroll.example, that Payroll
+   accepts connection assertions, and that the metadata of its
+   authorization server contains the tenant_configuration_endpoint value
+   https://as.payroll.example/connection.  When the identity provider
+   calls Payroll, the claims that identify the providers, tenants, and
+   resource have the following values:
 
-     +=============+=================================================+
-     | Claim       | Value when the identity provider is the caller  |
-     +=============+=================================================+
-     | iss         | https://login.example                           |
-     +-------------+-------------------------------------------------+
-     | sub, tenant | A17                                             |
-     +-------------+-------------------------------------------------+
-     | aud         | https://as.payroll.example                      |
-     +-------------+-------------------------------------------------+
-     | aud_tenant  | P42                                             |
-     +-------------+-------------------------------------------------+
-     | resource    | https://as.payroll.example/tenant-configuration |
-     +-------------+-------------------------------------------------+
+     +=============+================================================+
+     | Claim       | Value when the identity provider is the caller |
+     +=============+================================================+
+     | iss         | https://login.example                          |
+     +-------------+------------------------------------------------+
+     | sub, tenant | A17                                            |
+     +-------------+------------------------------------------------+
+     | aud         | https://as.payroll.example                     |
+     +-------------+------------------------------------------------+
+     | aud_tenant  | P42                                            |
+     +-------------+------------------------------------------------+
+     | resource    | https://as.payroll.example/connection          |
+     +-------------+------------------------------------------------+
 
-                                  Table 4
+                                 Table 4
 
    The authorization_details claim is the approved array in both
    directions, so its tenant value remains A17.

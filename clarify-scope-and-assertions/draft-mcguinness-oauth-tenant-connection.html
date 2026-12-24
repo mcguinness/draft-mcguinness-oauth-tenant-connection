@@ -3200,9 +3200,9 @@ otherwise, each provider can only read the other provider's tenant
 configuration endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-6" class="pilcrow">¶</a></p>
 <p id="section-10-7">The recipient evaluates an assertion against the connection that is
 active in its own service records (<a href="#records" class="auto internal xref">Section 11.1</a>) when the assertion is
-presented. The application can therefore present an assertion before it
-has a service record, to complete an approved installation
-(<a href="#recovery" class="auto internal xref">Section 11.2</a>).<a href="#section-10-7" class="pilcrow">¶</a></p>
+presented. An application that received a successful token response can
+therefore use an assertion to obtain another access token if the first
+one expires before installation (<a href="#recovery" class="auto internal xref">Section 11.2</a>).<a href="#section-10-7" class="pilcrow">¶</a></p>
 <p id="section-10-8">If a connection is removed and set up again with the same details, the
 recipient can accept an unexpired assertion that was signed before the
 removal. A service that restricts access to one particular authorization
@@ -3380,10 +3380,13 @@ identity provider in the example in <a href="#overview-example" class="auto inte
 }
 </pre><a href="#section-10.2-7" class="pilcrow">¶</a>
 </div>
-<p id="section-10.2-8">If the approved request had also contained the <code>authorization_server</code>
-value <code>https://as.payroll.example</code>, the identity provider could call
-Payroll. The claims that identify the providers, tenants, and resource
-would then have the following values:<a href="#section-10.2-8" class="pilcrow">¶</a></p>
+<p id="section-10.2-8">Suppose that the approved request also contained the
+<code>authorization_server</code> value <code>https://as.payroll.example</code>, that Payroll
+accepts connection assertions, and that the metadata of its
+authorization server contains the <code>tenant_configuration_endpoint</code> value
+<code>https://as.payroll.example/connection</code>. When the identity provider
+calls Payroll, the claims that identify the providers, tenants, and
+resource have the following values:<a href="#section-10.2-8" class="pilcrow">¶</a></p>
 <table class="center" id="table-4">
           <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
@@ -3430,7 +3433,7 @@ would then have the following values:<a href="#section-10.2-8" class="pilcrow">�
                 <code>resource</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>https://as.payroll.example/tenant-configuration</code>
+                <code>https://as.payroll.example/connection</code>
 </td>
             </tr>
           </tbody>
