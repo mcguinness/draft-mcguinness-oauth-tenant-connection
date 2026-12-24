@@ -1554,9 +1554,9 @@ services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 <p id="section-1-1">Organizations commonly use services from several providers, each of
 which represents the organization as a separate tenant. Examples of a
 service between two of these tenants are single sign-on (SSO) from an
-identity provider to an application, and access to an application by
-workloads that run on another platform. Before such a service is
-enabled:<a href="#section-1-1" class="pilcrow">¶</a></p>
+identity provider to an application, provisioning of users from one
+provider to another, and access to an application by workloads that run
+on another platform. Before such a service is enabled:<a href="#section-1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-1-2.1">
           <p id="section-1-2.1.1">The two providers exchange identifiers, metadata, and keys.<a href="#section-1-2.1.1" class="pilcrow">¶</a></p>
@@ -1633,10 +1633,16 @@ correspondence within its original scope.<a href="#section-1-9" class="pilcrow">
           <p id="section-1-11.1.1">Discovery of a peer provider from an email address or domain.<a href="#section-1-11.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-1-11.2">
-          <p id="section-1-11.2.1">Establishment of trust between the operators of the two providers.<a href="#section-1-11.2.1" class="pilcrow">¶</a></p>
+          <p id="section-1-11.2.1">Establishment of trust between the operators of the two providers, for
+example through a bilateral agreement, an application catalog, or
+OpenID Federation <span>[<a href="#OIDC-FEDERATION" class="cite xref">OIDC-FEDERATION</a>]</span>. Such trust does not establish
+tenant correspondence.<a href="#section-1-11.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-1-11.3">
-          <p id="section-1-11.3.1">Migration of existing SSO configurations, and account continuity.<a href="#section-1-11.3.1" class="pilcrow">¶</a></p>
+          <p id="section-1-11.3.1">Services between tenants that belong to different customers.<a href="#section-1-11.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-11.4">
+          <p id="section-1-11.4.1">Migration of existing SSO configurations, and account continuity.<a href="#section-1-11.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <div id="requirements-notation-and-conventions">
@@ -2230,9 +2236,13 @@ established.<a href="#section-5.1-2.2.1" class="pilcrow">¶</a></p>
 for tenant ownership.<a href="#section-5.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-5.1-3">A provider can combine sources, such as its own customer record and
+<p id="section-5.1-3">Other specifications can define further sources, including automated
+ones. The requirements in <a href="#evidence" class="auto internal xref">Section 5</a> apply to every source. A source
+that identifies only the operator of a provider, and not the customer
+that owns a tenant, is not ownership evidence.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.1-4">A provider can combine sources, such as its own customer record and
 directory evidence for the peer tenant. Consulting ownership evidence
-during setup does not make it a setup check.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+during setup does not make it a setup check.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="setup-checks">
@@ -3189,11 +3199,15 @@ or to lift a prohibition on setup (<a href="#restoration" class="auto internal x
 otherwise, each provider can only read the other provider's tenant
 configuration endpoint (<a href="#access-read" class="auto internal xref">Section 10.7</a>).<a href="#section-10-6" class="pilcrow">¶</a></p>
 <p id="section-10-7">The recipient evaluates an assertion against the connection that is
-active when the assertion is presented. If a connection is removed and
-set up again with the same details, the recipient can accept an
-unexpired assertion that was signed before the removal. A service that
-restricts access to one particular authorization needs an additional
-binding, which the definition of the service specifies.<a href="#section-10-7" class="pilcrow">¶</a></p>
+active in its own service records (<a href="#records" class="auto internal xref">Section 11.1</a>) when the assertion is
+presented. An application that received a successful token response can
+therefore use an assertion to obtain another access token if the first
+one expires before installation (<a href="#recovery" class="auto internal xref">Section 11.2</a>).<a href="#section-10-7" class="pilcrow">¶</a></p>
+<p id="section-10-8">If a connection is removed and set up again with the same details, the
+recipient can accept an unexpired assertion that was signed before the
+removal. A service that restricts access to one particular authorization
+needs an additional binding, which the definition of the service
+specifies.<a href="#section-10-8" class="pilcrow">¶</a></p>
 <div id="app-as">
 <section id="section-10.1">
         <h3 id="name-application-authorization-s">
@@ -3366,6 +3380,66 @@ identity provider in the example in <a href="#overview-example" class="auto inte
 }
 </pre><a href="#section-10.2-7" class="pilcrow">¶</a>
 </div>
+<p id="section-10.2-8">Suppose that the approved request also contained the
+<code>authorization_server</code> value <code>https://as.payroll.example</code>, that Payroll
+accepts connection assertions, and that the metadata of its
+authorization server contains the <code>tenant_configuration_endpoint</code> value
+<code>https://as.payroll.example/connection</code>. When the identity provider
+calls Payroll, the claims that identify the providers, tenants, and
+resource have the following values:<a href="#section-10.2-8" class="pilcrow">¶</a></p>
+<table class="center" id="table-4">
+          <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Claim</th>
+              <th class="text-left" rowspan="1" colspan="1">Value when the identity provider is the caller</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>iss</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>https://login.example</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>sub</code>, <code>tenant</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>A17</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>aud</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>https://as.payroll.example</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>aud_tenant</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>P42</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>resource</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>https://as.payroll.example/connection</code>
+</td>
+            </tr>
+          </tbody>
+        </table>
+<p id="section-10.2-10">The <code>authorization_details</code> claim is the approved array in both
+directions, so its <code>tenant</code> value remains <code>A17</code>.<a href="#section-10.2-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion-request">
@@ -4261,8 +4335,8 @@ together identify one SSO configuration. A publisher tenant therefore
 needs a different client identifier for each application tenant. A
 different redirect URI alone is not sufficient. The following table
 shows the result of several requests made in order at one issuer:<a href="#section-12.3.4-8" class="pilcrow">¶</a></p>
-<table class="center" id="table-4">
-            <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
+<table class="center" id="table-5">
+            <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
 <thead>
               <tr>
                 <th class="text-left" rowspan="1" colspan="1">Publisher tenant</th>
@@ -4424,8 +4498,8 @@ Support for this service is <span class="bcp14">OPTIONAL</span>. It permits firs
 <p id="section-13-2">The application is the SCIM client, and the publisher is the SCIM
 service provider. If an identity provider supplies the users, the roles
 are the reverse of those for SSO between the same two tenants:<a href="#section-13-2" class="pilcrow">¶</a></p>
-<table class="center" id="table-5">
-        <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
+<table class="center" id="table-6">
+        <caption><a href="#table-6" class="selfRef">Table 6</a></caption>
 <thead>
           <tr>
             <th class="text-left" rowspan="1" colspan="1">Service</th>
@@ -5006,13 +5080,17 @@ configuration endpoint. An access token for one <span class="bcp14">MUST NOT</sp
 at another.<a href="#section-15-2.5.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-15-2.6">
-          <p id="section-15-2.6.1">The required evidence and administrator permissions, and whether the
-service permits first contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-15-2.6.1" class="pilcrow">¶</a></p>
+          <p id="section-15-2.6.1">Which provider, if any, is required to accept connection assertions.
+Support is otherwise optional (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-15-2.6.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-15-2.7">
-          <p id="section-15-2.7.1">The effects of disablement on the service, sessions, and credentials,
+          <p id="section-15-2.7.1">The required evidence and administrator permissions, and whether the
+service permits first contact (<a href="#contact" class="auto internal xref">Section 5.3</a>).<a href="#section-15-2.7.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-15-2.8">
+          <p id="section-15-2.8.1">The effects of disablement on the service, sessions, and credentials,
 whether a provider can re-enable a disabled record, and any other
-restrictions on restoration.<a href="#section-15-2.7.1" class="pilcrow">¶</a></p>
+restrictions on restoration.<a href="#section-15-2.8.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-15-3">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
@@ -5641,6 +5719,10 @@ McGuinness, public@karlmcguinness.com<a href="#section-18.4-2.12.1" class="pilcr
 <dt id="I-D.ietf-oauth-identity-assertion-authz-grant">[I-D.ietf-oauth-identity-assertion-authz-grant]</dt>
         <dd>
 <span class="refAuthor">Parecki, A.</span>, <span class="refAuthor">McGuinness, K.</span>, and <span class="refAuthor">B. Campbell</span>, <span class="refTitle">"Identity Assertion JWT Authorization Grant"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-oauth-identity-assertion-authz-grant-06</span>, <time datetime="2026-10-30" class="refDate">30 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06">https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="OIDC-FEDERATION">[OIDC-FEDERATION]</dt>
+        <dd>
+<span class="refAuthor">Hedberg, R., Ed.</span>, <span class="refAuthor">Jones, M. B.</span>, <span class="refAuthor">Solberg, A. Å.</span>, <span class="refAuthor">Bradley, J.</span>, <span class="refAuthor">De Marco, G.</span>, and <span class="refAuthor">V. Dzhuvinov</span>, <span class="refTitle">"OpenID Federation 1.0"</span>, <time datetime="2026-02-17" class="refDate">17 February 2026</time>, <span>&lt;<a href="https://openid.net/specs/openid-federation-1_0-final.html">https://openid.net/specs/openid-federation-1_0-final.html</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC6750">[RFC6750]</dt>
         <dd>

@@ -188,9 +188,9 @@ Table of Contents
    Organizations commonly use services from several providers, each of
    which represents the organization as a separate tenant.  Examples of
    a service between two of these tenants are single sign-on (SSO) from
-   an identity provider to an application, and access to an application
-   by workloads that run on another platform.  Before such a service is
-   enabled:
+   an identity provider to an application, provisioning of users from
+   one provider to another, and access to an application by workloads
+   that run on another platform.  Before such a service is enabled:
 
    *  The two providers exchange identifiers, metadata, and keys.
 
@@ -259,7 +259,12 @@ Table of Contents
 
    *  Discovery of a peer provider from an email address or domain.
 
-   *  Establishment of trust between the operators of the two providers.
+   *  Establishment of trust between the operators of the two providers,
+      for example through a bilateral agreement, an application catalog,
+      or OpenID Federation [OIDC-FEDERATION].  Such trust does not
+      establish tenant correspondence.
+
+   *  Services between tenants that belong to different customers.
 
    *  Migration of existing SSO configurations, and account continuity.
 
@@ -688,6 +693,11 @@ Table of Contents
 
    *  A trusted directory that is independent of the peer and
       authoritative for tenant ownership.
+
+   Other specifications can define further sources, including automated
+   ones.  The requirements in Section 5 apply to every source.  A source
+   that identifies only the operator of a provider, and not the customer
+   that owns a tenant, is not ownership evidence.
 
    A provider can combine sources, such as its own customer record and
    directory evidence for the peer tenant.  Consulting ownership
@@ -1399,11 +1409,16 @@ Table of Contents
    tenant configuration endpoint (Section 10.7).
 
    The recipient evaluates an assertion against the connection that is
-   active when the assertion is presented.  If a connection is removed
-   and set up again with the same details, the recipient can accept an
-   unexpired assertion that was signed before the removal.  A service
-   that restricts access to one particular authorization needs an
-   additional binding, which the definition of the service specifies.
+   active in its own service records (Section 11.1) when the assertion
+   is presented.  An application that received a successful token
+   response can therefore use an assertion to obtain another access
+   token if the first one expires before installation (Section 11.2).
+
+   If a connection is removed and set up again with the same details,
+   the recipient can accept an unexpired assertion that was signed
+   before the removal.  A service that restricts access to one
+   particular authorization needs an additional binding, which the
+   definition of the service specifies.
 
 10.1.  Application Authorization Server
 
@@ -1536,6 +1551,33 @@ Table of Contents
        "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
      }
    }
+
+   Suppose that the approved request also contained the
+   authorization_server value https://as.payroll.example, that Payroll
+   accepts connection assertions, and that the metadata of its
+   authorization server contains the tenant_configuration_endpoint value
+   https://as.payroll.example/connection.  When the identity provider
+   calls Payroll, the claims that identify the providers, tenants, and
+   resource have the following values:
+
+     +=============+================================================+
+     | Claim       | Value when the identity provider is the caller |
+     +=============+================================================+
+     | iss         | https://login.example                          |
+     +-------------+------------------------------------------------+
+     | sub, tenant | A17                                            |
+     +-------------+------------------------------------------------+
+     | aud         | https://as.payroll.example                     |
+     +-------------+------------------------------------------------+
+     | aud_tenant  | P42                                            |
+     +-------------+------------------------------------------------+
+     | resource    | https://as.payroll.example/connection          |
+     +-------------+------------------------------------------------+
+
+                                 Table 4
+
+   The authorization_details claim is the approved array in both
+   directions, so its tenant value remains A17.
 
 10.3.  Token Request
 
@@ -2241,7 +2283,7 @@ Table of Contents
      | A17       | P99         | payroll-P99 | Yes                   |
      +-----------+-------------+-------------+-----------------------+
 
-                                  Table 4
+                                  Table 5
 
 12.4.  Disabling Single Sign-On
 
@@ -2341,7 +2383,7 @@ Table of Contents
      |                   | provider (A17) |                         |
      +-------------------+----------------+-------------------------+
 
-                                 Table 5
+                                 Table 6
 
    The two connections are independent.  Neither one requires the other
    or grants authority for it, and a setup check made for one is not
@@ -2802,6 +2844,9 @@ Table of Contents
       have its own resource identifier, which differs from the URL of
       the tenant configuration endpoint.  An access token for one MUST
       NOT be accepted at another.
+
+   *  Which provider, if any, is required to accept connection
+      assertions.  Support is otherwise optional (Section 10).
 
    *  The required evidence and administrator permissions, and whether
       the service permits first contact (Section 5.3).
@@ -3326,6 +3371,12 @@ Table of Contents
               grant-06, 30 October 2026,
               <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
               identity-assertion-authz-grant-06>.
+
+   [OIDC-FEDERATION]
+              Hedberg, R., Ed., Jones, M. B., Solberg, A. Å., Bradley,
+              J., De Marco, G., and V. Dzhuvinov, "OpenID Federation
+              1.0", 17 February 2026, <https://openid.net/specs/openid-
+              federation-1_0-final.html>.
 
    [RFC6750]  Jones, M. and D. Hardt, "The OAuth 2.0 Authorization
               Framework: Bearer Token Usage", RFC 6750,
