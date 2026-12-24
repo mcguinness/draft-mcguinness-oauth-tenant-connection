@@ -35,6 +35,7 @@ def section(anchor):
 
 OVERVIEW = section("overview")
 OIDC = section("oidc")
+SCIM = section("scim")
 WORKLOAD = section("workload")
 ACCESS = section("access")
 INITIATION = section("initiation")
@@ -76,6 +77,7 @@ class Examples(unittest.TestCase):
     def setUpClass(cls):
         cls.saml, cls.sign_in = examples(OVERVIEW)
         cls.oidc, cls.oidc_result = examples(OIDC)
+        cls.scim, cls.scim_result = examples(SCIM)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
         cls.registration = fixture("client-registration.json")
@@ -140,9 +142,24 @@ class Examples(unittest.TestCase):
                 self.assertEqual(set(result), set(identity) | result_keys)
                 self.assertEqual({key: result[key] for key in identity}, identity)
 
+    def test_provisioning_reverses_the_sign_in_roles(self):
+        (sso,), (detail,), result = self.oidc, self.scim, self.scim_result
+        self.assertEqual(detail, {"type": TYPE_PREFIX + "scim",
+                                  "tenant": sso["aud_tenant"], "aud_tenant": sso["tenant"]})
+        self.assertEqual({k: v for k, v in result.items() if k != "scim_base_uri"},
+                         dict(detail, application=self.oidc_result["issuer"],
+                              issuer=self.wag[0]["authorization_server"]))
+        base = urlsplit(result["scim_base_uri"])
+        self.assertEqual((base.scheme, base.username, base.query, base.fragment),
+                         ("https", None, "", ""))
+        rows = re.findall(r"^\| ([^|]+) \| [^|]*`(\w+)`\) \| [^|]*`(\w+)`\) \|$", SCIM, re.M)
+        self.assertEqual(rows, [("SSO", sso["aud_tenant"], sso["tenant"]),
+                                ("User provisioning", detail["aud_tenant"], detail["tenant"])])
+
     def test_oauth_uri_registrations(self):
         proposed = re.findall(r"^\* URN: `([^`]+)`$", DRAFT, re.M)
-        self.assertCountEqual(proposed, [item["type"] for item in self.saml + self.oidc + self.wag])
+        self.assertCountEqual(proposed, [item["type"] for item in
+                                         self.saml + self.oidc + self.scim + self.wag])
 
     def test_discovery(self):
         m = self.metadata
