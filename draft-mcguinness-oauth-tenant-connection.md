@@ -1435,6 +1435,22 @@ identity provider in the example in {{overview-example}}:
 }
 ~~~
 
+If the approved request had also contained the `authorization_server`
+value `https://as.payroll.example`, the identity provider could call
+Payroll. The claims that identify the providers, tenants, and resource
+would then have the following values:
+
+| Claim | Value when the identity provider is the caller |
+| --- | --- |
+| `iss` | `https://login.example` |
+| `sub`, `tenant` | `A17` |
+| `aud` | `https://as.payroll.example` |
+| `aud_tenant` | `P42` |
+| `resource` | `https://as.payroll.example/tenant-configuration` |
+
+The `authorization_details` claim is the approved array in both
+directions, so its `tenant` value remains `A17`.
+
 ## Token Request {#assertion-request}
 
 The caller sends a token request with a DPoP proof for the key

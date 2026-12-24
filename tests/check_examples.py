@@ -299,6 +299,22 @@ class Examples(unittest.TestCase):
         self.assertEqual(claims["resource"], request["resource"])
         self.assertEqual(claims["authorization_details"], self.saml)
 
+    def test_publisher_assertion(self):
+        rows = re.findall(r"^\| (`.+`) \| `([^`]+)` \|$", section("assertion"), re.M)
+        claims = {name: value for names, value in rows
+                  for name in re.findall(r"`([^`]+)`", names)}
+        server = self.wag[0]["authorization_server"]
+        path = urlsplit(self.metadata["tenant_configuration_endpoint"]).path
+        # The publisher is the caller, so the tenant values are not exchanged.
+        self.assertEqual(claims, {
+            "iss": self.metadata["issuer"],
+            "sub": self.saml[0]["tenant"],
+            "tenant": self.saml[0]["tenant"],
+            "aud": server,
+            "aud_tenant": self.saml[0]["aud_tenant"],
+            "resource": server + path,
+        })
+
     def test_assertion_media_type(self):
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
         self.assertIn("* Subtype name: " + typ + "\n", DRAFT)
