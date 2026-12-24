@@ -192,11 +192,22 @@ using OpenID Connect ({{sso}}), user provisioning using SCIM ({{scim}}),
 and registration of a workload identity provider ({{workload}}). Other
 specifications can define additional services ({{profiles}}).
 
-The FastFed handshake (Section 7.2 of {{FASTFED}}) combines the
-establishment of a relationship between providers with the configuration
-of services. In contrast, this protocol authorizes each service
-separately, and allows providers to reuse evidence of tenant
-correspondence within its original scope.
+FastFed {{FASTFED}} also automates the setup of SSO and user
+provisioning, and requires the confirmation of an administrator at both
+providers. It additionally defines provider discovery, the negotiation
+of capabilities, and a common format for attribute requirements. This
+protocol differs in the following ways:
+
+* Each provider verifies that the two tenants belong to the same
+  customer, and can reuse the evidence within its original scope.
+* Each service is authorized separately. The FastFed handshake
+  (Section 7.2 of {{FASTFED}}) establishes one relationship that covers
+  several services.
+* The protocol is not limited to SSO and user provisioning. For example,
+  it can establish trust in a workload identity provider.
+* A connection can authorize later access between the providers for any
+  service. A provider that disables the connection ends the access that
+  it granted.
 
 The following are outside the scope of this document:
 
