@@ -226,6 +226,19 @@ class Examples(unittest.TestCase):
         self.assertEqual(defined, ["iss", "tenant", "type"])
         self.assertIn("* Client Metadata Name: `initiate_tenant_connection_uri`\n", DRAFT)
 
+    def test_provisioning_setup_after_sso(self):
+        block, = re.findall(r"~~~ http-message\n(.*?)\n   ~~~", section("linked-setup"), re.S)
+        block = re.sub(r"^   ", "", block, flags=re.M).replace("\n  HTTP/1.1", " HTTP/1.1")
+        start, fields, body = message(block)
+        method, target, version = start.split()
+        self.assertEqual((method, version, body), ("GET", "HTTP/1.1", ""))
+        # The publisher of the SCIM service sends the browser to the application.
+        detail, = self.scim
+        self.assertEqual(f"https://{fields['Host']}", self.scim_result["application"])
+        self.assertEqual(form(urlsplit(target).query), {
+            "iss": self.scim_result["issuer"], "tenant": detail["tenant"],
+            "type": detail["type"]})
+
     def test_pushed_request_and_callback(self):
         self.assertEqual(self.par["response_type"], "code")
         self.assertEqual(self.par["authorization_details"], self.saml)

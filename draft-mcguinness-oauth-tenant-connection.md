@@ -2159,7 +2159,8 @@ are the reverse of those for SSO between the same two tenants:
 
 The two connections are independent. Neither one requires the other or
 grants authority for it, and a setup check made for one is not evidence
-for the other ({{evidence}}).
+for the other ({{evidence}}). {{linked-setup}} shows how an administrator
+can set up both in one browser session.
 
 ## Authorization Details {#scim-details}
 
@@ -3170,3 +3171,39 @@ first contact ({{contact}}):
    belongs to Acme. On failure, it returns the `access_denied` error
    code and does not commit any configuration.
 4. The administrator approves SSO using SAML at the identity provider.
+
+## SSO Followed by User Provisioning {#linked-setup}
+
+In this example, one person is the requester and the administrator at
+both providers, and sets up SSO and then user provisioning in one
+browser session. Because the roles are reversed ({{scim}}), these are
+two separate setups:
+
+1. After Payroll installs the SSO configuration, it offers to receive
+   users from the identity provider. The administrator accepts.
+2. Payroll, which is the publisher for provisioning, redirects the
+   browser to the `initiate_tenant_connection_uri` value registered for
+   the identity provider's client ({{initiation}}):
+
+   ~~~ http-message
+   GET /connection/start?iss=https%3A%2F%2Fas.payroll.example
+     &tenant=P42
+     &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Ascim
+     HTTP/1.1
+   Host: login.example
+   ~~~
+
+3. The identity provider, which is now the application, actively
+   authenticates the administrator, who selects `A17`. It verifies
+   Payroll's issuer identifier and that the two tenants correspond.
+   Ownership evidence can be the same as for SSO if it covers
+   provisioning, but a setup check made for SSO cannot be reused
+   ({{setup-checks}}). The administrator approves provisioning.
+4. The identity provider pushes the request shown in {{scim-details}}
+   to Payroll. Payroll actively authenticates the administrator, makes
+   its own checks, and obtains approval.
+5. The identity provider retrieves the configuration shown in
+   {{scim-response}}. The administrator confirms it, and the identity
+   provider installs it.
+
+If the second setup fails or is abandoned, SSO is not affected.
