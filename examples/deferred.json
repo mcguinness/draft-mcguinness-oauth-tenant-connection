@@ -1,0 +1,22 @@
+{
+  "par_extension": {"completion_mode": "deferred"},
+  "redemption_extension": {"completion_mode": "deferred"},
+  "response": {
+    "error": "authorization_pending",
+    "deferral_code": "EXAMPLE_DEFERRAL_CODE",
+    "expires_in": 259200,
+    "interval": 300
+  },
+  "poll": {
+    "grant_type": "urn:ietf:params:oauth:grant-type:deferred",
+    "deferral_code": "EXAMPLE_DEFERRAL_CODE",
+    "client_id": "https://payroll.example/clients/P42",
+    "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+    "client_assertion": "EXAMPLE_POLL_ASSERTION"
+  },
+  "events": [
+    {"seconds": 300, "action": "poll", "result": "authorization_pending"},
+    {"seconds": 370, "action": "approve"},
+    {"seconds": 600, "action": "poll", "result": "token"}
+  ]
+}

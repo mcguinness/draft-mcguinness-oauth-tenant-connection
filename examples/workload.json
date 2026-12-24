@@ -1,0 +1,69 @@
+{
+  "publisher_metadata": {
+    "issuer": "https://build.example",
+    "authorization_endpoint": "https://build.example/authorize",
+    "pushed_authorization_request_endpoint": "https://build.example/par",
+    "token_endpoint": "https://build.example/token",
+    "jwks_uri": "https://build.example/jwks",
+    "response_types_supported": [
+      "code"
+    ],
+    "grant_types_supported": [
+      "authorization_code"
+    ],
+    "token_endpoint_auth_methods_supported": [
+      "private_key_jwt"
+    ],
+    "token_endpoint_auth_signing_alg_values_supported": [
+      "ES256"
+    ],
+    "code_challenge_methods_supported": [
+      "S256"
+    ],
+    "dpop_signing_alg_values_supported": [
+      "ES256"
+    ],
+    "authorization_response_iss_parameter_supported": true,
+    "authorization_details_types_supported": [
+      "urn:ietf:params:oauth:tenant-connection:workload"
+    ],
+    "tenant_configuration_endpoint": "https://build.example/tenant-configuration"
+  },
+  "client_registration": {
+    "client_id": "https://payroll.example/clients/P42",
+    "redirect_uris": [
+      "https://payroll.example/connection/callback"
+    ],
+    "token_endpoint_auth_method": "private_key_jwt",
+    "token_endpoint_auth_signing_alg": "ES256",
+    "authorization_details_types": [
+      "urn:ietf:params:oauth:tenant-connection:workload"
+    ]
+  },
+  "authorization_details": [
+    {
+      "type": "urn:ietf:params:oauth:tenant-connection:workload",
+      "tenant": "B9",
+      "aud_tenant": "P42",
+      "authorization_server": "https://as.payroll.example"
+    }
+  ],
+  "configuration": {
+    "type": "urn:ietf:params:oauth:tenant-connection:workload",
+    "application": "https://payroll.example",
+    "aud_tenant": "P42",
+    "issuer": "https://build.example",
+    "tenant": "B9",
+    "workload_issuer": "https://workloads.build.example"
+  },
+  "workload_metadata": {
+    "issuer": "https://workloads.build.example",
+    "jwks_uri": "https://workloads.build.example/keys"
+  },
+  "registration_claims": {
+    "iss": "https://workloads.build.example",
+    "tenant": "B9",
+    "aud": "https://as.payroll.example",
+    "aud_tenant": "P42"
+  }
+}

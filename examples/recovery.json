@@ -1,0 +1,9 @@
+[
+  {"event": "lost_redemption", "next": ["authorize"]},
+  {"event": "lost_poll_response", "next": ["authorize"]},
+  {"event": "lost_get", "next": ["GET"]},
+  {"event": "expired_after_success", "assertions": true, "next": ["renew", "confirm", "GET"]},
+  {"event": "expired_after_success", "assertions": false, "next": ["authorize"]},
+  {"event": "queued_oidc", "elapsed": 299, "next": ["install"]},
+  {"event": "queued_oidc", "elapsed": 300, "next": ["authorize"]}
+]

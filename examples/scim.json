@@ -1,0 +1,106 @@
+{
+  "publisher_metadata": {
+    "issuer": "https://as.payroll.example",
+    "authorization_endpoint": "https://as.payroll.example/authorize",
+    "pushed_authorization_request_endpoint": "https://as.payroll.example/par",
+    "token_endpoint": "https://as.payroll.example/token",
+    "jwks_uri": "https://as.payroll.example/jwks",
+    "response_types_supported": [
+      "code"
+    ],
+    "grant_types_supported": [
+      "authorization_code",
+      "urn:ietf:params:oauth:grant-type:jwt-pop"
+    ],
+    "token_endpoint_auth_methods_supported": [
+      "private_key_jwt"
+    ],
+    "token_endpoint_auth_signing_alg_values_supported": [
+      "ES256"
+    ],
+    "code_challenge_methods_supported": [
+      "S256"
+    ],
+    "dpop_signing_alg_values_supported": [
+      "ES256"
+    ],
+    "authorization_response_iss_parameter_supported": true,
+    "authorization_details_types_supported": [
+      "urn:ietf:params:oauth:tenant-connection:scim"
+    ],
+    "tenant_configuration_endpoint": "https://as.payroll.example/connection",
+    "jwt_grant_cnf_methods_supported": [
+      "jkt"
+    ]
+  },
+  "client_registration": {
+    "client_id": "https://login.example/clients/A17",
+    "redirect_uris": [
+      "https://login.example/connection/callback"
+    ],
+    "token_endpoint_auth_method": "private_key_jwt",
+    "token_endpoint_auth_signing_alg": "ES256",
+    "authorization_details_types": [
+      "urn:ietf:params:oauth:tenant-connection:scim"
+    ],
+    "initiate_tenant_connection_uri": "https://login.example/connection/start"
+  },
+  "authorization_details": [
+    {
+      "type": "urn:ietf:params:oauth:tenant-connection:scim",
+      "tenant": "P42",
+      "aud_tenant": "A17"
+    }
+  ],
+  "configuration": {
+    "type": "urn:ietf:params:oauth:tenant-connection:scim",
+    "application": "https://login.example",
+    "aud_tenant": "A17",
+    "issuer": "https://as.payroll.example",
+    "tenant": "P42",
+    "scim_base_uri": "https://payroll.example/scim/v2/P42"
+  },
+  "connection_assertion": {
+    "iss": "https://login.example/clients/A17",
+    "sub": "A17",
+    "tenant": "A17",
+    "aud": "https://as.payroll.example",
+    "aud_tenant": "P42",
+    "resource": "https://payroll.example/scim/v2/P42",
+    "authorization_details": [
+      {
+        "type": "urn:ietf:params:oauth:tenant-connection:scim",
+        "tenant": "P42",
+        "aud_tenant": "A17"
+      }
+    ],
+    "iat": 1798000000,
+    "exp": 1798000300,
+    "jti": "scim-grant-1",
+    "cnf": {
+      "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
+    }
+  },
+  "token_request": {
+    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-pop",
+    "assertion": "EXAMPLE_SCIM_ASSERTION",
+    "resource": "https://payroll.example/scim/v2/P42"
+  },
+  "token_response": {
+    "access_token": "EXAMPLE_SCIM_TOKEN",
+    "token_type": "DPoP",
+    "expires_in": 300,
+    "authorization_details": [
+      {
+        "type": "urn:ietf:params:oauth:tenant-connection:scim",
+        "tenant": "P42",
+        "aud_tenant": "A17"
+      }
+    ]
+  },
+  "scim_request": {
+    "method": "GET",
+    "url": "https://payroll.example/scim/v2/P42/Users",
+    "authorization": "DPoP EXAMPLE_SCIM_TOKEN"
+  }
+}

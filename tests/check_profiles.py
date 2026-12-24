@@ -819,6 +819,30 @@ class DeferredTokenResponse(unittest.TestCase):
         self.publisher.approve(deferral)
         self.publisher.pending[deferral].update(changes)
 
+    def test_deferred_transcript(self):
+        ex = fixture("deferred.json")
+        self.assertEqual(ex["par_extension"], {"completion_mode": "deferred"})
+        self.assertEqual(ex["redemption_extension"], ex["par_extension"])
+        poll, response = ex["poll"], ex["response"]
+        self.assertEqual(poll["grant_type"], "urn:ietf:params:oauth:grant-type:deferred")
+        self.assertEqual(poll["deferral_code"], response["deferral_code"])
+        self.assertEqual(poll["client_id"], CLIENT)
+        code = self.defer()
+        self.publisher.pending[code]["expires"] = response["expires_in"]
+        last_poll = 0
+        for event in ex["events"]:
+            now = event["seconds"]
+            if event["action"] == "approve":
+                self.resolve(code)
+                self.publisher.pending[code]["approval"]["expires"] = now + 600
+                self.assertFalse(self.publisher.committed)
+            else:
+                self.assertEqual(event["action"], "poll")
+                self.assertGreaterEqual(now - last_poll, response["interval"])
+                self.assertEqual(self.publisher.poll(code, now=now), event["result"])
+                last_poll = now
+        self.assertEqual(self.publisher.committed, [self.TERMS])
+
     def test_commit_happens_on_a_poll_after_approval(self):
         deferral = self.defer()
         self.assertEqual(self.publisher.poll(deferral), "authorization_pending")
@@ -1079,6 +1103,37 @@ class LostTokenResponse(unittest.TestCase):
     @staticmethod
     def may_finish(token_response, *, connection_active, confirmed):
         return token_response == "success" and connection_active and confirmed
+
+    def test_recovery_transcripts(self):
+        details, config = examples(OIDC)
+        lifetime = 300  # Original setup token in the recovery examples.
+        for case in fixture("recovery.json"):
+            event, actions = case["event"], []
+            with self.subTest(event=event, case=case):
+                if event in ("lost_redemption", "lost_poll_response"):
+                    if not self.may_finish("lost", connection_active=True, confirmed=True):
+                        actions.append("authorize")
+                elif event == "lost_get":
+                    actions.append("GET")
+                else:
+                    expired = event == "expired_after_success" or case["elapsed"] >= lifetime
+                    if expired and not case.get("assertions"):
+                        actions.append("authorize")
+                    else:
+                        if expired:
+                            actions.append("renew")
+                        def confirm(result):
+                            actions.append("confirm")
+                            return result == config
+                        # The first response is already in hand. Record subsequent GETs.
+                        def read():
+                            if "confirm" in actions:
+                                actions.append("GET")
+                            return config
+                        Installation.install(details, config, read, confirm, expired=expired)
+                        if not expired:
+                            actions.append("install")
+                self.assertEqual(actions, case["next"])
 
     def test_earlier_connection_cannot_complete_a_rejected_retry(self):
         # The client cannot tell a lost success from a lost rejection.
