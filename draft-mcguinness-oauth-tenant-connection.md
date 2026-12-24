@@ -97,6 +97,18 @@ informative:
       - ins: D. McAdams
         org: Amazon
     date: 2020-10-07
+  OIDC-FEDERATION:
+    title: "OpenID Federation 1.0"
+    target: "https://openid.net/specs/openid-federation-1_0-final.html"
+    author:
+      - ins: R. Hedberg
+        role: editor
+      - ins: M.B. Jones
+      - ins: A.Å. Solberg
+      - ins: J. Bradley
+      - ins: G. De Marco
+      - ins: V. Dzhuvinov
+    date: 2026-02-17
 
 --- abstract
 
@@ -125,9 +137,9 @@ services.
 Organizations commonly use services from several providers, each of
 which represents the organization as a separate tenant. Examples of a
 service between two of these tenants are single sign-on (SSO) from an
-identity provider to an application, and access to an application by
-workloads that run on another platform. Before such a service is
-enabled:
+identity provider to an application, provisioning of users from one
+provider to another, and access to an application by workloads that run
+on another platform. Before such a service is enabled:
 
 * The two providers exchange identifiers, metadata, and keys.
 * Each provider determines that the two tenants belong to the same
@@ -189,7 +201,11 @@ correspondence within its original scope.
 The following are outside the scope of this document:
 
 * Discovery of a peer provider from an email address or domain.
-* Establishment of trust between the operators of the two providers.
+* Establishment of trust between the operators of the two providers, for
+  example through a bilateral agreement, an application catalog, or
+  OpenID Federation {{OIDC-FEDERATION}}. Such trust does not establish
+  tenant correspondence.
+* Services between tenants that belong to different customers.
 * Migration of existing SSO configurations, and account continuity.
 
 ## Requirements Notation and Conventions
@@ -564,6 +580,11 @@ Sources of ownership evidence include the following:
   established.
 * A trusted directory that is independent of the peer and authoritative
   for tenant ownership.
+
+Other specifications can define further sources, including automated
+ones. The requirements in {{evidence}} apply to every source. A source
+that identifies only the operator of a provider, and not the customer
+that owns a tenant, is not ownership evidence.
 
 A provider can combine sources, such as its own customer record and
 directory evidence for the peer tenant. Consulting ownership evidence
@@ -1262,11 +1283,16 @@ otherwise, each provider can only read the other provider's tenant
 configuration endpoint ({{access-read}}).
 
 The recipient evaluates an assertion against the connection that is
-active when the assertion is presented. If a connection is removed and
-set up again with the same details, the recipient can accept an
-unexpired assertion that was signed before the removal. A service that
-restricts access to one particular authorization needs an additional
-binding, which the definition of the service specifies.
+active in its own service records ({{records}}) when the assertion is
+presented. An application that received a successful token response can
+therefore use an assertion to obtain another access token if the first
+one expires before installation ({{recovery}}).
+
+If a connection is removed and set up again with the same details, the
+recipient can accept an unexpired assertion that was signed before the
+removal. A service that restricts access to one particular authorization
+needs an additional binding, which the definition of the service
+specifies.
 
 ## Application Authorization Server {#app-as}
 
@@ -1408,6 +1434,25 @@ identity provider in the example in {{overview-example}}:
   }
 }
 ~~~
+
+Suppose that the approved request also contained the
+`authorization_server` value `https://as.payroll.example`, that Payroll
+accepts connection assertions, and that the metadata of its
+authorization server contains the `tenant_configuration_endpoint` value
+`https://as.payroll.example/connection`. When the identity provider
+calls Payroll, the claims that identify the providers, tenants, and
+resource have the following values:
+
+| Claim | Value when the identity provider is the caller |
+| --- | --- |
+| `iss` | `https://login.example` |
+| `sub`, `tenant` | `A17` |
+| `aud` | `https://as.payroll.example` |
+| `aud_tenant` | `P42` |
+| `resource` | `https://as.payroll.example/connection` |
+
+The `authorization_details` claim is the approved array in both
+directions, so its `tenant` value remains `A17`.
 
 ## Token Request {#assertion-request}
 
@@ -2600,6 +2645,8 @@ specifies the following information:
   its own resource identifier, which differs from the URL of the tenant
   configuration endpoint. An access token for one MUST NOT be accepted
   at another.
+* Which provider, if any, is required to accept connection assertions.
+  Support is otherwise optional ({{access}}).
 * The required evidence and administrator permissions, and whether the
   service permits first contact ({{contact}}).
 * The effects of disablement on the service, sessions, and credentials,
