@@ -154,10 +154,15 @@ corresponding tenant at the other provider. An administrator who has
 access to the tenants of several customers can also select the wrong
 one.
 
-This document defines a protocol that uses the OAuth 2.0 authorization
-code grant to establish a connection, which is a trust relationship for
-one service between two tenants. The two providers have the following
-roles:
+Administrators often copy the identifiers, metadata, and keys from one
+provider to the other by hand. Some providers automate the exchange with
+proprietary integrations, each of which works only with particular
+products.
+
+This document defines a common protocol as an alternative to both. It
+uses the OAuth 2.0 authorization code grant to establish a connection,
+which is a trust relationship for one service between two tenants. The
+two providers have the following roles:
 
 * The application operates the OAuth client.
 * The publisher operates the authorization server and publishes the
@@ -1882,10 +1887,7 @@ connection, but do not cancel the new setup.
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:saml`. The application acts as
-the SAML service provider. The name identifier formats and attributes
-used in assertions are outside the scope of this document. Providers can
-state them in SAML metadata ({{SAML2-METADATA}}) or configure them
-separately.
+the SAML service provider.
 
 ### Authorization Details {#saml-details}
 
@@ -2151,6 +2153,38 @@ provider MUST first do the following:
 
 Re-enabling does not restore invalidated grants or access tokens, or
 change the state at the other provider.
+
+## User Attributes {#sso-attributes}
+
+An application usually needs attributes of the users who sign in, such
+as an email address. The publisher can use the following information to
+configure them during setup:
+
+* For SAML, the service provider's metadata SHOULD list the attributes
+  in `RequestedAttribute` elements and use `isRequired` to mark those
+  that the application cannot work without (Section 2.4.4.2 of
+  {{SAML2-METADATA}}). It SHOULD also list the supported name identifier
+  formats in `NameIDFormat` elements (Section 2.4.2 of
+  {{SAML2-METADATA}}). If there are several `AttributeConsumingService`
+  elements, the publisher uses the one that `isDefault` marks or lets
+  the administrator choose.
+* For OpenID Connect, the `scope` client metadata parameter
+  ({{Section 2 of RFC7591}}) indicates which claims the client might
+  request (Section 5.4 of {{OIDC-CORE}}). It does not indicate which
+  claims the application requires.
+
+This information does not authorize the release of an attribute. The
+publisher MUST NOT release an attribute of a user through an SSO
+configuration unless an administrator of the publisher has permitted it
+for that configuration, for example when approving the service. This
+applies to SAML assertions, ID Tokens, and UserInfo responses, even if
+several SSO configurations share metadata or a client registration. A
+change to the metadata or registration MUST NOT add to the attributes
+that are released.
+
+This document does not define attribute names or how they correspond
+between the providers. Attributes that need such a mapping are
+configured separately.
 
 ## Existing Accounts {#accounts}
 

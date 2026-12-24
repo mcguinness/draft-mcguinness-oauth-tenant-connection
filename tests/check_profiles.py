@@ -1493,6 +1493,46 @@ class ReplaceUninstalled(unittest.TestCase):
         self.assertEqual(self.commit([other], new), [other, new])
 
 
+class AttributeRelease(unittest.TestCase):
+    """Two SSO configurations share one client registration."""
+
+    CLAIMS = {"profile": {"name", "given_name", "family_name"},
+              "email": {"email", "email_verified"},
+              "phone": {"phone_number", "phone_number_verified"}}
+    ACME, CONTOSO = ("A17", "P42"), ("A66", "P99")
+
+    def released(self, decisions, config, scopes):
+        # Scopes select claims; the decision for this configuration permits them.
+        requested = set().union(*(self.CLAIMS.get(s, set()) for s in scopes))
+        return requested & decisions.get(config, set())
+
+    def setUp(self):
+        self.scopes = fixture("client-registration.json")["scope"].split()
+        self.assertIn("openid", self.scopes)
+
+    def test_a_registered_scope_releases_nothing(self):
+        self.assertEqual(self.released({}, self.ACME, self.scopes), set())
+
+    def test_an_administrator_can_permit_some_claims_of_a_scope(self):
+        decisions = {self.ACME: {"email", "family_name"}}
+        self.assertEqual(self.released(decisions, self.ACME, self.scopes), {"email"})
+        self.assertEqual(self.released(decisions, self.ACME, [*self.scopes, "profile"]),
+                         {"email", "family_name"})
+
+    def test_a_new_scope_adds_nothing(self):
+        decisions = {self.ACME: {"email"}}
+        self.assertEqual(self.released(decisions, self.ACME, [*self.scopes, "phone"]),
+                         {"email"})
+
+    def test_a_decision_covers_one_configuration(self):
+        decisions = {self.ACME: {"email", "name"}, self.CONTOSO: {"email"}}
+        scopes = [*self.scopes, "profile"]
+        self.assertEqual(self.released(decisions, self.ACME, scopes), {"email", "name"})
+        self.assertEqual(self.released(decisions, self.CONTOSO, scopes), {"email"})
+        del decisions[self.CONTOSO]
+        self.assertEqual(self.released(decisions, self.CONTOSO, scopes), set())
+
+
 class PublisherSamlIsolation(unittest.TestCase):
     """Only the configuration's two tenants can yield assertions accepted for it."""
 
