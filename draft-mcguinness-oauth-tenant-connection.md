@@ -153,7 +153,7 @@ the publisher. Each provider independently verifies the tenants,
 obtains approval, and records its side of the connection.
 
 Acme can add user provisioning later, with separate approval. Disabling
-provisioning leaves SSO in place. A third service can establish trust
+provisioning leaves SSO in place. A separate service establishes trust
 in a workload identity provider. {{functions}} lists the roles for each
 service. {{fastfed-comparison}} compares this approach with FastFed.
 
@@ -245,9 +245,10 @@ SAML 2.0 SSO. Its decoded `authorization_details` parameter is:
 ~~~
 
 The identity provider checks its own records and retrieves the service
-provider metadata directly. The operator has confirmed that each URL
-serves one tenant. The identity provider selects the assertion consumer
-service (ACS) locations from that metadata and obtains approval.
+provider metadata directly. Payroll's operator has confirmed that
+each metadata URL serves one tenant. The identity provider selects the
+assertion consumer service (ACS) locations from that metadata and
+obtains approval.
 
 Payroll retrieves this configuration:
 
@@ -453,10 +454,10 @@ The client MUST NOT send a connection assertion unless
 
 ## Tenant Verification {#evidence}
 
-Each provider MUST independently establish common ownership for the four
-identity values. It MUST use one or both kinds of evidence below and
-respect each source's scope and validity. The protocol does not supply
-that evidence.
+Each provider MUST independently verify the four exact identity values
+and establish common ownership. It MUST use one or both kinds of
+evidence below and respect each source's scope and validity. The
+protocol does not supply that evidence.
 
 | Evidence | What it establishes | Permitted reuse |
 | --- | --- | --- |
@@ -550,12 +551,12 @@ using the `max_age` parameter and the `auth_time` claim
 (Section 3.1.2.1 of {{OIDC-CORE}}). Each provider MUST also verify that
 the requester is permitted to request the service for its tenant.
 
-Each provider MUST obtain approval from an administrator authorized to
-configure the service, even when reusing evidence. It MUST identify the
-signed-in account, both providers and tenants, the service, affected
-endpoints and connections, and the resources the peer can access
-without further approval. Another administrator can approve the service
-({{separate-approval}}).
+Even when reusing evidence, each provider MUST verify the administrator's
+authority to configure the service and obtain approval. It MUST show
+that administrator the signed-in account, both providers and tenants,
+the service, affected endpoints and connections, and resources the peer
+can access without further approval. The approver can differ from the
+requester ({{separate-approval}}).
 
 The provider MUST bind approval to this setup, the service type, the
 four identity values, the client identifier and all other approved
@@ -939,13 +940,10 @@ revoked approval. The following rules apply:
 * The application MUST actively authenticate that administrator for the
   confirmation, unless the administrator is the requester and the token
   response was not deferred ({{deferral}}).
-* After confirmation, if the service requires it or the access token has
-  expired, the application MUST repeat the configuration request and
-  verify that the result is unchanged. If the access token has expired,
-  the application first obtains another one ({{access}}). If it cannot,
-  it starts a new authorization ({{recovery}}). Confirmation that can
-  take longer than the lifetime of the access token therefore depends on
-  a publisher that accepts connection assertions.
+* After confirmation the application MUST repeat the GET and verify
+  an unchanged result if the service requires it or the token used for
+  the previous GET has expired. If it needs a new token, it follows
+  {{recovery}}.
 
 Before installation, with or without confirmation, the application MUST
 recheck the following:
@@ -984,7 +982,7 @@ Providers do not exchange local record identifiers. Neither a record
 identifier nor knowledge of the four identity values authenticates a
 caller.
 
-The publisher commits at code redemption or on a successful poll.
+The publisher commits at successful redemption or on a successful poll.
 The application commits at installation. Each provider MUST recheck
 local status, client binding and conflicts atomically with its change.
 
@@ -1215,12 +1213,14 @@ for both parties. The server indicates support with
 `deferred_token_response_supported`.
 
 A client accepting deferral MUST include `completion_mode` set to
-`deferred` at both PAR and redemption. Only then MAY the server issue
-a code while tenant verification or approval is pending. This code
-records the request. The server MUST NOT issue it if a check has failed.
+`deferred` at both PAR and redemption. If PAR requested deferral,
+the server MAY issue a code while verification or approval is pending.
+Otherwise it MUST complete both before issuing a code. It MUST NOT
+issue a code if a check has failed.
 
-At redemption the server validates and consumes the code ({{token-request}}).
-If either decision is still pending, it returns a deferred response
+The server validates and consumes the code at redemption
+({{token-request}}). If either decision is still pending, it returns
+a deferred response
 ({{Section 6.4 of I-D.ietf-oauth-deferred-token-response}}) and MUST
 bind the deferral code to the client and transaction DPoP key. For
 example:
@@ -1445,9 +1445,8 @@ The caller MUST NOT include the `authorization_details`, `scope`, or
 does not protect the integrity of the request parameters
 ({{Section 11.7 of RFC9449}}), so the assertion contains the requested
 resource. The signature on the assertion authenticates the caller. The
-connection authorizes the caller to use
-this grant type, so the grant type does not need to be registered for
-the client.
+connection authorizes use of this grant type without separate
+registration for the client.
 
 ## Assertion Processing {#assertion-processing}
 
@@ -2216,9 +2215,10 @@ The following is an example of the content of the response:
 Each connection has one workload issuer. The publisher MUST return it
 only if `tenant` identifies the same tenant there and at `issuer`.
 
-If the issuers differ, before retrieving metadata the application MUST
-verify common operation using trusted operator information independent
-of the response. It MUST reject the response on failure.
+If the issuers differ, the application MUST verify that the same
+operator runs both before retrieving workload metadata. It MUST use
+trusted information independent of the response and reject the response
+if verification fails.
 
 Use the retrieval procedure in {{discovery}}, including the OpenID
 Connect fallback. The metadata MUST contain an `issuer` exactly matching

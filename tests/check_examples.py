@@ -236,6 +236,8 @@ class Examples(unittest.TestCase):
         self.assertEqual((method, version, body), ("GET", "HTTP/1.1", ""))
         # The publisher of the SCIM service sends the browser to the application.
         detail, = self.scim
+        initiation = fixture("scim.json")["client_registration"]["initiate_tenant_connection_uri"]
+        self.assertEqual(initiation, f"https://{fields['Host']}{urlsplit(target).path}")
         self.assertEqual(f"https://{fields['Host']}", self.scim_result["application"])
         self.assertEqual(form(urlsplit(target).query), {
             "iss": self.scim_result["issuer"], "tenant": detail["tenant"],

@@ -60,7 +60,7 @@ All services require rechecks at installation. Queuing work never
 extends a token or an approval. If the token expires after a successful
 response, use a connection assertion when supported and confirm the
 result. Repeat the GET after confirmation if the token expired.
-Otherwise restart authorization if renewal is unavailable. A lost
+Restart authorization if renewal is unavailable. A lost
 token response always requires a new authorization.
 
 ## How is later access authorized?
