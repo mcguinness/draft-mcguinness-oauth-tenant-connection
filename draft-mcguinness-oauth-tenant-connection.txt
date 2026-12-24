@@ -76,7 +76,8 @@ Table of Contents
      1.1.  Requirements Notation and Conventions
      1.2.  Terminology
    2.  Protocol Overview
-     2.1.  Example
+     2.1.  Functions Needed for Each Service
+     2.2.  Example
    3.  Authorization Details
    4.  Client Registration and Authorization Server Metadata
      4.1.  Client Registration
@@ -255,11 +256,26 @@ Table of Contents
    (Section 14).  Other specifications can define additional services
    (Section 15).
 
-   The FastFed handshake (Section 7.2 of [FASTFED]) combines the
-   establishment of a relationship between providers with the
-   configuration of services.  In contrast, this protocol authorizes
-   each service separately, and allows providers to reuse evidence of
-   tenant correspondence within its original scope.
+   FastFed [FASTFED] also automates the setup of SSO and user
+   provisioning, and requires the confirmation of an administrator at
+   both providers.  It additionally defines provider discovery, the
+   negotiation of capabilities, and a common format for attribute
+   requirements.  This protocol differs in the following ways:
+
+   *  Each provider verifies that the two tenants belong to the same
+      customer, and can reuse the evidence within its original scope.
+
+   *  Each service has its own authorization and lifecycle.  A FastFed
+      handshake (Section 7.2 of [FASTFED]) can configure several
+      services within one federation relationship.
+
+   *  The protocol is not limited to SSO and user provisioning.  For
+      example, it can establish trust in a workload identity provider.
+
+   *  Any service can use connection assertions (Section 10) for later
+      access to specific resources.  The recipient accepts them only
+      while the connection is active, and limits access to what the
+      service permits.
 
    The following are outside the scope of this document:
 
@@ -380,7 +396,57 @@ Table of Contents
    Section 11 describes how providers recover from failures and disable,
    remove, and restore connections.
 
-2.1.  Example
+2.1.  Functions Needed for Each Service
+
+   A provider implements only the services and roles that it needs.
+   Every service uses the flow in Figure 1.  The following table
+   summarizes what each service needs in addition:
+
+    +========================+=======================+===============+
+    | Service                | Application           | Publisher     |
+    +========================+=======================+===============+
+    | SSO using SAML 2.0     | SAML service provider | SAML identity |
+    | (Section 12.2)         |                       | provider      |
+    +------------------------+-----------------------+---------------+
+    | SSO using OpenID       | Relying Party         | OpenID        |
+    | Connect (Section 12.3) |                       | Provider      |
+    +------------------------+-----------------------+---------------+
+    | User provisioning      | SCIM client           | SCIM service  |
+    | (Section 13)           |                       | provider      |
+    +------------------------+-----------------------+---------------+
+    | Workload identity      | Authorization server  | Workload      |
+    | provider registration  | that accepts workload | identity      |
+    | (Section 14)           | authorization grants  | provider      |
+    +------------------------+-----------------------+---------------+
+
+                                 Table 1
+
+   The services also differ in whether they permit first contact
+   (Section 5.3), and in whether they require an administrator to
+   confirm the result before installation (Section 9.4) or the publisher
+   to accept connection assertions (Section 10):
+
+   +==============+============+=========================+============+
+   | Service      | First      | Confirmation            | Connection |
+   |              | contact    |                         | assertions |
+   +==============+============+=========================+============+
+   | SAML 2.0     | Permitted  | Required                | Optional   |
+   +--------------+------------+-------------------------+------------+
+   | OpenID       | Permitted  | Required only if        | Optional   |
+   | Connect      |            | installation is delayed |            |
+   +--------------+------------+-------------------------+------------+
+   | User         | Permitted  | Required                | Required   |
+   | provisioning |            |                         |            |
+   +--------------+------------+-------------------------+------------+
+   | Workload     | Prohibited | Required                | Optional   |
+   +--------------+------------+-------------------------+------------+
+
+                                 Table 2
+
+   Deferred token responses (Section 8.4) and setup initiated by the
+   publisher (Section 7.1) are optional for every service.
+
+2.2.  Example
 
    Acme is a customer of an identity provider and of Payroll, an
    application.  Acme's tenant is A17 at the identity provider and P42
@@ -622,7 +688,7 @@ Table of Contents
    |                                                |assertions          |
    +------------------------------------------------+--------------------+
 
-                                  Table 1
+                                  Table 3
 
    Setup does not require the publisher to accept connection assertions
    (Section 10), unless the service requires this, as in Section 13.4.
@@ -653,7 +719,7 @@ Table of Contents
       |           | setup                | local policy accepts it |
       +-----------+----------------------+-------------------------+
 
-                                 Table 2
+                                 Table 4
 
    A provider MUST NOT substitute any of the following for independent
    verification:
@@ -671,6 +737,12 @@ Table of Contents
    Common ownership alone grants no authority for a service.  Each
    provider MUST separately verify any other evidence that the service
    requires.
+
+   Common ownership also does not show that two tenants are the intended
+   pair.  A customer can have several tenants at one provider, for
+   example for production and development, for subsidiaries, or for
+   separately administered units.  The administrators who approve the
+   service authorize one specific pair (Section 6).
 
    Verification fails if the evidence is insufficient or if an
    independently verified source contradicts it.  A relationship with a
@@ -1400,7 +1472,7 @@ Table of Contents
     |             | (Section 4.2)              |                      |
     +-------------+----------------------------+----------------------+
 
-                                  Table 3
+                                  Table 5
 
    A connection assertion identifies the caller and its tenant.  It
    conveys no administrator authority and is not evidence of tenant
@@ -1532,7 +1604,7 @@ Table of Contents
    only one value.
 
    The following is an example of the claims that Payroll signs to call
-   the identity provider in the example in Section 2.1:
+   the identity provider in the example in Section 2.2:
 
    {
      "iss": "https://payroll.example/clients/P42",
@@ -1580,7 +1652,7 @@ Table of Contents
      | resource    | https://as.payroll.example/connection          |
      +-------------+------------------------------------------------+
 
-                                 Table 4
+                                 Table 6
 
    The authorization_details claim is the approved array in both
    directions, so its tenant value remains A17.
@@ -2286,7 +2358,7 @@ Table of Contents
      | A17       | P99         | payroll-P99 | Yes                   |
      +-----------+-------------+-------------+-----------------------+
 
-                                  Table 5
+                                  Table 7
 
 12.4.  Disabling Single Sign-On
 
@@ -2419,7 +2491,7 @@ Table of Contents
      |                   | provider (A17) |                         |
      +-------------------+----------------+-------------------------+
 
-                                 Table 6
+                                 Table 8
 
    The two connections are independent.  Neither one requires the other
    or grants authority for it, and a setup check made for one is not
@@ -3086,16 +3158,13 @@ Table of Contents
    of a registration created by the wrong organization.  Independent
    tenant verification (Section 14.2) addresses that risk.
 
-   Tenant verification shows only that both tenants belong to one
-   customer.  A customer can contain several security boundaries, such
-   as development and production environments, subsidiaries, or
-   separately administered units.  Workload trust lets the application's
-   authorization server accept grants from agents in the workload tenant
-   without user interaction, subject to its authorization policy.
-   Connecting the wrong boundary can therefore expose resources without
-   any user noticing.  For this reason, each provider authorizes the
-   specific pair of tenants and can require evidence of the permitted
-   assignment.
+   Two tenants of one customer are not necessarily the intended pair
+   (Section 5).  Workload trust lets the application's authorization
+   server accept grants from agents in the workload tenant without user
+   interaction, subject to its authorization policy.  Connecting the
+   wrong pair can therefore expose resources without any user noticing.
+   For this reason, each provider can require evidence of the permitted
+   assignment in addition to approval.
 
    The application can verify who operates the workload issuer, but
    relies on the publisher to ensure that tenant identifies the same
@@ -3436,7 +3505,7 @@ Table of Contents
 Appendix A.  Example of Single Sign-On Setup Using SAML
 
    This appendix is non-normative.  It shows the complete exchange for
-   the example in Section 2.1.  Payroll uses a client registered for P42
+   the example in Section 2.2.  Payroll uses a client registered for P42
    and SAML service provider values specific to P42.  Section 4.1 and
    Section 12.1 describe how these values can be shared.
 
@@ -3454,7 +3523,7 @@ Appendix A.  Example of Single Sign-On Setup Using SAML
 A.1.  Pushed Authorization Request
 
    Payroll authenticates Acme's administrator and obtains approval for
-   SSO using SAML.  It sends the array in Section 2.1 as a single form
+   SSO using SAML.  It sends the array in Section 2.2 as a single form
    parameter.
 
    POST /par HTTP/1.1

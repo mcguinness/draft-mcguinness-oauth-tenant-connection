@@ -1183,7 +1183,10 @@ services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
             <p id="section-toc.1-1.2.1"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-protocol-overview" class="internal xref">Protocol Overview</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.1">
-                <p id="section-toc.1-1.2.2.1.1"><a href="#section-2.1" class="auto internal xref">2.1</a>.  <a href="#name-example" class="internal xref">Example</a></p>
+                <p id="section-toc.1-1.2.2.1.1"><a href="#section-2.1" class="auto internal xref">2.1</a>.  <a href="#name-functions-needed-for-each-s" class="internal xref">Functions Needed for Each Service</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.2">
+                <p id="section-toc.1-1.2.2.2.1"><a href="#section-2.2" class="auto internal xref">2.2</a>.  <a href="#name-example" class="internal xref">Example</a></p>
 </li>
             </ul>
 </li>
@@ -1629,27 +1632,48 @@ retain a long-lived credential issued by the other.<a href="#section-1-8.4.1" cl
 using OpenID Connect (<a href="#sso" class="auto internal xref">Section 12</a>), user provisioning using SCIM (<a href="#scim" class="auto internal xref">Section 13</a>),
 and registration of a workload identity provider (<a href="#workload" class="auto internal xref">Section 14</a>). Other
 specifications can define additional services (<a href="#profiles" class="auto internal xref">Section 15</a>).<a href="#section-1-9" class="pilcrow">¶</a></p>
-<p id="section-1-10">The FastFed handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) combines the
-establishment of a relationship between providers with the configuration
-of services. In contrast, this protocol authorizes each service
-separately, and allows providers to reuse evidence of tenant
-correspondence within its original scope.<a href="#section-1-10" class="pilcrow">¶</a></p>
-<p id="section-1-11">The following are outside the scope of this document:<a href="#section-1-11" class="pilcrow">¶</a></p>
+<p id="section-1-10">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> also automates the setup of SSO and user
+provisioning, and requires the confirmation of an administrator at both
+providers. It additionally defines provider discovery, the negotiation
+of capabilities, and a common format for attribute requirements. This
+protocol differs in the following ways:<a href="#section-1-10" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-1-12.1">
-          <p id="section-1-12.1.1">Discovery of a peer provider from an email address or domain.<a href="#section-1-12.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-1-11.1">
+          <p id="section-1-11.1.1">Each provider verifies that the two tenants belong to the same
+customer, and can reuse the evidence within its original scope.<a href="#section-1-11.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-12.2">
-          <p id="section-1-12.2.1">Establishment of trust between the operators of the two providers, for
+        <li class="normal" id="section-1-11.2">
+          <p id="section-1-11.2.1">Each service has its own authorization and lifecycle. A FastFed
+handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) can configure several services
+within one federation relationship.<a href="#section-1-11.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-11.3">
+          <p id="section-1-11.3.1">The protocol is not limited to SSO and user provisioning. For example,
+it can establish trust in a workload identity provider.<a href="#section-1-11.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-11.4">
+          <p id="section-1-11.4.1">Any service can use connection assertions (<a href="#access" class="auto internal xref">Section 10</a>) for later
+access to specific resources. The recipient accepts them only while
+the connection is active, and limits access to what the service
+permits.<a href="#section-1-11.4.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-1-12">The following are outside the scope of this document:<a href="#section-1-12" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-1-13.1">
+          <p id="section-1-13.1.1">Discovery of a peer provider from an email address or domain.<a href="#section-1-13.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-13.2">
+          <p id="section-1-13.2.1">Establishment of trust between the operators of the two providers, for
 example through a bilateral agreement, an application catalog, or
 OpenID Federation <span>[<a href="#OIDC-FEDERATION" class="cite xref">OIDC-FEDERATION</a>]</span>. Such trust does not establish
-tenant correspondence.<a href="#section-1-12.2.1" class="pilcrow">¶</a></p>
+tenant correspondence.<a href="#section-1-13.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-12.3">
-          <p id="section-1-12.3.1">Services between tenants that belong to different customers.<a href="#section-1-12.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-1-13.3">
+          <p id="section-1-13.3.1">Services between tenants that belong to different customers.<a href="#section-1-13.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-12.4">
-          <p id="section-1-12.4.1">Migration of existing SSO configurations, and account continuity.<a href="#section-1-12.4.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-1-13.4">
+          <p id="section-1-13.4.1">Migration of existing SSO configurations, and account continuity.<a href="#section-1-13.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <div id="requirements-notation-and-conventions">
@@ -1813,19 +1837,104 @@ application then installs the configuration (<a href="#install" class="auto inte
 </dl>
 <p id="section-2-4"><a href="#lifecycle" class="auto internal xref">Section 11</a> describes how providers recover from failures and disable,
 remove, and restore connections.<a href="#section-2-4" class="pilcrow">¶</a></p>
-<div id="overview-example">
+<div id="functions">
 <section id="section-2.1">
-        <h3 id="name-example">
-<a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-example" class="section-name selfRef">Example</a>
+        <h3 id="name-functions-needed-for-each-s">
+<a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-functions-needed-for-each-s" class="section-name selfRef">Functions Needed for Each Service</a>
         </h3>
-<p id="section-2.1-1">Acme is a customer of an identity provider and of Payroll, an
+<p id="section-2.1-1">A provider implements only the services and roles that it needs. Every
+service uses the flow in <a href="#fig-flow" class="auto internal xref">Figure 1</a>. The following table summarizes
+what each service needs in addition:<a href="#section-2.1-1" class="pilcrow">¶</a></p>
+<table class="center" id="table-1">
+          <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Service</th>
+              <th class="text-left" rowspan="1" colspan="1">Application</th>
+              <th class="text-left" rowspan="1" colspan="1">Publisher</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">SSO using SAML 2.0 (<a href="#saml" class="auto internal xref">Section 12.2</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">SAML service provider</td>
+              <td class="text-left" rowspan="1" colspan="1">SAML identity provider</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">SSO using OpenID Connect (<a href="#oidc" class="auto internal xref">Section 12.3</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Relying Party</td>
+              <td class="text-left" rowspan="1" colspan="1">OpenID Provider</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">User provisioning (<a href="#scim" class="auto internal xref">Section 13</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">SCIM client</td>
+              <td class="text-left" rowspan="1" colspan="1">SCIM service provider</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Workload identity provider registration (<a href="#workload" class="auto internal xref">Section 14</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Authorization server that accepts workload authorization grants</td>
+              <td class="text-left" rowspan="1" colspan="1">Workload identity provider</td>
+            </tr>
+          </tbody>
+        </table>
+<p id="section-2.1-3">The services also differ in whether they permit first contact
+(<a href="#contact" class="auto internal xref">Section 5.3</a>), and in whether they require an administrator to confirm
+the result before installation (<a href="#install" class="auto internal xref">Section 9.4</a>) or the publisher to accept
+connection assertions (<a href="#access" class="auto internal xref">Section 10</a>):<a href="#section-2.1-3" class="pilcrow">¶</a></p>
+<table class="center" id="table-2">
+          <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Service</th>
+              <th class="text-left" rowspan="1" colspan="1">First contact</th>
+              <th class="text-left" rowspan="1" colspan="1">Confirmation</th>
+              <th class="text-left" rowspan="1" colspan="1">Connection assertions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">SAML 2.0</td>
+              <td class="text-left" rowspan="1" colspan="1">Permitted</td>
+              <td class="text-left" rowspan="1" colspan="1">Required</td>
+              <td class="text-left" rowspan="1" colspan="1">Optional</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">OpenID Connect</td>
+              <td class="text-left" rowspan="1" colspan="1">Permitted</td>
+              <td class="text-left" rowspan="1" colspan="1">Required only if installation is delayed</td>
+              <td class="text-left" rowspan="1" colspan="1">Optional</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">User provisioning</td>
+              <td class="text-left" rowspan="1" colspan="1">Permitted</td>
+              <td class="text-left" rowspan="1" colspan="1">Required</td>
+              <td class="text-left" rowspan="1" colspan="1">Required</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Workload</td>
+              <td class="text-left" rowspan="1" colspan="1">Prohibited</td>
+              <td class="text-left" rowspan="1" colspan="1">Required</td>
+              <td class="text-left" rowspan="1" colspan="1">Optional</td>
+            </tr>
+          </tbody>
+        </table>
+<p id="section-2.1-5">Deferred token responses (<a href="#deferral" class="auto internal xref">Section 8.4</a>) and setup initiated by the
+publisher (<a href="#initiation" class="auto internal xref">Section 7.1</a>) are optional for every service.<a href="#section-2.1-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="overview-example">
+<section id="section-2.2">
+        <h3 id="name-example">
+<a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-example" class="section-name selfRef">Example</a>
+        </h3>
+<p id="section-2.2-1">Acme is a customer of an identity provider and of Payroll, an
 application. Acme's tenant is <code>A17</code> at the identity provider and <code>P42</code>
 at Payroll. Acme wants its employees to sign in to Payroll using SAML
 2.0. Payroll verifies from its onboarding records that both tenants
-belong to Acme.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
-<p id="section-2.1-2">The following example shows the decoded <code>authorization_details</code>
-parameter in step (A):<a href="#section-2.1-2" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-2.1-3">
+belong to Acme.<a href="#section-2.2-1" class="pilcrow">¶</a></p>
+<p id="section-2.2-2">The following example shows the decoded <code>authorization_details</code>
+parameter in step (A):<a href="#section-2.2-2" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-2.2-3">
 <pre>
 [
   {
@@ -1836,17 +1945,17 @@ parameter in step (A):<a href="#section-2.1-2" class="pilcrow">¶</a></p>
     "sp_metadata_uri": "https://payroll.example/md/P42"
   }
 ]
-</pre><a href="#section-2.1-3" class="pilcrow">¶</a>
+</pre><a href="#section-2.2-3" class="pilcrow">¶</a>
 </div>
-<p id="section-2.1-4">In step (B), the identity provider verifies the tenants using its own
+<p id="section-2.2-4">In step (B), the identity provider verifies the tenants using its own
 records. It retrieves the metadata directly from <code>sp_metadata_uri</code>, not
 through the browser. Its operator information for Payroll shows that
 each metadata URL serves a single tenant, so it selects the assertion
 consumer service (ACS) locations to register from that metadata
-(<a href="#acs" class="auto internal xref">Section 12.2.4</a>). It then asks for approval.<a href="#section-2.1-4" class="pilcrow">¶</a></p>
-<p id="section-2.1-5">The following example shows the configuration that Payroll receives in
-step (E):<a href="#section-2.1-5" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-2.1-6">
+(<a href="#acs" class="auto internal xref">Section 12.2.4</a>). It then asks for approval.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
+<p id="section-2.2-5">The following example shows the configuration that Payroll receives in
+step (E):<a href="#section-2.2-5" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-2.2-6">
 <pre>
 {
   "type": "urn:ietf:params:oauth:tenant-connection:saml",
@@ -1858,12 +1967,12 @@ step (E):<a href="#section-2.1-5" class="pilcrow">¶</a></p>
   "idp_metadata_uri": "https://login.example/md/A17",
   "acs_locations": ["https://payroll.example/acs/P42"]
 }
-</pre><a href="#section-2.1-6" class="pilcrow">¶</a>
+</pre><a href="#section-2.2-6" class="pilcrow">¶</a>
 </div>
-<p id="section-2.1-7">Payroll verifies both tenant identities, the ACS location, and the
+<p id="section-2.2-7">Payroll verifies both tenant identities, the ACS location, and the
 identity provider's metadata. The administrator confirms the result, and
 Payroll installs the configuration if its local checks still succeed.
-<a href="#example" class="auto internal xref">Appendix A</a> shows the complete HTTP exchange.<a href="#section-2.1-7" class="pilcrow">¶</a></p>
+<a href="#example" class="auto internal xref">Appendix A</a> shows the complete HTTP exchange.<a href="#section-2.2-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2068,8 +2177,8 @@ contain user information, a query component, or a fragment component.<a href="#s
 </dl>
 <p id="section-4.2-8">The client <span class="bcp14">MUST</span> verify that the metadata contains the following values
 and <span class="bcp14">MUST</span> abort setup if any of these checks fails:<a href="#section-4.2-8" class="pilcrow">¶</a></p>
-<table class="center" id="table-1">
-          <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
+<table class="center" id="table-3">
+          <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Parameter</th>
@@ -2169,8 +2278,8 @@ customer owns a tenant. Each provider <span class="bcp14">MUST</span> verify the
 origin, <code>aud_tenant</code>, issuer identifier, and <code>tenant</code> using one or both
 of the following kinds of evidence, and <span class="bcp14">MUST</span> respect the scope and
 validity of each source:<a href="#section-5-1" class="pilcrow">¶</a></p>
-<table class="center" id="table-2">
-        <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
+<table class="center" id="table-4">
+        <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
           <tr>
             <th class="text-left" rowspan="1" colspan="1">Evidence</th>
@@ -2212,18 +2321,23 @@ verification:<a href="#section-5-3" class="pilcrow">¶</a></p>
       </ul>
 <p id="section-5-5">Common ownership alone grants no authority for a service. Each provider
 <span class="bcp14">MUST</span> separately verify any other evidence that the service requires.<a href="#section-5-5" class="pilcrow">¶</a></p>
-<p id="section-5-6">Verification fails if the evidence is insufficient or if an
+<p id="section-5-6">Common ownership also does not show that two tenants are the intended
+pair. A customer can have several tenants at one provider, for example
+for production and development, for subsidiaries, or for separately
+administered units. The administrators who approve the service authorize
+one specific pair (<a href="#approval" class="auto internal xref">Section 6</a>).<a href="#section-5-6" class="pilcrow">¶</a></p>
+<p id="section-5-7">Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
-third tenant is not by itself a contradiction.<a href="#section-5-6" class="pilcrow">¶</a></p>
-<p id="section-5-7">If verification fails at the application, the application <span class="bcp14">MUST</span> stop
+third tenant is not by itself a contradiction.<a href="#section-5-7" class="pilcrow">¶</a></p>
+<p id="section-5-8">If verification fails at the application, the application <span class="bcp14">MUST</span> stop
 before sending the pushed authorization request. The publisher <span class="bcp14">MUST</span>
 verify tenant correspondence before it asks for approval, even if it
 defers the token response (<a href="#deferral" class="auto internal xref">Section 8.4</a>). If this verification fails, it
-<span class="bcp14">MUST</span> deny the request with the <code>access_denied</code> error code.<a href="#section-5-7" class="pilcrow">¶</a></p>
-<p id="section-5-8">Both providers <span class="bcp14">MUST</span> recheck the evidence when they commit. The recheck
+<span class="bcp14">MUST</span> deny the request with the <code>access_denied</code> error code.<a href="#section-5-8" class="pilcrow">¶</a></p>
+<p id="section-5-9">Both providers <span class="bcp14">MUST</span> recheck the evidence when they commit. The recheck
 confirms that the evidence is still valid, that it covers the same
 identity values, and that no independently verified source contradicts
-it. It does not require another check with a customer contact.<a href="#section-5-8" class="pilcrow">¶</a></p>
+it. It does not require another check with a customer contact.<a href="#section-5-9" class="pilcrow">¶</a></p>
 <div id="ownership-evidence">
 <section id="section-5.1">
         <h3 id="name-ownership-evidence">
@@ -3173,8 +3287,8 @@ another grant profile.<a href="#section-10-2" class="pilcrow">¶</a></p>
 <p id="section-10-3">In this section, the caller is the provider that signs the assertion,
 and the recipient is the other provider. The connection determines how
 the recipient identifies the caller:<a href="#section-10-3" class="pilcrow">¶</a></p>
-<table class="center" id="table-3">
-        <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
+<table class="center" id="table-5">
+        <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
 <thead>
           <tr>
             <th class="text-left" rowspan="1" colspan="1">Caller</th>
@@ -3359,7 +3473,7 @@ tenant (<a href="#details" class="auto internal xref">Section 3</a>). When the a
 are therefore exchanged. The <code>resource</code> claim also has the meaning
 defined there, but this document requires it and permits only one value.<a href="#section-10.2-5" class="pilcrow">¶</a></p>
 <p id="section-10.2-6">The following is an example of the claims that Payroll signs to call the
-identity provider in the example in <a href="#overview-example" class="auto internal xref">Section 2.1</a>:<a href="#section-10.2-6" class="pilcrow">¶</a></p>
+identity provider in the example in <a href="#overview-example" class="auto internal xref">Section 2.2</a>:<a href="#section-10.2-6" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-10.2-7">
 <pre>
 {
@@ -3394,8 +3508,8 @@ authorization server contains the <code>tenant_configuration_endpoint</code> val
 <code>https://as.payroll.example/connection</code>. When the identity provider
 calls Payroll, the claims that identify the providers, tenants, and
 resource have the following values:<a href="#section-10.2-8" class="pilcrow">¶</a></p>
-<table class="center" id="table-4">
-          <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
+<table class="center" id="table-6">
+          <caption><a href="#table-6" class="selfRef">Table 6</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Claim</th>
@@ -4339,8 +4453,8 @@ together identify one SSO configuration. A publisher tenant therefore
 needs a different client identifier for each application tenant. A
 different redirect URI alone is not sufficient. The following table
 shows the result of several requests made in order at one issuer:<a href="#section-12.3.4-8" class="pilcrow">¶</a></p>
-<table class="center" id="table-5">
-            <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
+<table class="center" id="table-7">
+            <caption><a href="#table-7" class="selfRef">Table 7</a></caption>
 <thead>
               <tr>
                 <th class="text-left" rowspan="1" colspan="1">Publisher tenant</th>
@@ -4541,8 +4655,8 @@ Support for this service is <span class="bcp14">OPTIONAL</span>. It permits firs
 <p id="section-13-2">The application is the SCIM client, and the publisher is the SCIM
 service provider. If an identity provider supplies the users, the roles
 are the reverse of those for SSO between the same two tenants:<a href="#section-13-2" class="pilcrow">¶</a></p>
-<table class="center" id="table-6">
-        <caption><a href="#table-6" class="selfRef">Table 6</a></caption>
+<table class="center" id="table-8">
+        <caption><a href="#table-8" class="selfRef">Table 8</a></caption>
 <thead>
           <tr>
             <th class="text-left" rowspan="1" colspan="1">Service</th>
@@ -5354,15 +5468,13 @@ to deactivate such accounts by other means.<a href="#section-16.8-2" class="pilc
 <p id="section-16.9-1"><span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-10" class="relref">Section 10</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> describes the risk
 of a registration created by the wrong organization. Independent tenant
 verification (<a href="#workload-verification" class="auto internal xref">Section 14.2</a>) addresses that risk.<a href="#section-16.9-1" class="pilcrow">¶</a></p>
-<p id="section-16.9-2">Tenant verification shows only that both tenants belong to one customer.
-A customer can contain several security boundaries, such as development
-and production environments, subsidiaries, or separately administered
-units. Workload trust lets the application's authorization server accept
-grants from agents in the workload tenant without user interaction,
-subject to its authorization policy. Connecting the wrong boundary can
-therefore expose resources without any user noticing. For this reason,
-each provider authorizes the specific pair of tenants and can require
-evidence of the permitted assignment.<a href="#section-16.9-2" class="pilcrow">¶</a></p>
+<p id="section-16.9-2">Two tenants of one customer are not necessarily the intended pair
+(<a href="#evidence" class="auto internal xref">Section 5</a>). Workload trust lets the application's authorization
+server accept grants from agents in the workload tenant without user
+interaction, subject to its authorization policy. Connecting the wrong
+pair can therefore expose resources without any user noticing. For this
+reason, each provider can require evidence of the permitted assignment
+in addition to approval.<a href="#section-16.9-2" class="pilcrow">¶</a></p>
 <p id="section-16.9-3">The application can verify who operates the workload issuer, but relies
 on the publisher to ensure that <code>tenant</code> identifies the same tenant
 there (<a href="#workload-response" class="auto internal xref">Section 14.3</a>). If it does not, workloads of another
@@ -5794,7 +5906,7 @@ McGuinness, public@karlmcguinness.com<a href="#section-18.4-2.12.1" class="pilcr
 <a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-example-of-single-sign-on-s" class="section-name selfRef">Example of Single Sign-On Setup Using SAML</a>
       </h2>
 <p id="appendix-A-1">This appendix is non-normative. It shows the complete exchange for the
-example in <a href="#overview-example" class="auto internal xref">Section 2.1</a>. Payroll uses a client registered for
+example in <a href="#overview-example" class="auto internal xref">Section 2.2</a>. Payroll uses a client registered for
 <code>P42</code> and SAML service provider values specific to <code>P42</code>. <a href="#client" class="auto internal xref">Section 4.1</a> and
 <a href="#sso-configurations" class="auto internal xref">Section 12.1</a> describe how these values can be shared.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
 <p id="appendix-A-2">Neither provider has an SSO configuration between these tenants. Each
@@ -5812,7 +5924,7 @@ values exclude the added whitespace.<a href="#appendix-A-3" class="pilcrow">¶</
 <a href="#appendix-A.1" class="section-number selfRef">A.1. </a><a href="#name-pushed-authorization-request" class="section-name selfRef">Pushed Authorization Request</a>
         </h3>
 <p id="appendix-A.1-1">Payroll authenticates Acme's administrator and obtains approval for SSO
-using SAML. It sends the array in <a href="#overview-example" class="auto internal xref">Section 2.1</a> as a single form
+using SAML. It sends the array in <a href="#overview-example" class="auto internal xref">Section 2.2</a> as a single form
 parameter.<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-A.1-2">
 <pre>
