@@ -200,14 +200,15 @@ protocol differs in the following ways:
 
 * Each provider verifies that the two tenants belong to the same
   customer, and can reuse the evidence within its original scope.
-* Each service is authorized separately. The FastFed handshake
-  (Section 7.2 of {{FASTFED}}) establishes one relationship that covers
-  several services.
+* Each service has its own authorization and lifecycle. A FastFed
+  handshake (Section 7.2 of {{FASTFED}}) can configure several services
+  within one federation relationship.
 * The protocol is not limited to SSO and user provisioning. For example,
   it can establish trust in a workload identity provider.
-* A connection can authorize later access between the providers for any
-  service. A provider that disables the connection ends the access that
-  it granted.
+* Any service can use connection assertions ({{access}}) for later
+  access to specific resources. The recipient accepts them only while
+  the connection is active, and limits access to what the service
+  permits.
 
 The following are outside the scope of this document:
 
