@@ -127,8 +127,9 @@ Table of Contents
        8.2.1.  Authorization Details
        8.2.2.  Configuration Response
        8.2.3.  Metadata Validation
-       8.2.4.  Assertion Consumer Service Locations
-       8.2.5.  Assertion Processing
+       8.2.4.  Metadata Refresh and Key Rotation
+       8.2.5.  Assertion Consumer Service Locations
+       8.2.6.  Assertion Processing
      8.3.  OpenID Connect
        8.3.1.  Authorization Details
        8.3.2.  Configuration Response
@@ -266,6 +267,10 @@ Table of Contents
          and
 
       *  the publisher's tenant identifier (tenant).
+
+   Per-tenant issuer  An issuer identifier that its operator assigned to
+      one tenant.  An issuer is treated as a per-tenant issuer unless
+      trusted operator information shows that it serves several tenants.
 
    Requester  The person who carries out setup in the browser.  The
       requester can also be an administrator who approves the service
@@ -796,6 +801,12 @@ Table of Contents
    identifier as its sole audience.  The authorization server MUST
    reject a replayed client assertion.
 
+   Applications and publishers MUST support the RS256 algorithm for
+   client assertions and any connection assertions (Section 5 of
+   [RFC7523]), and the ES256 algorithm for DPoP proofs.  They MAY agree
+   to use other asymmetric algorithms and are not required to enable
+   these two in a deployment.
+
    The client MUST include a DPoP proof in the DPoP HTTP header field,
    using a key generated for this transaction.  The proof binds the
    authorization code to that key (Section 10.1 of [RFC9449]).
@@ -1061,13 +1072,9 @@ Table of Contents
       the confirmation, unless the administrator is the requester and
       the token response was not deferred (Section 6.3).
 
-   *  After confirmation, the application MUST repeat the configuration
-      request and verify that the result is unchanged if the service
-      requires it or if the access token used to retrieve the confirmed
-      configuration has expired.  If it needs a new token, it follows
-      Section 5.2.  Confirmation that can take longer than the lifetime
-      of the access token therefore depends on a publisher that accepts
-      connection assertions.
+   *  The access token can expire during confirmation.  The application
+      repeats the configuration request only if the service requires
+      this (Section 10.4).
 
    Before installation, with or without confirmation, the application
    MUST recheck the following:
@@ -1126,42 +1133,39 @@ Table of Contents
    administrators who are authorized to configure the service, but not
    to the peer.
 
-   +======================+============================================+
-   | Event                | What the application does                  |
-   +======================+============================================+
-   | Nonce challenge      | Retry with a fresh proof for the same key  |
-   |                      | and, where required, a fresh client        |
-   |                      | assertion.                                 |
-   +----------------------+--------------------------------------------+
-   | Token response lost, | When the earlier setup is no longer        |
-   | including on a poll  | pending (Section 5.5), start a new         |
-   |                      | authorization with the same details.       |
-   +----------------------+--------------------------------------------+
-   | Configuration GET    | Retry the GET with a new proof while the   |
-   | interrupted          | token is valid.                            |
-   +----------------------+--------------------------------------------+
-   | Token expired after  | Obtain a new token using a connection      |
-   | a successful         | assertion if possible.  Otherwise restart  |
-   | response             | authorization with the same details.       |
-   +----------------------+--------------------------------------------+
-   | Confirmation refused | Do not install.  If the publisher has      |
-   | or an approved value | already committed, different terms         |
-   | changed              | require an update or removal there         |
-   |                      | (Section 5.4).                             |
-   +----------------------+--------------------------------------------+
-   | Identical retry      | Reuse the matching active record           |
-   | approved             | (Section 5.3).                             |
-   +----------------------+--------------------------------------------+
+     +========================+======================================+
+     | Event                  | What the application does            |
+     +========================+======================================+
+     | Nonce challenge        | Retry with a fresh proof for the     |
+     |                        | same key and, where required, a      |
+     |                        | fresh client assertion.              |
+     +------------------------+--------------------------------------+
+     | Token response lost,   | When the earlier setup is no longer  |
+     | including on a poll    | pending (Section 5.5), start a new   |
+     |                        | authorization with the same details. |
+     +------------------------+--------------------------------------+
+     | Configuration GET      | Retry the GET with a new proof while |
+     | interrupted            | the token is valid.                  |
+     +------------------------+--------------------------------------+
+     | Token expired before a | Obtain a new token using a           |
+     | required configuration | connection assertion if possible.    |
+     | request succeeded      | Otherwise restart authorization with |
+     |                        | the same details.                    |
+     +------------------------+--------------------------------------+
+     | Confirmation refused   | Do not install.  If the publisher    |
+     | or an approved value   | has already committed, different     |
+     | changed                | terms require an update or removal   |
+     |                        | there (Section 5.4).                 |
+     +------------------------+--------------------------------------+
+     | Identical retry        | Reuse the matching active record     |
+     | approved               | (Section 5.3).                       |
+     +------------------------+--------------------------------------+
 
                                   Table 7
 
    After a lost token response the client MUST NOT use a connection
    assertion to finish setup.  A previously active connection could
    still accept assertions after a rejected retry.
-
-   If the application obtains the new token using a connection
-   assertion, installation requires confirmation (Section 4.9), whether
-   or not the token response was deferred.
 
 5.3.  Identical Retries
 
@@ -1554,13 +1558,7 @@ Table of Contents
    A connection assertion is a signed JWT.  The typ JOSE header
    parameter MUST be set to oauth-tenant-connection+jwt, and the alg
    JOSE header parameter MUST identify an asymmetric digital signature
-   algorithm.
-
-   Applications and publishers MUST support the RS256 algorithm
-   (Section 5 of [RFC7523]) for signing and verifying connection
-   assertions, respectively.  Providers MAY agree to use another
-   asymmetric algorithm, such as ES256, and are not required to enable
-   RS256 in a deployment.
+   algorithm (Section 4.2).
 
    The JWT contains the following claims:
 
@@ -1854,7 +1852,33 @@ Table of Contents
 
    A SAML certificate MUST NOT be used to verify OAuth tokens.
 
-8.2.4.  Assertion Consumer Service Locations
+8.2.4.  Metadata Refresh and Key Rotation
+
+   While a connection is active, the following requirements apply to a
+   provider that uses keys from the peer's metadata:
+
+   *  It MUST attempt to retrieve the metadata again from the approved
+      URL at least every 24 hours, or sooner if the metadata expires
+      (Section 4.3.1 of [SAML2-METADATA]).  It validates the metadata as
+      described in Section 8.2.3 and Section 5.8.  HTTPS authenticates
+      the metadata, and an XML signature on it is OPTIONAL.
+
+   *  It SHOULD also do so when it cannot verify a signature, and MUST
+      limit how often this occurs.
+
+   *  It MUST stop using keys that the new metadata no longer contains.
+
+   *  If retrieval fails, it can verify signatures with the earlier
+      metadata until that metadata expires.  It MUST NOT encrypt with a
+      key from metadata that it retrieved more than 48 hours earlier,
+      and MUST NOT omit encryption for this reason.
+
+   A provider MUST publish a new signing key at least 48 hours before
+   using it, and MUST be able to decrypt with an encryption key for at
+   least 72 hours after removing it from its metadata.  Neither
+   requirement applies if the earlier key is compromised.
+
+8.2.5.  Assertion Consumer Service Locations
 
    The identity provider registers only exact HTTPS ACS locations that
    it has verified for the requested application tenant.  It MUST
@@ -1898,7 +1922,7 @@ Table of Contents
       metadata serves another application tenant, the identity provider
       does not send an assertion.
 
-8.2.5.  Assertion Processing
+8.2.6.  Assertion Processing
 
    At sign-in, the application MUST validate the assertion as defined in
    [SAML2-CORE] and identify exactly one tenant using the following
@@ -2252,8 +2276,9 @@ Table of Contents
    An access token is valid for at most 300 seconds (Section 4.6).
    During a long synchronization, the application obtains further access
    tokens, each with a new assertion.  If the publisher rejects a SCIM
-   request because the access token has expired, the application can
-   repeat that request with a new one.
+   request because the access token has expired (HTTP status code 401,
+   Section 7.1 of [RFC9449]), the application can repeat that request
+   with a new one.
 
    For each SCIM request, the publisher MUST do the following:
 
@@ -2279,8 +2304,8 @@ Table of Contents
          privileged before the operation or would be privileged after
          it, including a change to the membership of a privileged group.
 
-      -  Changing or deleting an account that was not provisioned
-         through this connection.
+      -  Changing or deleting an account or group that was not
+         provisioned through this connection (Section 9.5).
 
    In a bulk request (Section 3.7 of [RFC7644]), the publisher MUST
    apply these requirements to each operation.  The publisher determines
@@ -2291,7 +2316,31 @@ Table of Contents
    operations and attributes that it permits.  The connection gives the
    publisher no access to users or groups at the application.
 
+   If a change is not permitted for this connection, the publisher MUST
+   respond to that operation with HTTP status code 403 and a SCIM error
+   response (Section 3.12 of [RFC7644]).  The application SHOULD report
+   this to its administrator and SHOULD NOT automatically repeat the
+   operation.
+
 9.5.  Provisioned Accounts
+
+   The publisher MUST record the connection through which each account
+   and group was provisioned.  They stay with that connection while the
+   publisher's service record is active, even if the application removes
+   the connection and sets it up again.
+
+   After the publisher disables or removes its service record, it MUST
+   NOT treat the earlier accounts and groups as provisioned through a
+   new connection, unless the four identity values are the same and an
+   administrator with authority over them explicitly decides this.
+   Approval of the service alone is not such a decision.  The
+   restrictions on privileged accounts and groups still apply
+   (Section 9.4).
+
+   If a create request fails with HTTP status code 409 because a value
+   is already in use (Section 3.3 of [RFC7644]), the application MUST
+   NOT treat this alone as evidence that the existing resource
+   represents the intended user or group.
 
    Creating or updating a user does not link the account to an identity
    used for SSO.  Linking requires the same proof or assignment as for
@@ -2389,11 +2438,11 @@ Table of Contents
       customer contact.  The restrictions on contacts in Section 3.3.3
       apply.
 
-   Unless trusted operator information shows that the issuer serves
-   several tenants, the publisher MUST also verify that the operator
-   assigned that exact issuer identifier to aud_tenant.  It uses trusted
-   operator information or a customer contact.  Neither the pushed
-   authorization request nor the origin establishes this assignment.
+   For a per-tenant issuer, the publisher MUST also verify that the
+   operator assigned that exact issuer identifier to aud_tenant, using
+   trusted operator information or a customer contact.  Neither the
+   pushed authorization request nor the origin establishes this
+   assignment.
 
    In the example, the publisher's trusted operator information for
    Payroll maps P42 to https://as.payroll.example, which is outside the
@@ -2447,7 +2496,9 @@ Table of Contents
    installation, the application MUST repeat the configuration request
    and verify that the result is unchanged.  Otherwise, the application
    could install trust in an issuer that the publisher has just
-   withdrawn.
+   withdrawn.  If the access token has expired by then, the application
+   needs a new setup unless the publisher accepts connection assertions
+   (Section 5.2).
 
    Each registration binds a source to a target:
 
@@ -2741,6 +2792,10 @@ Table of Contents
    connection remains active at the peer, and disabling a service
    locally cannot guarantee revocation there.  When this matters,
    operators are advised to coordinate removal directly.
+
+   Except for workload registration, the application can also install a
+   configuration that the publisher withdrew while confirmation was
+   pending (Section 4.9).
 
 12.7.  Account Linking
 
@@ -3131,7 +3186,9 @@ Appendix A.  Example of Single Sign-On Setup Using SAML
    Each provider combines its own customer record with independent
    onboarding evidence for the peer tenant (Section 3.3).  For example,
    the publisher's records establish that Acme owns both A17 at the
-   publisher and P42 at https://payroll.example.
+   publisher and P42 at https://payroll.example.  Payroll's application
+   catalog lists https://login.example as an issuer that serves several
+   tenants.
 
    Line breaks and indentation in form bodies, request targets, and the
    Location header field are for display purposes only.  Assertions,
@@ -3270,9 +3327,8 @@ A.4.  Configuration Request and Response
 
    Payroll checks both tenant identities and the ACS location, verifies
    the identity provider's SAML metadata, and obtains local
-   confirmation.  The access token has not expired, so Payroll installs
-   the configuration without repeating the configuration request if the
-   local checks still succeed.
+   confirmation.  It then repeats the local checks and installs the
+   configuration.
 
 A.5.  Later Access
 
