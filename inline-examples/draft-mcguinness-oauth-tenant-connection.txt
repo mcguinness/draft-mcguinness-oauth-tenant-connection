@@ -582,10 +582,9 @@ Table of Contents
    constructs the authorization request.
 
    The examples in this section show the setup of SSO in Section 8.3.1.
-   Line breaks and indentation in form bodies, request targets, and the
-   Location header field are for display purposes only and are not
-   counted in Content-Length.  Assertions, proofs, codes, and access
-   tokens are abbreviated.
+   Line breaks and indentation in form bodies are for display purposes
+   only and are not counted in Content-Length.  Assertions, proofs, and
+   access tokens are abbreviated.
 
 4.1.  Authorization Details
 
@@ -708,17 +707,6 @@ Table of Contents
      %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A%22A17%22
      %2C%22aud_tenant%22%3A%22P42%22%7D%5D
 
-   The authorization server returns a reference to the pushed request:
-
-   HTTP/1.1 201 Created
-   Content-Type: application/json
-   Cache-Control: no-store
-
-   {
-     "request_uri": "urn:ietf:params:oauth:request_uri:example1",
-     "expires_in": 90
-   }
-
 4.3.  Pushed Authorization Error Response
 
    If the request fails, the authorization server returns an error
@@ -736,18 +724,6 @@ Table of Contents
    invalid_request  The S256 code challenge method is missing, or the
       scope or resource parameter is present.
 
-   For example, this error response is returned if Payroll requests P99
-   as the aud_tenant value, because its client has permission to
-   represent only P42:
-
-   HTTP/1.1 400 Bad Request
-   Content-Type: application/json
-   Cache-Control: no-store
-
-   {
-     "error": "invalid_authorization_details"
-   }
-
    If the authorization server returns the use_dpop_nonce error code
    (Section 8 of [RFC9449]), the client can retry the request with the
    supplied nonce, a new DPoP proof for the same key, and a new client
@@ -758,14 +734,6 @@ Table of Contents
    The client redirects the browser to the authorization endpoint with
    only the client_id parameter and the request_uri returned by the PAR
    endpoint.  The client uses the request_uri once, before it expires.
-
-   The following is an example of an authorization request:
-
-   GET /authorize
-     ?client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-     &request_uri=urn%3Aietf%3Aparams%3Aoauth%3Arequest_uri
-     %3Aexample1 HTTP/1.1
-   Host: login.example
 
    The authorization server MUST require PAR for authorization requests
    that contain an authorization details type defined by this document
@@ -818,14 +786,6 @@ Table of Contents
    tenant, or issuer, and MUST NOT select the token endpoint based on
    the response.
 
-   The following is an example of a successful authorization response:
-
-   HTTP/1.1 302 Found
-   Location: https://payroll.example/connection/callback
-     ?code=EXAMPLE_CODE
-     &state=V6NTWidm5pLCo0NG77hyJA
-     &iss=https%3A%2F%2Flogin.example
-
 4.5.  Token Request
 
    Before redemption the client MUST recheck local administrator
@@ -839,23 +799,6 @@ Table of Contents
    proof that uses the same key as the proof sent to the PAR endpoint.
    The authorization server MUST reject a token request that contains
    the authorization_details parameter.
-
-   The following is an example of a token request:
-
-   POST /token HTTP/1.1
-   Host: login.example
-   Content-Type: application/x-www-form-urlencoded
-   DPoP: EXAMPLE_TOKEN_PROOF
-   Content-Length: 356
-
-   grant_type=authorization_code
-     &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-     &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
-     &code=EXAMPLE_CODE
-     &code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
-     &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
-     %3Aclient-assertion-type%3Ajwt-bearer
-     &client_assertion=EXAMPLE_TOKEN_ASSERTION
 
    The authorization server processes the request in the following
    order:
