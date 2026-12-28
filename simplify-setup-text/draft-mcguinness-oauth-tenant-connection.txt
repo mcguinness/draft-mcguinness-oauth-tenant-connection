@@ -112,7 +112,7 @@ Table of Contents
        6.1.1.  Initiation Request
      6.2.  Approval by Another Administrator
      6.3.  Deferred Token Response
-   7.  Access After Setup
+   7.  Connection Assertions
      7.1.  Assertion Format
      7.2.  Token Request
      7.3.  Assertion Processing
@@ -1065,9 +1065,12 @@ Table of Contents
 
    If the service permits installation without confirmation
    (Section 11), the application MAY install the verified configuration
-   while the original setup access token and the approval obtained
-   before PAR are both valid.  Queuing local work does not extend this
-   window.  The application still performs all the checks below.
+   without it until the original setup access token expires according to
+   its expires_in value, if the approval obtained before PAR is still
+   valid.  Queuing local work does not extend this time.  The
+   application still performs all the checks below.  The publisher can
+   disable or remove the connection during this time without the
+   application's knowledge (Section 12.6).
 
    Otherwise, an administrator MUST confirm the request and the verified
    result before installation.  Confirmation cannot replace an expired
@@ -1144,31 +1147,36 @@ Table of Contents
    administrators who are authorized to configure the service, but not
    to the peer.
 
-   +======================+===========================================+
-   | Event                | What the application does                 |
-   +======================+===========================================+
-   | Nonce challenge      | Retry with a fresh proof for the same key |
-   |                      | and, where required, a fresh client       |
-   |                      | assertion.                                |
-   +----------------------+-------------------------------------------+
-   | Token response lost, | Start a new authorization with the same   |
-   | including on a poll  | details.                                  |
-   +----------------------+-------------------------------------------+
-   | Configuration GET    | Retry the GET with a new proof while the  |
-   | interrupted          | token is valid.                           |
-   +----------------------+-------------------------------------------+
-   | Token expired after  | Obtain a new token using a connection     |
-   | a successful         | assertion if possible.  Otherwise restart |
-   | response             | authorization with the same details.      |
-   +----------------------+-------------------------------------------+
-   | Confirmation refused | Do not install.  If the publisher has     |
-   | or an approved value | already committed, its administrator has  |
-   | changed              | to remove the connection before setup     |
-   |                      | with different terms can succeed.         |
-   +----------------------+-------------------------------------------+
-   | Identical retry      | Reuse the matching active record          |
-   | approved             | (Section 5.3).                            |
-   +----------------------+-------------------------------------------+
+     +================+=============================================+
+     | Event          | What the application does                   |
+     +================+=============================================+
+     | Nonce          | Retry with a fresh proof for the same key   |
+     | challenge      | and, where required, a fresh client         |
+     |                | assertion.                                  |
+     +----------------+---------------------------------------------+
+     | Token response | Start a new authorization with the same     |
+     | lost,          | details.                                    |
+     | including on a |                                             |
+     | poll           |                                             |
+     +----------------+---------------------------------------------+
+     | Configuration  | Retry the GET with a new proof while the    |
+     | GET            | token is valid.                             |
+     | interrupted    |                                             |
+     +----------------+---------------------------------------------+
+     | Token expired  | Obtain a new token using a connection       |
+     | after a        | assertion if possible.  Otherwise restart   |
+     | successful     | authorization with the same details.        |
+     | response       |                                             |
+     +----------------+---------------------------------------------+
+     | Confirmation   | Do not install.  If the publisher has       |
+     | refused or an  | already committed, its administrator might  |
+     | approved value | have to remove the connection before setup  |
+     | changed        | with different terms can succeed.  For SSO, |
+     |                | removal is always required (Section 8.1).   |
+     +----------------+---------------------------------------------+
+     | Identical      | Reuse the matching active record            |
+     | retry approved | (Section 5.3).                              |
+     +----------------+---------------------------------------------+
 
                                  Table 7
 
@@ -1453,7 +1461,7 @@ Table of Contents
    MUST stop polling and SHOULD cancel the request as described in
    Section 8 of [I-D.ietf-oauth-deferred-token-response].
 
-7.  Access After Setup
+7.  Connection Assertions
 
    While a connection is active, a provider can obtain an access token
    for it without an administrator.  The provider signs a JWT for its
@@ -1500,12 +1508,13 @@ Table of Contents
 
    The recipient evaluates an assertion against the connection that is
    active in its own service records when the assertion is presented.
-   An application can therefore use an assertion before it has installed
-   the configuration (Section 5.2).  If a connection is removed and set
-   up again with the same details, the recipient can also accept an
-   unexpired assertion that was signed before the removal.  A service
-   that restricts access to one particular authorization needs an
-   additional binding.
+   An application that received a successful token response can
+   therefore use an assertion to obtain another access token if the
+   original one expires before installation (Section 5.2).  If a
+   connection is removed and set up again with the same details, the
+   recipient can also accept an unexpired assertion that was signed
+   before the removal.  A service that restricts access to one
+   particular authorization needs an additional binding.
 
 7.1.  Assertion Format
 
@@ -1735,8 +1744,9 @@ Table of Contents
 
    In both directions, issuer and tenant identify the publisher and its
    tenant.  The caller MUST verify that the type value and the four
-   identity values match its own record.  A match applies only to the
-   returned values.
+   identity values match its service record or, when completing
+   installation, the approved setup transaction.  A match applies only
+   to the returned values.
 
    Except when completing installation as described in Section 5.2, the
    caller MUST NOT change its configuration based on the response.

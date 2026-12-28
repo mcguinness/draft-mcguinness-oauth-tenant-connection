@@ -1307,7 +1307,7 @@ services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
-            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-access-after-setup" class="internal xref">Access After Setup</a></p>
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-connection-assertions" class="internal xref">Connection Assertions</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.1">
                 <p id="section-toc.1-1.7.2.1.1"><a href="#section-7.1" class="auto internal xref">7.1</a>.  <a href="#name-assertion-format" class="internal xref">Assertion Format</a></p>
@@ -2803,10 +2803,12 @@ not contain supported authentication information
         </h3>
 <p id="section-4.9-1">The application commits by installing the verified configuration.<a href="#section-4.9-1" class="pilcrow">¶</a></p>
 <p id="section-4.9-2">If the service permits installation without confirmation (<a href="#profiles" class="auto internal xref">Section 11</a>),
-the application <span class="bcp14">MAY</span> install the verified configuration while the
-original setup access token and the approval obtained before PAR are
-both valid. Queuing local work does not extend this window. The
-application still performs all the checks below.<a href="#section-4.9-2" class="pilcrow">¶</a></p>
+the application <span class="bcp14">MAY</span> install the verified configuration without it until
+the original setup access token expires according to its <code>expires_in</code>
+value, if the approval obtained before PAR is still valid. Queuing local
+work does not extend this time. The application still performs all the
+checks below. The publisher can disable or remove the connection during
+this time without the application's knowledge (<a href="#state" class="auto internal xref">Section 12.6</a>).<a href="#section-4.9-2" class="pilcrow">¶</a></p>
 <p id="section-4.9-3">Otherwise, an administrator <span class="bcp14">MUST</span> confirm the request and the verified
 result before installation. Confirmation cannot replace an expired or
 revoked approval. The following rules apply:<a href="#section-4.9-3" class="pilcrow">¶</a></p>
@@ -2924,7 +2926,7 @@ are authorized to configure the service, but not to the peer.<a href="#section-5
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Confirmation refused or an approved value changed</td>
-              <td class="text-left" rowspan="1" colspan="1">Do not install. If the publisher has already committed, its administrator has to remove the connection before setup with different terms can succeed.</td>
+              <td class="text-left" rowspan="1" colspan="1">Do not install. If the publisher has already committed, its administrator might have to remove the connection before setup with different terms can succeed. For SSO, removal is always required (<a href="#sso-configurations" class="auto internal xref">Section 8.1</a>).</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Identical retry approved</td>
@@ -3286,8 +3288,8 @@ stop polling and <span class="bcp14">SHOULD</span> cancel the request as describ
 </div>
 <div id="access">
 <section id="section-7">
-      <h2 id="name-access-after-setup">
-<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-access-after-setup" class="section-name selfRef">Access After Setup</a>
+      <h2 id="name-connection-assertions">
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-connection-assertions" class="section-name selfRef">Connection Assertions</a>
       </h2>
 <p id="section-7-1">While a connection is active, a provider can obtain an access token for
 it without an administrator. The provider signs a JWT for its own
@@ -3335,8 +3337,9 @@ each provider can only read the peer's tenant configuration
 (<a href="#access-read" class="auto internal xref">Section 7.6</a>).<a href="#section-7-6" class="pilcrow">¶</a></p>
 <p id="section-7-7">The recipient evaluates an assertion against the connection that is
 active in its own service records when the assertion is presented. An
-application can therefore use an assertion before it has installed the
-configuration (<a href="#recovery" class="auto internal xref">Section 5.2</a>). If a connection is removed and set up
+application that received a successful token response can therefore use
+an assertion to obtain another access token if the original one expires
+before installation (<a href="#recovery" class="auto internal xref">Section 5.2</a>). If a connection is removed and set up
 again with the same details, the recipient can also accept an unexpired
 assertion that was signed before the removal. A service that restricts
 access to one particular authorization needs an additional binding.<a href="#section-7-7" class="pilcrow">¶</a></p>
@@ -3693,8 +3696,9 @@ when the publisher is the caller.<a href="#section-7.6-2.2.1" class="pilcrow">¶
         </ul>
 <p id="section-7.6-3">In both directions, <code>issuer</code> and <code>tenant</code> identify the publisher and its
 tenant. The caller <span class="bcp14">MUST</span> verify that the <code>type</code> value and the four
-identity values match its own record. A match applies only to the
-returned values.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
+identity values match its service record or, when completing
+installation, the approved setup transaction. A match applies only to
+the returned values.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
 <p id="section-7.6-4">Except when completing installation as described in <a href="#recovery" class="auto internal xref">Section 5.2</a>, the
 caller <span class="bcp14">MUST NOT</span> change its configuration based on the response.
 Resolving a difference requires a new authorization.<a href="#section-7.6-4" class="pilcrow">¶</a></p>
