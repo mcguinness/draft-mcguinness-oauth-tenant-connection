@@ -521,9 +521,10 @@ Table of Contents
    another service if that service permits it (Section 3.3.2), while
    local policy accepts it and within any limits set when it was made.
    It MUST NOT use the confirmation for any other tenant, or for any
-   purpose other than setting up a service.  The confirmation can
-   outlast a connection.  It does not authorize or restore a service,
-   and each service still requires its own approval (Section 3.4).
+   purpose other than establishing, updating, or re-enabling a service.
+   The confirmation can outlast a connection.  By itself, it does not
+   authorize, restore, or re-enable a service, and each service still
+   requires its own approval (Section 3.4).
 
    When a provider asks a customer contact, it MUST state whether it can
    reuse the answer for other services.  Without that statement, the
@@ -3334,6 +3335,13 @@ A.3.  SSO Followed by User Provisioning
        provider installs it.
 
    If the second setup fails or is abandoned, SSO is not affected.
+
+   If this administrator cannot approve provisioning at one of the
+   providers, another administrator can approve it there (Section 6.2).
+   That provider can still reuse its evidence from the SSO setup, within
+   the original limits, unless the other administrator is the customer
+   contact who confirmed the tenants (Section 3.3.2).  SSO remains
+   available while provisioning awaits approval.
 
 Appendix B.  Relationship to FastFed
 
