@@ -1993,6 +1993,47 @@ class MetadataRoles(unittest.TestCase):
                 self.assertTrue(self.valid("publisher", publisher["issuer"], without))
 
 
+class IssuerAssignment(unittest.TestCase):
+    """An issuer is per-tenant unless trusted information shows otherwise."""
+
+    ISSUER = "https://login.example"
+
+    @staticmethod
+    def accepted(issuer, tenant, *, shared=(), assigned=None):
+        return issuer in shared or (assigned or {}).get(issuer) == tenant
+
+    def test_unknown_tenancy_needs_an_assignment(self):
+        definition = " ".join(section("terminology").split())
+        self.assertIn("An issuer is treated as a per-tenant issuer unless trusted "
+                      "operator information shows that it serves several tenants.", definition)
+        self.assertFalse(self.accepted(self.ISSUER, "A17"))
+        self.assertTrue(self.accepted(self.ISSUER, "A17", assigned={self.ISSUER: "A17"}))
+
+    def test_shared_issuer_and_issuer_of_another_tenant(self):
+        self.assertTrue(self.accepted(self.ISSUER, "A17", shared={self.ISSUER}))
+        self.assertFalse(self.accepted(self.ISSUER, "A17", assigned={self.ISSUER: "A18"}))
+
+
+class SignatureAlgorithms(unittest.TestCase):
+    PARAMETERS = ("token_endpoint_auth_signing_alg_values_supported",
+                  "dpop_signing_alg_values_supported")
+
+    def usable(self, metadata, client, dpop):
+        """The client stops before PAR if either signature has no common algorithm."""
+        return all(set(metadata[name]) & supported
+                   for name, supported in zip(self.PARAMETERS, (client, dpop)))
+
+    def test_mandatory_and_alternative_algorithms(self):
+        metadata = fixture("authorization-server-metadata.json")
+        self.assertTrue(self.usable(metadata, {"RS256"}, {"ES256"}))
+        for name in self.PARAMETERS:
+            # A deployment can enable another algorithm instead of the mandatory one.
+            only = dict(metadata, **{name: ["PS256"]})
+            with self.subTest(name=name):
+                self.assertFalse(self.usable(only, {"RS256"}, {"ES256"}))
+                self.assertTrue(self.usable(only, {"RS256", "PS256"}, {"ES256", "PS256"}))
+
+
 class SamlKeyRotation(unittest.TestCase):
     """Times are in hours. A refresh is due after 24 hours but can fail."""
 
