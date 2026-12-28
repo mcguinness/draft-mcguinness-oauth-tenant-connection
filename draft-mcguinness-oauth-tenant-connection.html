@@ -2823,10 +2823,11 @@ confirmation, unless the administrator is the requester and the token
 response was not deferred (<a href="#deferral" class="auto internal xref">Section 6.3</a>).<a href="#section-4.9-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.9-4.3">
-            <p id="section-4.9-4.3.1">After confirmation, if the service requires it or the access token has
-expired, the application <span class="bcp14">MUST</span> repeat the configuration request and
-verify that the result is unchanged. If it needs a new token, it
-follows <a href="#recovery" class="auto internal xref">Section 5.2</a>. Confirmation that can take longer than the
+            <p id="section-4.9-4.3.1">After confirmation, the application <span class="bcp14">MUST</span> repeat the configuration
+request and verify that the result is unchanged if the service
+requires it or if the access token used to retrieve the confirmed
+configuration has expired. If it needs a new token, it follows
+<a href="#recovery" class="auto internal xref">Section 5.2</a>. Confirmation that can take longer than the
 lifetime of the access token therefore depends on a publisher that
 accepts connection assertions.<a href="#section-4.9-4.3.1" class="pilcrow">¶</a></p>
 </li>
@@ -4200,7 +4201,7 @@ establish compatible mappings.<a href="#section-8.4-4" class="pilcrow">¶</a></p
 <a href="#section-8.5" class="section-number selfRef">8.5. </a><a href="#name-existing-accounts" class="section-name selfRef">Existing Accounts</a>
         </h3>
 <p id="section-8.5-1">Setup <span class="bcp14">MUST NOT</span> by itself link an existing account. Linking requires
-proof of ownership or assignment by an application administrator
+proof of account ownership or assignment by an application administrator
 authorized to manage those bindings. One assignment can cover multiple
 accounts. A binding <span class="bcp14">MUST NOT</span> authorize sign-in under another SSO
 configuration unless independently established there.<a href="#section-8.5-1" class="pilcrow">¶</a></p>
@@ -4212,10 +4213,13 @@ its active connection. Key rotation <span class="bcp14">MUST NOT</span> change a
 identifiers or ACS locations.<a href="#section-8.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-8.5-2.2">
-            <p id="section-8.5-2.2.1">Application removal requires fresh linking, even with identical terms.<a href="#section-8.5-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-8.5-2.2.1">If the application removes an SSO configuration, existing accounts have
+to be linked again before their users can sign in through a later one,
+even with identical terms.<a href="#section-8.5-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-8.5-2.3">
-            <p id="section-8.5-2.3.1">Application disablement suspends use of bindings until re-enablement.<a href="#section-8.5-2.3.1" class="pilcrow">¶</a></p>
+            <p id="section-8.5-2.3.1">If the application disables an SSO configuration, its bindings do not
+authorize sign-in until it is re-enabled (<a href="#sso-enable" class="auto internal xref">Section 8.6.1</a>).<a href="#section-8.5-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-8.5-3">Account creation and privileges require independent policy.<a href="#section-8.5-3" class="pilcrow">¶</a></p>
