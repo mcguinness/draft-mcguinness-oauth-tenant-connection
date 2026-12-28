@@ -1765,14 +1765,16 @@ class ReturnedAcsLocations(unittest.TestCase):
                         for name in ("P42", "P42-eu", "P99"))
 
     def setUp(self):
-        self.metadata = {self.P42, self.P42_EU, self.P99}  # shared by two tenants
+        # Metadata shared by two tenants, with the bindings of each location.
+        self.metadata = {self.P42: {"HTTP-POST", "HTTP-Artifact"},
+                         self.P42_EU: {"HTTP-POST"}, self.P99: {"HTTP-POST"}}
         self.serves = {self.P42: "P42", self.P42_EU: "P42", self.P99: "P99",
                        "https://payroll.example/acs/unlisted": "P42"}
 
     def install(self, returned, tenant):
         if (not isinstance(returned, list) or not returned
                 or len(set(returned)) != len(returned)
-                or not set(returned) <= self.metadata
+                or any("HTTP-POST" not in self.metadata.get(loc, ()) for loc in returned)
                 or any(self.serves[loc] != tenant for loc in returned)):
             raise PermissionError
         return returned
@@ -1791,14 +1793,31 @@ class ReturnedAcsLocations(unittest.TestCase):
         self.setUp()
         with self.assertRaises(PermissionError):
             self.confirm_and_commit([self.P42], "P42",
-                                    lambda: self.metadata.discard(self.P42))
+                                    lambda: self.metadata.pop(self.P42))
 
-    def destination(self, registered, *, url=None, index=None, default=None):
+    def destination(self, registered, *, url=None, index=None, default=None,
+                    binding="HTTP-POST", default_binding="HTTP-POST"):
         """Return where the identity provider sends an assertion, if anywhere."""
-        indexed = {1: self.P42, 2: self.P42_EU, 3: self.P99}
+        # Each index selects a location and a binding. Index 4 repeats a location.
+        indexed = {1: (self.P42, "HTTP-POST"), 2: (self.P42_EU, "HTTP-POST"),
+                   3: (self.P99, "HTTP-POST"), 4: (self.P42, "HTTP-Artifact")}
         # SAML permits the default if the index is missing or invalid.
-        selected = url or indexed.get(index, default)
-        return selected if selected in registered else None
+        location, selected = (url, binding) if url else indexed.get(
+            index, (default, default_binding))
+        return location if location in registered and selected == "HTTP-POST" else None
+
+    def test_request_cannot_select_another_binding(self):
+        registered = self.install([self.P42], "P42")  # The metadata lists both bindings.
+        self.assertEqual(self.destination(registered, index=1), self.P42)
+        for request in (dict(index=4), dict(url=self.P42, binding="HTTP-Artifact"),
+                        dict(default=self.P42, default_binding="HTTP-Artifact")):
+            with self.subTest(request=request):
+                self.assertIsNone(self.destination(registered, **request))
+
+    def test_binding_removed_during_confirmation(self):
+        with self.assertRaises(PermissionError):
+            self.confirm_and_commit([self.P42], "P42",
+                                    lambda: self.metadata[self.P42].discard("HTTP-POST"))
 
     def test_identity_provider_sends_only_to_registered_locations(self):
         registered = [self.P42]
@@ -1817,6 +1836,12 @@ class ReturnedAcsLocations(unittest.TestCase):
         _, result = examples(SAML)
         self.assertEqual(self.install(result["acs_locations"], result["aud_tenant"]),
                          [self.P42])
+
+    def test_location_needs_the_http_post_binding(self):
+        self.metadata[self.P42_EU] = {"HTTP-Artifact"}
+        self.assertEqual(self.install([self.P42], "P42"), [self.P42])
+        with self.assertRaises(PermissionError):
+            self.install([self.P42, self.P42_EU], "P42")
 
     def test_rejects_unusable_locations(self):
         for returned in ([], self.P42, {self.P42: True}, [self.P42, self.P42],
