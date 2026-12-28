@@ -1217,11 +1217,12 @@ Table of Contents
    competing setup is pending.  After tenant verification (Section 3.3)
    and local approval, immediately before it sends the request, it MUST
    check this, verify that its service record has not been created or
-   changed since the approval (Section 5.3), and record the new setup as
-   pending, all atomically.  A setup is pending until the application
-   installs the configuration, or until the application discards the
-   setup and the publisher can no longer commit it.  The application
-   MUST NOT install the configuration of a discarded setup.
+   changed since the approval, with the exceptions in Section 5.3, and
+   record the new setup as pending, all atomically.  A setup is pending
+   until the application installs the configuration, or until the
+   application discards the setup and the publisher can no longer commit
+   it.  The application MUST NOT install the configuration of a
+   discarded setup.
 
    If the publisher defers the token response, it MUST NOT commit the
    setup after the deferral code expires.  Otherwise, it MUST NOT commit

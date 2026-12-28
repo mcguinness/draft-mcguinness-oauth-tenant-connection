@@ -2914,11 +2914,11 @@ identifier, the same publisher tenant, and the same client identifier
 competing setup is pending. After tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>) and
 local approval, immediately before it sends the request, it <span class="bcp14">MUST</span> check
 this, verify that its service record has not been created or changed
-since the approval (<a href="#update" class="auto internal xref">Section 5.3</a>), and record the new setup as pending,
-all atomically. A setup is pending until the application installs the
-configuration, or until the application discards the setup and the
-publisher can no longer commit it. The application <span class="bcp14">MUST NOT</span> install the
-configuration of a discarded setup.<a href="#section-5.4-3" class="pilcrow">¶</a></p>
+since the approval, with the exceptions in <a href="#update" class="auto internal xref">Section 5.3</a>, and record the
+new setup as pending, all atomically. A setup is pending until the
+application installs the configuration, or until the application
+discards the setup and the publisher can no longer commit it. The
+application <span class="bcp14">MUST NOT</span> install the configuration of a discarded setup.<a href="#section-5.4-3" class="pilcrow">¶</a></p>
 <p id="section-5.4-4">If the publisher defers the token response, it <span class="bcp14">MUST NOT</span> commit the setup
 after the deferral code expires. Otherwise, it <span class="bcp14">MUST NOT</span> commit more than
 600 seconds after it issues the authorization code. While a token
