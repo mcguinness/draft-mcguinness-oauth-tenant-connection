@@ -1531,7 +1531,7 @@ Table of Contents
    tenant and the recipient's tenant.  The nested authorization details
    keep the approved roles, so the two values are exchanged there.
 
-   For the SAML connection in Section 8.2.1, Payroll signs the following
+   For the connection set up in Section 4, Payroll signs the following
    claims to call the identity provider:
 
    {
@@ -1543,11 +1543,9 @@ Table of Contents
      "resource": "https://login.example/tenant-configuration",
      "authorization_details": [
        {
-         "type": "urn:ietf:params:oauth:tenant-connection:saml",
+         "type": "urn:ietf:params:oauth:tenant-connection:oidc",
          "tenant": "A17",
-         "aud_tenant": "P42",
-         "sp_entity_id": "https://payroll.example/sp/P42",
-         "sp_metadata_uri": "https://payroll.example/md/P42"
+         "aud_tenant": "P42"
        }
      ],
      "iat": 1798000000,

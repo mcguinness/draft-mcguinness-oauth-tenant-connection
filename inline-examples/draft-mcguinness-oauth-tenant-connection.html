@@ -3313,8 +3313,8 @@ whose value is the thumbprint of the application's DPoP key
 the top-level <code>tenant</code> and <code>aud_tenant</code> claims identify the sender's
 tenant and the recipient's tenant. The nested authorization details keep
 the approved roles, so the two values are exchanged there.<a href="#section-7.1-4" class="pilcrow">¶</a></p>
-<p id="section-7.1-5">For the SAML connection in <a href="#saml-flow" class="auto internal xref">Section 8.2.1</a>, Payroll signs the following
-claims to call the identity provider:<a href="#section-7.1-5" class="pilcrow">¶</a></p>
+<p id="section-7.1-5">For the connection set up in <a href="#authorization" class="auto internal xref">Section 4</a>, Payroll signs the
+following claims to call the identity provider:<a href="#section-7.1-5" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-7.1-6">
 <pre>
 {
@@ -3326,11 +3326,9 @@ claims to call the identity provider:<a href="#section-7.1-5" class="pilcrow">¶
   "resource": "https://login.example/tenant-configuration",
   "authorization_details": [
     {
-      "type": "urn:ietf:params:oauth:tenant-connection:saml",
+      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
       "tenant": "A17",
-      "aud_tenant": "P42",
-      "sp_entity_id": "https://payroll.example/sp/P42",
-      "sp_metadata_uri": "https://payroll.example/md/P42"
+      "aud_tenant": "P42"
     }
   ],
   "iat": 1798000000,
