@@ -2930,7 +2930,7 @@ are authorized to configure the service, but not to the peer.<a href="#section-5
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Confirmation refused or an approved value changed</td>
-              <td class="text-left" rowspan="1" colspan="1">Do not install. If the publisher has already committed, setup with different terms requires an update (<a href="#update" class="auto internal xref">Section 5.4</a>) or, if the update is not permitted, removal of the publisher's connection.</td>
+              <td class="text-left" rowspan="1" colspan="1">Do not install. If the publisher has already committed, different terms require an update or removal there (<a href="#update" class="auto internal xref">Section 5.4</a>).</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Identical retry approved</td>
@@ -2983,19 +2983,9 @@ reactivate a disabled record.<a href="#section-5.3-4" class="pilcrow">¶</a></p>
         <h3 id="name-updating-a-connection">
 <a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-updating-a-connection" class="section-name selfRef">Updating a Connection</a>
         </h3>
-<p id="section-5.4-1">Some values of an active connection, such as its ACS locations, can be
-changed without removing it. An update uses the ordinary setup flow with
-the same <code>type</code>, four identity values, and client. The request does not
-indicate that it is an update, and its authorization details can be the
-same as before.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
-<p id="section-5.4-2">For each request for an active connection, the publisher determines its
-values as for a new setup. For example, it selects the ACS locations
-again from the current service provider metadata. Each provider then
-determines from its own service record whether the setup is an identical
-retry (<a href="#retry" class="auto internal xref">Section 5.3</a>). If it is not, it is an update only if this section
-permits every change. The application checks the values that it knows
-before PAR, and the complete configuration before installation.<a href="#section-5.4-2" class="pilcrow">¶</a></p>
-<p id="section-5.4-3">An update can change only the following values:<a href="#section-5.4-3" class="pilcrow">¶</a></p>
+<p id="section-5.4-1">An active connection can be updated through a new setup with the same
+<code>type</code>, four identity values, and client. Only the following values can
+change. Any other change requires removal of the connection first.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-8">
           <caption><a href="#table-8" class="selfRef">Table 8</a></caption>
 <thead>
@@ -3029,39 +3019,25 @@ before PAR, and the complete configuration before installation.<a href="#section
             </tr>
           </tbody>
         </table>
-<p id="section-5.4-5">Any other change is a configuration conflict, and the connection has to
-be removed first. All requirements for setup apply to an update. In
-addition, each provider <span class="bcp14">MUST</span> do the following:<a href="#section-5.4-5" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-5.4-6.1">
-            <p id="section-5.4-6.1.1">Update only an active service record that it established using this
-protocol.<a href="#section-5.4-6.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-5.4-6.2">
-            <p id="section-5.4-6.2.1">Show the values that change to the administrator who approves or
-confirms the update.<a href="#section-5.4-6.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-5.4-6.3">
-            <p id="section-5.4-6.3.1">Change all values atomically, including the recorded authorization
-details. If the commit fails, the record keeps its earlier values.<a href="#section-5.4-6.3.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-5.4-7">For every setup, a provider <span class="bcp14">MUST</span> reject the commit if its service record
+<p id="section-5.4-3">The request does not indicate an update. The publisher determines its
+values as for a new setup, for example from the current service provider
+metadata. Each provider then compares the setup with its own service
+record. If the setup is not an identical retry (<a href="#retry" class="auto internal xref">Section 5.3</a>), it is an
+update.<a href="#section-5.4-3" class="pilcrow">¶</a></p>
+<p id="section-5.4-4">A provider <span class="bcp14">MUST</span> update only an active record that it established using
+this protocol. It <span class="bcp14">MUST</span> show the changed values to the administrator who
+approves or confirms the update, and <span class="bcp14">MUST</span> change all values atomically,
+including the recorded authorization details.<a href="#section-5.4-4" class="pilcrow">¶</a></p>
+<p id="section-5.4-5">For every setup, a provider <span class="bcp14">MUST</span> reject the commit if its service record
 was created or changed after the administrator's approval, even if the
-earlier values have since been restored. Permitted metadata changes
-(<a href="#metadata-refresh" class="auto internal xref">Section 5.8</a>) do not count, and neither does a change after
-which the active record has exactly the approved values.<a href="#section-5.4-7" class="pilcrow">¶</a></p>
-<p id="section-5.4-8">The publisher commits first, so the providers have different values
-until the application installs the update. This can interrupt the
-service, and the interruption lasts if the update is never installed.
-For example, if the authorization details changed, the publisher rejects
-connection assertions that contain the earlier ones. For SAML, an
-application can limit the interruption by adding a new ACS location in
-one update, and removing the old one in a later update after it no
-longer requests assertions there.<a href="#section-5.4-8" class="pilcrow">¶</a></p>
-<p id="section-5.4-9">If the application does not install the update, it keeps its earlier
-configuration. It can request the same values again, which the publisher
-treats as an identical retry, or request a further update.<a href="#section-5.4-9" class="pilcrow">¶</a></p>
+earlier values were restored. This does not apply to permitted metadata changes
+(<a href="#metadata-refresh" class="auto internal xref">Section 5.8</a>), or if the active record already has exactly the
+approved values.<a href="#section-5.4-5" class="pilcrow">¶</a></p>
+<p id="section-5.4-6">The publisher commits first, which can interrupt the service until the
+application installs the update. For SAML, adding a new ACS location
+before removing the old one limits the interruption. An application that
+does not install the update keeps its earlier configuration and can
+request the update again.<a href="#section-5.4-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="competing">
@@ -3069,9 +3045,8 @@ treats as an identical retry, or request a further update.<a href="#section-5.4-
         <h3 id="name-competing-setups">
 <a href="#section-5.5" class="section-number selfRef">5.5. </a><a href="#name-competing-setups" class="section-name selfRef">Competing Setups</a>
         </h3>
-<p id="section-5.5-1">The application runs competing setups one at a time, so that the two
-providers do not commit different values. Two setups, including updates,
-compete if they are for one of the following:<a href="#section-5.5-1" class="pilcrow">¶</a></p>
+<p id="section-5.5-1">The application runs competing setups, including updates, one at a time.
+Two setups compete if they are for one of the following:<a href="#section-5.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.5-2.1">
             <p id="section-5.5-2.1.1">The same service between the same two tenants.<a href="#section-5.5-2.1.1" class="pilcrow">¶</a></p>
@@ -3099,11 +3074,8 @@ for the same time, measured from when the application received the
 authorization code or deferral code. Canceling the deferral code ends
 this wait.<a href="#section-5.5-4" class="pilcrow">¶</a></p>
 <p id="section-5.5-5">A new setup by the same client with the same authorization details
-(<a href="#recovery" class="auto internal xref">Section 5.2</a>) does not compete with the earlier setup, even if the
-publisher's values have changed since. The application discards the
-earlier one. If the publisher commits different values for the earlier
-setup after the new one has been approved, it rejects the new one
-(<a href="#update" class="auto internal xref">Section 5.4</a>), and the application starts again.<a href="#section-5.5-5" class="pilcrow">¶</a></p>
+(<a href="#recovery" class="auto internal xref">Section 5.2</a>) does not compete with the earlier setup. The application
+discards the earlier one.<a href="#section-5.5-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="disable">
@@ -3188,8 +3160,7 @@ the workload issuer.<a href="#section-5.8-4" class="pilcrow">¶</a></p>
 endpoint, including ACS locations, or any identifier or tenant
 assignment. It <span class="bcp14">MUST NOT</span> expand the approved resources or operations. The
 client registration governs redirect URIs (<a href="#client" class="auto internal xref">Section 3.1</a>), and a change to
-them requires no new authorization. <a href="#update" class="auto internal xref">Section 5.4</a> describes how to change
-other values.<a href="#section-5.8-5" class="pilcrow">¶</a></p>
+them requires no new authorization.<a href="#section-5.8-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3901,10 +3872,9 @@ not.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
 <p id="section-8.1-2">Each provider <span class="bcp14">MUST</span> reject setup if the tenants already have any SSO
 configuration. The only exceptions are an identical retry (<a href="#retry" class="auto internal xref">Section 5.3</a>)
 and an update (<a href="#update" class="auto internal xref">Section 5.4</a>) of an active connection established under
-this section, even if only the publisher has committed it. Any other
-change, such as a different method or entity identifier, requires prior
-removal of the conflicting configuration wherever it exists
-(<a href="#sso-disable" class="auto internal xref">Section 8.6</a>).<a href="#section-8.1-2" class="pilcrow">¶</a></p>
+this section, even if only the publisher has committed it. Otherwise,
+the conflicting configuration has to be removed first, wherever it
+exists (<a href="#sso-disable" class="auto internal xref">Section 8.6</a>).<a href="#section-8.1-2" class="pilcrow">¶</a></p>
 <p id="section-8.1-3">The application checks before PAR, redemption, each poll and
 installation. The publisher checks at authorization and at commit.
 A conflict yields <code>access_denied</code> at authorization or polling and
@@ -4120,8 +4090,7 @@ remain true when either configuration's keys are rotated.<a href="#section-8.2.5
               <p id="section-8.2.5-6.2.1">The application no longer has the removed configuration.<a href="#section-8.2.5-6.2.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-8.2.5-7">The same rule applies to an ACS location that an update removes, because
-the application might not have installed the update.<a href="#section-8.2.5-7" class="pilcrow">¶</a></p>
+<p id="section-8.2.5-7">This rule also applies to an ACS location that an update removes.<a href="#section-8.2.5-7" class="pilcrow">¶</a></p>
 <p id="section-8.2.5-8">To apply this rule, the identity provider only needs to retain the two
 tenants, these three values, and any restriction on signing keys. It can
 delete the rest of the removed configuration.<a href="#section-8.2.5-8" class="pilcrow">¶</a></p>
@@ -4529,10 +4498,9 @@ component, or a fragment component. It <span class="bcp14">MUST</span> differ fr
 application <span class="bcp14">MUST</span> verify, using trusted operator information that is
 independent of the response, that the publisher's operator operates the
 base URI. Otherwise, the application <span class="bcp14">MUST</span> reject the response. A change
-to the base URI requires an update (<a href="#update" class="auto internal xref">Section 5.4</a>). The publisher <span class="bcp14">MUST NOT</span>
-use an update to change it unless existing users and groups keep their
-<code>id</code> values and remain associated with the connection. Moving to a
-different directory requires removal and a new setup.<a href="#section-9.3-5" class="pilcrow">¶</a></p>
+to the base URI requires an update (<a href="#update" class="auto internal xref">Section 5.4</a>), which <span class="bcp14">MUST</span> preserve the
+<code>id</code> values of existing users and groups and their association with the
+connection.<a href="#section-9.3-5" class="pilcrow">¶</a></p>
 <p id="section-9.3-6">Installation requires confirmation (<a href="#install" class="auto internal xref">Section 4.9</a>).<a href="#section-9.3-6" class="pilcrow">¶</a></p>
 </section>
 </div>
