@@ -3,6 +3,7 @@
 import re
 import unittest
 from dataclasses import dataclass, replace
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from check_examples import (CLIENT, SAML, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture,
@@ -19,16 +20,36 @@ class Tenants:
     tenant: str
 
 
+# Services that permit first contact, and whether each of them also accepts a
+# tenant pair confirmation made for another service. Workload is not listed.
+FIRST_CONTACT = {"saml": True, "oidc": True, "scim": True}
+SETUP_PURPOSES = {"single sign-on", "user provisioning"}
+
+
+def same_tenant(first, second, operator_info):
+    """Whether two qualified identifiers name one tenant.
+
+    Each source maps qualified identifiers to the operator's own tenant record.
+    """
+    if first == second:
+        return True
+    known = [(s[first], s[second]) for s in operator_info if first in s and second in s]
+    return bool(known) and all(a == b for a, b in known)
+
+
 @dataclass(frozen=True)
 class Evidence:
     tenants: Tenants
     source: str
-    scope: frozenset  # allowed uses of the ownership evidence
+    scope: frozenset  # allowed uses, or None for a confirmation without limits
     current: bool = True
     verified_by: str = ""  # how the correspondence was established
     authoritative: bool = False  # a directory's authority for tenant ownership
     independent_of_peer: bool = False  # a directory the peer does not control
-    made_for_setup: bool = False  # a check made for one setup, wherever recorded
+    pair_only: bool = False  # a tenant pair confirmation, wherever recorded
+    made_for: str = ""  # the service being set up when the pair was confirmed
+    reuse_stated: bool = False  # the contact was told that the answer can be reused
+    operator_info: tuple = ()  # trusted sources that map qualified identifiers
     workload_assignment: bool = False  # optional evidence under local policy
     contact: str = ""  # the person who confirmed the tenant, if any
 
@@ -41,18 +62,28 @@ class Evidence:
             raise PermissionError
         return cls(tenants, "onboarding", scope, verified_by="independent")
 
+    def names(self, tenants):
+        """Whether the evidence is about these tenants, in the same or reversed roles."""
+        mine, wanted = ([(t.application, t.aud_tenant), (t.issuer, t.tenant)]
+                        for t in (self.tenants, tenants))
+        return any(all(same_tenant(a, b, self.operator_info) for a, b in zip(mine, pair))
+                   for pair in (wanted, wanted[::-1]))
+
     def covers(self, tenants, service, purpose):
-        if not self.current or self.tenants != tenants:
+        if not self.current or not self.names(tenants):
             return False
         if (self.source not in ("onboarding", "directory", "federation", "first contact")
                 or self.verified_by not in ("independent", "first contact")
                 or (self.source == "directory" and not self.independent_of_peer)):
             return False
-        if (self.made_for_setup or "first contact" in (self.source, self.verified_by)
+        if (self.pair_only or "first contact" in (self.source, self.verified_by)
                 or (self.source == "directory" and not self.authoritative)):
-            return (service in ("saml", "oidc", "scim")
-                    and self.scope == {(service, purpose)})
-        return (service, purpose) in self.scope
+            if service not in FIRST_CONTACT or purpose not in SETUP_PURPOSES:
+                return False
+            if service != self.made_for and not (FIRST_CONTACT[service] and self.reuse_stated):
+                return False
+            return self.scope is None or (service, purpose) in self.scope
+        return self.scope is not None and (service, purpose) in self.scope
 
 
 class Provider:
@@ -150,6 +181,7 @@ class EvidenceReuse(unittest.TestCase):
         self.tenants = Tenants(**{k: result[k] for k in Tenants.__annotations__})
         self.sign_in = ("saml", "single sign-on")
         self.trust = ("workload", "workload trust")
+        self.provisioning = ("scim", "user provisioning")
         self.scope = frozenset([self.sign_in, self.trust])
         self.evidence = Evidence(self.tenants, "onboarding", self.scope,
                                  verified_by="independent")
@@ -193,30 +225,107 @@ class EvidenceReuse(unittest.TestCase):
             side.commit(pending)
         self.assertNotIn((self.tenants, "workload"), side.records)
 
-    def test_first_contact_limited_to_tenants_service_and_purpose(self):
-        for service in ("saml", "oidc"):
-            request = (service, "single sign-on")
-            first = Evidence(self.tenants, "first contact", frozenset([request]),
-                             verified_by="independent")
-            self.assertTrue(first.covers(self.tenants, *request))
-            self.assertFalse(first.covers(self.tenants, service, "migration"))
-            other = "saml" if service == "oidc" else "oidc"
-            self.assertFalse(first.covers(self.tenants, other, request[1]))
-            self.assertFalse(first.covers(replace(self.tenants, tenant="A66"), *request))
-            self.assertFalse(replace(first, current=False).covers(self.tenants, *request))
-        provisioning = ("scim", "user provisioning")
-        # A check made for sign-in is not evidence for provisioning.
-        self.assertFalse(first.covers(self.tenants, *provisioning))
-        self.assertTrue(Evidence(self.tenants, "first contact", frozenset([provisioning]),
-                                 verified_by="independent").covers(self.tenants, *provisioning))
-        workload = Evidence(self.tenants, "first contact", frozenset([self.trust]),
-                            verified_by="independent",
-                            workload_assignment=True)
-        self.assertFalse(workload.covers(self.tenants, *self.trust))
+    def confirmation(self, made_for="saml", scope=None, **values):
+        """An answer from a customer contact who was told that it can be reused."""
+        return replace(Evidence(self.tenants, "first contact", scope, pair_only=True,
+                                verified_by="independent", made_for=made_for,
+                                reuse_stated=True, contact="Lee"), **values)
+
+    def reversed_roles(self):
+        """The tenants of the provisioning example and the mapping of Payroll's names."""
+        _, result = examples(SCIM)
+        tenants = Tenants(**{k: result[k] for k in Tenants.__annotations__})
+        payroll = {(self.tenants.application, self.tenants.aud_tenant): "customer 7",
+                   (tenants.issuer, tenants.tenant): "customer 7"}
+        return tenants, payroll
+
+    def test_confirmation_belongs_to_the_pair(self):
+        for made_for in FIRST_CONTACT:
+            pair = self.confirmation(made_for)
+            for request in (self.sign_in, ("oidc", "single sign-on"), self.provisioning):
+                with self.subTest(made_for=made_for, request=request):
+                    self.assertTrue(pair.covers(self.tenants, *request))
+                    for change in ({"tenant": "A66"}, {"aud_tenant": "P99"}):
+                        self.assertFalse(pair.covers(replace(self.tenants, **change), *request))
+                    self.assertFalse(replace(pair, current=False).covers(self.tenants, *request))
+                    self.assertFalse(pair.covers(self.tenants, request[0], "migration"))
+
+    def test_confirmation_limits_and_missing_statement(self):
+        limited = self.confirmation(scope=frozenset([self.sign_in]))
+        untold = self.confirmation(reuse_stated=False)
+        for pair in (limited, untold):
+            self.assertTrue(pair.covers(self.tenants, *self.sign_in))
+            self.assertFalse(pair.covers(self.tenants, *self.provisioning))
+
+    def test_confirmation_never_supports_workload_trust(self):
+        for source in ("first contact", "directory", "onboarding", "federation"):
+            for scope in (None, self.scope):
+                with self.subTest(source=source, scope=scope):
+                    pair = self.confirmation("workload", scope, source=source,
+                                             authoritative=True, independent_of_peer=True,
+                                             workload_assignment=True)
+                    self.assertFalse(pair.covers(self.tenants, *self.trust))
+
+    def test_new_service_opts_in_to_earlier_confirmations(self):
+        request = ("payments", "single sign-on")
+        for policy, accepted, reused in ((None, False, False), (False, True, False),
+                                         (True, True, True)):
+            services = {} if policy is None else {"payments": policy}
+            with self.subTest(policy=policy), patch.dict(FIRST_CONTACT, services):
+                self.assertEqual(self.confirmation("payments").covers(self.tenants, *request),
+                                 accepted)
+                self.assertEqual(self.confirmation().covers(self.tenants, *request), reused)
+
+    def test_role_reversal_needs_the_same_tenant(self):
+        tenants, payroll = self.reversed_roles()
+        old = (self.tenants.application, self.tenants.aud_tenant)
+        new = (tenants.issuer, tenants.tenant)
+        self.assertEqual(old[1], new[1])  # equal identifiers alone prove nothing
+        for pair in (self.confirmation(), replace(self.evidence,
+                                                  scope=frozenset([self.provisioning]))):
+            for info, expected in (((payroll,), True), ((), False),
+                                   (({old: "customer 7"},), False),
+                                   (({old: "customer 7", new: "customer 8"},), False),
+                                   ((payroll, {old: "customer 7", new: "customer 8"}), False)):
+                with self.subTest(source=pair.source, info=info):
+                    mapped = replace(pair, operator_info=info)
+                    self.assertEqual(mapped.covers(tenants, *self.provisioning), expected)
+
+    def test_confirmations_do_not_chain(self):
+        # A17 with P42 and P42 with B9 do not relate A17 with B9.
+        third = replace(self.tenants, issuer="https://build.example", tenant="B9")
+        relates = replace(self.tenants, application=self.tenants.issuer,
+                          aud_tenant=self.tenants.tenant, issuer=third.issuer,
+                          tenant=third.tenant)
+        for tenants in (self.tenants, third):
+            pair = self.confirmation(tenants=tenants)
+            self.assertTrue(pair.covers(tenants, *self.provisioning))
+            self.assertFalse(pair.covers(relates, *self.provisioning))
+
+    def test_provisioning_after_sso_has_its_own_administrator(self):
+        tenants, payroll = self.reversed_roles()
+        side = Provider(self.confirmation(operator_info=(payroll,)))
+        side.commit(side.approve(self.tenants, *self.sign_in, "login", {"saml"},
+                                 administrators=("Kim",)))
+        args = (tenants, *self.provisioning, "provision")
+        # The SSO administrator and the contact cannot approve provisioning.
+        with self.assertRaises(PermissionError):
+            side.approve(*args, {"saml"}, administrators=("Kim",))
+        with self.assertRaises(PermissionError):
+            side.approve(*args, {"scim"}, administrators=("Lee",))
+        self.assertEqual(list(side.records), [(self.tenants, "saml")])
+        side.commit(side.approve(*args, {"scim"}, administrators=("Ana",)))
+        self.assertEqual(len(side.records), 2)
+        # The evidence outlasts a connection but restores nothing.
+        side.disable((tenants, "scim"))
+        side.remove((tenants, "scim"))
+        self.assertTrue(side.evidence.covers(tenants, *self.provisioning))
+        with self.assertRaises(PermissionError):
+            side.approve(*args, {"scim"}, administrators=("Ana",))
+        self.assertEqual(list(side.records), [(self.tenants, "saml")])
 
     def test_reused_contact_check_is_compared_with_the_new_administrator(self):
-        checked = Evidence(self.tenants, "first contact", frozenset([self.sign_in]),
-                           verified_by="independent", contact="Lee")
+        checked = self.confirmation()
         args = (self.tenants, *self.sign_in, "login", {"saml"})
         side = Provider(checked)
         side.approve(*args, administrators=("Kim",))  # times out
@@ -240,12 +349,12 @@ class EvidenceReuse(unittest.TestCase):
         # Ownership evidence grants no authority for workload trust.
         with self.assertRaises(PermissionError):
             Provider(directory).approve(self.tenants, *self.trust, "build", {"workload"})
-        # Recording a check made for one setup does not widen its reuse.
+        # Recording a tenant pair confirmation does not turn it into ownership evidence.
         for source in ("directory", "onboarding", "federation"):
             with self.subTest(source=source):
                 check = replace(directory, source=source, verified_by="independent",
-                                made_for_setup=True)
-                self.assertFalse(check.covers(self.tenants, *self.sign_in))
+                                pair_only=True, made_for="saml")
+                self.assertTrue(check.covers(self.tenants, *self.sign_in))
                 self.assertFalse(check.covers(self.tenants, *self.trust))
                 check = replace(check, scope=frozenset([self.sign_in]))
                 self.assertTrue(check.covers(self.tenants, *self.sign_in))
@@ -261,10 +370,9 @@ class EvidenceReuse(unittest.TestCase):
         for change in ({"authoritative": False}, {"independent_of_peer": False}):
             with self.subTest(change=change), self.assertRaises(PermissionError):
                 Provider(replace(directory, **change)).approve(*args)
-        # Without authority for ownership, a directory supports only a setup check.
-        lookup = replace(directory, authoritative=False)
-        self.assertFalse(lookup.covers(self.tenants, *self.sign_in))
-        lookup = replace(lookup, scope=frozenset([self.sign_in]))
+        # Without authority for ownership, a directory only confirms a tenant pair.
+        lookup = replace(directory, authoritative=False, made_for="saml")
+        self.assertFalse(lookup.covers(self.tenants, *self.trust))
         self.assertTrue(lookup.covers(self.tenants, *self.sign_in))
         peer_run = replace(lookup, independent_of_peer=False)
         self.assertFalse(peer_run.covers(self.tenants, *self.sign_in))
@@ -274,16 +382,16 @@ class EvidenceReuse(unittest.TestCase):
             for source in ("directory", "onboarding", "federation", "first contact"):
                 evidence = replace(self.evidence, source=source, verified_by=basis,
                                    authoritative=True, independent_of_peer=True)
-                for made_for_setup in (False, True):
-                    with self.subTest(basis=basis, source=source, setup=made_for_setup):
-                        check = replace(evidence, made_for_setup=made_for_setup)
+                for pair_only in (False, True):
+                    with self.subTest(basis=basis, source=source, pair_only=pair_only):
+                        check = replace(evidence, pair_only=pair_only, made_for="saml")
                         with self.assertRaises(PermissionError):
                             Provider(check).approve(self.tenants, *self.trust, "build",
                                                     self.build)
                         check = replace(check, scope=frozenset([self.sign_in]))
                         self.assertFalse(check.covers(self.tenants, *self.sign_in))
-        # Calling an approval a setup check does not make it evidence.
-        check = replace(self.evidence, source="approval", made_for_setup=True,
+        # Calling an approval a tenant pair confirmation does not make it evidence.
+        check = replace(self.evidence, source="approval", pair_only=True, made_for="saml",
                         scope=frozenset([self.sign_in]))
         self.assertFalse(check.covers(self.tenants, *self.sign_in))
 
@@ -298,13 +406,11 @@ class EvidenceReuse(unittest.TestCase):
                       "service record"):
             unverified = replace(federation, verified_by=basis)
             self.assertFalse(unverified.covers(self.tenants, *self.sign_in))
-        # An SSO configuration re-verified by a contact check stays first contact.
-        recreated = replace(federation, scope=self.scope,
+        # An SSO configuration re-verified with a customer contact stays first contact.
+        recreated = replace(federation, scope=self.scope, made_for="saml",
                             verified_by="first contact")
-        self.assertFalse(recreated.covers(self.tenants, *self.sign_in))
-        self.assertFalse(recreated.covers(self.tenants, *self.trust))
-        recreated = replace(recreated, scope=frozenset([self.sign_in]))
         self.assertTrue(recreated.covers(self.tenants, *self.sign_in))
+        self.assertFalse(recreated.covers(self.tenants, *self.trust))
         for source in ("approval", "service record", "configuration result"):
             evidence = replace(self.evidence, source=source)
             self.assertFalse(evidence.covers(self.tenants, *self.sign_in))
@@ -339,8 +445,7 @@ class EvidenceReuse(unittest.TestCase):
         self.assertEqual(len(side.records), 2)
 
     def test_lost_response_after_publisher_commit(self):
-        first = Evidence(self.tenants, "first contact", frozenset([self.sign_in]),
-                         verified_by="independent")
+        first = self.confirmation()
         app, publisher = Provider(first), Provider(first)
         args = (self.tenants, *self.sign_in, "login", {"saml"})
         publisher.commit(publisher.approve(*args))

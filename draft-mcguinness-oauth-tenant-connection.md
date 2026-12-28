@@ -173,9 +173,15 @@ side of the connection.
 
 This document also defines services for SSO ({{sso}}), user provisioning
 ({{scim}}), and registration of workload identity providers
-({{workload}}). Each service requires its own approval, and a provider
-implements only the services and roles that it needs.
-{{fastfed-comparison}} compares this approach with FastFed.
+({{workload}}). A provider implements only the services and roles that
+it needs.
+
+Different administrators can have authority over different services
+between the same tenants. Each service therefore has its own
+authorization and lifecycle. A provider can reuse its evidence that the
+tenants belong to the same customer, but the approval of one service
+does not extend to another. {{fastfed-comparison}} compares this
+approach with FastFed.
 
 The following are outside the scope of this document:
 
@@ -429,13 +435,19 @@ Ownership evidence
   evidence can be reused for the services and purposes that it covers
   while it remains valid ({{ownership-example}}).
 
-Setup check
-: Shows that two tenants correspond for a particular setup
-  ({{setup-checks}}).
+Tenant pair confirmation
+: Shows that two specific tenants belong to the same customer
+  ({{pair-confirmation}}).
 
 Client permission, consent, browser or client input, earlier approvals
 or their results, and service records MUST NOT substitute for
 independent verification.
+
+Evidence can name a tenant by an identifier other than the qualified
+tenant identifier in the setup, for example when the roles of the
+providers reverse. The provider MUST then verify, using trusted operator
+information, that both identifiers designate the same tenant. Neither a
+common operator nor an equal tenant identifier is sufficient.
 
 Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
@@ -448,20 +460,35 @@ the pushed authorization request, and the publisher MUST do so before it
 asks for approval, even if it defers the token response ({{deferral}}).
 Both repeat this check later ({{rechecks}}).
 
-### Setup Checks {#setup-checks}
+### Tenant Pair Confirmation {#pair-confirmation}
 
 A check with a customer contact, or with a directory that is not
-authoritative for tenant ownership, is always a setup check. A provider
-MAY reuse it while local policy accepts it, but MUST NOT reuse it for a
-different qualified tenant identifier, service type, or purpose, such as
-establishing SSO. This restriction applies even if the result is later
-recorded in a directory, an onboarding record, or a federation.
+authoritative for tenant ownership, provides only a tenant pair
+confirmation, even if the result is later recorded in a directory, an
+onboarding record, or a federation. A provider MUST NOT use a tenant
+pair confirmation as ownership evidence, or combine several to relate
+two tenants that none of them covers together.
+
+A provider MAY reuse a tenant pair confirmation, including for another
+service if that service permits it ({{contact}}), while local policy
+accepts it and within any limits set when it was made. It MUST NOT use
+the confirmation for any other tenant, or for any purpose other than
+setting up a service. The confirmation can outlast a connection. It does
+not authorize or restore a service, and each service still requires its
+own approval ({{approval}}).
+
+When a provider asks a customer contact, it MUST state whether it can
+reuse the answer for other services. Without that statement, the answer
+covers only the service being set up. The contact does not need to list
+services, but can limit the answer.
 
 ### First Contact {#contact}
 
-First contact is reliance on a setup check in the absence of ownership
-evidence for the peer tenant. Only services that permit first contact
-can use it ({{first-contact}}).
+First contact is reliance on a tenant pair confirmation in the absence
+of ownership evidence for the peer tenant ({{first-contact}}). A
+provider MUST NOT rely on first contact unless the profile of the
+service permits it, and MUST NOT rely on a confirmation made for another
+service unless the profile also permits that.
 
 At first contact, a provider MUST verify the peer tenant through one of
 the following:
@@ -474,8 +501,15 @@ the following:
 Each time it relies on a check, including reuse and rechecks at commit,
 the provider MUST NOT use a contact it identifies as the requester or
 as an administrator approving or confirming this setup, even under
-another account. It MUST retain enough information to identify the
-contact for as long as it relies on the check.
+another account. A contact who approves one service does not affect
+connections already established for other services. For as long as it
+relies on the check, the provider MUST retain enough information to
+identify the contact, the two tenants, and any limits.
+
+The contact does not have to be an administrator. However, first contact
+is not possible for a customer without an independent directory or a
+separate contact, for example if one person is its only administrator
+and its only contact.
 
 If a check takes longer than the publisher can wait, the publisher
 defers the token response if the client accepts this ({{deferral}}), or
@@ -1645,7 +1679,8 @@ Resolving a difference requires a new authorization.
 
 This section defines two OPTIONAL services for single sign-on (SSO), one
 using SAML 2.0 and one using OpenID Connect. The publisher acts as the
-identity provider. Both services permit first contact ({{contact}}).
+identity provider. Both services permit first contact, including with a
+tenant pair confirmation made for another service ({{contact}}).
 
 ## Existing SSO Configurations {#sso-configurations}
 
@@ -1825,10 +1860,12 @@ insufficient evidence ({{evidence}}).
 Metadata is tenant-specific if its URL serves only that application
 tenant. The identity provider establishes this from trusted operator
 information, such as documentation of a separate URL for each tenant, or
-by including the URL in a setup check ({{setup-checks}}). Neither the
-presence of the URL in the request nor a tenant identifier within the
-URL is sufficient. A location listed in metadata that several tenants
-share is not attributed to a tenant by the listing alone.
+by including the URL in the check that provides a tenant pair
+confirmation ({{pair-confirmation}}). A confirmation that did not
+include the URL is insufficient, as is the presence of the URL in the
+request or a tenant identifier within the URL. A location listed in
+metadata that several tenants share is not attributed to a tenant by the
+listing alone.
 
 The registered locations can be a subset of those in the metadata. The
 application MUST reject the response unless its metadata lists each
@@ -2067,7 +2104,8 @@ change the state at the other provider.
 
 This section defines an OPTIONAL service that lets one provider create
 and manage users and groups at another using SCIM ({{RFC7643}},
-{{RFC7644}}). It permits first contact ({{contact}}).
+{{RFC7644}}). It permits first contact, including with a tenant pair
+confirmation made for another service ({{contact}}).
 
 The application is the SCIM client, and the publisher is the SCIM
 service provider. If an identity provider supplies the users, the roles
@@ -2476,7 +2514,9 @@ A service profile specifies:
 
 * The roles, a distinct authorization details type, request members
   and configuration response members.
-* The required evidence, permissions and first contact policy.
+* The required evidence and permissions, whether the service permits
+  first contact, and whether it then accepts a tenant pair confirmation
+  made for another service ({{contact}}).
 * Whether the publisher must accept connection assertions, and which
   resources and operations the application can access beyond
   configuration reads. Each resource MUST have its own identifier
@@ -2520,7 +2560,9 @@ checks help prevent a connection between tenants of different customers:
   check with a customer contact does not help if the contact is the same
   person. A provider rejects a contact whom it has identified as the
   requester or administrator ({{contact}}), but it cannot always detect
-  that two accounts belong to one person.
+  that two accounts belong to one person. A contact is not asked again
+  when a provider reuses the answer for another service, so only the
+  approvals for that service authorize it.
 * The permission check at the PAR endpoint ({{par}}) prevents a client
   from acting for a tenant that it is not authorized to represent.
 
@@ -2851,15 +2893,17 @@ first contact ({{contact}}):
 1. Payroll actively authenticates the administrator and obtains
    approval. It asks the customer contact it verified for `P42` when
    Acme subscribed, who is not the administrator, whether `A17` at
-   `https://login.example` belongs to Acme. The customer contact checks
-   directly with the identity provider outside the initiating browser.
+   `https://login.example` belongs to Acme, and states that it can reuse
+   the answer for other services. The customer contact checks directly
+   with the identity provider outside the initiating browser.
 2. If the check succeeds, Payroll sends the pushed authorization
    request. Otherwise it sends no request.
 3. The identity provider actively authenticates the administrator.
    Before approval, it confirms through its verified customer contact
    for `A17`, who is also not the administrator, that `P42` at Payroll
-   belongs to Acme. On failure, it returns the `access_denied` error
-   code and does not commit any configuration.
+   belongs to Acme, and makes the same statement about reuse. On
+   failure, it returns the `access_denied` error code and does not
+   commit any configuration.
 4. The administrator approves SSO at the identity provider.
 
 ## SSO Followed by User Provisioning {#linked-setup}
@@ -2886,9 +2930,12 @@ two separate setups:
 3. The identity provider, which is now the application, actively
    authenticates the administrator, who selects `A17`. It verifies
    Payroll's issuer identifier and that the two tenants correspond.
-   Ownership evidence can be the same as for SSO if it covers
-   provisioning, but a setup check made for SSO cannot be reused
-   ({{setup-checks}}). The administrator approves provisioning.
+   It can reuse the evidence from the SSO setup if that covers
+   provisioning ({{pair-confirmation}}). That evidence might name
+   Payroll's tenant by its application origin. The identity provider
+   then verifies, using trusted operator information, that `P42` at
+   `https://as.payroll.example` is the same tenant ({{evidence}}). The
+   administrator approves provisioning.
 4. The identity provider pushes the request shown in {{scim-details}}
    to Payroll. Payroll actively authenticates the administrator, makes
    its own checks, and obtains approval.
@@ -2907,10 +2954,14 @@ of capabilities, and a common format for attribute requirements. This
 protocol differs in the following ways:
 
 * Each provider verifies that the two tenants belong to the same
-  customer, and can reuse the evidence within its original scope.
-* Each service has its own authorization and lifecycle. A FastFed
-  handshake (Section 7.2 of {{FASTFED}}) can configure several services
-  within one federation relationship.
+  customer, and can reuse the evidence within its original scope. If a
+  provider has no evidence for the peer tenant, setup takes an
+  additional check that FastFed does not require.
+* Each service has its own authorization and lifecycle. Different
+  administrators can approve services at different times, and one
+  service can proceed while another awaits approval. A FastFed handshake
+  (Section 7.2 of {{FASTFED}}) can configure several services within one
+  federation relationship.
 * The protocol is not limited to SSO and user provisioning. For example,
   it can establish trust in a workload identity provider.
 * The application can use connection assertions ({{access}}) for later
