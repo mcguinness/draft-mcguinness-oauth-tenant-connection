@@ -951,7 +951,8 @@ transaction.
 A service record is the local record in which a provider stores its side
 of a connection. A service record is active or disabled, and a
 connection is active at a provider while its service record is active.
-The record also identifies the source of the peer's verification keys.
+The record also identifies the source of any keys that the provider uses
+to verify the peer.
 
 Each provider MUST maintain at most one active service record for each
 combination of `type` and the four identity values. Each provider MUST
@@ -1091,16 +1092,19 @@ it MUST do the following:
 
 * Cancel any pending setup of that service for those tenants, and
   prevent responses to canceled requests from completing the setup.
-* Invalidate the grants that it issued for setup.
-* Reject connection assertions.
+* At the publisher, invalidate the setup grants and access tokens that
+  it issued for the connection, and reject connection assertions.
+* At the application, stop using the connection to obtain access tokens
+  or to access protected resources. This does not prevent a new setup
+  ({{restoration}}).
 
 These actions are local, and the peer is not notified ({{state}}). The
 records and grants of unrelated services are not affected.
 
-Each provider MUST invalidate the access tokens that it issued for a
-connection when the connection is disabled or removed or when its
-approved terms change. In all other cases, the configuration returned
-for a grant does not change during the lifetime of the grant.
+The publisher MUST also invalidate the access tokens that it issued for
+a connection when the approved terms change. In all other cases, the
+configuration returned for a grant does not change during the lifetime
+of the grant.
 
 ## Restoration {#restoration}
 
@@ -2501,12 +2505,11 @@ XML parsers disable external entities and references.
 A publisher can retain a configuration that the application never
 installed, and it cannot tell whether installation succeeded.
 
-This protocol does not define a notification between providers. The
-application can learn that a connection is unavailable at the publisher
-only when an assertion fails.
-Disabling a service locally therefore cannot guarantee revocation at the
-peer. When this matters, operators are advised to coordinate removal
-directly.
+Neither provider is notified when its peer disables or removes a
+connection. A successful setup therefore does not guarantee that the
+connection remains active at the peer, and disabling a service locally
+cannot guarantee revocation there. When this matters, operators are
+advised to coordinate removal directly.
 
 ## Account Linking {#linking}
 
