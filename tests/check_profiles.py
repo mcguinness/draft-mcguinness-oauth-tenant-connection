@@ -110,21 +110,23 @@ class Provider:
         """Repeat the checks before a step, such as a poll, without a change."""
         if handle not in self.pending:
             return False
-        key, purpose, _, lift, permissions, administrators = self.pending[handle]
+        return self.permitted(*self.pending[handle])
+
+    def permitted(self, key, purpose, client, lift, permissions, administrators):
+        # Approval and authority, evidence, client, conflicts and prohibitions.
         return (self.authorized(*key, permissions)
                 and (key not in self.disabled or lift)
-                and self.eligible(*key, purpose, administrators))
+                and self.eligible(*key, purpose, administrators)
+                and self.records.get(key, client) == client
+                and not (self.affected(key) - {key}).intersection(self.records))
 
     def commit(self, handle):
         if handle not in self.pending:
             raise PermissionError
-        key, purpose, client, lift, permissions, administrators = self.pending.pop(handle)
-        if (not self.authorized(*key, permissions)
-                or (key in self.disabled and not lift)
-                or not self.eligible(*key, purpose, administrators)
-                or self.records.get(key, client) != client
-                or (self.affected(key) - {key}).intersection(self.records)):
+        setup = self.pending.pop(handle)
+        if not self.permitted(*setup):
             raise PermissionError
+        key, _, client, lift, *_ = setup
         if lift:
             self.disabled.difference_update(self.affected(key))
         self.records[key] = client
@@ -386,6 +388,17 @@ class EvidenceReuse(unittest.TestCase):
         self.assertTrue(side.may_proceed(setup))
         side.evidence = replace(self.evidence, current=False)
         self.assertFalse(side.may_proceed(setup))
+
+    def test_conflict_that_appears_between_polls_stops_the_setup(self):
+        for service, client in (("oidc", "login"), ("saml", "another client")):
+            with self.subTest(service=service):
+                side = Provider(self.evidence)
+                setup = side.approve(self.tenants, *self.sign_in, "login", {"saml"})
+                self.assertTrue(side.may_proceed(setup))
+                side.records[self.tenants, service] = client
+                self.assertFalse(side.may_proceed(setup))
+                with self.assertRaises(PermissionError):
+                    side.commit(setup)
 
     def test_decision_to_lift_a_prohibition_permits_only_its_own_setup(self):
         side = Provider(self.evidence)
@@ -1466,6 +1479,22 @@ class UpdateConnection(unittest.TestCase):
         except PermissionError:
             return False
         return True
+
+    def refresh(self, current, **changes):
+        # Permitted metadata changes do not count as a new revision.
+        self.assertLessEqual(changes.keys(), self.DISREGARDED)
+        revision, record = current
+        return revision, dict(record, **changes)
+
+    def test_key_rotation_after_approval_does_not_stop_the_request(self):
+        approved = (1, self.OLD)
+        current = self.refresh(approved, keys="k2")
+        new = dict(self.NEW, keys="k2")
+        self.assertTrue(self.may_send(approved, current, new))
+        self.assertEqual(self.commit(approved, current, new)[1], new)
+        # A later update still invalidates the approval.
+        updated = self.commit(current, current, dict(current[1], acs_locations=("acs/C",)))
+        self.assertFalse(self.may_send(approved, updated, new))
 
     def test_only_listed_values_can_change(self):
         self.assertEqual(self.decide(self.OLD, self.NEW), "update")
