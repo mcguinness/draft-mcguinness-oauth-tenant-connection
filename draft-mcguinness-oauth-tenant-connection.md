@@ -134,28 +134,30 @@ services.
 
 # Introduction
 
-Acme wants employees from tenant `A17` at its identity provider to sign
-in to tenant `P42` at Payroll. Both providers need to verify that these
-tenants belong to Acme and that Acme wants to connect this particular
-pair for single sign-on (SSO). An administrator who manages several
-customers can select the wrong tenant even with valid credentials at
-both providers.
+Organizations often need to connect tenants at different providers to
+enable services such as single sign-on (SSO) and user provisioning.
+Administrators typically configure these services by exchanging
+identifiers, metadata, and keys manually or through product-specific
+integrations.
 
-Administrators often copy identifiers, metadata, and keys by hand or
-use integrations specific to two products. Registering Payroll as an
-OAuth client identifies the application but does not establish which
-tenants may use it together.
+Both providers need to verify that the tenants belong to the same
+customer and that the customer has authorized the service between them.
+Registering an application as an OAuth 2.0 client establishes neither
+fact. Even an administrator with valid credentials at both providers can
+select the wrong tenant.
 
-This document defines a protocol for authorizing one service between
-two tenants. The application requests that service using the OAuth 2.0
-authorization code grant and retrieves the approved configuration from
-the publisher. Each provider independently verifies the tenants,
-obtains approval, and records its side of the connection.
+This document defines a protocol for authorizing one service between two
+tenants. One provider, the application, requests that service using the
+OAuth 2.0 authorization code grant. It retrieves the approved
+configuration from the other provider, the publisher. Each provider
+independently verifies the tenants, obtains approval, and records its
+side of the connection.
 
-Acme can add user provisioning later, with separate approval. Disabling
-provisioning leaves SSO in place. A separate service establishes trust
-in a workload identity provider. {{functions}} lists the roles for each
-service. {{fastfed-comparison}} compares this approach with FastFed.
+This document also defines services for SSO ({{sso}}), user provisioning
+({{scim}}), and registration of workload identity providers
+({{workload}}). Each service requires its own approval, and a provider
+implements only the services and roles that it needs.
+{{fastfed-comparison}} compares this approach with FastFed.
 
 The following are outside the scope of this document:
 
@@ -228,48 +230,27 @@ it makes its own configuration effective.
 
 # Protocol Overview {#overview}
 
-## Connecting Acme to Payroll {#overview-example}
+The application uses a confidential OAuth client to request one service
+for a pair of tenants. The publisher operates the authorization server
+and returns the approved configuration through a protected resource. The
+service determines which provider has which role.
 
-Payroll verifies the two tenants from onboarding records and requests
-SAML 2.0 SSO. Its decoded `authorization_details` parameter is:
+A requester starts setup in a browser at the application or, if
+supported, at the publisher ({{initiation}}). Setup consists of the
+following:
 
-~~~ json
-[
-  {
-    "type": "urn:ietf:params:oauth:tenant-connection:saml",
-    "tenant": "A17",
-    "aud_tenant": "P42",
-    "sp_entity_id": "https://payroll.example/sp/P42",
-    "sp_metadata_uri": "https://payroll.example/md/P42"
-  }
-]
-~~~
+* Verification: Each provider independently establishes that both
+  tenants belong to the same customer ({{evidence}}).
+* Approval: An administrator authorizes the service at each provider
+  ({{approval}}).
+* Configuration: The publisher commits the approved configuration. The
+  application retrieves it, verifies it, and installs it ({{install}}).
 
-The identity provider checks its own records and retrieves the service
-provider metadata directly. Payroll's operator has confirmed that
-each metadata URL serves one tenant. The identity provider selects the
-assertion consumer service (ACS) locations from that metadata and
-obtains approval.
-
-Payroll retrieves this configuration:
-
-~~~ json
-{
-  "type": "urn:ietf:params:oauth:tenant-connection:saml",
-  "application": "https://payroll.example",
-  "aud_tenant": "P42",
-  "issuer": "https://login.example",
-  "tenant": "A17",
-  "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17",
-  "acs_locations": ["https://payroll.example/acs/P42"]
-}
-~~~
-
-Payroll verifies both qualified tenant identifiers, the ACS location,
-and the identity provider's metadata. The administrator confirms the
-result, and Payroll installs the configuration if its local checks still
-succeed. {{example}} shows the complete HTTP exchange.
+The result is a connection. Each provider keeps its own record of the
+connection and can disable it locally ({{lifecycle}}). The connected
+service then runs using its own protocol. Two tenants can have several
+independent connections. For example, disabling user provisioning does
+not disable SSO.
 
 ## Setup Flow
 
@@ -315,43 +296,22 @@ immediate token response.
 The two commits are independent. If the response in step (D) is lost,
 only the publisher knows whether it committed ({{recovery}}).
 
-## Functions Needed for Each Service {#functions}
+## Connecting Acme to Payroll {#overview-example}
 
-A provider implements only the services and roles that it needs. Every
-service uses the flow in {{fig-flow}}. The following table summarizes
-what each service needs in addition:
+Acme wants its employees to sign in to Payroll, an online payroll
+service, with their accounts at Acme's identity provider. Acme has
+tenant `P42` at Payroll and tenant `A17` at the identity provider.
+Payroll is the application, and the identity provider is the publisher.
 
-| Service | Application | Publisher |
-| --- | --- | --- |
-| SSO using SAML 2.0 ({{saml}}) | SAML service provider | SAML identity provider |
-| SSO using OpenID Connect ({{oidc}}) | Relying Party | OpenID Provider |
-| User provisioning ({{scim}}) | SCIM client | SCIM service provider |
-| Workload identity provider registration ({{workload}}) | Authorization server that accepts workload authorization grants | Workload identity provider |
+Acme's administrator approves SSO between the two tenants at Payroll.
+Payroll verifies from its own records that both tenants belong to Acme,
+and requests the service. The identity provider independently does the
+same check and obtains approval. Payroll then retrieves and verifies the
+approved configuration, and installs it after any required confirmation.
 
-The table shows what each application learns at installation, when
-confirmation is required, and whether the publisher must accept
-connection assertions.
-
-| Service | New information | Confirmation | Assertions |
-| --- | --- | --- | --- |
-| SAML | IdP metadata and ACS selection | Required | Optional |
-| OpenID Connect | None | After original token expiry | Optional |
-| SCIM | SCIM base URI | Required | Required |
-| Workload | Workload issuer | Required, then reread | Optional |
-
-All except workload registration permit first contact ({{contact}}).
-
-All services can omit deferred token responses ({{deferral}}) and
-publisher-initiated setup ({{initiation}}).
-
-For example, two providers can start with OpenID Connect, one
-registered client, independent onboarding records and one administrator
-authorized at both providers. The application starts setup. With an
-immediate token response and installation within the original token
-lifetime, this case does not need connection assertions. It does need
-the PAR, DPoP, and authorization details support described in
-{{authorization}}, and the two tenant claims in ID Tokens
-({{oidc-processing}}).
+If the identity provider later provisions Acme's users at Payroll, it
+sets up a separate connection. The roles are then reversed: the identity
+provider is the application, and Payroll is the publisher.
 
 # Requirements Before Setup {#prerequisites}
 
@@ -516,7 +476,7 @@ record, or a federation.
 
 First contact is reliance on a setup check in the absence of ownership
 evidence for the peer tenant. Only services that permit first contact
-can use it ({{functions}}, {{first-contact}}).
+can use it ({{first-contact}}).
 
 At first contact, a provider MUST verify the peer tenant through one of
 the following:
@@ -1060,8 +1020,9 @@ changes ({{metadata-refresh}}), or if the active record already has
 exactly the approved values.
 
 The publisher commits first, which can interrupt the service until the
-application installs the update. For SAML, adding a new ACS location
-before removing the old one limits the interruption. An application that
+application installs the update. For SAML, adding a new assertion
+consumer service (ACS) location before removing the old one limits the
+interruption. An application that
 does not install the update keeps its earlier configuration and can
 request the update again.
 
@@ -1626,7 +1587,28 @@ configuration:
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:saml`. The application acts as
-the SAML service provider.
+the SAML service provider, and the publisher acts as the SAML identity
+provider.
+
+### Example Flow {#saml-flow}
+
+For the connection in {{overview-example}}, the flow in {{fig-flow}} is
+as follows:
+
+1. Payroll requests the service. The authorization details contain its
+   SAML entity identifier and metadata URL.
+2. The identity provider retrieves the metadata. Payroll's operator has
+   confirmed that each metadata URL serves one tenant. The identity
+   provider selects the ACS locations from the metadata, obtains
+   approval, and commits when Payroll redeems the code.
+3. Payroll retrieves the configuration. It contains the identity
+   provider's entity identifier and metadata URL, and the selected ACS
+   locations.
+4. Payroll verifies the configuration and the identity provider's
+   metadata. After an administrator confirms the result, Payroll
+   installs it.
+
+{{example}} shows the complete HTTP exchange.
 
 ### Authorization Details {#saml-details}
 
@@ -1638,6 +1620,21 @@ string members:
 
 `sp_metadata_uri`
 : REQUIRED. The HTTPS URL of the service provider's metadata document.
+
+The following is an example of the decoded `authorization_details`
+parameter:
+
+~~~ json
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-connection:saml",
+    "tenant": "A17",
+    "aud_tenant": "P42",
+    "sp_entity_id": "https://payroll.example/sp/P42",
+    "sp_metadata_uri": "https://payroll.example/md/P42"
+  }
+]
+~~~
 
 ### Configuration Response {#saml-response}
 
@@ -1658,6 +1655,21 @@ additional members:
   location that the identity provider registered for this connection and
   no others. The order has no meaning, but it MUST be the same in every
   response, because arrays are compared in order ({{details}}).
+
+The following is an example of the content of the response:
+
+~~~ json
+{
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
+  "issuer": "https://login.example",
+  "tenant": "A17",
+  "idp_entity_id": "https://login.example/saml/A17",
+  "idp_metadata_uri": "https://login.example/md/A17",
+  "acs_locations": ["https://payroll.example/acs/P42"]
+}
+~~~
 
 ### Metadata Validation {#saml-validation}
 
@@ -1791,7 +1803,28 @@ delete the rest of the removed configuration.
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:oidc`. The authenticated client
-acts as the OpenID Connect Relying Party.
+acts as the OpenID Connect Relying Party, and the publisher acts as the
+OpenID Provider.
+
+### Example Flow {#oidc-flow}
+
+If Payroll and the identity provider use OpenID Connect instead of SAML,
+the flow in {{fig-flow}} is as follows:
+
+1. Payroll obtains approval of the exact issuer identifier, client
+   identifier, and tenants, and requests the service.
+2. The identity provider obtains approval and commits when Payroll
+   redeems the code.
+3. Payroll retrieves the configuration. It contains only values that
+   Payroll already knows and has approved.
+4. Payroll installs the configuration. No confirmation is needed if the
+   original access token has not expired and Payroll's approval is still
+   valid.
+5. When a user signs in, the ID Token identifies both tenants.
+
+This is the simplest use of the protocol. If one administrator is
+authorized at both providers, it needs no deferred token response,
+publisher-initiated setup, or connection assertions.
 
 ### Authorization Details {#oidc-details}
 
@@ -1991,6 +2024,24 @@ grants authority for it, and a setup check made for one is not evidence
 for the other ({{evidence}}). {{linked-setup}} shows how an
 administrator can set up both in one browser session.
 
+## Example Flow {#scim-flow}
+
+If Acme's identity provider provisions users at Payroll, the flow in
+{{fig-flow}} is as follows:
+
+1. The identity provider verifies that Payroll's metadata contains the
+   grant type and confirmation method that connection assertions need.
+   It obtains local approval and requests the service.
+2. Payroll obtains approval from an administrator who can manage the
+   users and groups of `P42`, and commits when the identity provider
+   redeems the code.
+3. The identity provider retrieves the configuration, which contains the
+   SCIM base URI. It verifies who operates that URI and installs the
+   configuration after an administrator confirms it.
+4. The identity provider uses a connection assertion to obtain an access
+   token for the SCIM base URI, and manages users and groups. It
+   obtains further access tokens in the same way.
+
 ## Authorization Details {#scim-details}
 
 This service is identified by the type
@@ -2180,6 +2231,23 @@ no workload client or credential.
 The application verifies both signed tenants before evaluating
 permissions. This profile applies only to grants for these
 registrations.
+
+## Example Flow {#workload-flow}
+
+If workloads in Acme's tenant `B9` at a build platform need access to
+tenant `P42` at Payroll, the flow in {{fig-flow}} is as follows:
+
+1. Payroll requests the service. The authorization details identify the
+   authorization server that will accept grants for `P42`.
+2. The build platform verifies that Payroll's operator designated that
+   server, obtains approval, and commits when Payroll redeems the code.
+3. Payroll retrieves the configuration, which contains the workload
+   issuer. It verifies who operates the issuer and retrieves the
+   issuer's metadata.
+4. After an administrator confirms the result, Payroll retrieves the
+   configuration again and installs it if it is unchanged.
+5. A workload presents a grant signed by the workload issuer. Payroll
+   verifies both tenants and applies its own authorization policy.
 
 ## Authorization Details {#workload-details}
 
@@ -2751,7 +2819,7 @@ assertion without the `application/` prefix.
 # Example of Single Sign-On Setup Using SAML {#example}
 
 This appendix is non-normative. It shows the complete exchange for the
-example in {{overview-example}}. Payroll uses a client registered for
+example in {{saml-flow}}. Payroll uses a client registered for
 `P42` and SAML service provider values specific to `P42`. {{client}} and
 {{sso-configurations}} describe how these values can be shared.
 
@@ -2770,7 +2838,7 @@ values exclude the added whitespace.
 ## Pushed Authorization Request
 
 Payroll authenticates Acme's administrator and obtains approval for SSO
-using SAML. It sends the array in {{overview-example}} as a single form
+using SAML. It sends the array in {{saml-details}} as a single form
 parameter.
 
 ~~~

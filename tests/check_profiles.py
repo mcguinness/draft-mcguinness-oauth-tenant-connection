@@ -5,7 +5,7 @@ import unittest
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from check_examples import CLIENT, OIDC, OVERVIEW, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture, section
+from check_examples import CLIENT, OIDC, SAML, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture, section
 
 
 @dataclass(frozen=True)
@@ -132,7 +132,7 @@ class Provider:
 
 class EvidenceReuse(unittest.TestCase):
     def setUp(self):
-        _, result = examples(OVERVIEW)
+        _, result = examples(SAML)
         self.tenants = Tenants(**{k: result[k] for k in Tenants.__annotations__})
         self.sign_in = ("saml", "single sign-on")
         self.trust = ("workload", "workload trust")
@@ -1019,7 +1019,7 @@ class Installation(unittest.TestCase):
                          self.fail)
 
     def test_new_configuration_requires_confirmation_and_stable_result(self):
-        for example, field in ((OVERVIEW, "idp_entity_id"), (WORKLOAD, "issuer")):
+        for example, field in ((SAML, "idp_entity_id"), (WORKLOAD, "issuer")):
             details, result, *_ = examples(example)
             expected = self.common(details, result)
             with self.subTest(field=field):
@@ -1035,7 +1035,7 @@ class Installation(unittest.TestCase):
             self.install(details, expected, lambda: next(reads), lambda _: True)
 
     def test_late_confirmation_without_connection_assertions(self):
-        for example in (OVERVIEW, WORKLOAD):
+        for example in (SAML, WORKLOAD):
             details, result, *_ = examples(example)
             expected = self.common(details, result)
             with self.subTest(type=details[0]["type"]):
@@ -1044,7 +1044,7 @@ class Installation(unittest.TestCase):
                 confirm = lambda _: events.append("confirm") or True
                 late = lambda: self.install(details, expected, read, confirm, expired=True,
                                             renewable=False)
-                if example is OVERVIEW:  # A slow administrator does not restart setup.
+                if example is SAML:  # A slow administrator does not restart setup.
                     self.assertEqual(late(), result)
                     with self.assertRaises(PermissionError):  # The approval expired.
                         self.install(details, expected, read, confirm, expired=True,
@@ -1084,7 +1084,7 @@ class ConnectionAssertions(unittest.TestCase):
     NOW, SKEW = 1000, 30
 
     def setUp(self):
-        (self.detail,), result = examples(OVERVIEW)
+        (self.detail,), result = examples(SAML)
         self.issuer, self.origin = result["issuer"], result["application"]
         self.connection = dict(detail=self.detail, active=True)
         self.connections = [self.connection]
@@ -1814,7 +1814,7 @@ class ReturnedAcsLocations(unittest.TestCase):
                 self.assertIsNone(self.destination(registered, **request))
 
     def test_installs_the_returned_subset(self):
-        _, result = examples(OVERVIEW)
+        _, result = examples(SAML)
         self.assertEqual(self.install(result["acs_locations"], result["aud_tenant"]),
                          [self.P42])
 
@@ -1830,7 +1830,7 @@ class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 
     def setUp(self):
-        (detail,), _ = examples(OVERVIEW)
+        (detail,), _ = examples(SAML)
         self.record = {"details": detail, "client": CLIENT,
                        "entity_id": detail["sp_entity_id"],
                        "acs": ("https://payroll.example/acs/old",), "keys": ("k1",),

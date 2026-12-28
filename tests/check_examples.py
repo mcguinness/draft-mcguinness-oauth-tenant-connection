@@ -33,7 +33,7 @@ def section(anchor):
     return re.split(r"^#{1,%d} " % len(heading[1]), following, maxsplit=1, flags=re.M)[0]
 
 
-OVERVIEW = section("overview")
+SAML = section("saml")
 OIDC = section("oidc")
 SCIM = section("scim")
 WORKLOAD = section("workload")
@@ -75,7 +75,7 @@ def message(block):
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.saml, cls.sign_in = examples(OVERVIEW)
+        cls.saml, cls.sign_in = examples(SAML)
         cls.oidc, cls.oidc_result = examples(OIDC)
         cls.scim, cls.scim_result = examples(SCIM)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
