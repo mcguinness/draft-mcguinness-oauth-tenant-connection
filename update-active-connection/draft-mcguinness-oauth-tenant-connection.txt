@@ -1156,8 +1156,9 @@ Table of Contents
    |                      | and, where required, a fresh client        |
    |                      | assertion.                                 |
    +----------------------+--------------------------------------------+
-   | Token response lost, | Start a new authorization with the same    |
-   | including on a poll  | details.                                   |
+   | Token response lost, | When the earlier setup is no longer        |
+   | including on a poll  | pending (Section 5.5), start a new         |
+   |                      | authorization with the same details.       |
    +----------------------+--------------------------------------------+
    | Configuration GET    | Retry the GET with a new proof while the   |
    | interrupted          | token is valid.                            |
@@ -1286,10 +1287,6 @@ Table of Contents
    remains pending for the same time, measured from when the application
    received the authorization code or deferral code.  Canceling the
    deferral code ends this wait.
-
-   A new setup by the same client with the same authorization details
-   (Section 5.2) does not compete with the earlier setup.  The
-   application discards the earlier one.
 
 5.6.  Disablement and Removal
 

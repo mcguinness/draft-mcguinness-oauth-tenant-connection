@@ -2918,7 +2918,7 @@ are authorized to configure the service, but not to the peer.<a href="#section-5
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Token response lost, including on a poll</td>
-              <td class="text-left" rowspan="1" colspan="1">Start a new authorization with the same details.</td>
+              <td class="text-left" rowspan="1" colspan="1">When the earlier setup is no longer pending (<a href="#competing" class="auto internal xref">Section 5.5</a>), start a new authorization with the same details.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Configuration GET interrupted</td>
@@ -3030,9 +3030,9 @@ approves or confirms the update, and <span class="bcp14">MUST</span> change all 
 including the recorded authorization details.<a href="#section-5.4-4" class="pilcrow">¶</a></p>
 <p id="section-5.4-5">For every setup, a provider <span class="bcp14">MUST</span> reject the commit if its service record
 was created or changed after the administrator's approval, even if the
-earlier values were restored. This does not apply to permitted metadata changes
-(<a href="#metadata-refresh" class="auto internal xref">Section 5.8</a>), or if the active record already has exactly the
-approved values.<a href="#section-5.4-5" class="pilcrow">¶</a></p>
+earlier values were restored. This does not apply to permitted metadata
+changes (<a href="#metadata-refresh" class="auto internal xref">Section 5.8</a>), or if the active record already has
+exactly the approved values.<a href="#section-5.4-5" class="pilcrow">¶</a></p>
 <p id="section-5.4-6">The publisher commits first, which can interrupt the service until the
 application installs the update. For SAML, adding a new ACS location
 before removing the old one limits the interruption. An application that
@@ -3073,9 +3073,6 @@ outstanding or its outcome is unknown, a discarded setup remains pending
 for the same time, measured from when the application received the
 authorization code or deferral code. Canceling the deferral code ends
 this wait.<a href="#section-5.5-4" class="pilcrow">¶</a></p>
-<p id="section-5.5-5">A new setup by the same client with the same authorization details
-(<a href="#recovery" class="auto internal xref">Section 5.2</a>) does not compete with the earlier setup. The application
-discards the earlier one.<a href="#section-5.5-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="disable">
