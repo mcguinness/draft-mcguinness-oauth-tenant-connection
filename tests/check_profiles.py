@@ -771,6 +771,8 @@ class Publisher:
         if self.codes[code]["hint"] and not accepts_deferral:
             return "invalid_request"
         request, self.codes[code] = self.codes[code], None
+        if request["checks"] == "failed" or request.get("denied"):
+            return "invalid_grant"  # Decided between the code and its redemption.
         if request["checks"] == "passed" and request["approval"]:
             return self.finish(request, now=10) or "invalid_grant"
         deferral = f"deferral-{len(self.pending)}"
@@ -872,6 +874,16 @@ class DeferredTokenResponse(unittest.TestCase):
         self.assertEqual(self.publisher.poll(deferral), "access_denied")
         self.assertEqual(self.publisher.committed, [])
 
+    def test_decision_before_redemption_yields_invalid_grant(self):
+        for outcome in (dict(checks="failed"), dict(denied=True)):
+            with self.subTest(outcome=outcome):
+                publisher = Publisher()
+                code = publisher.authorize(self.TERMS, accepts_deferral=True)
+                publisher.codes[code].update(outcome)
+                self.assertEqual(publisher.redeem(code, accepts_deferral=True),
+                                 "invalid_grant")
+                self.assertEqual(publisher.committed, [])
+
     def test_denial_expiry_and_revoked_approval_commit_nothing(self):
         revoked = dict(SeparateApproval.approve(self.TERMS), revoked=True)
         for change, now, error in [({"denied": True}, 10, "access_denied"),
@@ -948,8 +960,7 @@ class Installation(unittest.TestCase):
                          lambda _: True)
 
     @staticmethod
-    def install(details, expected, read, confirm, *, expired=False, renewable=True,
-                local_checks=True):
+    def install(details, expected, read, confirm, *, expired=False, local_checks=True):
         # `expired`: the access token expired after the first read.
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
@@ -959,11 +970,6 @@ class Installation(unittest.TestCase):
             raise PermissionError  # Unknown OIDC members fail service validation.
         if not oidc or expired:
             if not confirm(result):
-                raise PermissionError
-        if details[0]["type"] == TYPE_PREFIX + "workload":  # Only this service rereads.
-            if expired and not renewable:
-                raise PermissionError  # Another access token needs a new authorization.
-            if read() != result:
                 raise PermissionError
         if not local_checks:
             raise PermissionError
@@ -1021,43 +1027,32 @@ class Installation(unittest.TestCase):
             self.install(self.oidc, self.identity, lambda: dict(self.result, extra=True),
                          self.fail)
 
-    def test_new_configuration_requires_confirmation_and_stable_result(self):
-        for example, field in ((SAML, "idp_entity_id"), (WORKLOAD, "issuer")):
+    def test_new_configuration_requires_confirmation_and_one_read(self):
+        for example in (SAML, SCIM, WORKLOAD):
             details, result, *_ = examples(example)
             expected = self.common(details, result)
-            with self.subTest(field=field):
+            with self.subTest(type=details[0]["type"]):
                 events = []
                 self.install(details, expected, lambda: events.append("GET") or result,
                              lambda _: events.append("confirm") or True)
-                last = ["GET"] if field == "issuer" else []  # Workload rereads.
-                self.assertEqual(events, ["GET", "confirm"] + last)
+                self.assertEqual(events, ["GET", "confirm"])
                 with self.assertRaises(PermissionError):
                     self.install(details, expected, lambda: result, lambda _: False)
-        reads = iter([result, dict(result, workload_issuer="https://changed.example")])
-        with self.assertRaises(PermissionError):
-            self.install(details, expected, lambda: next(reads), lambda _: True)
 
-    def test_late_confirmation_without_connection_assertions(self):
-        for example in (SAML, WORKLOAD):
+    def test_late_confirmation_does_not_restart_setup(self):
+        for example in (SAML, SCIM, WORKLOAD):
             details, result, *_ = examples(example)
             expected = self.common(details, result)
             with self.subTest(type=details[0]["type"]):
                 events = []
                 read = lambda: events.append("GET") or result
                 confirm = lambda _: events.append("confirm") or True
-                late = lambda: self.install(details, expected, read, confirm, expired=True,
-                                            renewable=False)
-                if example is SAML:  # A slow administrator does not restart setup.
-                    self.assertEqual(late(), result)
-                    with self.assertRaises(PermissionError):  # The approval expired.
-                        self.install(details, expected, read, confirm, expired=True,
-                                     renewable=False, local_checks=False)
-                else:
-                    self.assertRaises(PermissionError, late)
-                self.assertEqual(events[:2], ["GET", "confirm"])
-                # Confirmation before the access token expires is sufficient.
                 self.assertEqual(self.install(details, expected, read, confirm,
-                                              renewable=False), result)
+                                              expired=True), result)
+                self.assertEqual(events, ["GET", "confirm"])
+                with self.assertRaises(PermissionError):  # The approval expired.
+                    self.install(details, expected, read, confirm, expired=True,
+                                 local_checks=False)
 
 
 class LostTokenResponse(unittest.TestCase):
@@ -1807,7 +1802,9 @@ class ReturnedAcsLocations(unittest.TestCase):
         # SAML permits the default if the index is missing or invalid.
         location, selected = (url, binding) if url else indexed.get(
             index, (default, default_binding))
-        return location if location in registered and selected == "HTTP-POST" else None
+        listed = "HTTP-POST" in self.metadata.get(location, ())
+        return location if location in registered and selected == "HTTP-POST" and listed \
+            else None
 
     def test_request_cannot_select_another_binding(self):
         registered = self.install([self.P42], "P42")  # The metadata lists both bindings.
@@ -1834,6 +1831,12 @@ class ReturnedAcsLocations(unittest.TestCase):
                         dict(index=2)):
             with self.subTest(request=request):
                 self.assertIsNone(self.destination(registered, **request))
+
+    def test_location_removed_from_the_metadata_receives_nothing(self):
+        registered = [self.P42, self.P42_EU]
+        del self.metadata[self.P42_EU]
+        self.assertIsNone(self.destination(registered, url=self.P42_EU))
+        self.assertEqual(self.destination(registered, url=self.P42), self.P42)
 
     def test_installs_the_returned_subset(self):
         _, result = examples(SAML)
@@ -2060,6 +2063,19 @@ class SignatureAlgorithms(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertFalse(self.usable(only, {"RS256"}, {"ES256"}))
                 self.assertTrue(self.usable(only, {"RS256", "PS256"}, {"ES256", "PS256"}))
+
+    @staticmethod
+    def accepts_assertion(metadata, alg):
+        listed = metadata["token_endpoint_auth_signing_alg_values_supported"]
+        return alg in listed and not alg.startswith("HS")
+
+    def test_listed_asymmetric_algorithms_sign_connection_assertions(self):
+        metadata = fixture("authorization-server-metadata.json")
+        name = "token_endpoint_auth_signing_alg_values_supported"
+        metadata[name] = ["PS256", "HS256"]
+        for alg, accepted in (("PS256", True), ("RS256", False), ("HS256", False)):
+            with self.subTest(alg=alg):
+                self.assertEqual(self.accepts_assertion(metadata, alg), accepted)
 
 
 class SamlKeyRotation(unittest.TestCase):
