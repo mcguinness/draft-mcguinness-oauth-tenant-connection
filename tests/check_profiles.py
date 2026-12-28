@@ -1993,6 +1993,30 @@ class MetadataRoles(unittest.TestCase):
                 self.assertTrue(self.valid("publisher", publisher["issuer"], without))
 
 
+class SamlKeyRotation(unittest.TestCase):
+    """Times are in hours. A refresh is due after 24 hours but can fail."""
+
+    @classmethod
+    def setUpClass(cls):
+        text = " ".join(section("saml-refresh").split())
+        def hours(pattern):
+            return int(re.search(pattern, text).group(1))
+        cls.refresh = hours(r"at least every (\d+) hours")
+        cls.max_age = hours(r"retrieved more than (\d+) hours earlier")
+        cls.publish = hours(r"at least (\d+) hours before using it")
+        cls.retain = hours(r"decrypt with that key for at least (\d+) hours")
+
+    def test_removed_encryption_key_is_not_used_after_it_is_retired(self):
+        # The last retrieval was just before the removal at 0. Every refresh fails.
+        last_use = self.max_age
+        self.assertLess(last_use, self.retain)
+
+    def test_one_failed_refresh_does_not_interrupt_signing_key_rotation(self):
+        # The metadata was retrieved just before the new key was added at 0.
+        second_attempt = 2 * self.refresh
+        self.assertLessEqual(second_attempt, self.publish)
+
+
 class UserProvisioning(unittest.TestCase):
     """The identity provider is the application and calls the publisher's SCIM service."""
 

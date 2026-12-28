@@ -1692,14 +1692,20 @@ the approved URL is sufficient to authenticate the metadata. An XML
 signature on it is OPTIONAL. If one is present, Section 4.3.3.2 of
 {{SAML2-METADATA}} applies.
 
+A provider SHOULD also refresh the metadata when it cannot verify a
+signature with the keys that it has. It MUST limit how often this
+occurs, because anyone can send such a signature.
+
 After a successful refresh, the provider MUST stop using keys that the
-metadata no longer contains. If a refresh fails, the provider can use
-the earlier metadata until that metadata expires.
+metadata no longer contains. If a refresh fails, the provider can verify
+signatures with the earlier metadata until that metadata expires. It
+MUST NOT encrypt with a key from metadata that it retrieved more than 48
+hours earlier, and MUST NOT omit encryption for this reason.
 
 A provider MUST include a new signing key in its metadata at least 48
 hours before using it, unless it is replacing a compromised key. After
 removing an encryption key from its metadata, a provider MUST still be
-able to decrypt with that key for at least 48 hours, unless the key is
+able to decrypt with that key for at least 72 hours, unless the key is
 compromised.
 
 ### Assertion Consumer Service Locations {#acs}
