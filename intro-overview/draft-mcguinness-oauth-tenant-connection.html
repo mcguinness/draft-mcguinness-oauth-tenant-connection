@@ -1828,8 +1828,8 @@ Payroll is the application, and the identity provider is the publisher.<a href="
 <p id="section-2.2-2">Acme's administrator approves SSO between the two tenants at Payroll.
 Payroll verifies from its own records that both tenants belong to Acme,
 and requests the service. The identity provider independently does the
-same check and obtains approval. Payroll then retrieves the approved
-configuration, verifies it, and installs it.<a href="#section-2.2-2" class="pilcrow">¶</a></p>
+same check and obtains approval. Payroll then retrieves and verifies the
+approved configuration, and installs it after any required confirmation.<a href="#section-2.2-2" class="pilcrow">¶</a></p>
 <p id="section-2.2-3">If the identity provider later provisions Acme's users at Payroll, it
 sets up a separate connection. The roles are then reversed: the identity
 provider is the application, and Payroll is the publisher.<a href="#section-2.2-3" class="pilcrow">¶</a></p>
@@ -3973,8 +3973,9 @@ redeems the code.<a href="#section-8.3.1-2.2.1" class="pilcrow">¶</a></p>
 Payroll already knows and has approved.<a href="#section-8.3.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-8.3.1-2.4">
-              <p id="section-8.3.1-2.4.1">Payroll installs the configuration. No confirmation is needed before
-the original access token expires.<a href="#section-8.3.1-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-8.3.1-2.4.1">Payroll installs the configuration. No confirmation is needed if the
+original access token has not expired and Payroll's approval is still
+valid.<a href="#section-8.3.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-8.3.1-2.5">
               <p id="section-8.3.1-2.5.1">When a user signs in, the ID Token identifies both tenants.<a href="#section-8.3.1-2.5.1" class="pilcrow">¶</a></p>
@@ -4307,13 +4308,14 @@ administrator can set up both in one browser session.<a href="#section-9-4" clas
 <a href="#fig-flow" class="auto internal xref">Figure 1</a> is as follows:<a href="#section-9.1-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-9.1-2">
 <li id="section-9.1-2.1">
-            <p id="section-9.1-2.1.1">The identity provider checks Payroll's metadata for support of
-connection assertions and requests the service.<a href="#section-9.1-2.1.1" class="pilcrow">¶</a></p>
+            <p id="section-9.1-2.1.1">The identity provider verifies that Payroll's metadata contains the
+grant type and confirmation method that connection assertions need.
+It obtains local approval and requests the service.<a href="#section-9.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-9.1-2.2">
             <p id="section-9.1-2.2.1">Payroll obtains approval from an administrator who can manage the
-users of <code>P42</code>, and commits when the identity provider redeems the
-code.<a href="#section-9.1-2.2.1" class="pilcrow">¶</a></p>
+users and groups of <code>P42</code>, and commits when the identity provider
+redeems the code.<a href="#section-9.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-9.1-2.3">
             <p id="section-9.1-2.3.1">The identity provider retrieves the configuration, which contains the
@@ -4322,7 +4324,7 @@ configuration after an administrator confirms it.<a href="#section-9.1-2.3.1" cl
 </li>
           <li id="section-9.1-2.4">
             <p id="section-9.1-2.4.1">The identity provider uses a connection assertion to obtain an access
-token for the SCIM base URI, and creates and updates users. It
+token for the SCIM base URI, and manages users and groups. It
 obtains further access tokens in the same way.<a href="#section-9.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
