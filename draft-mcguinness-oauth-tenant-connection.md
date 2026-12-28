@@ -922,10 +922,12 @@ not contain supported authentication information
 The application commits by installing the verified configuration.
 
 If the service permits installation without confirmation ({{profiles}}),
-the application MAY install the verified configuration while the
-original setup access token and the approval obtained before PAR are
-both valid. Queuing local work does not extend this window. The
-application still performs all the checks below.
+the application MAY install the verified configuration without it until
+the original setup access token expires according to its `expires_in`
+value, if the approval obtained before PAR is still valid. Queuing local
+work does not extend this time. The application still performs all the
+checks below. The publisher can disable or remove the connection during
+this time without the application's knowledge ({{state}}).
 
 Otherwise, an administrator MUST confirm the request and the verified
 result before installation. Confirmation cannot replace an expired or
@@ -1001,7 +1003,7 @@ are authorized to configure the service, but not to the peer.
 | Token response lost, including on a poll | Start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired after a successful response | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
-| Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, its administrator has to remove the connection before setup with different terms can succeed. |
+| Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, its administrator might have to remove the connection before setup with different terms can succeed. For SSO, removal is always required ({{sso-configurations}}). |
 | Identical retry approved | Reuse the matching active record ({{retry}}). |
 
 After a lost token response the client MUST NOT use a connection
@@ -1280,7 +1282,7 @@ If the approval at the application is no longer valid, the client MUST
 stop polling and SHOULD cancel the request as described in
 {{Section 8 of I-D.ietf-oauth-deferred-token-response}}.
 
-# Access After Setup {#access}
+# Connection Assertions {#access}
 
 While a connection is active, a provider can obtain an access token for
 it without an administrator. The provider signs a JWT for its own
@@ -1315,8 +1317,9 @@ each provider can only read the peer's tenant configuration
 
 The recipient evaluates an assertion against the connection that is
 active in its own service records when the assertion is presented. An
-application can therefore use an assertion before it has installed the
-configuration ({{recovery}}). If a connection is removed and set up
+application that received a successful token response can therefore use
+an assertion to obtain another access token if the original one expires
+before installation ({{recovery}}). If a connection is removed and set up
 again with the same details, the recipient can also accept an unexpired
 assertion that was signed before the removal. A service that restricts
 access to one particular authorization needs an additional binding.
@@ -1548,8 +1551,9 @@ errors are as defined in {{config-request}}, {{config-response}}, and
 
 In both directions, `issuer` and `tenant` identify the publisher and its
 tenant. The caller MUST verify that the `type` value and the four
-identity values match its own record. A match applies only to the
-returned values.
+identity values match its service record or, when completing
+installation, the approved setup transaction. A match applies only to
+the returned values.
 
 Except when completing installation as described in {{recovery}}, the
 caller MUST NOT change its configuration based on the response.
