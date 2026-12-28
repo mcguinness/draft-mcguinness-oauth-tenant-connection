@@ -47,6 +47,7 @@ class Evidence:
     authoritative: bool = False  # a directory's authority for tenant ownership
     independent_of_peer: bool = False  # a directory the peer does not control
     pair_only: bool = False  # a tenant pair confirmation, wherever recorded
+    confirmed_by: str = "contact"  # or "directory", kept wherever it is recorded
     made_for: str = ""  # the service being set up when the pair was confirmed
     reuse_stated: bool = False  # the contact was told that the answer can be reused
     operator_info: tuple = ()  # trusted sources that map qualified identifiers
@@ -80,7 +81,11 @@ class Evidence:
                 or (self.source == "directory" and not self.authoritative)):
             if service not in FIRST_CONTACT or purpose not in SETUP_PURPOSES:
                 return False
-            if service != self.made_for and not (FIRST_CONTACT[service] and self.reuse_stated):
+            if self.confirmed_by == "directory" and not self.independent_of_peer:
+                return False
+            # Only a customer contact has to be told about reuse.
+            told = self.reuse_stated or self.confirmed_by == "directory"
+            if service != self.made_for and not (FIRST_CONTACT[service] and told):
                 return False
             return self.scope is None or (service, purpose) in self.scope
         return self.scope is not None and (service, purpose) in self.scope
@@ -161,6 +166,15 @@ class Provider:
         if lift:
             self.disabled.difference_update(self.affected(key))
         self.records[key] = client
+
+    def reenable(self, key, purpose, permissions, administrators=()):
+        """Re-enable a disabled SSO configuration without a new setup."""
+        if (key[1] not in ("saml", "oidc") or key not in self.disabled
+                or key not in self.records
+                or not self.permitted(key, purpose, self.records[key], True, permissions,
+                                      administrators)):
+            raise PermissionError
+        self.disabled.difference_update(self.affected(key))
 
     def cancel(self, key):
         affected = self.affected(key)
@@ -360,6 +374,47 @@ class EvidenceReuse(unittest.TestCase):
                 self.assertTrue(check.covers(self.tenants, *self.sign_in))
                 check = replace(check, scope=frozenset([self.trust]))
                 self.assertFalse(check.covers(self.tenants, *self.trust))
+
+    def test_reenabling_sso_can_reuse_a_confirmation(self):
+        key = (self.tenants, "saml")
+        purpose = self.sign_in[1]
+        side = Provider(self.confirmation())
+        side.commit(side.approve(*key, purpose, "login", {"saml"}, administrators=("Kim",)))
+        side.disable(key)
+        # The confirmation does not re-enable the service by itself.
+        self.assertIn(key, side.disabled)
+        for permissions, administrator in (({"scim"}, "Kim"), ({"saml"}, "Lee")):
+            with self.assertRaises(PermissionError):
+                side.reenable(key, purpose, permissions, (administrator,))
+        valid = side.evidence
+        side.evidence = replace(valid, current=False)
+        with self.assertRaises(PermissionError):
+            side.reenable(key, purpose, {"saml"}, ("Kim",))
+        side.evidence = valid
+        self.assertIn(key, side.disabled)
+        side.reenable(key, purpose, {"saml"}, ("Kim",))
+        self.assertNotIn(key, side.disabled)
+        self.assertEqual(side.records, {key: "login"})
+
+    def test_directory_confirmation_needs_no_statement_to_a_contact(self):
+        tenants, payroll = self.reversed_roles()
+        lookup = Evidence(self.tenants, "directory", None, verified_by="independent",
+                          independent_of_peer=True, confirmed_by="directory",
+                          made_for="saml", operator_info=(payroll,))
+        # Where the result is recorded does not change who confirmed the pair.
+        for source in ("directory", "onboarding", "federation"):
+            with self.subTest(source=source):
+                stored = replace(lookup, source=source, pair_only=True)
+                self.assertTrue(stored.covers(self.tenants, *self.sign_in))
+                self.assertTrue(stored.covers(tenants, *self.provisioning))
+                self.assertFalse(stored.covers(self.tenants, *self.trust))
+                peer_run = replace(stored, independent_of_peer=False)
+                self.assertFalse(peer_run.covers(self.tenants, *self.sign_in))
+                answer = replace(stored, confirmed_by="contact")
+                self.assertTrue(answer.covers(self.tenants, *self.sign_in))
+                self.assertFalse(answer.covers(tenants, *self.provisioning))
+                answer = replace(answer, reuse_stated=True)
+                self.assertTrue(answer.covers(tenants, *self.provisioning))
 
     def test_directory_authority_and_independence(self):
         directory = replace(self.evidence, source="directory", authoritative=True,

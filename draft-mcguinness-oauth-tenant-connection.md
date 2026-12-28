@@ -473,9 +473,10 @@ A provider MAY reuse a tenant pair confirmation, including for another
 service if that service permits it ({{contact}}), while local policy
 accepts it and within any limits set when it was made. It MUST NOT use
 the confirmation for any other tenant, or for any purpose other than
-setting up a service. The confirmation can outlast a connection. It does
-not authorize or restore a service, and each service still requires its
-own approval ({{approval}}).
+establishing, updating, or re-enabling a service. The confirmation can
+outlast a connection. By itself, it does not authorize, restore, or
+re-enable a service, and each service still requires its own approval
+({{approval}}).
 
 When a provider asks a customer contact, it MUST state whether it can
 reuse the answer for other services. Without that statement, the answer
@@ -2944,6 +2945,13 @@ two separate setups:
    provider installs it.
 
 If the second setup fails or is abandoned, SSO is not affected.
+
+If this administrator cannot approve provisioning at one of the
+providers, another administrator can approve it there
+({{separate-approval}}). That provider can still reuse its evidence from
+the SSO setup, within the original limits, unless the other
+administrator is the customer contact who confirmed the tenants
+({{contact}}). SSO remains available while provisioning awaits approval.
 
 # Relationship to FastFed {#fastfed-comparison}
 
