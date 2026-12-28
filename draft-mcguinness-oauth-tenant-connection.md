@@ -1259,10 +1259,12 @@ not contain supported authentication information
 The application commits by installing the verified configuration.
 
 If the service permits installation without confirmation ({{profiles}}),
-the application MAY install the verified configuration while the
-original setup access token and the approval obtained before PAR are
-both valid. Queuing local work does not extend this window. The
-application still performs all the checks below.
+the application MAY install the verified configuration without it until
+the original setup access token expires according to its `expires_in`
+value, if the approval obtained before PAR is still valid. Queuing local
+work does not extend this time. The application still performs all the
+checks below. The publisher can disable or remove the connection during
+this time without the application's knowledge ({{state}}).
 
 Otherwise, an administrator MUST confirm the request and the verified
 result before installation. Confirmation cannot replace an expired or
@@ -1703,10 +1705,10 @@ The client recovers from an interrupted setup as follows:
   client cannot obtain a new token, it starts a new authorization with
   the same authorization details.
 * If confirmation is refused or an approved value changes, the
-  application does not install the configuration. The publisher might
-  already have committed the connection. An administrator of the
-  publisher then has to remove it before setup with different terms can
-  succeed.
+  application does not install the configuration. If the publisher has
+  already committed the connection, its administrator might have to
+  remove it before setup with different terms can succeed. For SSO,
+  removal is always required ({{sso-configurations}}).
 
 ## Identical Retries {#retry}
 
