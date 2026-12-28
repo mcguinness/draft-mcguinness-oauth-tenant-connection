@@ -1443,8 +1443,8 @@ the top-level `tenant` and `aud_tenant` claims identify the sender's
 tenant and the recipient's tenant. The nested authorization details keep
 the approved roles, so the two values are exchanged there.
 
-For the SAML connection in {{saml-flow}}, Payroll signs the following
-claims to call the identity provider:
+For the connection set up in {{authorization}}, Payroll signs the
+following claims to call the identity provider:
 
 ~~~ json
 {
@@ -1456,11 +1456,9 @@ claims to call the identity provider:
   "resource": "https://login.example/tenant-configuration",
   "authorization_details": [
     {
-      "type": "urn:ietf:params:oauth:tenant-connection:saml",
+      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
       "tenant": "A17",
-      "aud_tenant": "P42",
-      "sp_entity_id": "https://payroll.example/sp/P42",
-      "sp_metadata_uri": "https://payroll.example/md/P42"
+      "aud_tenant": "P42"
     }
   ],
   "iat": 1798000000,

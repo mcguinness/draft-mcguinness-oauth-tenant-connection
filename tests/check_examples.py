@@ -237,6 +237,8 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.par["client_id"], CLIENT)
         self.assertEqual(self.par["client_assertion_type"],
                          "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")
+        self.assertTrue(self.par["client_assertion"])
+        self.assertTrue(self.par["state"])
         self.assertEqual(self.par["code_challenge_method"], "S256")
         self.assertRegex(self.par["code_challenge"], r"^[A-Za-z0-9_-]{43}$")
         self.assertFalse({"scope", "resource"} & set(self.par))
@@ -256,7 +258,7 @@ class Examples(unittest.TestCase):
 
     def test_connection_assertion(self):
         claims, request = self.assertion, self.later[2]
-        detail, = self.saml
+        detail, = self.par["authorization_details"]
         # The application signs for its own tenant, so the values are exchanged.
         self.assertEqual((claims["tenant"], claims["aud_tenant"]),
                          (detail["aud_tenant"], detail["tenant"]))
@@ -272,7 +274,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(request["grant_type"], JWT_POP)
         self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
         self.assertEqual(claims["resource"], request["resource"])
-        self.assertEqual(claims["authorization_details"], self.saml)
+        self.assertEqual(claims["authorization_details"], self.par["authorization_details"])
 
     def test_assertion_media_type(self):
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
