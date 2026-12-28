@@ -76,9 +76,8 @@ Table of Contents
      1.1.  Requirements Notation and Conventions
      1.2.  Terminology
    2.  Protocol Overview
-     2.1.  Connecting Acme to Payroll
-     2.2.  Setup Flow
-     2.3.  Functions Needed for Each Service
+     2.1.  Setup Flow
+     2.2.  Connecting Acme to Payroll
    3.  Requirements Before Setup
      3.1.  Client Registration
      3.2.  Authorization Server Metadata
@@ -124,38 +123,42 @@ Table of Contents
    8.  Single Sign-On
      8.1.  Existing SSO Configurations
      8.2.  SAML 2.0
-       8.2.1.  Authorization Details
-       8.2.2.  Configuration Response
-       8.2.3.  Metadata Validation
-       8.2.4.  Metadata Refresh and Key Rotation
-       8.2.5.  Assertion Consumer Service Locations
-       8.2.6.  Assertion Processing
+       8.2.1.  Example Flow
+       8.2.2.  Authorization Details
+       8.2.3.  Configuration Response
+       8.2.4.  Metadata Validation
+       8.2.5.  Metadata Refresh and Key Rotation
+       8.2.6.  Assertion Consumer Service Locations
+       8.2.7.  Assertion Processing
      8.3.  OpenID Connect
-       8.3.1.  Authorization Details
-       8.3.2.  Configuration Response
-       8.3.3.  Approval and Installation
-       8.3.4.  Authentication Request and ID Token Processing
+       8.3.1.  Example Flow
+       8.3.2.  Authorization Details
+       8.3.3.  Configuration Response
+       8.3.4.  Approval and Installation
+       8.3.5.  Authentication Request and ID Token Processing
      8.4.  User Attributes
      8.5.  Existing Accounts
      8.6.  Disabling Single Sign-On
        8.6.1.  Re-enabling Single Sign-On
    9.  User Provisioning
-     9.1.  Authorization Details
-     9.2.  Administrator Authority
-     9.3.  Configuration Response
-     9.4.  Access to the SCIM Service Provider
-     9.5.  Provisioned Accounts
-     9.6.  Disabling Provisioning
+     9.1.  Example Flow
+     9.2.  Authorization Details
+     9.3.  Administrator Authority
+     9.4.  Configuration Response
+     9.5.  Access to the SCIM Service Provider
+     9.6.  Provisioned Accounts
+     9.7.  Disabling Provisioning
    10. Workload Identity Provider Registration
-     10.1.  Authorization Details
-     10.2.  Tenant Verification and Approval
-     10.3.  Configuration Response
-     10.4.  Installation
-     10.5.  Workload Authorization Grants
-       10.5.1.  Grant Contents
-       10.5.2.  Grant Validation
-       10.5.3.  Application Tenant Identifiers
-     10.6.  Disabling and Replacing Registrations
+     10.1.  Example Flow
+     10.2.  Authorization Details
+     10.3.  Tenant Verification and Approval
+     10.4.  Configuration Response
+     10.5.  Installation
+     10.6.  Workload Authorization Grants
+       10.6.1.  Grant Contents
+       10.6.2.  Grant Validation
+       10.6.3.  Application Tenant Identifiers
+     10.7.  Disabling and Replacing Registrations
    11. Defining Additional Services
    12. Security Considerations
      12.1.  Tenant Substitution
@@ -192,29 +195,30 @@ Table of Contents
 
 1.  Introduction
 
-   Acme wants employees from tenant A17 at its identity provider to sign
-   in to tenant P42 at Payroll.  Both providers need to verify that
-   these tenants belong to Acme and that Acme wants to connect this
-   particular pair for single sign-on (SSO).  An administrator who
-   manages several customers can select the wrong tenant even with valid
-   credentials at both providers.
+   Organizations often need to connect tenants at different providers to
+   enable services such as single sign-on (SSO) and user provisioning.
+   Administrators typically configure these services by exchanging
+   identifiers, metadata, and keys manually or through product-specific
+   integrations.
 
-   Administrators often copy identifiers, metadata, and keys by hand or
-   use integrations specific to two products.  Registering Payroll as an
-   OAuth client identifies the application but does not establish which
-   tenants may use it together.
+   Both providers need to verify that the tenants belong to the same
+   customer and that the customer has authorized the service between
+   them.  Registering an application as an OAuth 2.0 client establishes
+   neither fact.  Even an administrator with valid credentials at both
+   providers can select the wrong tenant.
 
    This document defines a protocol for authorizing one service between
-   two tenants.  The application requests that service using the OAuth
-   2.0 authorization code grant and retrieves the approved configuration
-   from the publisher.  Each provider independently verifies the
-   tenants, obtains approval, and records its side of the connection.
+   two tenants.  One provider, the application, requests that service
+   using the OAuth 2.0 authorization code grant.  It retrieves the
+   approved configuration from the other provider, the publisher.  Each
+   provider independently verifies the tenants, obtains approval, and
+   records its side of the connection.
 
-   Acme can add user provisioning later, with separate approval.
-   Disabling provisioning leaves SSO in place.  A separate service
-   establishes trust in a workload identity provider.  Section 2.3 lists
-   the roles for each service.  Appendix C compares this approach with
-   FastFed.
+   This document also defines services for SSO (Section 8), user
+   provisioning (Section 9), and registration of workload identity
+   providers (Section 10).  Each service requires its own approval, and
+   a provider implements only the services and roles that it needs.
+   Appendix C compares this approach with FastFed.
 
    The following are outside the scope of this document:
 
@@ -289,46 +293,33 @@ Table of Contents
 
 2.  Protocol Overview
 
-2.1.  Connecting Acme to Payroll
+   The application uses a confidential OAuth client to request one
+   service for a pair of tenants.  The publisher operates the
+   authorization server and returns the approved configuration through a
+   protected resource.  The service determines which provider has which
+   role.
 
-   Payroll verifies the two tenants from onboarding records and requests
-   SAML 2.0 SSO.  Its decoded authorization_details parameter is:
+   A requester starts setup in a browser at the application or, if
+   supported, at the publisher (Section 6.1).  Setup consists of the
+   following:
 
-   [
-     {
-       "type": "urn:ietf:params:oauth:tenant-connection:saml",
-       "tenant": "A17",
-       "aud_tenant": "P42",
-       "sp_entity_id": "https://payroll.example/sp/P42",
-       "sp_metadata_uri": "https://payroll.example/md/P42"
-     }
-   ]
+   *  Verification: Each provider independently establishes that both
+      tenants belong to the same customer (Section 3.3).
 
-   The identity provider checks its own records and retrieves the
-   service provider metadata directly.  Payroll's operator has confirmed
-   that each metadata URL serves one tenant.  The identity provider
-   selects the assertion consumer service (ACS) locations from that
-   metadata and obtains approval.
+   *  Approval: An administrator authorizes the service at each provider
+      (Section 3.4).
 
-   Payroll retrieves this configuration:
+   *  Configuration: The publisher commits the approved configuration.
+      The application retrieves it, verifies it, and installs it
+      (Section 4.9).
 
-   {
-     "type": "urn:ietf:params:oauth:tenant-connection:saml",
-     "application": "https://payroll.example",
-     "aud_tenant": "P42",
-     "issuer": "https://login.example",
-     "tenant": "A17",
-     "idp_entity_id": "https://login.example/saml/A17",
-     "idp_metadata_uri": "https://login.example/md/A17",
-     "acs_locations": ["https://payroll.example/acs/P42"]
-   }
+   The result is a connection.  Each provider keeps its own record of
+   the connection and can disable it locally (Section 5).  The connected
+   service then runs using its own protocol.  Two tenants can have
+   several independent connections.  For example, disabling user
+   provisioning does not disable SSO.
 
-   Payroll verifies both qualified tenant identifiers, the ACS location,
-   and the identity provider's metadata.  The administrator confirms the
-   result, and Payroll installs the configuration if its local checks
-   still succeed.  Appendix A shows the complete HTTP exchange.
-
-2.2.  Setup Flow
+2.1.  Setup Flow
 
    Before step (A), the application verifies tenant correspondence and
    obtains local approval.  The figure shows the ordinary flow with an
@@ -374,66 +365,24 @@ Table of Contents
    The two commits are independent.  If the response in step (D) is
    lost, only the publisher knows whether it committed (Section 5.2).
 
-2.3.  Functions Needed for Each Service
+2.2.  Connecting Acme to Payroll
 
-   A provider implements only the services and roles that it needs.
-   Every service uses the flow in Figure 1.  The following table
-   summarizes what each service needs in addition:
+   Acme wants its employees to sign in to Payroll, an online payroll
+   service, with their accounts at Acme's identity provider.  Acme has
+   tenant P42 at Payroll and tenant A17 at the identity provider.
+   Payroll is the application, and the identity provider is the
+   publisher.
 
-     +=======================+=======================+===============+
-     | Service               | Application           | Publisher     |
-     +=======================+=======================+===============+
-     | SSO using SAML 2.0    | SAML service provider | SAML identity |
-     | (Section 8.2)         |                       | provider      |
-     +-----------------------+-----------------------+---------------+
-     | SSO using OpenID      | Relying Party         | OpenID        |
-     | Connect (Section 8.3) |                       | Provider      |
-     +-----------------------+-----------------------+---------------+
-     | User provisioning     | SCIM client           | SCIM service  |
-     | (Section 9)           |                       | provider      |
-     +-----------------------+-----------------------+---------------+
-     | Workload identity     | Authorization server  | Workload      |
-     | provider registration | that accepts workload | identity      |
-     | (Section 10)          | authorization grants  | provider      |
-     +-----------------------+-----------------------+---------------+
+   Acme's administrator approves SSO between the two tenants at Payroll.
+   Payroll verifies from its own records that both tenants belong to
+   Acme, and requests the service.  The identity provider independently
+   does the same check and obtains approval.  Payroll then retrieves and
+   verifies the approved configuration, and installs it after any
+   required confirmation.
 
-                                  Table 1
-
-   The table shows what each application learns at installation, when
-   confirmation is required, and whether the publisher must accept
-   connection assertions.
-
-       +==========+==================+================+============+
-       | Service  | New information  | Confirmation   | Assertions |
-       +==========+==================+================+============+
-       | SAML     | IdP metadata and | Required       | Optional   |
-       |          | ACS selection    |                |            |
-       +----------+------------------+----------------+------------+
-       | OpenID   | None             | After original | Optional   |
-       | Connect  |                  | token expiry   |            |
-       +----------+------------------+----------------+------------+
-       | SCIM     | SCIM base URI    | Required       | Required   |
-       +----------+------------------+----------------+------------+
-       | Workload | Workload issuer  | Required, then | Optional   |
-       |          |                  | reread         |            |
-       +----------+------------------+----------------+------------+
-
-                                  Table 2
-
-   All except workload registration permit first contact
-   (Section 3.3.3).
-
-   All services can omit deferred token responses (Section 6.3) and
-   publisher-initiated setup (Section 6.1).
-
-   For example, two providers can start with OpenID Connect, one
-   registered client, independent onboarding records and one
-   administrator authorized at both providers.  The application starts
-   setup.  With an immediate token response and installation within the
-   original token lifetime, this case does not need connection
-   assertions.  It does need the PAR, DPoP, and authorization details
-   support described in Section 4, and the two tenant claims in ID
-   Tokens (Section 8.3.4).
+   If the identity provider later provisions Acme's users at Payroll, it
+   sets up a separate connection.  The roles are then reversed: the
+   identity provider is the application, and Payroll is the publisher.
 
 3.  Requirements Before Setup
 
@@ -551,10 +500,10 @@ Table of Contents
    |                                                  |algorithm      |
    +--------------------------------------------------+---------------+
 
-                                 Table 3
+                                 Table 1
 
    Setup does not require the publisher to accept connection assertions
-   (Section 7), unless the service requires this, as in Section 9.4.
+   (Section 7), unless the service requires this, as in Section 9.5.
    The client MUST NOT send a connection assertion unless
    grant_types_supported includes the jwt-pop grant type and
    jwt_grant_cnf_methods_supported includes jkt.
@@ -580,7 +529,7 @@ Table of Contents
      |           | setup                | local policy accepts it   |
      +-----------+----------------------+---------------------------+
 
-                                 Table 4
+                                 Table 2
 
    Client permission, consent, browser or client input, earlier
    approvals or their results, and service records MUST NOT substitute
@@ -634,7 +583,7 @@ Table of Contents
 
    First contact is reliance on a setup check in the absence of
    ownership evidence for the peer tenant.  Only services that permit
-   first contact can use it (Section 2.3, Appendix B.2).
+   first contact can use it (Appendix B.2).
 
    At first contact, a provider MUST verify the peer tenant through one
    of the following:
@@ -702,7 +651,7 @@ Table of Contents
               |             | redemption or on a poll      |
               +-------------+------------------------------+
 
-                                 Table 5
+                                 Table 3
 
    Attributing an existing SSO configuration to a different tenant
    (Section 8.1) or lifting a prohibition (Section 5.7) requires a
@@ -784,7 +733,7 @@ Table of Contents
         |                       | Section 4.1                    |
         +-----------------------+--------------------------------+
 
-                                 Table 6
+                                 Table 4
 
    completion_mode is OPTIONAL.  Use deferred to accept a deferred token
    response (Section 6.3).
@@ -1073,7 +1022,7 @@ Table of Contents
 
    *  The access token can expire during confirmation.  The application
       repeats the configuration request only if the service requires
-      this (Section 10.4).
+      this (Section 10.5).
 
    Before installation, with or without confirmation, the application
    MUST recheck the following:
@@ -1160,7 +1109,7 @@ Table of Contents
      | approved               | (Section 5.3).                       |
      +------------------------+--------------------------------------+
 
-                                  Table 7
+                                  Table 5
 
    After a lost token response the client MUST NOT use a connection
    assertion to finish setup.  A previously active connection could
@@ -1213,7 +1162,7 @@ Table of Contents
    | Workload       | None                                             |
    +----------------+--------------------------------------------------+
 
-                                  Table 8
+                                  Table 6
 
    The request does not indicate an update.  The publisher determines
    its values as for a new setup, for example from the current service
@@ -1233,10 +1182,11 @@ Table of Contents
    already has exactly the approved values.
 
    The publisher commits first, which can interrupt the service until
-   the application installs the update.  For SAML, adding a new ACS
-   location before removing the old one limits the interruption.  An
-   application that does not install the update keeps its earlier
-   configuration and can request the update again.
+   the application installs the update.  For SAML, adding a new
+   assertion consumer service (ACS) location before removing the old one
+   limits the interruption.  An application that does not install the
+   update keeps its earlier configuration and can request the update
+   again.
 
 5.5.  Competing Setups
 
@@ -1319,7 +1269,7 @@ Table of Contents
 
    *  Publisher (Section 3.2).
 
-   *  OpenID Provider (Section 8.3.4).
+   *  OpenID Provider (Section 8.3.5).
 
    *  Workload issuer (exact issuer match and jwks_uri only).
 
@@ -1328,7 +1278,7 @@ Table of Contents
    A SAML identity provider MAY change its SSO service locations
    (Section 2.4.3 of [SAML2-METADATA]) through metadata retrieved from
    the approved idp_metadata_uri and validated for the approved
-   idp_entity_id and tenant (Section 8.2.3).
+   idp_entity_id and tenant (Section 8.2.4).
 
    A changed value outside the peer's origin still requires independent
    verification.  For a workload identity provider, this is the origin
@@ -1797,9 +1747,33 @@ Table of Contents
 8.2.  SAML 2.0
 
    This service is identified by the type urn:ietf:params:oauth:tenant-
-   connection:saml.  The application acts as the SAML service provider.
+   connection:saml.  The application acts as the SAML service provider,
+   and the publisher acts as the SAML identity provider.
 
-8.2.1.  Authorization Details
+8.2.1.  Example Flow
+
+   For the connection in Section 2.2, the flow in Figure 1 is as
+   follows:
+
+   1.  Payroll requests the service.  The authorization details contain
+       its SAML entity identifier and metadata URL.
+
+   2.  The identity provider retrieves the metadata.  Payroll's operator
+       has confirmed that each metadata URL serves one tenant.  The
+       identity provider selects the ACS locations from the metadata,
+       obtains approval, and commits when Payroll redeems the code.
+
+   3.  Payroll retrieves the configuration.  It contains the identity
+       provider's entity identifier and metadata URL, and the selected
+       ACS locations.
+
+   4.  Payroll verifies the configuration and the identity provider's
+       metadata.  After an administrator confirms the result, Payroll
+       installs it.
+
+   Appendix A shows the complete HTTP exchange.
+
+8.2.2.  Authorization Details
 
    The authorization details object contains the following additional
    string members:
@@ -1810,7 +1784,20 @@ Table of Contents
    sp_metadata_uri  REQUIRED.  The HTTPS URL of the service provider's
       metadata document.
 
-8.2.2.  Configuration Response
+   The following is an example of the decoded authorization_details
+   parameter:
+
+   [
+     {
+       "type": "urn:ietf:params:oauth:tenant-connection:saml",
+       "tenant": "A17",
+       "aud_tenant": "P42",
+       "sp_entity_id": "https://payroll.example/sp/P42",
+       "sp_metadata_uri": "https://payroll.example/md/P42"
+     }
+   ]
+
+8.2.3.  Configuration Response
 
    The configuration response (Section 4.8.2) contains the following
    additional members:
@@ -1828,7 +1815,20 @@ Table of Contents
       it MUST be the same in every response, because arrays are compared
       in order (Section 4.1).
 
-8.2.3.  Metadata Validation
+   The following is an example of the content of the response:
+
+   {
+     "type": "urn:ietf:params:oauth:tenant-connection:saml",
+     "application": "https://payroll.example",
+     "aud_tenant": "P42",
+     "issuer": "https://login.example",
+     "tenant": "A17",
+     "idp_entity_id": "https://login.example/saml/A17",
+     "idp_metadata_uri": "https://login.example/md/A17",
+     "acs_locations": ["https://payroll.example/acs/P42"]
+   }
+
+8.2.4.  Metadata Validation
 
    The publisher validates the service provider's metadata when it
    verifies tenant correspondence (Section 3.3).  The application
@@ -1851,7 +1851,7 @@ Table of Contents
 
    A SAML certificate MUST NOT be used to verify OAuth tokens.
 
-8.2.4.  Metadata Refresh and Key Rotation
+8.2.5.  Metadata Refresh and Key Rotation
 
    While a connection is active, the following requirements apply to a
    provider that uses keys from the peer's metadata:
@@ -1859,7 +1859,7 @@ Table of Contents
    *  It MUST attempt to retrieve the metadata again from the approved
       URL at least every 24 hours, or sooner if the metadata expires
       (Section 4.3.1 of [SAML2-METADATA]).  It validates the metadata as
-      described in Section 8.2.3 and Section 5.8.  HTTPS authenticates
+      described in Section 8.2.4 and Section 5.8.  HTTPS authenticates
       the metadata, and an XML signature on it is OPTIONAL.
 
    *  It SHOULD also do so when it cannot verify a signature, and MUST
@@ -1877,7 +1877,7 @@ Table of Contents
    least 72 hours after removing it from its metadata.  Neither
    requirement applies if the earlier key is compromised.
 
-8.2.5.  Assertion Consumer Service Locations
+8.2.6.  Assertion Consumer Service Locations
 
    The identity provider registers only exact HTTPS ACS locations that
    it has verified for the requested application tenant.  It MUST
@@ -1921,7 +1921,7 @@ Table of Contents
       metadata serves another application tenant, the identity provider
       does not send an assertion.
 
-8.2.6.  Assertion Processing
+8.2.7.  Assertion Processing
 
    At sign-in, the application MUST validate the assertion as defined in
    [SAML2-CORE] and identify exactly one tenant using the following
@@ -1971,9 +1971,33 @@ Table of Contents
 
    This service is identified by the type urn:ietf:params:oauth:tenant-
    connection:oidc.  The authenticated client acts as the OpenID Connect
-   Relying Party.
+   Relying Party, and the publisher acts as the OpenID Provider.
 
-8.3.1.  Authorization Details
+8.3.1.  Example Flow
+
+   If Payroll and the identity provider use OpenID Connect instead of
+   SAML, the flow in Figure 1 is as follows:
+
+   1.  Payroll obtains approval of the exact issuer identifier, client
+       identifier, and tenants, and requests the service.
+
+   2.  The identity provider obtains approval and commits when Payroll
+       redeems the code.
+
+   3.  Payroll retrieves the configuration.  It contains only values
+       that Payroll already knows and has approved.
+
+   4.  Payroll installs the configuration.  No confirmation is needed if
+       the original access token has not expired and Payroll's approval
+       is still valid.
+
+   5.  When a user signs in, the ID Token identifies both tenants.
+
+   This is the simplest use of the protocol.  If one administrator is
+   authorized at both providers, it needs no deferred token response,
+   publisher-initiated setup, or connection assertions.
+
+8.3.2.  Authorization Details
 
    The authorization details object contains only the members defined in
    Section 4.1.  The redirect URIs for sign-in are those in the trusted
@@ -1988,7 +2012,7 @@ Table of Contents
      }
    ]
 
-8.3.2.  Configuration Response
+8.3.3.  Configuration Response
 
    The configuration response contains only the five members defined in
    Section 4.8.2.  The following is an example of the content of the
@@ -2002,7 +2026,7 @@ Table of Contents
      "tenant": "A17"
    }
 
-8.3.3.  Approval and Installation
+8.3.4.  Approval and Installation
 
    Before sending the pushed authorization request, the application MUST
    obtain explicit administrator approval (Section 3.4) of the exact
@@ -2011,7 +2035,7 @@ Table of Contents
    service permits installation without confirmation under the
    conditions in Section 4.9.
 
-8.3.4.  Authentication Request and ID Token Processing
+8.3.5.  Authentication Request and ID Token Processing
 
    Each sign-in uses the authorization code flow with PKCE and client
    authentication.  Before issuing an authorization code for sign-in,
@@ -2068,7 +2092,7 @@ Table of Contents
      | A17       | P99         | payroll-P99 | Yes                   |
      +-----------+-------------+-------------+-----------------------+
 
-                                  Table 9
+                                  Table 7
 
 8.4.  User Attributes
 
@@ -2188,14 +2212,35 @@ Table of Contents
      |                   | provider (A17) |                         |
      +-------------------+----------------+-------------------------+
 
-                                 Table 10
+                                 Table 8
 
    The two connections are independent.  Neither one requires the other
    or grants authority for it, and a setup check made for one is not
    evidence for the other (Section 3.3).  Appendix B.3 shows how an
    administrator can set up both in one browser session.
 
-9.1.  Authorization Details
+9.1.  Example Flow
+
+   If Acme's identity provider provisions users at Payroll, the flow in
+   Figure 1 is as follows:
+
+   1.  The identity provider verifies that Payroll's metadata contains
+       the grant type and confirmation method that connection assertions
+       need.  It obtains local approval and requests the service.
+
+   2.  Payroll obtains approval from an administrator who can manage the
+       users and groups of P42, and commits when the identity provider
+       redeems the code.
+
+   3.  The identity provider retrieves the configuration, which contains
+       the SCIM base URI.  It verifies who operates that URI and
+       installs the configuration after an administrator confirms it.
+
+   4.  The identity provider uses a connection assertion to obtain an
+       access token for the SCIM base URI, and manages users and groups.
+       It obtains further access tokens in the same way.
+
+9.2.  Authorization Details
 
    This service is identified by the type urn:ietf:params:oauth:tenant-
    connection:scim.  The authorization details object contains only the
@@ -2211,7 +2256,7 @@ Table of Contents
      }
    ]
 
-9.2.  Administrator Authority
+9.3.  Administrator Authority
 
    In addition to the requirements in Section 3.4, each provider MUST
    verify the following:
@@ -2222,7 +2267,7 @@ Table of Contents
    *  At the application, the administrator has authority to disclose
       the users and groups of aud_tenant to the publisher.
 
-9.3.  Configuration Response
+9.4.  Configuration Response
 
    The configuration response (Section 4.8.2) contains the following
    additional member:
@@ -2255,7 +2300,7 @@ Table of Contents
 
    Installation requires confirmation (Section 4.9).
 
-9.4.  Access to the SCIM Service Provider
+9.5.  Access to the SCIM Service Provider
 
    The application obtains access tokens for SCIM requests using
    connection assertions (Section 7).  The publisher MUST accept them.
@@ -2304,7 +2349,7 @@ Table of Contents
          it, including a change to the membership of a privileged group.
 
       -  Changing or deleting an account or group that was not
-         provisioned through this connection (Section 9.5).
+         provisioned through this connection (Section 9.6).
 
    In a bulk request (Section 3.7 of [RFC7644]), the publisher MUST
    apply these requirements to each operation.  The publisher determines
@@ -2321,7 +2366,7 @@ Table of Contents
    this to its administrator and SHOULD NOT automatically repeat the
    operation.
 
-9.5.  Provisioned Accounts
+9.6.  Provisioned Accounts
 
    The publisher MUST record the connection through which each account
    and group was provisioned.  They stay with that connection while the
@@ -2334,7 +2379,7 @@ Table of Contents
    and an administrator with authority over them explicitly decides
    this.  Approval of the service alone is not such a decision.  The
    restrictions on privileged accounts and groups still apply
-   (Section 9.4).
+   (Section 9.5).
 
    If a create request fails with HTTP status code 409 because a value
    is already in use (Section 3.3 of [RFC7644]), the application MUST
@@ -2369,7 +2414,7 @@ Table of Contents
       binding of an account that is already bound.  Such a change
       requires new proof or a new assignment.
 
-9.6.  Disabling Provisioning
+9.7.  Disabling Provisioning
 
    When a provider disables or removes the connection, the application
    stops sending SCIM requests, or the publisher rejects them
@@ -2391,7 +2436,30 @@ Table of Contents
    permissions.  This profile applies only to grants for these
    registrations.
 
-10.1.  Authorization Details
+10.1.  Example Flow
+
+   If workloads in Acme's tenant B9 at a build platform need access to
+   tenant P42 at Payroll, the flow in Figure 1 is as follows:
+
+   1.  Payroll requests the service.  The authorization details identify
+       the authorization server that will accept grants for P42.
+
+   2.  The build platform verifies that Payroll's operator designated
+       that server, obtains approval, and commits when Payroll redeems
+       the code.
+
+   3.  Payroll retrieves the configuration, which contains the workload
+       issuer.  It verifies who operates the issuer and retrieves the
+       issuer's metadata.
+
+   4.  After an administrator confirms the result, Payroll retrieves the
+       configuration again and installs it if it is unchanged.
+
+   5.  A workload presents a grant signed by the workload issuer.
+       Payroll verifies both tenants and applies its own authorization
+       policy.
+
+10.2.  Authorization Details
 
    This service is identified by the type urn:ietf:params:oauth:tenant-
    connection:workload.  The authorization details object contains the
@@ -2415,7 +2483,7 @@ Table of Contents
      }
    ]
 
-10.2.  Tenant Verification and Approval
+10.3.  Tenant Verification and Approval
 
    First contact is prohibited (Section 3.3.3), so each provider needs
    ownership evidence.  Each provider MUST verify that its administrator
@@ -2452,7 +2520,7 @@ Table of Contents
    returns access_denied at the authorization endpoint or in response to
    a polling request, and invalid_grant at redemption.
 
-10.3.  Configuration Response
+10.4.  Configuration Response
 
    The configuration response (Section 4.8.2) contains the following
    additional member:
@@ -2487,7 +2555,7 @@ Table of Contents
    matching workload_issuer and a jwks_uri.  No other metadata checks
    from Section 3.2 apply.
 
-10.4.  Installation
+10.5.  Installation
 
    The application MUST verify the type value and both qualified tenant
    identifiers and bind the configuration to the requested authorization
@@ -2510,9 +2578,9 @@ Table of Contents
    Only the jwks_uri value can change without a new authorization, as
    described in Section 5.8.
 
-10.5.  Workload Authorization Grants
+10.6.  Workload Authorization Grants
 
-10.5.1.  Grant Contents
+10.6.1.  Grant Contents
 
    The workload identity provider MUST include the following signed
    claims in every grant for the registration, even if the issuer or the
@@ -2537,7 +2605,7 @@ Table of Contents
    to establish how many tenants an issuer serves.
 
    The following is an example of the claims that select the
-   registration in Section 10.3.  The other claims of the grant are
+   registration in Section 10.4.  The other claims of the grant are
    omitted:
 
    {
@@ -2547,7 +2615,7 @@ Table of Contents
      "aud_tenant": "P42"
    }
 
-10.5.2.  Grant Validation
+10.6.2.  Grant Validation
 
    Before issuing an access token, the application's authorization
    server applies all checks in Section 6 of
@@ -2577,7 +2645,7 @@ Table of Contents
    for a resource in Payroll tenant P99, even if B9 also has a
    registration for P99.
 
-10.5.3.  Application Tenant Identifiers
+10.6.3.  Application Tenant Identifiers
 
    A grant identifies the recipient by its aud and aud_tenant claims and
    does not contain the application origin.  The application's
@@ -2589,7 +2657,7 @@ Table of Contents
    server can use distinct tenant identifiers or separate issuer
    identifiers.
 
-10.6.  Disabling and Replacing Registrations
+10.7.  Disabling and Replacing Registrations
 
    Each provider can disable a registration locally (Section 5.6).  The
    publisher stops issuing grants for a registration that it disables.
@@ -2817,7 +2885,7 @@ Table of Contents
    that signs its connection assertions can do the same without an
    administrator, until the publisher disables the connection or stops
    trusting the key.  The changes remain after the connection ends.  The
-   restrictions in Section 9.4 protect privileged accounts and accounts
+   restrictions in Section 9.5 protect privileged accounts and accounts
    from other sources.  Publishers SHOULD also permit only the
    operations and attributes that the service needs.
 
@@ -2829,7 +2897,7 @@ Table of Contents
 
    Section 10 of [I-D.carleton-workload-authz-grant] describes the risk
    of a registration created by the wrong organization.  Independent
-   tenant verification (Section 10.2) addresses that risk.
+   tenant verification (Section 10.3) addresses that risk.
 
    Two tenants of one customer are not necessarily the intended pair
    (Section 3.3).  Workload trust lets the application's authorization
@@ -2841,14 +2909,14 @@ Table of Contents
 
    The application can verify who operates the workload issuer, but
    relies on the publisher to ensure that tenant identifies the same
-   tenant there (Section 10.3).  If it does not, workloads of another
+   tenant there (Section 10.4).  If it does not, workloads of another
    customer could obtain access.
 
    The following rules keep workload trust separate from other uses:
 
    *  The application's authorization server verifies the grant
       signature using only keys obtained from the registered key source
-      and validates the grant as described in Section 10.5.2.
+      and validates the grant as described in Section 10.6.2.
 
    *  The application never forwards the access token issued for setup
       to that server.
@@ -3177,9 +3245,9 @@ Table of Contents
 Appendix A.  Example of Single Sign-On Setup Using SAML
 
    This appendix is non-normative.  It shows the complete exchange for
-   the example in Section 2.1.  Payroll uses a client registered for P42
-   and SAML service provider values specific to P42.  Section 3.1 and
-   Section 8.1 describe how these values can be shared.
+   the example in Section 8.2.1.  Payroll uses a client registered for
+   P42 and SAML service provider values specific to P42.  Section 3.1
+   and Section 8.1 describe how these values can be shared.
 
    Neither provider has an SSO configuration between these tenants.
    Each provider combines its own customer record with independent
@@ -3197,7 +3265,7 @@ Appendix A.  Example of Single Sign-On Setup Using SAML
 A.1.  Pushed Authorization Request
 
    Payroll authenticates Acme's administrator and obtains approval for
-   SSO using SAML.  It sends the array in Section 2.1 as a single form
+   SSO using SAML.  It sends the array in Section 8.2.2 as a single form
    parameter.
 
    POST /par HTTP/1.1
@@ -3437,12 +3505,12 @@ B.3.  SSO Followed by User Provisioning
        provisioning, but a setup check made for SSO cannot be reused
        (Section 3.3.2).  The administrator approves provisioning.
 
-   4.  The identity provider pushes the request shown in Section 9.1 to
+   4.  The identity provider pushes the request shown in Section 9.2 to
        Payroll.  Payroll actively authenticates the administrator, makes
        its own checks, and obtains approval.
 
    5.  The identity provider retrieves the configuration shown in
-       Section 9.3.  The administrator confirms it, and the identity
+       Section 9.4.  The administrator confirms it, and the identity
        provider installs it.
 
    If the second setup fails or is abandoned, SSO is not affected.
