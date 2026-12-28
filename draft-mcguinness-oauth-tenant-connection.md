@@ -77,6 +77,12 @@ normative:
     author:
       - org: OASIS
     date: 2005
+  SAML2-BINDINGS:
+    title: "Bindings for the OASIS Security Assertion Markup Language (SAML) V2.0"
+    target: "https://docs.oasis-open.org/security/saml/v2.0/saml-bindings-2.0-os.pdf"
+    author:
+      - org: OASIS
+    date: 2005
   SAML2-METADATA:
     title: "Metadata for the OASIS Security Assertion Markup Language (SAML) V2.0"
     target: "https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf"
@@ -1723,6 +1729,11 @@ has verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or trusted
 operator information.
 
+The identity provider MUST deliver assertions for this connection using
+the HTTP POST binding (Section 3.5 of {{SAML2-BINDINGS}}). It MUST
+register only locations that the service provider's metadata lists with
+this binding.
+
 Metadata is tenant-specific if its URL serves only that application
 tenant. The identity provider establishes this in one of the following
 ways:
@@ -1742,8 +1753,9 @@ setup fails because of insufficient evidence ({{evidence}}).
 
 The registered locations can be a subset of the locations in the
 metadata. The application MUST verify that its metadata lists each
-location in `acs_locations` and that the location serves the requested
-application tenant. Otherwise, the application MUST reject the response.
+location in `acs_locations` with the HTTP POST binding and that the
+location serves the requested application tenant. Otherwise, the
+application MUST reject the response.
 
 The following requirements apply to assertions for this connection:
 
