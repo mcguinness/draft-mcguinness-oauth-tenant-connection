@@ -306,8 +306,8 @@ Payroll is the application, and the identity provider is the publisher.
 Acme's administrator approves SSO between the two tenants at Payroll.
 Payroll verifies from its own records that both tenants belong to Acme,
 and requests the service. The identity provider independently does the
-same check and obtains approval. Payroll then retrieves the approved
-configuration, verifies it, and installs it.
+same check and obtains approval. Payroll then retrieves and verifies the
+approved configuration, and installs it after any required confirmation.
 
 If the identity provider later provisions Acme's users at Payroll, it
 sets up a separate connection. The roles are then reversed: the identity
@@ -1817,8 +1817,9 @@ the flow in {{fig-flow}} is as follows:
    redeems the code.
 3. Payroll retrieves the configuration. It contains only values that
    Payroll already knows and has approved.
-4. Payroll installs the configuration. No confirmation is needed before
-   the original access token expires.
+4. Payroll installs the configuration. No confirmation is needed if the
+   original access token has not expired and Payroll's approval is still
+   valid.
 5. When a user signs in, the ID Token identifies both tenants.
 
 This is the simplest use of the protocol. If one administrator is
@@ -2028,16 +2029,17 @@ administrator can set up both in one browser session.
 If Acme's identity provider provisions users at Payroll, the flow in
 {{fig-flow}} is as follows:
 
-1. The identity provider checks Payroll's metadata for support of
-   connection assertions and requests the service.
+1. The identity provider verifies that Payroll's metadata contains the
+   grant type and confirmation method that connection assertions need.
+   It obtains local approval and requests the service.
 2. Payroll obtains approval from an administrator who can manage the
-   users of `P42`, and commits when the identity provider redeems the
-   code.
+   users and groups of `P42`, and commits when the identity provider
+   redeems the code.
 3. The identity provider retrieves the configuration, which contains the
    SCIM base URI. It verifies who operates that URI and installs the
    configuration after an administrator confirms it.
 4. The identity provider uses a connection assertion to obtain an access
-   token for the SCIM base URI, and creates and updates users. It
+   token for the SCIM base URI, and manages users and groups. It
    obtains further access tokens in the same way.
 
 ## Authorization Details {#scim-details}
