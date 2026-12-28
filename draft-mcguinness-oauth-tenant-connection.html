@@ -1946,16 +1946,15 @@ no authority. Acme might own both development and production tenants,
 and administrators approve one specific pairing.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
 <p id="section-3.3-5">The application <span class="bcp14">MUST</span> successfully complete verification before it sends
 the pushed authorization request, and the publisher <span class="bcp14">MUST</span> do so before it
-asks for approval, even if it defers the token response (<a href="#deferral" class="auto internal xref">Section 6.3</a>).
-If this verification fails at the publisher, it <span class="bcp14">MUST</span> deny the request
-with the <code>access_denied</code> error code.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
+asks for approval, even if it defers the token response (<a href="#deferral" class="auto internal xref">Section 6.3</a>).<a href="#section-3.3-5" class="pilcrow">¶</a></p>
 <p id="section-3.3-6">Both providers <span class="bcp14">MUST</span> recheck the evidence when they commit. The recheck
 confirms that the evidence still covers the same qualified tenant
 identifiers, is still valid, and is not contradicted. It does not
-require another check with a customer contact. If the recheck fails at
-the publisher, the error code is <code>invalid_grant</code> at redemption
-(<a href="#token-error" class="auto internal xref">Section 4.7</a>) and <code>access_denied</code> in response to a polling request
-(<a href="#deferral" class="auto internal xref">Section 6.3</a>).<a href="#section-3.3-6" class="pilcrow">¶</a></p>
+require another check with a customer contact.<a href="#section-3.3-6" class="pilcrow">¶</a></p>
+<p id="section-3.3-7">If verification or a recheck fails, the publisher <span class="bcp14">MUST</span> deny the request.
+The error code is <code>access_denied</code> at the authorization endpoint
+(<a href="#authorization-endpoint" class="auto internal xref">Section 4.4</a>) and in response to a polling request
+(<a href="#deferral" class="auto internal xref">Section 6.3</a>), and <code>invalid_grant</code> at redemption (<a href="#token-error" class="auto internal xref">Section 4.7</a>).<a href="#section-3.3-7" class="pilcrow">¶</a></p>
 <div id="setup-checks">
 <section id="section-3.3.1">
           <h4 id="name-setup-checks">
@@ -2019,14 +2018,17 @@ the identity provider reauthenticated the requester after that event,
 for example using the <code>auth_time</code> claim (<span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-3.4-2" class="pilcrow">¶</a></p>
 <p id="section-3.4-3">Each provider <span class="bcp14">MUST</span> verify the administrator's authority to configure the
 service and obtain approval. It <span class="bcp14">MUST</span> show that administrator the
-signed-in account, both providers and tenants, the service, affected
-endpoints and connections, and resources the peer can access without
-further approval.<a href="#section-3.4-3" class="pilcrow">¶</a></p>
+signed-in account, both providers and tenants, the service, the known
+endpoints and connections that are affected, and resources the peer can
+access without further approval.<a href="#section-3.4-3" class="pilcrow">¶</a></p>
 <p id="section-3.4-4">The provider <span class="bcp14">MUST</span> bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier and all other
-approved terms. Approval and confirmation cover the verified
-identifiers, endpoints and tenant assignments, including those in
-referenced metadata. If a covered value changes during setup, even
+approved terms. At the publisher, approval covers the complete
+configuration that it will commit. At the application, approval covers
+the values known before the pushed authorization request, and any
+required confirmation covers the returned configuration (<a href="#install" class="auto internal xref">Section 4.9</a>).
+Both include the verified identifiers, endpoints and tenant assignments
+in referenced metadata. If a covered value changes during setup, even
 behind the same URL, the provider <span class="bcp14">MUST</span> stop. Verified key rotation alone
 does not invalidate approval.<a href="#section-3.4-4" class="pilcrow">¶</a></p>
 <p id="section-3.4-5">Each provider <span class="bcp14">MUST</span> limit the approval's lifetime and allow revocation
@@ -2366,9 +2368,9 @@ authorization server <span class="bcp14">MUST</span> reject a token request that
 <p id="section-4.5-3">The authorization server processes the request in the following order:<a href="#section-4.5-3" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-4.5-4">
 <li id="section-4.5-4.1">
-            <p id="section-4.5-4.1.1">The authorization server <span class="bcp14">MUST</span> validate the DPoP proof and any nonce
-before consuming the authorization code. The code remains usable
-after a nonce challenge.<a href="#section-4.5-4.1.1" class="pilcrow">¶</a></p>
+            <p id="section-4.5-4.1.1">The authorization server <span class="bcp14">MUST</span> validate the DPoP proof, including its
+key, and any nonce before consuming the authorization code. The code
+remains usable after a nonce challenge.<a href="#section-4.5-4.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-4.5-4.2">
             <p id="section-4.5-4.2.1">After validating the grant, the authorization server consumes the
@@ -2464,7 +2466,8 @@ apply to the conditions defined in this document:<a href="#section-4.7-1" class=
           <dd class="break"></dd>
 <dt id="section-4.7-2.3"><code>invalid_dpop_proof</code></dt>
           <dd style="margin-left: 1.5em" id="section-4.7-2.4">
-            <p id="section-4.7-2.4.1">The DPoP proof is invalid.<a href="#section-4.7-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-4.7-2.4.1">The DPoP proof is invalid, or its key differs from the key used at the
+PAR endpoint.<a href="#section-4.7-2.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-4.7-2.5"><code>invalid_request</code></dt>
@@ -2476,8 +2479,8 @@ authorization request contained it.<a href="#section-4.7-2.6.1" class="pilcrow">
           <dd class="break"></dd>
 <dt id="section-4.7-2.7"><code>invalid_grant</code></dt>
           <dd style="margin-left: 1.5em" id="section-4.7-2.8">
-            <p id="section-4.7-2.8.1">The authorization code is invalid, or a check performed after its
-consumption failed. The authorization server <span class="bcp14">MUST NOT</span> reveal which
+            <p id="section-4.7-2.8.1">The authorization code is invalid, approval was denied, or a check has
+failed. The authorization server <span class="bcp14">MUST NOT</span> reveal which
 check failed or whether a connection exists.<a href="#section-4.7-2.8.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
@@ -2657,9 +2660,8 @@ confirmation, unless the administrator is the requester and the token
 response was not deferred (<a href="#deferral" class="auto internal xref">Section 6.3</a>).<a href="#section-4.9-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.9-4.3">
-            <p id="section-4.9-4.3.1">The access token can expire during confirmation. The application
-repeats the configuration request only if the service requires this
-(<a href="#workload-install" class="auto internal xref">Section 10.5</a>).<a href="#section-4.9-4.3.1" class="pilcrow">¶</a></p>
+            <p id="section-4.9-4.3.1">The access token can expire during confirmation. The application does
+not need to repeat the configuration request.<a href="#section-4.9-4.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-4.9-5">Before installation, with or without confirmation, the application <span class="bcp14">MUST</span>
@@ -2673,8 +2675,7 @@ recheck the following:<a href="#section-4.9-5" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.9-6.3">
             <p id="section-4.9-6.3.1">The referenced metadata, for every approved or confirmed identifier,
-endpoint, and tenant assignment (<a href="#approval" class="auto internal xref">Section 3.4</a>). This check does not by
-itself require another configuration request.<a href="#section-4.9-6.3.1" class="pilcrow">¶</a></p>
+endpoint, and tenant assignment (<a href="#approval" class="auto internal xref">Section 3.4</a>).<a href="#section-4.9-6.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.9-6.4">
             <p id="section-4.9-6.4.1">Conflicts with existing configuration.<a href="#section-4.9-6.4.1" class="pilcrow">¶</a></p>
@@ -2752,7 +2753,7 @@ are authorized to configure the service, but not to the peer.<a href="#section-5
               <td class="text-left" rowspan="1" colspan="1">Retry the GET with a new proof while the token is valid.</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Token expired before a required configuration request succeeded</td>
+              <td class="text-left" rowspan="1" colspan="1">Token expired before the configuration request succeeded</td>
               <td class="text-left" rowspan="1" colspan="1">Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details.</td>
             </tr>
             <tr>
@@ -2783,7 +2784,8 @@ conditions are met:<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 qualified tenant identifiers and the same client.<a href="#section-5.3-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.3-2.2">
-            <p id="section-5.3-2.2.1">The authorization details object matches the original (<a href="#details" class="auto internal xref">Section 4.1</a>).<a href="#section-5.3-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-5.3-2.2.1">The authorization details object matches the one in the service record
+(<a href="#details" class="auto internal xref">Section 4.1</a>).<a href="#section-5.3-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.3-2.3">
             <p id="section-5.3-2.3.1">The verified identifiers and endpoints, including those from
@@ -2884,19 +2886,24 @@ identifier, the same publisher tenant, and the same client identifier
 (OpenID Connect) or service provider entity identifier (SAML).<a href="#section-5.5-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-5.5-3">The application <span class="bcp14">MUST NOT</span> start a setup while a competing setup is
-pending. It <span class="bcp14">MUST</span> check this and record the new setup as pending
-atomically. A setup is pending until the application installs the
-configuration, or until the application discards the setup and the
-publisher can no longer commit it. The application <span class="bcp14">MUST NOT</span> install the
-configuration of a discarded setup.<a href="#section-5.5-3" class="pilcrow">¶</a></p>
-<p id="section-5.5-4">The publisher <span class="bcp14">MUST NOT</span> commit a setup more than 600 seconds after it
-issues the authorization code or, if it defers the token response, after
-the deferral code expires. While a token request or polling request is
-outstanding or its outcome is unknown, a discarded setup remains pending
-for the same time, measured from when the application received the
-authorization code or deferral code. Canceling the deferral code ends
-this wait.<a href="#section-5.5-4" class="pilcrow">¶</a></p>
+<p id="section-5.5-3">The application <span class="bcp14">MUST NOT</span> send a pushed authorization request while a
+competing setup is pending. After tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>) and
+local approval, immediately before it sends the request, it <span class="bcp14">MUST</span> check
+this, verify that its service record has not been created or changed
+since the approval, as <a href="#update" class="auto internal xref">Section 5.4</a> requires at commit, and record the new
+setup as pending, all atomically. A setup is pending until the
+application installs the configuration, or until the application
+discards the setup and the publisher can no longer commit it. The
+application <span class="bcp14">MUST NOT</span> install the configuration of a discarded setup.<a href="#section-5.5-3" class="pilcrow">¶</a></p>
+<p id="section-5.5-4">If the publisher defers the token response, it <span class="bcp14">MUST NOT</span> commit the setup
+after the deferral code expires. Otherwise, it <span class="bcp14">MUST NOT</span> commit more than
+600 seconds after it issues the authorization code. While a token
+request or polling request is outstanding or its outcome is unknown, a
+discarded setup remains pending for the same time, measured from when
+the application received the authorization code or deferral code.
+Canceling the deferral code ends this wait if the authorization server
+metadata shows support for it
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8.4" class="relref">Section 8.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>).<a href="#section-5.5-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="disable">
@@ -2909,7 +2916,7 @@ removed locally. When a provider disables or removes a service record,
 it <span class="bcp14">MUST</span> do the following:<a href="#section-5.6-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.6-2.1">
-            <p id="section-5.6-2.1.1">Cancel any pending setup of that service for those tenants, and
+            <p id="section-5.6-2.1.1">Cancel any unfinished setup of that service for those tenants, and
 prevent responses to canceled requests from completing the setup.<a href="#section-5.6-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.6-2.2">
@@ -2918,8 +2925,7 @@ it issued for the connection, and reject connection assertions.<a href="#section
 </li>
           <li class="normal" id="section-5.6-2.3">
             <p id="section-5.6-2.3.1">At the application, stop using the connection to obtain access tokens
-or to access protected resources. This does not prevent a new setup
-(<a href="#restoration" class="auto internal xref">Section 5.7</a>).<a href="#section-5.6-2.3.1" class="pilcrow">¶</a></p>
+or to access protected resources.<a href="#section-5.6-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-5.6-3">These actions are local, and the peer is not notified (<a href="#state" class="auto internal xref">Section 12.6</a>). The
@@ -2935,8 +2941,9 @@ of the grant.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
         <h3 id="name-restoration">
 <a href="#section-5.7" class="section-number selfRef">5.7. </a><a href="#name-restoration" class="section-name selfRef">Restoration</a>
         </h3>
-<p id="section-5.7-1">Disablement creates a local prohibition on new setup, which remains in
-effect after removal. Removal of an active service record does not
+<p id="section-5.7-1">Disablement creates a local prohibition on new setup of the service
+between the two tenants, by any client. It remains in effect after
+removal. Removal of an active service record does not
 create a prohibition.<a href="#section-5.7-1" class="pilcrow">¶</a></p>
 <p id="section-5.7-2">While a prohibition applies, the provider <span class="bcp14">MUST</span> reject setup unless a
 local administrator authorized to configure the service explicitly
@@ -3240,11 +3247,11 @@ application can only read the publisher's tenant configuration
 active in its own service records when the assertion is presented. An
 application that received a successful token response can therefore use
 an assertion to obtain another access token if the original one expires
-before installation (<a href="#recovery" class="auto internal xref">Section 5.2</a>). If a connection is removed and set
-up again with the same details, the publisher can also accept an
-unexpired assertion that was signed before the removal. A service that
-restricts access to one particular authorization needs an additional
-binding.<a href="#section-7-5" class="pilcrow">¶</a></p>
+before it has read the configuration (<a href="#recovery" class="auto internal xref">Section 5.2</a>). If a connection is
+removed and set up again with the same details, the publisher can also
+accept an unexpired assertion that was signed before the removal. A
+service that restricts access to one particular authorization needs an
+additional binding.<a href="#section-7-5" class="pilcrow">¶</a></p>
 <div id="assertion">
 <section id="section-7.1">
         <h3 id="name-assertion-format">
@@ -3253,7 +3260,9 @@ binding.<a href="#section-7-5" class="pilcrow">¶</a></p>
 <p id="section-7.1-1">A connection assertion is a signed JWT. The <code>typ</code> JOSE header parameter
 <span class="bcp14">MUST</span> be set to <code>oauth-tenant-connection+jwt</code>, and the <code>alg</code> JOSE header
 parameter <span class="bcp14">MUST</span> identify an asymmetric digital signature algorithm
-(<a href="#par" class="auto internal xref">Section 4.2</a>).<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+(<a href="#par" class="auto internal xref">Section 4.2</a>). A publisher that accepts connection assertions <span class="bcp14">MUST</span> accept
+the algorithm that the client used for client authentication during
+setup, unless the client's registration no longer permits it.<a href="#section-7.1-1" class="pilcrow">¶</a></p>
 <p id="section-7.1-2">The JWT contains the following claims:<a href="#section-7.1-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.1-3">
           <dt id="section-7.1-3.1"><code>iss</code></dt>
@@ -3679,7 +3688,11 @@ additional members:<a href="#section-8.2.3-1" class="pilcrow">¶</a></p>
             <dt id="section-8.2.3-2.1"><code>idp_entity_id</code></dt>
             <dd style="margin-left: 1.5em" id="section-8.2.3-2.2">
               <p id="section-8.2.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the entity identifier of the identity
-provider.<a href="#section-8.2.3-2.2.1" class="pilcrow">¶</a></p>
+provider. If the identity provider sets up SSO again between the same
+tenants, it <span class="bcp14">SHOULD</span> reuse the earlier identifier if that still
+identifies the same identity provider and tenant. Otherwise, the
+application might have to remove its connection. Existing accounts
+then have to be linked again (<a href="#accounts" class="auto internal xref">Section 8.5</a>).<a href="#section-8.2.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
             <dd class="break"></dd>
 <dt id="section-8.2.3-2.3"><code>idp_metadata_uri</code></dt>
@@ -3693,8 +3706,8 @@ metadata document.<a href="#section-8.2.3-2.4.1" class="pilcrow">¶</a></p>
               <p id="section-8.2.3-2.6.1"><span class="bcp14">REQUIRED</span>. A nonempty array of distinct strings, each of which is the
 exact HTTPS URL of an ACS location. The array <span class="bcp14">MUST</span> contain every
 location that the identity provider registered for this connection and
-no others. The order has no meaning, but <span class="bcp14">MUST</span> be the same in every
-response (<a href="#details" class="auto internal xref">Section 4.1</a>).<a href="#section-8.2.3-2.6.1" class="pilcrow">¶</a></p>
+no others. The order has no meaning, but the identity provider <span class="bcp14">MUST NOT</span> change it while the set of locations is unchanged, because arrays
+are compared in order (<a href="#details" class="auto internal xref">Section 4.1</a>).<a href="#section-8.2.3-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
@@ -3740,8 +3753,10 @@ verified mapping.<a href="#section-8.2.4-2" class="pilcrow">¶</a></p>
           <h4 id="name-metadata-refresh-and-key-ro">
 <a href="#section-8.2.5" class="section-number selfRef">8.2.5. </a><a href="#name-metadata-refresh-and-key-ro" class="section-name selfRef">Metadata Refresh and Key Rotation</a>
           </h4>
-<p id="section-8.2.5-1">While a connection is active, the following requirements apply to a
-provider that uses keys from the peer's metadata:<a href="#section-8.2.5-1" class="pilcrow">¶</a></p>
+<p id="section-8.2.5-1">While a connection is active, the following requirements apply to every
+identity provider, because it sends assertions only to ACS locations
+that the peer's metadata lists (<a href="#acs" class="auto internal xref">Section 8.2.6</a>), and to a service provider that
+uses keys from the peer's metadata:<a href="#section-8.2.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.5-2.1">
               <p id="section-8.2.5-2.1.1">It <span class="bcp14">MUST</span> attempt to retrieve the metadata again from the approved URL
@@ -3758,8 +3773,9 @@ how often this occurs.<a href="#section-8.2.5-2.2.1" class="pilcrow">¶</a></p>
               <p id="section-8.2.5-2.3.1">It <span class="bcp14">MUST</span> stop using keys that the new metadata no longer contains.<a href="#section-8.2.5-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-8.2.5-2.4">
-              <p id="section-8.2.5-2.4.1">If retrieval fails, it can verify signatures with the earlier metadata
-until that metadata expires. It <span class="bcp14">MUST NOT</span> encrypt with a key from
+              <p id="section-8.2.5-2.4.1">If retrieval fails, it can verify signatures and send assertions to
+registered ACS locations using the earlier metadata until that
+metadata expires. It <span class="bcp14">MUST NOT</span> encrypt with a key from
 metadata that it retrieved more than 48 hours earlier, and <span class="bcp14">MUST NOT</span>
 omit encryption for this reason.<a href="#section-8.2.5-2.4.1" class="pilcrow">¶</a></p>
 </li>
@@ -3807,6 +3823,14 @@ location and only with the HTTP POST binding. If the authentication
 request or the default in the metadata (Section 3.4.1 of
 <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>) selects another location or binding, the identity
 provider does not send an assertion.<a href="#section-8.2.6-5.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-8.2.6-5.3">
+              <p id="section-8.2.6-5.3.1">The identity provider <span class="bcp14">MUST NOT</span> send an assertion to a registered
+location that the latest validated metadata of the service provider
+does not list with this binding. If no registered location is listed,
+it sends no assertions for the connection until one is listed again or
+an update (<a href="#update" class="auto internal xref">Section 5.4</a>) registers another. The connection remains
+active.<a href="#section-8.2.6-5.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3950,8 +3974,9 @@ tenant (Section 2.2 of <span>[<a href="#OIDC-ENTERPRISE" class="cite xref">OIDC-
             <dd class="break"></dd>
 <dt id="section-8.3.3-5.3"><code>aud_tenant</code></dt>
             <dd style="margin-left: 1.5em" id="section-8.3.3-5.4">
-              <p id="section-8.3.3-5.4.1">The approved <code>aud_tenant</code> value, as a string. It has the same meaning
-as in a connection assertion (<a href="#assertion" class="auto internal xref">Section 7.1</a>).<a href="#section-8.3.3-5.4.1" class="pilcrow">¶</a></p>
+              <p id="section-8.3.3-5.4.1">The approved <code>aud_tenant</code> value, as a string. As in a connection
+assertion (<a href="#assertion" class="auto internal xref">Section 7.1</a>), the claim identifies the recipient's
+tenant, which here is the application's tenant.<a href="#section-8.3.3-5.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
@@ -4086,8 +4111,8 @@ authorize sign-in until it is re-enabled (<a href="#sso-enable" class="auto inte
 <a href="#section-8.6" class="section-number selfRef">8.6. </a><a href="#name-disabling-single-sign-on" class="section-name selfRef">Disabling Single Sign-On</a>
         </h3>
 <p id="section-8.6-1">When a provider disables or removes an SSO configuration, new sign-ins
-that use it stop locally. The provider <span class="bcp14">MUST</span> cancel pending setup of SSO
-between the same two tenants and apply any prohibition on new setup
+that use it stop locally. The provider <span class="bcp14">MUST</span> cancel unfinished setup of
+SSO between the same two tenants and apply any prohibition on new setup
 (<a href="#restoration" class="auto internal xref">Section 5.7</a>) to all methods of SSO between them, including SSO
 configurations established by profiles. Existing sessions and
 credentials remain subject to their own revocation rules.<a href="#section-8.6-1" class="pilcrow">¶</a></p>
@@ -4446,8 +4471,8 @@ Payroll's operator designated that server.<a href="#section-10.1-2.2.1" class="p
 operates the issuer and retrieves the issuer's metadata.<a href="#section-10.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-10.1-2.4">
-            <p id="section-10.1-2.4.1">After an administrator confirms the result, Payroll retrieves the
-configuration again and installs it if it is unchanged.<a href="#section-10.1-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-10.1-2.4.1">After an administrator confirms the result, Payroll installs the
+configuration.<a href="#section-10.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-10.1-2.5">
             <p id="section-10.1-2.5.1">A workload presents a grant signed by the workload issuer. Payroll
@@ -4567,26 +4592,19 @@ discovery. The metadata <span class="bcp14">MUST</span> contain an <code>issuer<
 <a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-installation-2" class="section-name selfRef">Installation</a>
         </h3>
 <p id="section-10.5-1">The application <span class="bcp14">MUST</span> bind the configuration to the requested
-authorization server. After confirmation (<a href="#install" class="auto internal xref">Section 4.9</a>) and immediately
-before installation, the application <span class="bcp14">MUST</span> repeat the configuration
-request and verify that the result is unchanged. Otherwise, the
-application could install trust in an issuer that the publisher has just
-withdrawn. If the access token has expired by then, the application
-needs a new setup unless the publisher accepts connection assertions
-(<a href="#recovery" class="auto internal xref">Section 5.2</a>).<a href="#section-10.5-1" class="pilcrow">¶</a></p>
-<p id="section-10.5-2">Each registration binds a source to a target:<a href="#section-10.5-2" class="pilcrow">¶</a></p>
+authorization server. Each registration binds a source to a target:<a href="#section-10.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-10.5-3.1">
-            <p id="section-10.5-3.1.1">The source consists of the verified workload issuer, the <code>jwks_uri</code>
-value from its metadata, and the workload tenant.<a href="#section-10.5-3.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-10.5-2.1">
+            <p id="section-10.5-2.1.1">The source consists of the verified workload issuer, the <code>jwks_uri</code>
+value from its metadata, and the workload tenant.<a href="#section-10.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-10.5-3.2">
-            <p id="section-10.5-3.2.1">The target consists of the issuer identifier of the application's
-authorization server and the exact application tenant.<a href="#section-10.5-3.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-10.5-2.2">
+            <p id="section-10.5-2.2.1">The target consists of the issuer identifier of the application's
+authorization server and the exact application tenant.<a href="#section-10.5-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-10.5-4">Only the <code>jwks_uri</code> value can change without a new authorization, as
-described in <a href="#metadata-refresh" class="auto internal xref">Section 5.8</a>.<a href="#section-10.5-4" class="pilcrow">¶</a></p>
+<p id="section-10.5-3">Only the <code>jwks_uri</code> value can change without a new authorization, as
+described in <a href="#metadata-refresh" class="auto internal xref">Section 5.8</a>.<a href="#section-10.5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-grants">
@@ -4742,8 +4760,7 @@ configurations are handled and <span class="bcp14">MUST</span> apply the prohibi
 <p id="section-11-4">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
 configuration response has no additional members (<a href="#config-response" class="auto internal xref">Section 4.8.2</a>).
 Without explicit permission, the application obtains confirmation as
-described in <a href="#install" class="auto internal xref">Section 4.9</a>. A profile can require another configuration
-request after confirmation.<a href="#section-11-4" class="pilcrow">¶</a></p>
+described in <a href="#install" class="auto internal xref">Section 4.9</a>.<a href="#section-11-4" class="pilcrow">¶</a></p>
 <p id="section-11-5">A profile <span class="bcp14">MAY</span> require an existing service. The profile then specifies
 how to identify the service record, when to check it, and the effect of
 its disablement, removal, or replacement. Neither such a dependency nor
@@ -4866,8 +4883,11 @@ application acted, and that application alone determines the tenant. It
 redeems it. The <code>resource</code> claim prevents the redeeming component from
 using the assertion for a resource that the signer did not choose.<a href="#section-12.4-3" class="pilcrow">¶</a></p>
 <p id="section-12.4-4">An attacker who obtains a signing key can use every connection that
-relies on the key until the publisher stops trusting it. The attacker
-cannot create or change a connection using the key (<a href="#access" class="auto internal xref">Section 7</a>).<a href="#section-12.4-4" class="pilcrow">¶</a></p>
+relies on the key until the publisher stops trusting it. Connection
+assertions cannot create or change a connection (<a href="#access" class="auto internal xref">Section 7</a>). However,
+if the key also authenticates the client, the attacker can request a
+connection that the application did not approve. Only the publisher's
+tenant verification and administrator approval then prevent it.<a href="#section-12.4-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="ssrf">
@@ -4908,9 +4928,8 @@ connection. A successful setup therefore does not guarantee that the
 connection remains active at the peer, and disabling a service locally
 cannot guarantee revocation there. When this matters, operators are
 advised to coordinate removal directly.<a href="#section-12.6-2" class="pilcrow">¶</a></p>
-<p id="section-12.6-3">Except for workload registration, the application can also install a
-configuration that the publisher withdrew while confirmation was pending
-(<a href="#install" class="auto internal xref">Section 4.9</a>).<a href="#section-12.6-3" class="pilcrow">¶</a></p>
+<p id="section-12.6-3">The application can also install a configuration that the publisher
+withdrew while confirmation was pending (<a href="#install" class="auto internal xref">Section 4.9</a>).<a href="#section-12.6-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="linking">
