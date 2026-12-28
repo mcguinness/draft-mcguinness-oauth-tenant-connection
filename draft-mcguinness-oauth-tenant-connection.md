@@ -134,16 +134,17 @@ services.
 
 # Introduction
 
-Organizations often need to connect a tenant at one provider to a tenant
-at another, for example so that users of one can sign in to the other.
-Both providers need to verify that the two tenants belong to the same
-customer and that the customer wants to connect this particular pair.
-Registering an application as an OAuth 2.0 client establishes neither
-fact. An administrator who manages several customers can select the
-wrong tenant even with valid credentials at both providers.
+Organizations often need to connect tenants at different providers to
+enable services such as single sign-on (SSO) and user provisioning.
+Administrators typically configure these services by exchanging
+identifiers, metadata, and keys manually or through product-specific
+integrations.
 
-Administrators often copy identifiers, metadata, and keys by hand or
-use integrations specific to two products.
+Both providers need to verify that the tenants belong to the same
+customer and that the customer has authorized the service between them.
+Registering an application as an OAuth 2.0 client establishes neither
+fact. Even an administrator with valid credentials at both providers can
+select the wrong tenant.
 
 This document defines a protocol for authorizing one service between two
 tenants. One provider, the application, requests that service using the
@@ -152,11 +153,10 @@ configuration from the other provider, the publisher. Each provider
 independently verifies the tenants, obtains approval, and records its
 side of the connection.
 
-This document also defines services for single sign-on (SSO), user
-provisioning, and registration of workload identity providers. Each
-service requires its own approval. {{functions}} lists the roles for
-each service. {{fastfed-comparison}} compares this approach with
-FastFed.
+This document also defines services for SSO, user provisioning, and
+registration of workload identity providers. Each service requires its
+own approval. {{functions}} lists the roles for each service.
+{{fastfed-comparison}} compares this approach with FastFed.
 
 The following are outside the scope of this document:
 
@@ -229,14 +229,14 @@ it makes its own configuration effective.
 
 # Protocol Overview {#overview}
 
-The protocol has two roles. The application is an OAuth client that
-requests one service for one pair of tenants. The publisher operates the
-authorization server and the protected resource that returns the
-configuration. The service determines which provider has which role
-({{functions}}).
+The application uses a confidential OAuth client to request one service
+for a pair of tenants. The publisher operates the authorization server
+and returns the approved configuration through a protected resource. The
+service determines which provider has which role ({{functions}}).
 
-A requester starts setup in a browser at either provider. Setup consists
-of the following:
+A requester starts setup in a browser at the application or, if
+supported, at the publisher ({{initiation}}). Setup consists of the
+following:
 
 * Verification: Each provider independently establishes that both
   tenants belong to the same customer ({{evidence}}).
@@ -247,7 +247,9 @@ of the following:
 
 The result is a connection. Each provider keeps its own record of the
 connection and can disable it locally ({{lifecycle}}). The connected
-service then runs using its own protocol.
+service then runs using its own protocol. Two tenants can have several
+independent connections. For example, disabling user provisioning does
+not disable SSO.
 
 ## Setup Flow
 
