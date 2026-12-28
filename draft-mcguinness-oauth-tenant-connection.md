@@ -1001,7 +1001,7 @@ are authorized to configure the service, but not to the peer.
 | Event | What the application does |
 | --- | --- |
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
-| Token response lost, including on a poll | Start a new authorization with the same details. |
+| Token response lost, including on a poll | When the earlier setup is no longer pending ({{competing}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired after a successful response | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
@@ -1064,9 +1064,9 @@ including the recorded authorization details.
 
 For every setup, a provider MUST reject the commit if its service record
 was created or changed after the administrator's approval, even if the
-earlier values were restored. This does not apply to permitted metadata changes
-({{metadata-refresh}}), or if the active record already has exactly the
-approved values.
+earlier values were restored. This does not apply to permitted metadata
+changes ({{metadata-refresh}}), or if the active record already has
+exactly the approved values.
 
 The publisher commits first, which can interrupt the service until the
 application installs the update. For SAML, adding a new ACS location
@@ -1099,10 +1099,6 @@ outstanding or its outcome is unknown, a discarded setup remains pending
 for the same time, measured from when the application received the
 authorization code or deferral code. Canceling the deferral code ends
 this wait.
-
-A new setup by the same client with the same authorization details
-({{recovery}}) does not compete with the earlier setup. The application
-discards the earlier one.
 
 ## Disablement and Removal {#disable}
 

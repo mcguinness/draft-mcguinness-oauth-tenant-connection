@@ -1535,18 +1535,21 @@ class UpdateConnection(unittest.TestCase):
             self.commit(first, third, dict(self.OLD, acs_locations=("acs/C",)))
         self.assertEqual(self.commit(third, third, self.NEW)[1], self.NEW)
 
-    def test_overlapping_updates_leave_the_providers_in_agreement(self):
-        # A restart with the same details discards the earlier setup.
-        a = (1, dict(type="scim", client=CLIENT, scim_base_uri="scim/A"))
-        b, c = (dict(a[1], scim_base_uri=uri) for uri in ("scim/B", "scim/C"))
-        decide = self.decide
-        self.decide = lambda record, new: decide(record, new, service="User provisioning")
-        publisher = self.commit(a, a, b)  # The response is lost, so nothing is installed.
-        publisher = self.commit(publisher, publisher, c)
-        application = self.commit(a, a, c)  # Only the latest setup is installed.
-        self.assertEqual(application[1], publisher[1])
-        with self.assertRaises(PermissionError):  # The earlier request arrives late.
-            self.commit(a, publisher, b)
+    def test_identical_retry_does_not_stop_an_earlier_update(self):
+        # An identical retry changes nothing, so the revision check cannot reject
+        # the earlier update. Only running setups one at a time prevents this.
+        first = (1, self.OLD)
+        after_retry = self.commit(first, first, self.OLD)
+        self.assertEqual(self.commit(first, after_retry, self.NEW)[1], self.NEW)
+        # The application waits until the publisher can no longer commit the update.
+        setups = CompetingSetups()
+        setups.setUp()
+        self.assertTrue(setups.start("update", "P42", "saml"))
+        setups.discard("update", safe_after=setups.safe_after(5))
+        for setups.now, started in ((60, False), (605, False), (606, True)):
+            with self.subTest(now=setups.now):
+                self.assertEqual(setups.start("retry", "P42", "saml"), started)
+                self.assertFalse(started and setups.may_commit(setups.now, issued=0))
 
     def test_publisher_only_update_can_be_finished_or_changed(self):
         # The publisher has the new values and the application the old ones.
