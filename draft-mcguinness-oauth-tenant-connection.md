@@ -1667,6 +1667,27 @@ verified mapping.
 
 A SAML certificate MUST NOT be used to verify OAuth tokens.
 
+### Metadata Refresh and Key Rotation {#saml-refresh}
+
+While a connection is active, each provider that uses keys from the
+peer's metadata MUST attempt to retrieve it again from the approved URL
+at least every 24 hours, or sooner if the metadata expires (Section
+4.3.1 of {{SAML2-METADATA}}). It validates the metadata as described in
+{{saml-validation}} and {{metadata-refresh}}. Retrieval over HTTPS from
+the approved URL is sufficient to authenticate the metadata. An XML
+signature on it is OPTIONAL. If one is present, Section 4.3.3.2 of
+{{SAML2-METADATA}} applies.
+
+After a successful refresh, the provider MUST stop using keys that the
+metadata no longer contains. If a refresh fails, the provider can use
+the earlier metadata until that metadata expires.
+
+A provider MUST include a new signing key in its metadata at least 48
+hours before using it, unless it is replacing a compromised key. After
+removing an encryption key from its metadata, a provider MUST still be
+able to decrypt with that key for at least 48 hours, unless the key is
+compromised.
+
 ### Assertion Consumer Service Locations {#acs}
 
 The identity provider registers only exact HTTPS ACS locations that it
