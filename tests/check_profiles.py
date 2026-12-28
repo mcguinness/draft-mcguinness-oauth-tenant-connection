@@ -945,11 +945,9 @@ class Installation(unittest.TestCase):
                          lambda _: True)
 
     @staticmethod
-    def install(details, expected, read, confirm, *, expired=False, read_expired=None,
-                renewable=True, local_checks=True):
-        # `expired` is the original setup token. `read_expired` is the token used
-        # to read the confirmed configuration, by default the same one.
-        read_expired = expired if read_expired is None else read_expired
+    def install(details, expected, read, confirm, *, expired=False, renewable=True,
+                local_checks=True):
+        # `expired`: the access token expired after the first read.
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
             raise PermissionError
@@ -959,11 +957,11 @@ class Installation(unittest.TestCase):
         if not oidc or expired:
             if not confirm(result):
                 raise PermissionError
-        if read_expired and not renewable:
-            raise PermissionError  # Another access token needs a new authorization.
-        workload = details[0]["type"] == TYPE_PREFIX + "workload"
-        if (read_expired or workload) and read() != result:
-            raise PermissionError
+        if details[0]["type"] == TYPE_PREFIX + "workload":  # Only this service rereads.
+            if expired and not renewable:
+                raise PermissionError  # Another access token needs a new authorization.
+            if read() != result:
+                raise PermissionError
         if not local_checks:
             raise PermissionError
         return result
@@ -982,18 +980,16 @@ class Installation(unittest.TestCase):
 
     def test_queued_oidc_uses_original_expiry_and_rechecks_approval(self):
         # The window comes from the token response, not from a fixed lifetime.
-        # A replacement token avoids another GET but does not extend the window.
-        for expires_in, elapsed, replaced, valid, after in [
-                (300, 299, False, True, []), (300, 300, False, True, ["confirm", "GET"]),
-                (60, 59, False, True, []), (60, 60, False, True, ["confirm", "GET"]),
-                (60, 61, True, True, ["confirm"]), (60, 30, False, False, [])]:
+        for expires_in, elapsed, valid, after in [
+                (300, 299, True, []), (300, 300, True, ["confirm"]),
+                (60, 59, True, []), (60, 60, True, ["confirm"]), (60, 30, False, [])]:
             events = []
             expired = elapsed >= expires_in
             def finish():
                 return self.install(self.oidc, self.identity,
                                     lambda: events.append("GET") or self.result,
                                     lambda _: events.append("confirm") or True,
-                                    expired=expired, read_expired=expired and not replaced,
+                                    expired=expired,
                                     local_checks=valid)
             with self.subTest(expires_in=expires_in, elapsed=elapsed, valid=valid):
                 if valid:
@@ -1002,15 +998,10 @@ class Installation(unittest.TestCase):
                     self.assertRaises(PermissionError, finish)
                 self.assertEqual(events, ["GET"] + after)
 
-    def test_expired_oidc_needs_confirmation_and_an_unchanged_result(self):
-        reads = iter([self.result, None])
+    def test_expired_oidc_needs_confirmation(self):
         with self.assertRaises(PermissionError):
-            self.install(self.oidc, self.identity, lambda: next(reads),
-                         lambda _: True, expired=True)
-        for permitted, renewable in [(False, True), (True, False)]:
-            with self.assertRaises(PermissionError):
-                self.install(self.oidc, self.identity, lambda: self.result,
-                             lambda _: permitted, expired=True, renewable=renewable)
+            self.install(self.oidc, self.identity, lambda: self.result,
+                         lambda _: False, expired=True)
 
     def test_identity_only_profile_without_permission_requires_confirmation(self):
         # An illustrative profile with exactly the same result as OIDC.
@@ -1039,15 +1030,9 @@ class Installation(unittest.TestCase):
                 self.assertEqual(events, ["GET", "confirm"] + last)
                 with self.assertRaises(PermissionError):
                     self.install(details, expected, lambda: result, lambda _: False)
-                events.clear()
-                self.install(details, expected, lambda: events.append("GET") or result,
-                             lambda _: True, expired=True)
-                self.assertEqual(events, ["GET", "GET"])
-                reads = iter([result, dict(result, **{field: "changed"})])
-                with self.assertRaises(PermissionError):
-                    self.install(details, expected, lambda: next(reads), lambda _: True,
-                                 expired=field != "issuer")
-
+        reads = iter([result, dict(result, workload_issuer="https://changed.example")])
+        with self.assertRaises(PermissionError):
+            self.install(details, expected, lambda: next(reads), lambda _: True)
 
     def test_late_confirmation_without_connection_assertions(self):
         for example in (OVERVIEW, WORKLOAD):
@@ -1057,28 +1042,19 @@ class Installation(unittest.TestCase):
                 events = []
                 read = lambda: events.append("GET") or result
                 confirm = lambda _: events.append("confirm") or True
-                with self.assertRaises(PermissionError):
-                    self.install(details, expected, read, confirm, expired=True,
-                                 renewable=False)
-                self.assertEqual(events, ["GET", "confirm"])
+                late = lambda: self.install(details, expected, read, confirm, expired=True,
+                                            renewable=False)
+                if example is OVERVIEW:  # A slow administrator does not restart setup.
+                    self.assertEqual(late(), result)
+                    with self.assertRaises(PermissionError):  # The approval expired.
+                        self.install(details, expected, read, confirm, expired=True,
+                                     renewable=False, local_checks=False)
+                else:
+                    self.assertRaises(PermissionError, late)
+                self.assertEqual(events[:2], ["GET", "confirm"])
                 # Confirmation before the access token expires is sufficient.
                 self.assertEqual(self.install(details, expected, read, confirm,
                                               renewable=False), result)
-
-    def test_reordered_acs_locations_are_a_changed_result(self):
-        details, result = examples(OVERVIEW)
-        expected = self.common(details, result)
-        locations = result["acs_locations"] + ["https://payroll.example/acs/P42-eu"]
-        first = dict(result, acs_locations=locations)
-        for order, stable in ((locations, True), (locations[::-1], False)):
-            with self.subTest(stable=stable):
-                reads = iter([first, dict(result, acs_locations=list(order))])
-                args = (details, expected, lambda: next(reads), lambda _: True)
-                if stable:
-                    self.assertEqual(self.install(*args, expired=True), first)
-                else:
-                    with self.assertRaises(PermissionError):
-                        self.install(*args, expired=True)
 
 
 class LostTokenResponse(unittest.TestCase):
@@ -2017,6 +1993,71 @@ class MetadataRoles(unittest.TestCase):
                 self.assertTrue(self.valid("publisher", publisher["issuer"], without))
 
 
+class IssuerAssignment(unittest.TestCase):
+    """An issuer is per-tenant unless trusted information shows otherwise."""
+
+    ISSUER = "https://login.example"
+
+    @staticmethod
+    def accepted(issuer, tenant, *, shared=(), assigned=None):
+        return issuer in shared or (assigned or {}).get(issuer) == tenant
+
+    def test_unknown_tenancy_needs_an_assignment(self):
+        definition = " ".join(section("terminology").split())
+        self.assertIn("An issuer is treated as a per-tenant issuer unless trusted "
+                      "operator information shows that it serves several tenants.", definition)
+        self.assertFalse(self.accepted(self.ISSUER, "A17"))
+        self.assertTrue(self.accepted(self.ISSUER, "A17", assigned={self.ISSUER: "A17"}))
+
+    def test_shared_issuer_and_issuer_of_another_tenant(self):
+        self.assertTrue(self.accepted(self.ISSUER, "A17", shared={self.ISSUER}))
+        self.assertFalse(self.accepted(self.ISSUER, "A17", assigned={self.ISSUER: "A18"}))
+
+
+class SignatureAlgorithms(unittest.TestCase):
+    PARAMETERS = ("token_endpoint_auth_signing_alg_values_supported",
+                  "dpop_signing_alg_values_supported")
+
+    def usable(self, metadata, client, dpop):
+        """The client stops before PAR if either signature has no common algorithm."""
+        return all(set(metadata[name]) & supported
+                   for name, supported in zip(self.PARAMETERS, (client, dpop)))
+
+    def test_mandatory_and_alternative_algorithms(self):
+        metadata = fixture("authorization-server-metadata.json")
+        self.assertTrue(self.usable(metadata, {"RS256"}, {"ES256"}))
+        for name in self.PARAMETERS:
+            # A deployment can enable another algorithm instead of the mandatory one.
+            only = dict(metadata, **{name: ["PS256"]})
+            with self.subTest(name=name):
+                self.assertFalse(self.usable(only, {"RS256"}, {"ES256"}))
+                self.assertTrue(self.usable(only, {"RS256", "PS256"}, {"ES256", "PS256"}))
+
+
+class SamlKeyRotation(unittest.TestCase):
+    """Times are in hours. A refresh is due after 24 hours but can fail."""
+
+    @classmethod
+    def setUpClass(cls):
+        text = " ".join(section("saml-refresh").split())
+        def hours(pattern):
+            return int(re.search(pattern, text).group(1))
+        cls.refresh = hours(r"at least every (\d+) hours")
+        cls.max_age = hours(r"retrieved more than (\d+) hours earlier")
+        cls.publish = hours(r"at least (\d+) hours before using it")
+        cls.retain = hours(r"decrypt with an encryption key for at least (\d+) hours")
+
+    def test_removed_encryption_key_is_not_used_after_it_is_retired(self):
+        # The last retrieval was just before the removal at 0. Every refresh fails.
+        last_use = self.max_age
+        self.assertLess(last_use, self.retain)
+
+    def test_one_failed_refresh_does_not_interrupt_signing_key_rotation(self):
+        # The metadata was retrieved just before the new key was added at 0.
+        second_attempt = 2 * self.refresh
+        self.assertLessEqual(second_attempt, self.publish)
+
+
 class UserProvisioning(unittest.TestCase):
     """The identity provider is the application and calls the publisher's SCIM service."""
 
@@ -2032,6 +2073,8 @@ class UserProvisioning(unittest.TestCase):
                       ("P42", "root"): dict(source=self.connection, privileged=True),
                       ("P42", "u2"): dict(source=other),
                       ("P99", "u9"): dict(source=other)}
+        self.groups = {"staff": self.connection, "admins": self.connection,
+                       "local": other}
         self.privileged_groups = {"admins"}
         self.members = {"admins": {"operators"}}  # operators is nested in admins.
         self.permitted = set()  # Explicit decisions by an administrator.
@@ -2077,6 +2120,9 @@ class UserProvisioning(unittest.TestCase):
             grants = change.get("privileged") or self.privileged_group(name, self.members)
             if grants and "privileged" not in self.permitted:
                 return 403
+            if (self.groups.setdefault(name, connection) is not connection
+                    and "other accounts" not in self.permitted):
+                return 403
             self.members.setdefault(name, set()).update(change.get("members", ()))
             return 200
         if kind != "Users":
@@ -2120,6 +2166,34 @@ class UserProvisioning(unittest.TestCase):
                 self.assertEqual(self.bulk(self.connection, operations), expected)
                 self.assertEqual([self.operate(self.connection, *operation)
                                   for operation in operations], expected)
+
+    def test_new_setup_owns_earlier_accounts_only_by_explicit_decision(self):
+        operations = [("P42", "Users", "u1", {"active": False}),
+                      ("P42", "Groups", "staff", {"members": {"u1"}}),
+                      ("P42", "Groups", "local", {"members": {"u1"}}),
+                      ("P42", "Users", "root", {"active": False})]
+        self.assertEqual(self.bulk(self.connection, operations), [200, 200, 403, 403])
+        earlier, new = self.connection, dict(self.connection)
+        self.assertEqual(self.bulk(new, operations), [403] * 4)
+        for account in self.users.values():
+            if account["source"] is earlier:
+                account["source"] = new
+        self.groups = {k: new if v is earlier else v for k, v in self.groups.items()}
+        # Neither privileged accounts nor other sources are included.
+        self.assertEqual(self.bulk(new, operations), [200, 200, 403, 403])
+        self.assertEqual(self.bulk(earlier, operations), [403] * 4)
+
+    def test_ownership_follows_the_publishers_own_record(self):
+        def set_up_again(record):
+            # The publisher reuses its active record. It cannot see the application's.
+            return record if record and record["state"] == "active" else dict(
+                tenant="P42", state="active")
+        change = ("P42", "Users", "u1", {"active": False})
+        again = set_up_again(self.connection)  # Only the application removed its record.
+        self.assertEqual(self.operate(again, *change), 200)
+        for record in (dict(self.connection, state="disabled"), None):
+            with self.subTest(record=record):
+                self.assertEqual(self.operate(set_up_again(record), *change), 403)
 
     def test_becoming_privileged_needs_permission(self):
         operations = [

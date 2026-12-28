@@ -202,6 +202,11 @@ Identity values
   * the issuer identifier of the publisher's authorization server, and
   * the publisher's tenant identifier (`tenant`).
 
+Per-tenant issuer
+: An issuer identifier that its operator assigned to one tenant. An
+  issuer is treated as a per-tenant issuer unless trusted operator
+  information shows that it serves several tenants.
+
 Requester
 : The person who carries out setup in the browser. The requester can
   also be an administrator who approves the service ({{approval}}).
@@ -653,6 +658,12 @@ that has a unique `jti` value and the authorization server's issuer
 identifier as its sole audience. The authorization server MUST reject a
 replayed client assertion.
 
+Applications and publishers MUST support the `RS256` algorithm for
+client assertions and any connection assertions ({{Section 5 of
+RFC7523}}), and the `ES256` algorithm for DPoP proofs. They MAY agree to
+use other asymmetric algorithms and are not required to enable these two
+in a deployment.
+
 The client MUST include a DPoP proof in the DPoP HTTP header field,
 using a key generated for this transaction. The proof binds the
 authorization code to that key ({{Section 10.1 of RFC9449}}).
@@ -922,13 +933,9 @@ revoked approval. The following rules apply:
 * The application MUST actively authenticate that administrator for the
   confirmation, unless the administrator is the requester and the token
   response was not deferred ({{deferral}}).
-* After confirmation, the application MUST repeat the configuration
-  request and verify that the result is unchanged if the service
-  requires it or if the access token used to retrieve the confirmed
-  configuration has expired. If it needs a new token, it follows
-  {{recovery}}. Confirmation that can take longer than the
-  lifetime of the access token therefore depends on a publisher that
-  accepts connection assertions.
+* The access token can expire during confirmation. The application
+  repeats the configuration request only if the service requires this
+  ({{workload-install}}).
 
 Before installation, with or without confirmation, the application MUST
 recheck the following:
@@ -987,17 +994,13 @@ are authorized to configure the service, but not to the peer.
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
 | Token response lost, including on a poll | When the earlier setup is no longer pending ({{competing}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
-| Token expired after a successful response | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
+| Token expired before a required configuration request succeeded | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
 | Identical retry approved | Reuse the matching active record ({{retry}}). |
 
 After a lost token response the client MUST NOT use a connection
 assertion to finish setup. A previously active connection could still
 accept assertions after a rejected retry.
-
-If the application obtains the new token using a connection assertion,
-installation requires confirmation ({{install}}), whether or not the
-token response was deferred.
 
 ## Identical Retries {#retry}
 
@@ -1369,13 +1372,8 @@ binding.
 
 A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
-parameter MUST identify an asymmetric digital signature algorithm.
-
-Applications and publishers MUST support the `RS256` algorithm
-({{Section 5 of RFC7523}}) for signing and verifying connection
-assertions, respectively. Providers MAY agree to use another asymmetric
-algorithm, such as `ES256`, and are not required to enable `RS256` in a
-deployment.
+parameter MUST identify an asymmetric digital signature algorithm
+({{par}}).
 
 The JWT contains the following claims:
 
@@ -1677,6 +1675,29 @@ peer's origin requires an independently trusted federation record or a
 verified mapping.
 
 A SAML certificate MUST NOT be used to verify OAuth tokens.
+
+### Metadata Refresh and Key Rotation {#saml-refresh}
+
+While a connection is active, the following requirements apply to a
+provider that uses keys from the peer's metadata:
+
+* It MUST attempt to retrieve the metadata again from the approved URL
+  at least every 24 hours, or sooner if the metadata expires (Section
+  4.3.1 of {{SAML2-METADATA}}). It validates the metadata as described
+  in {{saml-validation}} and {{metadata-refresh}}. HTTPS authenticates
+  the metadata, and an XML signature on it is OPTIONAL.
+* It SHOULD also do so when it cannot verify a signature, and MUST limit
+  how often this occurs.
+* It MUST stop using keys that the new metadata no longer contains.
+* If retrieval fails, it can verify signatures with the earlier metadata
+  until that metadata expires. It MUST NOT encrypt with a key from
+  metadata that it retrieved more than 48 hours earlier, and MUST NOT
+  omit encryption for this reason.
+
+A provider MUST publish a new signing key at least 48 hours before using
+it, and MUST be able to decrypt with an encryption key for at least 72
+hours after removing it from its metadata. Neither requirement applies
+if the earlier key is compromised.
 
 ### Assertion Consumer Service Locations {#acs}
 
@@ -2048,8 +2069,9 @@ configuration.
 An access token is valid for at most 300 seconds ({{token-response}}).
 During a long synchronization, the application obtains further access
 tokens, each with a new assertion. If the publisher rejects a SCIM
-request because the access token has expired, the application can repeat
-that request with a new one.
+request because the access token has expired (HTTP status code 401,
+{{Section 7.1 of RFC9449}}), the application can repeat that request
+with a new one.
 
 For each SCIM request, the publisher MUST do the following:
 
@@ -2070,8 +2092,8 @@ For each SCIM request, the publisher MUST do the following:
   * Creating, changing, or deleting an account or group that is
     privileged before the operation or would be privileged after it,
     including a change to the membership of a privileged group.
-  * Changing or deleting an account that was not provisioned through
-    this connection.
+  * Changing or deleting an account or group that was not provisioned
+    through this connection ({{scim-accounts}}).
 
 In a bulk request ({{Section 3.7 of RFC7644}}), the publisher MUST apply
 these requirements to each operation. The publisher determines which
@@ -2082,7 +2104,30 @@ memberships, including nested and dynamically calculated ones
 and attributes that it permits. The connection gives the publisher no
 access to users or groups at the application.
 
+If a change is not permitted for this connection, the publisher MUST
+respond to that operation with HTTP status code 403 and a SCIM error
+response ({{Section 3.12 of RFC7644}}). The application SHOULD report
+this to its administrator and SHOULD NOT automatically repeat the
+operation.
+
 ## Provisioned Accounts {#scim-accounts}
+
+The publisher MUST record the connection through which each account and
+group was provisioned. They stay with that connection while the
+publisher's service record is active, even if the application removes
+the connection and sets it up again.
+
+After the publisher disables or removes its service record, it MUST NOT
+treat the earlier accounts and groups as provisioned through a new
+connection, unless the four identity values are the same and an
+administrator with authority over them explicitly decides this. Approval
+of the service alone is not such a decision. The restrictions on
+privileged accounts and groups still apply ({{scim-access}}).
+
+If a create request fails with HTTP status code 409 because a value is
+already in use ({{Section 3.3 of RFC7644}}), the application MUST NOT
+treat this alone as evidence that the existing resource represents the
+intended user or group.
 
 Creating or updating a user does not link the account to an identity
 used for SSO. Linking requires the same proof or assignment as for any
@@ -2177,11 +2222,10 @@ The publisher MUST verify that the application designated the
   application, tenant, and server with a previously verified customer
   contact. The restrictions on contacts in {{contact}} apply.
 
-Unless trusted operator information shows that the issuer serves several
-tenants, the publisher MUST also verify that the operator assigned that
-exact issuer identifier to `aud_tenant`. It uses trusted operator
-information or a customer contact. Neither the pushed authorization
-request nor the origin establishes this assignment.
+For a per-tenant issuer, the publisher MUST also verify that the
+operator assigned that exact issuer identifier to `aud_tenant`, using
+trusted operator information or a customer contact. Neither the pushed
+authorization request nor the origin establishes this assignment.
 
 In the example, the publisher's trusted operator information for Payroll
 maps `P42` to `https://as.payroll.example`, which is outside the
@@ -2236,7 +2280,9 @@ values and bind the configuration to the requested authorization server.
 After confirmation ({{install}}) and immediately before installation,
 the application MUST repeat the configuration request and verify that
 the result is unchanged. Otherwise, the application could install trust
-in an issuer that the publisher has just withdrawn.
+in an issuer that the publisher has just withdrawn. If the access token
+has expired by then, the application needs a new setup unless the
+publisher accepts connection assertions ({{recovery}}).
 
 Each registration binds a source to a target:
 
@@ -2511,6 +2557,10 @@ connection remains active at the peer, and disabling a service locally
 cannot guarantee revocation there. When this matters, operators are
 advised to coordinate removal directly.
 
+Except for workload registration, the application can also install a
+configuration that the publisher withdrew while confirmation was pending
+({{install}}).
+
 ## Account Linking {#linking}
 
 An attacker who controls a tenant at an identity provider could assert
@@ -2704,7 +2754,8 @@ Neither provider has an SSO configuration between these tenants. Each
 provider combines its own customer record with independent onboarding
 evidence for the peer tenant ({{evidence}}). For example, the
 publisher's records establish that Acme owns both `A17` at the publisher
-and `P42` at `https://payroll.example`.
+and `P42` at `https://payroll.example`. Payroll's application catalog
+lists `https://login.example` as an issuer that serves several tenants.
 
 Line breaks and indentation in form bodies, request targets, and the
 `Location` header field are for display purposes only. Assertions,
@@ -2857,10 +2908,8 @@ Cache-Control: no-store
 ~~~
 
 Payroll checks both tenant identities and the ACS location, verifies the
-identity provider's SAML metadata, and obtains local confirmation. The
-access token has not expired, so Payroll installs the configuration
-without repeating the configuration request if the local checks still
-succeed.
+identity provider's SAML metadata, and obtains local confirmation. It
+then repeats the local checks and installs the configuration.
 
 ## Later Access
 
