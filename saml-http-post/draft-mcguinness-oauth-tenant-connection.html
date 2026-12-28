@@ -3847,10 +3847,10 @@ if the earlier key is compromised.<a href="#section-8.2.5-3" class="pilcrow">¶<
 has verified for the requested application tenant. It <span class="bcp14">MUST</span> attribute
 each location to that tenant using tenant-specific metadata or trusted
 operator information.<a href="#section-8.2.6-1" class="pilcrow">¶</a></p>
-<p id="section-8.2.6-2">The identity provider <span class="bcp14">MUST</span> deliver assertions for this connection using
-the HTTP POST binding (Section 3.5 of <span>[<a href="#SAML2-BINDINGS" class="cite xref">SAML2-BINDINGS</a>]</span>). It <span class="bcp14">MUST</span>
-register only locations that the service provider's metadata lists with
-this binding.<a href="#section-8.2.6-2" class="pilcrow">¶</a></p>
+<p id="section-8.2.6-2">This service uses only the HTTP POST binding (Section 3.5 of
+<span>[<a href="#SAML2-BINDINGS" class="cite xref">SAML2-BINDINGS</a>]</span>) for assertions. The identity provider <span class="bcp14">MUST</span> register
+only locations that the service provider's metadata lists with this
+binding.<a href="#section-8.2.6-2" class="pilcrow">¶</a></p>
 <p id="section-8.2.6-3">Metadata is tenant-specific if its URL serves only that application
 tenant. The identity provider establishes this in one of the following
 ways:<a href="#section-8.2.6-3" class="pilcrow">¶</a></p>
@@ -3879,16 +3879,18 @@ application <span class="bcp14">MUST</span> reject the response.<a href="#sectio
 <ul class="normal">
 <li class="normal" id="section-8.2.6-9.1">
               <p id="section-8.2.6-9.1.1">The application <span class="bcp14">MUST</span> request and accept assertions only at the
-returned locations.<a href="#section-8.2.6-9.1.1" class="pilcrow">¶</a></p>
+returned locations and only with the HTTP POST binding. If an
+authentication request contains an index, the metadata entry with that
+index <span class="bcp14">MUST</span> have this binding.<a href="#section-8.2.6-9.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-8.2.6-9.2">
               <p id="section-8.2.6-9.2.1">The identity provider <span class="bcp14">MUST</span> send assertions only to a registered
-location, whether the location is determined by a URL or an index in
-the authentication request or by the default in the metadata
-(Section 3.4.1 of <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>). For example, if a request does not
-identify a location, and the default location in shared metadata
-serves another application tenant, the identity provider does not send
-an assertion.<a href="#section-8.2.6-9.2.1" class="pilcrow">¶</a></p>
+location and only with the HTTP POST binding. This applies whether the
+location and binding are determined by the authentication request or
+by the default in the metadata (Section 3.4.1 of <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>). If
+they select another location or binding, the identity provider does
+not send an assertion. For example, the default location in shared
+metadata can serve another application tenant.<a href="#section-8.2.6-9.2.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3898,9 +3900,11 @@ an assertion.<a href="#section-8.2.6-9.2.1" class="pilcrow">¶</a></p>
           <h4 id="name-assertion-processing-2">
 <a href="#section-8.2.7" class="section-number selfRef">8.2.7. </a><a href="#name-assertion-processing-2" class="section-name selfRef">Assertion Processing</a>
           </h4>
-<p id="section-8.2.7-1">At sign-in, the application <span class="bcp14">MUST</span> validate the assertion as defined in
-<span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span> and identify exactly one tenant using the following
-values:<a href="#section-8.2.7-1" class="pilcrow">¶</a></p>
+<p id="section-8.2.7-1">Sign-in uses the Web Browser SSO profile (Section 4.1 of
+<span>[<a href="#SAML2-PROFILES" class="cite xref">SAML2-PROFILES</a>]</span>), including the correction to its signature rules in
+E26 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-ERRATA</a>]</span>. The application <span class="bcp14">MUST</span> validate the assertion as
+defined in that profile and in <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>, and identify exactly one
+tenant using the following values:<a href="#section-8.2.7-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.7-2.1">
               <p id="section-8.2.7-2.1.1">the issuer,<a href="#section-8.2.7-2.1.1" class="pilcrow">¶</a></p>
@@ -5515,9 +5519,17 @@ McGuinness, public@karlmcguinness.com<a href="#section-14.4-2.12.1" class="pilcr
         <dd>
 <span class="refAuthor">OASIS</span>, <span class="refTitle">"Assertions and Protocols for the OASIS Security Assertion Markup Language (SAML) V2.0"</span>, <time datetime="2005" class="refDate">2005</time>, <span>&lt;<a href="https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf">https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="SAML2-ERRATA">[SAML2-ERRATA]</dt>
+        <dd>
+<span class="refAuthor">OASIS</span>, <span class="refTitle">"SAML Version 2.0 Errata 05"</span>, <time datetime="2012-05-01" class="refDate">1 May 2012</time>, <span>&lt;<a href="https://docs.oasis-open.org/security/saml/v2.0/errata05/os/saml-v2.0-errata05-os.pdf">https://docs.oasis-open.org/security/saml/v2.0/errata05/os/saml-v2.0-errata05-os.pdf</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="SAML2-METADATA">[SAML2-METADATA]</dt>
-      <dd>
+        <dd>
 <span class="refAuthor">OASIS</span>, <span class="refTitle">"Metadata for the OASIS Security Assertion Markup Language (SAML) V2.0"</span>, <time datetime="2005" class="refDate">2005</time>, <span>&lt;<a href="https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf">https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SAML2-PROFILES">[SAML2-PROFILES]</dt>
+      <dd>
+<span class="refAuthor">OASIS</span>, <span class="refTitle">"Profiles for the OASIS Security Assertion Markup Language (SAML) V2.0"</span>, <time datetime="2005" class="refDate">2005</time>, <span>&lt;<a href="https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf">https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 </dl>
 </section>
