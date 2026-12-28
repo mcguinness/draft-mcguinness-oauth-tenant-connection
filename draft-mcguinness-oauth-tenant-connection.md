@@ -1702,6 +1702,11 @@ The client recovers from an interrupted setup as follows:
   This applies whether or not the token response was deferred. If the
   client cannot obtain a new token, it starts a new authorization with
   the same authorization details.
+* If confirmation is refused or an approved value changes, the
+  application does not install the configuration. The publisher might
+  already have committed the connection. An administrator of the
+  publisher then has to remove it before setup with different terms can
+  succeed.
 
 ## Identical Retries {#retry}
 
@@ -2562,12 +2567,13 @@ recipient serves only one tenant:
 While a registration relies on an issuer, a `tenant` claim in any grant
 that the issuer signs for that authorization server MUST identify the
 tenant for which the grant is signed. The issuer MUST NOT let a workload
-or tenant choose the value. A publisher that dedicates an issuer to one
-tenant MUST NOT reassign that issuer, even after removal.
+or tenant choose the value.
 
-Requiring `aud_tenant` even for a single tenant is stricter than
-{{Section 6.3 of I-D.carleton-workload-authz-grant}} and
-{{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}}.
+These requirements are stricter than
+{{Section 6.3 of I-D.carleton-workload-authz-grant}}, which does not
+require `aud_tenant` and needs no tenant claim from an issuer that
+serves only one tenant. With both claims required, the application does
+not have to establish how many tenants an issuer serves.
 
 The following is an example of the claims that select the registration
 in {{workload-response}}. The other claims of the grant are omitted:
