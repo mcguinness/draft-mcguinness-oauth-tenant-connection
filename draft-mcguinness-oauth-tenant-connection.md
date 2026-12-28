@@ -185,7 +185,8 @@ The following are outside the scope of this document:
   OpenID Federation {{OIDC-FEDERATION}}. Such trust does not establish
   tenant correspondence.
 * Services between tenants that belong to different customers.
-* Migration of existing SSO configurations, and account continuity.
+* Migration of existing SSO configurations, and continuity of accounts
+  between independently established SSO configurations.
 
 ## Requirements Notation and Conventions
 
@@ -331,7 +332,7 @@ If the identity provider later provisions Acme's users at Payroll, it
 sets up a separate connection. The roles are then reversed: the identity
 provider is the application, and Payroll is the publisher.
 
-# Requirements Before Setup {#prerequisites}
+# Setup Requirements {#prerequisites}
 
 ## Client Registration {#client}
 
@@ -869,7 +870,10 @@ client can retry the request as described in {{par-error}}.
 The tenant configuration endpoint is a protected resource that returns
 the configuration that the publisher committed. All services use this
 endpoint, even if the response contains only the members defined in
-{{config-response}}.
+{{config-response}}. A separate resource lets the application repeat a
+configuration request without repeating the authorization, and retrieve
+the current configuration later using a connection assertion, if the
+publisher accepts it ({{access-read}}).
 
 ### Configuration Request {#config-request}
 
@@ -1050,19 +1054,18 @@ A setup can repeat or change an active connection. The request does not
 indicate this. The publisher determines its values as for a new setup,
 for example from the current service provider metadata. Each provider
 then compares the setup with its own service record for the same `type`
-and qualified tenant identifiers. If it has none, the setup is new.
-{{restoration}} applies to a disabled record. For an active record, one
-of the following applies:
+and qualified tenant identifiers. The comparison disregards verified key
+rotation, other changes that a metadata refresh can make
+({{metadata-refresh}}), and changes to the registered redirect URIs. If
+the provider has no record, the setup is new. {{restoration}} applies to
+a disabled record. For an active record, one of the following applies:
 
 Identical retry
 : The client, the authorization details object ({{details}}), and the
   verified identifiers and endpoints, including those from referenced
-  metadata, match the record. Verified key rotation, the other changes
-  that a metadata refresh can make ({{metadata-refresh}}), and a change
-  to the registered redirect URIs preserve the match. After approval,
-  the provider MUST reuse the record. The publisher returns the
-  configuration that it committed, even if the application never
-  installed it.
+  metadata, match the record. After approval, the provider MUST reuse
+  the record. The publisher returns the configuration that it committed,
+  even if the application never installed it.
 
 Update
 : Only values in the following table differ. The client is the same. The
@@ -1159,7 +1162,9 @@ create a prohibition.
 While a prohibition applies, the provider MUST reject setup unless a
 local administrator authorized to configure the service explicitly
 lifts it. The provider MAY obtain this separate decision at approval.
-It takes effect only at commit. Approval alone MUST NOT lift the
+The decision lifts the prohibition only at commit. Until then, it
+permits only the setup for which it was made, and the prohibition still
+applies to any other setup. Approval alone MUST NOT lift the
 prohibition.
 
 Restoration does not resume canceled work. It requires a new setup,
@@ -1883,7 +1888,8 @@ verified one of the following:
   for the removed one, for example because they are signed with a key
   that is not in the metadata for the removed configuration. This MUST
   remain true when either configuration's keys are rotated.
-* The application no longer has the removed configuration.
+* The application no longer has the removed configuration. The passage
+  of time alone does not establish this.
 
 This rule also applies to an ACS location that an update removes. To
 apply it, the identity provider only needs to retain the two tenants,
@@ -1909,9 +1915,9 @@ the flow in {{fig-flow}} has the following details:
 3. When a user signs in, the ID Token identifies both tenants.
 
 The examples in {{authorization}} show this setup. It is the simplest
-use of the protocol. If one administrator is authorized at both
-providers, it needs no deferred token response, publisher-initiated
-setup, or connection assertions.
+use of the protocol. If verification and approval are completed while
+the requester waits, it needs no deferred token response,
+publisher-initiated setup, or connection assertions.
 
 ### Setup {#oidc-setup}
 
@@ -2701,9 +2707,11 @@ peer ({{state}}).
 
 # Privacy Considerations
 
-The use of PAR keeps tenant identifiers out of the authorization request
-URL. Setup requires no user identifiers, and configuration responses
-contain no lists of users or workloads.
+The use of PAR keeps the authorization details, with both tenant
+identifiers, out of the authorization request URL. A client identifier
+or issuer identifier that is specific to a tenant can still disclose the
+tenant there. Setup requires no user identifiers, and configuration
+responses contain no lists of users or workloads.
 
 Tenant identifiers can nevertheless reveal which customers use a
 provider and allow a customer to be correlated across providers.

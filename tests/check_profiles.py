@@ -106,6 +106,15 @@ class Provider:
         self.pending[handle] = key, purpose, client, lift, permissions, administrators
         return handle
 
+    def may_proceed(self, handle):
+        """Repeat the checks before a step, such as a poll, without a change."""
+        if handle not in self.pending:
+            return False
+        key, purpose, _, lift, permissions, administrators = self.pending[handle]
+        return (self.authorized(*key, permissions)
+                and (key not in self.disabled or lift)
+                and self.eligible(*key, purpose, administrators))
+
     def commit(self, handle):
         if handle not in self.pending:
             raise PermissionError
@@ -370,6 +379,26 @@ class EvidenceReuse(unittest.TestCase):
         with self.assertRaises(PermissionError):
             side.commit(old)
         self.assertEqual(len(side.records), 2)
+
+    def test_evidence_that_expires_between_polls_stops_the_setup(self):
+        side = Provider(self.evidence)
+        setup = side.approve(self.tenants, *self.sign_in, "login", {"saml"})
+        self.assertTrue(side.may_proceed(setup))
+        side.evidence = replace(self.evidence, current=False)
+        self.assertFalse(side.may_proceed(setup))
+
+    def test_decision_to_lift_a_prohibition_permits_only_its_own_setup(self):
+        side = Provider(self.evidence)
+        args = (self.tenants, *self.trust, "build", self.build)
+        key = (self.tenants, "workload")
+        side.disable(key)
+        setup = side.approve(*args, lift=True)
+        self.assertTrue(side.may_proceed(setup))
+        self.assertIn(key, side.disabled)
+        with self.assertRaises(PermissionError):
+            side.approve(*args)
+        side.commit(setup)
+        self.assertNotIn(key, side.disabled)
 
     def test_failed_setup_does_not_lift_prohibition(self):
         side = Provider(self.evidence)
@@ -1401,6 +1430,8 @@ class UpdateConnection(unittest.TestCase):
     FIXED = dict(type="saml", client=CLIENT, sp_entity_id="sp", idp_entity_id="idp")
     OLD = dict(FIXED, acs_locations=("acs/A",), sp_metadata_uri="md/1")
     NEW = dict(OLD, acs_locations=("acs/A", "acs/B"))
+    # Changes that need no new authorization.
+    DISREGARDED = {"keys", "idp_sso_location", "redirect_uris"}
 
     @classmethod
     def setUpClass(cls):
@@ -1413,6 +1444,7 @@ class UpdateConnection(unittest.TestCase):
         if not (active and from_setup):
             return "reject"
         changed = {k for k in record.keys() | new.keys() if record.get(k) != new.get(k)}
+        changed -= self.DISREGARDED
         if not changed:
             return "identical"
         return "update" if changed <= self.mutable[service] else "reject"
@@ -1446,6 +1478,13 @@ class UpdateConnection(unittest.TestCase):
         self.assertEqual(self.decide(scim, dict(scim, scim_base_uri="scim/2"),
                                      service="User provisioning"), "update")
         self.assertEqual(self.mutable["Workload"], set())
+
+    def test_update_can_include_permitted_metadata_changes(self):
+        rotated = dict(keys="k2", idp_sso_location="sso/2", redirect_uris=("callback/2",))
+        self.assertEqual(self.decide(self.OLD, dict(self.OLD, **rotated)), "identical")
+        self.assertEqual(self.decide(self.OLD, dict(self.NEW, **rotated)), "update")
+        self.assertEqual(self.decide(self.OLD, dict(self.NEW, idp_entity_id="idp2",
+                                                    **rotated)), "reject")
 
     def test_publisher_detects_a_change_that_the_request_does_not_show(self):
         # The authorization details are the same. Only the metadata differs.
