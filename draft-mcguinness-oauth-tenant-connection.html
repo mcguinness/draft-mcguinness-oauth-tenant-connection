@@ -1653,21 +1653,19 @@ server that returns the approved configuration.<a href="#section-1.2-3.4.1" clas
             <p id="section-1.2-3.8.1">The fact that two tenants belong to the same customer.<a href="#section-1.2-3.8.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-1.2-3.9">Identity values</dt>
+<dt id="section-1.2-3.9">Qualified tenant identifier</dt>
           <dd style="margin-left: 1.5em" id="section-1.2-3.10">
-            <p id="section-1.2-3.10.1">The four values that identify the two tenants:<a href="#section-1.2-3.10.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.10.1">A pair consisting of a provider identifier and a tenant identifier
+that the provider assigned. Different providers can assign the same
+tenant identifier.<a href="#section-1.2-3.10.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-1.2-3.10.2.1">
-                <p id="section-1.2-3.10.2.1.1">the application origin (<a href="#client" class="auto internal xref">Section 3.1</a>),<a href="#section-1.2-3.10.2.1.1" class="pilcrow">¶</a></p>
+                <p id="section-1.2-3.10.2.1.1">For the application's tenant, the application origin (<a href="#client" class="auto internal xref">Section 3.1</a>)
+and <code>aud_tenant</code>.<a href="#section-1.2-3.10.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-1.2-3.10.2.2">
-                <p id="section-1.2-3.10.2.2.1">the application's tenant identifier (<code>aud_tenant</code>),<a href="#section-1.2-3.10.2.2.1" class="pilcrow">¶</a></p>
-</li>
-              <li class="normal" id="section-1.2-3.10.2.3">
-                <p id="section-1.2-3.10.2.3.1">the issuer identifier of the publisher's authorization server, and<a href="#section-1.2-3.10.2.3.1" class="pilcrow">¶</a></p>
-</li>
-              <li class="normal" id="section-1.2-3.10.2.4">
-                <p id="section-1.2-3.10.2.4.1">the publisher's tenant identifier (<code>tenant</code>).<a href="#section-1.2-3.10.2.4.1" class="pilcrow">¶</a></p>
+                <p id="section-1.2-3.10.2.2.1">For the publisher's tenant, the issuer identifier of the publisher's
+authorization server and <code>tenant</code>.<a href="#section-1.2-3.10.2.2.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </dd>
@@ -1748,10 +1746,10 @@ obtains approval.<a href="#section-2.1-3" class="pilcrow">¶</a></p>
 }
 </pre><a href="#section-2.1-5" class="pilcrow">¶</a>
 </div>
-<p id="section-2.1-6">Payroll verifies both tenant identities, the ACS location, and the
-identity provider's metadata. The administrator confirms the result, and
-Payroll installs the configuration if its local checks still succeed.
-<a href="#example" class="auto internal xref">Appendix A</a> shows the complete HTTP exchange.<a href="#section-2.1-6" class="pilcrow">¶</a></p>
+<p id="section-2.1-6">Payroll verifies both qualified tenant identifiers, the ACS location,
+and the identity provider's metadata. The administrator confirms the
+result, and Payroll installs the configuration if its local checks still
+succeed. <a href="#example" class="auto internal xref">Appendix A</a> shows the complete HTTP exchange.<a href="#section-2.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="setup-flow">
@@ -2111,10 +2109,10 @@ The client <span class="bcp14">MUST NOT</span> send a connection assertion unles
         <h3 id="name-tenant-verification">
 <a href="#section-3.3" class="section-number selfRef">3.3. </a><a href="#name-tenant-verification" class="section-name selfRef">Tenant Verification</a>
         </h3>
-<p id="section-3.3-1">Each provider <span class="bcp14">MUST</span> independently verify the four exact identity values
-and establish common ownership. It <span class="bcp14">MUST</span> use one or both kinds of
-evidence below and respect each source's scope and validity. The
-protocol does not supply that evidence.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
+<p id="section-3.3-1">Each provider <span class="bcp14">MUST</span> independently verify the exact value of both
+qualified tenant identifiers and establish common ownership. It <span class="bcp14">MUST</span> use
+one or both kinds of evidence below and respect each source's scope and
+validity. The protocol does not supply that evidence.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-4">
           <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
@@ -2133,7 +2131,7 @@ protocol does not supply that evidence.<a href="#section-3.3-1" class="pilcrow">
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Setup check</td>
               <td class="text-left" rowspan="1" colspan="1">That the two tenants correspond, checked for a particular setup</td>
-              <td class="text-left" rowspan="1" colspan="1">The same four identity values, service type, and purpose, while local policy accepts it</td>
+              <td class="text-left" rowspan="1" colspan="1">The same qualified tenant identifiers, service type, and purpose, while local policy accepts it</td>
             </tr>
           </tbody>
         </table>
@@ -2153,8 +2151,9 @@ defers the token response (<a href="#deferral" class="auto internal xref">Sectio
 <span class="bcp14">MUST</span> deny the request with the <code>access_denied</code> error code.<a href="#section-3.3-6" class="pilcrow">¶</a></p>
 <p id="section-3.3-7">Both providers <span class="bcp14">MUST</span> recheck the evidence when they commit. The recheck
 confirms that the evidence is still valid, that it covers the same
-identity values, and that no independently verified source contradicts
-it. It does not require another check with a customer contact.<a href="#section-3.3-7" class="pilcrow">¶</a></p>
+qualified tenant identifiers, and that no independently verified source
+contradicts it. It does not require another check with a customer
+contact.<a href="#section-3.3-7" class="pilcrow">¶</a></p>
 <div id="ownership-evidence">
 <section id="section-3.3.1">
           <h4 id="name-ownership-evidence">
@@ -2177,11 +2176,11 @@ specifications can define additional sources under the same rules.
 <p id="section-3.3.2-1">A check with a customer contact, or with a directory that is not
 authoritative for tenant ownership, is always a setup check.<a href="#section-3.3.2-1" class="pilcrow">¶</a></p>
 <p id="section-3.3.2-2">A provider <span class="bcp14">MAY</span> reuse a setup check while local policy accepts it. The
-provider <span class="bcp14">MUST NOT</span> reuse the check for a different identity value,
-service type, or purpose. The purpose is the use for which the check was
-made, such as establishing SSO. This restriction applies even if the
-result is later recorded in a directory, an onboarding record, or a
-federation.<a href="#section-3.3.2-2" class="pilcrow">¶</a></p>
+provider <span class="bcp14">MUST NOT</span> reuse the check for a different qualified tenant
+identifier, service type, or purpose. The purpose is the use for which
+the check was made, such as establishing SSO. This restriction applies
+even if the result is later recorded in a directory, an onboarding
+record, or a federation.<a href="#section-3.3.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="contact">
@@ -2240,13 +2239,13 @@ It <span class="bcp14">MUST</span> show that administrator the signed-in account
 and tenants, the service, affected endpoints and connections, and
 resources the peer can access without further approval. The approver can
 differ from the requester (<a href="#separate-approval" class="auto internal xref">Section 6.2</a>).<a href="#section-3.4-3" class="pilcrow">¶</a></p>
-<p id="section-3.4-4">The provider <span class="bcp14">MUST</span> bind approval to one setup, the service type, the
-four identity values, the client identifier and all other approved
-terms. Approval and confirmation cover the verified identifiers,
-endpoints and tenant assignments, including those in referenced
-metadata. If a covered value changes during setup, even behind the
-same URL, the provider <span class="bcp14">MUST</span> stop. Verified key rotation alone does not
-invalidate approval.<a href="#section-3.4-4" class="pilcrow">¶</a></p>
+<p id="section-3.4-4">The provider <span class="bcp14">MUST</span> bind approval to one setup, the service type, both
+qualified tenant identifiers, the client identifier and all other
+approved terms. Approval and confirmation cover the verified
+identifiers, endpoints and tenant assignments, including those in
+referenced metadata. If a covered value changes during setup, even
+behind the same URL, the provider <span class="bcp14">MUST</span> stop. Verified key rotation alone
+does not invalidate approval.<a href="#section-3.4-4" class="pilcrow">¶</a></p>
 <p id="section-3.4-5">Each provider <span class="bcp14">MUST</span> limit the approval's lifetime and allow revocation
 until it commits. It <span class="bcp14">MUST</span> recheck both approval validity and the
 administrator's authority at the following points:<a href="#section-3.4-5" class="pilcrow">¶</a></p>
@@ -2853,16 +2852,16 @@ connection is active at a provider while its service record is active.
 The record also identifies the source of any keys that the provider uses
 to verify the peer.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <p id="section-5.1-2">Each provider <span class="bcp14">MUST</span> maintain at most one active service record for each
-combination of <code>type</code> and the four identity values. Each provider <span class="bcp14">MUST</span>
-bind the record to the OAuth client that was authenticated during setup
-and <span class="bcp14">MUST</span> reject an attempt by a different client to replace the binding
-or to create a parallel record. A client identifier is local to the
-issuer identifier of the authorization server. Key rotation preserves
-the binding. A change of client requires removal of the connection and a
-new authorization.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
+combination of <code>type</code> and both qualified tenant identifiers. Each
+provider <span class="bcp14">MUST</span> bind the record to the OAuth client that was authenticated
+during setup and <span class="bcp14">MUST</span> reject an attempt by a different client to replace
+the binding or to create a parallel record. A client identifier is local
+to the issuer identifier of the authorization server. Key rotation
+preserves the binding. A change of client requires removal of the
+connection and a new authorization.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
 <p id="section-5.1-3">Providers do not exchange local record identifiers. Neither a record
-identifier nor knowledge of the four identity values authenticates a
-caller.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+identifier nor knowledge of the qualified tenant identifiers
+authenticates a caller.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
 <p id="section-5.1-4">The publisher commits at successful redemption or on a successful poll.
 The application commits at installation. Each provider <span class="bcp14">MUST</span> recheck
 local status, client binding and conflicts atomically with its change.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
@@ -2930,7 +2929,7 @@ conditions are met:<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.3-2.1">
             <p id="section-5.3-2.1.1">The provider established the record using this protocol, for the same
-four identity values and the same client.<a href="#section-5.3-2.1.1" class="pilcrow">¶</a></p>
+qualified tenant identifiers and the same client.<a href="#section-5.3-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.3-2.2">
             <p id="section-5.3-2.2.1">The authorization details object matches the original (<a href="#details" class="auto internal xref">Section 4.1</a>).<a href="#section-5.3-2.2.1" class="pilcrow">¶</a></p>
@@ -2958,8 +2957,9 @@ reactivate a disabled record.<a href="#section-5.3-4" class="pilcrow">¶</a></p>
 <a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-updating-a-connection" class="section-name selfRef">Updating a Connection</a>
         </h3>
 <p id="section-5.4-1">An active connection can be updated through a new setup with the same
-<code>type</code>, four identity values, and client. Only the following values can
-change. Any other change requires removal of the connection first.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
+<code>type</code>, qualified tenant identifiers, and client. Only the following
+values can change. Any other change requires removal of the connection
+first.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-8">
           <caption><a href="#table-8" class="selfRef">Table 8</a></caption>
 <thead>
@@ -3668,9 +3668,10 @@ the configuration that the publisher committed while the connection is
 active there. The <code>resource</code> value is the URL of the tenant
 configuration endpoint. The request, response, and errors are as defined
 in <a href="#read" class="auto internal xref">Section 4.8</a>.<a href="#section-7.6-1" class="pilcrow">¶</a></p>
-<p id="section-7.6-2">The application <span class="bcp14">MUST</span> verify that the <code>type</code> value and the four identity
-values match its service record or, when completing installation, the
-approved setup transaction. A match applies only to the returned values.<a href="#section-7.6-2" class="pilcrow">¶</a></p>
+<p id="section-7.6-2">The application <span class="bcp14">MUST</span> verify that the <code>type</code> value and both qualified
+tenant identifiers match its service record or, when completing
+installation, the approved setup transaction. A match applies only to
+the returned values.<a href="#section-7.6-2" class="pilcrow">¶</a></p>
 <p id="section-7.6-3">Except when completing installation as described in <a href="#recovery" class="auto internal xref">Section 5.2</a>, the
 application <span class="bcp14">MUST NOT</span> change its configuration based on the response.
 Resolving a difference requires a new authorization.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
@@ -4450,7 +4451,7 @@ publisher's service record is active, even if the application removes
 the connection and sets it up again.<a href="#section-9.5-1" class="pilcrow">¶</a></p>
 <p id="section-9.5-2">After the publisher disables or removes its service record, it <span class="bcp14">MUST NOT</span>
 treat the earlier accounts and groups as provisioned through a new
-connection, unless the four identity values are the same and an
+connection, unless both qualified tenant identifiers are the same and an
 administrator with authority over them explicitly decides this. Approval
 of the service alone is not such a decision. The restrictions on
 privileged accounts and groups still apply (<a href="#scim-access" class="auto internal xref">Section 9.4</a>).<a href="#section-9.5-2" class="pilcrow">¶</a></p>
@@ -4641,14 +4642,14 @@ discovery. The metadata <span class="bcp14">MUST</span> contain an <code>issuer<
         <h3 id="name-installation-2">
 <a href="#section-10.4" class="section-number selfRef">10.4. </a><a href="#name-installation-2" class="section-name selfRef">Installation</a>
         </h3>
-<p id="section-10.4-1">The application <span class="bcp14">MUST</span> verify the <code>type</code> value and the four identity
-values and bind the configuration to the requested authorization server.
-After confirmation (<a href="#install" class="auto internal xref">Section 4.9</a>) and immediately before installation,
-the application <span class="bcp14">MUST</span> repeat the configuration request and verify that
-the result is unchanged. Otherwise, the application could install trust
-in an issuer that the publisher has just withdrawn. If the access token
-has expired by then, the application needs a new setup unless the
-publisher accepts connection assertions (<a href="#recovery" class="auto internal xref">Section 5.2</a>).<a href="#section-10.4-1" class="pilcrow">¶</a></p>
+<p id="section-10.4-1">The application <span class="bcp14">MUST</span> verify the <code>type</code> value and both qualified tenant
+identifiers and bind the configuration to the requested authorization
+server. After confirmation (<a href="#install" class="auto internal xref">Section 4.9</a>) and immediately before
+installation, the application <span class="bcp14">MUST</span> repeat the configuration request and
+verify that the result is unchanged. Otherwise, the application could
+install trust in an issuer that the publisher has just withdrawn. If the
+access token has expired by then, the application needs a new setup
+unless the publisher accepts connection assertions (<a href="#recovery" class="auto internal xref">Section 5.2</a>).<a href="#section-10.4-1" class="pilcrow">¶</a></p>
 <p id="section-10.4-2">Each registration binds a source to a target:<a href="#section-10.4-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.4-3.1">
@@ -5654,9 +5655,10 @@ Cache-Control: no-store
 }
 </pre><a href="#appendix-A.4-4" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.4-5">Payroll checks both tenant identities and the ACS location, verifies the
-identity provider's SAML metadata, and obtains local confirmation. It
-then repeats the local checks and installs the configuration.<a href="#appendix-A.4-5" class="pilcrow">¶</a></p>
+<p id="appendix-A.4-5">Payroll checks both qualified tenant identifiers and the ACS location,
+verifies the identity provider's SAML metadata, and obtains local
+confirmation. It then repeats the local checks and installs the
+configuration.<a href="#appendix-A.4-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="later-access">
