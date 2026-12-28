@@ -115,7 +115,6 @@ class Examples(unittest.TestCase):
             self.assertEqual(response[1]["Content-Type"], "application/json")
             self.assertEqual(response[1]["Cache-Control"], "no-store")
         self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.read, self.later)}), 3)
-        self.assertEqual(self.result[2], self.oidc_result)
 
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [

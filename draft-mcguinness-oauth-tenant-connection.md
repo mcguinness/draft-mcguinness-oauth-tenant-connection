@@ -445,13 +445,16 @@ and administrators approve one specific pairing.
 The application MUST successfully complete verification before it sends
 the pushed authorization request, and the publisher MUST do so before it
 asks for approval, even if it defers the token response ({{deferral}}).
-If verification fails at the publisher, it MUST deny the request with
-the `access_denied` error code.
+If this verification fails at the publisher, it MUST deny the request
+with the `access_denied` error code.
 
 Both providers MUST recheck the evidence when they commit. The recheck
 confirms that the evidence still covers the same qualified tenant
 identifiers, is still valid, and is not contradicted. It does not
-require another check with a customer contact.
+require another check with a customer contact. If the recheck fails at
+the publisher, the error code is `invalid_grant` at redemption
+({{token-error}}) and `access_denied` in response to a polling request
+({{deferral}}).
 
 ### Setup Checks {#setup-checks}
 
@@ -1876,8 +1879,9 @@ the flow in {{fig-flow}} has the following details:
 
 1. Payroll obtains approval of the exact issuer identifier, client
    identifier, and tenants before its request.
-2. The configuration contains only these values, so Payroll can install
-   it without confirmation under the conditions in {{install}}.
+2. The configuration contains only values that Payroll already knows
+   and has approved, so Payroll can install it without confirmation
+   under the conditions in {{install}}.
 3. When a user signs in, the ID Token identifies both tenants.
 
 The examples in {{authorization}} show this setup. It is the simplest
@@ -1962,12 +1966,13 @@ configure them during setup:
   claims the application requires.
 
 This information does not authorize the release of an attribute. The
-publisher MUST NOT release an attribute of a user in a SAML assertion,
-ID Token, or UserInfo response unless an administrator of the publisher
-has permitted it for that SSO configuration, for example when approving
-the service. This applies even if several SSO configurations share
-metadata or a client registration. A change to the metadata or
-registration MUST NOT add to the attributes that are released.
+publisher MUST NOT release an attribute of a user through an SSO
+configuration, including in a SAML assertion, ID Token, or UserInfo
+response, unless an administrator of the publisher has permitted it for
+that configuration, for example when approving the service. This applies
+even if several SSO configurations share metadata or a client
+registration. A change to the metadata or registration MUST NOT add to
+the attributes that are released.
 
 Providers configure attribute names and mappings separately. Successful
 setup does not establish that they are compatible.
