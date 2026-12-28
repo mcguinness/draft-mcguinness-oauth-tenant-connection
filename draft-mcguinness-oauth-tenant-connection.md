@@ -195,8 +195,9 @@ Tenant correspondence
 : The fact that two tenants belong to the same customer.
 
 Qualified tenant identifier
-: A tenant identifier combined with the identifier of the provider that
-  assigned it. A tenant identifier alone is unique only at its provider.
+: A pair consisting of a provider identifier and a tenant identifier
+  that the provider assigned. Different providers can assign the same
+  tenant identifier.
 
   * For the application's tenant, the application origin ({{client}})
     and `aud_tenant`.
