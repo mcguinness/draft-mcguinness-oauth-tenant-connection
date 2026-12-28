@@ -2045,7 +2045,7 @@ class SamlKeyRotation(unittest.TestCase):
         cls.refresh = hours(r"at least every (\d+) hours")
         cls.max_age = hours(r"retrieved more than (\d+) hours earlier")
         cls.publish = hours(r"at least (\d+) hours before using it")
-        cls.retain = hours(r"decrypt with that key for at least (\d+) hours")
+        cls.retain = hours(r"decrypt with an encryption key for at least (\d+) hours")
 
     def test_removed_encryption_key_is_not_used_after_it_is_retired(self):
         # The last retrieval was just before the removal at 0. Every refresh fails.

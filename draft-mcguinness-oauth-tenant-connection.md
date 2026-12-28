@@ -403,10 +403,10 @@ Before retrieving metadata, the client MUST verify the following:
 
 * The exact issuer identifier, including any path, matches trusted
   operator information that is independent of the browser.
-* For a per-tenant issuer ({{terminology}}), the operator assigned that
-  exact issuer identifier to the requested `tenant`. If the service
-  permits first contact, a check described in {{contact}} can establish
-  this assignment if it covers both the exact issuer identifier and the
+* For a per-tenant issuer, the operator assigned that exact issuer
+  identifier to the requested `tenant`. If the service permits first
+  contact, a check described in {{contact}} can establish this
+  assignment if it covers both the exact issuer identifier and the
   tenant.
 
 Browser input, a matching hostname, and metadata retrieved from the
@@ -659,9 +659,10 @@ identifier as its sole audience. The authorization server MUST reject a
 replayed client assertion.
 
 Applications and publishers MUST support the `RS256` algorithm for
-client assertions ({{Section 5 of RFC7523}}) and the `ES256` algorithm
-for DPoP proofs. They MAY agree to use other asymmetric algorithms and
-are not required to enable these two in a deployment.
+client assertions and any connection assertions ({{Section 5 of
+RFC7523}}), and the `ES256` algorithm for DPoP proofs. They MAY agree to
+use other asymmetric algorithms and are not required to enable these two
+in a deployment.
 
 The client MUST include a DPoP proof in the DPoP HTTP header field,
 using a key generated for this transaction. The proof binds the
@@ -932,8 +933,7 @@ revoked approval. The following rules apply:
 * The application MUST actively authenticate that administrator for the
   confirmation, unless the administrator is the requester and the token
   response was not deferred ({{deferral}}).
-* The application installs the confirmed configuration even if the
-  access token has expired since the application retrieved it. It
+* The access token can expire during confirmation. The application
   repeats the configuration request only if the service requires this
   ({{workload-install}}).
 
@@ -1372,13 +1372,8 @@ binding.
 
 A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
-parameter MUST identify an asymmetric digital signature algorithm.
-
-Applications and publishers MUST support the `RS256` algorithm
-({{Section 5 of RFC7523}}) for signing and verifying connection
-assertions, respectively. Providers MAY agree to use another asymmetric
-algorithm, such as `ES256`, and are not required to enable `RS256` in a
-deployment.
+parameter MUST identify an asymmetric digital signature algorithm
+({{par}}).
 
 The JWT contains the following claims:
 
@@ -1683,30 +1678,26 @@ A SAML certificate MUST NOT be used to verify OAuth tokens.
 
 ### Metadata Refresh and Key Rotation {#saml-refresh}
 
-While a connection is active, each provider that uses keys from the
-peer's metadata MUST attempt to retrieve it again from the approved URL
-at least every 24 hours, or sooner if the metadata expires (Section
-4.3.1 of {{SAML2-METADATA}}). It validates the metadata as described in
-{{saml-validation}} and {{metadata-refresh}}. Retrieval over HTTPS from
-the approved URL is sufficient to authenticate the metadata. An XML
-signature on it is OPTIONAL. If one is present, Section 4.3.3.2 of
-{{SAML2-METADATA}} applies.
+While a connection is active, the following requirements apply to a
+provider that uses keys from the peer's metadata:
 
-A provider SHOULD also refresh the metadata when it cannot verify a
-signature with the keys that it has. It MUST limit how often this
-occurs, because anyone can send such a signature.
+* It MUST attempt to retrieve the metadata again from the approved URL
+  at least every 24 hours, or sooner if the metadata expires (Section
+  4.3.1 of {{SAML2-METADATA}}). It validates the metadata as described
+  in {{saml-validation}} and {{metadata-refresh}}. HTTPS authenticates
+  the metadata, and an XML signature on it is OPTIONAL.
+* It SHOULD also do so when it cannot verify a signature, and MUST limit
+  how often this occurs.
+* It MUST stop using keys that the new metadata no longer contains.
+* If retrieval fails, it can verify signatures with the earlier metadata
+  until that metadata expires. It MUST NOT encrypt with a key from
+  metadata that it retrieved more than 48 hours earlier, and MUST NOT
+  omit encryption for this reason.
 
-After a successful refresh, the provider MUST stop using keys that the
-metadata no longer contains. If a refresh fails, the provider can verify
-signatures with the earlier metadata until that metadata expires. It
-MUST NOT encrypt with a key from metadata that it retrieved more than 48
-hours earlier, and MUST NOT omit encryption for this reason.
-
-A provider MUST include a new signing key in its metadata at least 48
-hours before using it, unless it is replacing a compromised key. After
-removing an encryption key from its metadata, a provider MUST still be
-able to decrypt with that key for at least 72 hours, unless the key is
-compromised.
+A provider MUST publish a new signing key at least 48 hours before using
+it, and MUST be able to decrypt with an encryption key for at least 72
+hours after removing it from its metadata. Neither requirement applies
+if the earlier key is compromised.
 
 ### Assertion Consumer Service Locations {#acs}
 
@@ -2113,37 +2104,30 @@ memberships, including nested and dynamically calculated ones
 and attributes that it permits. The connection gives the publisher no
 access to users or groups at the application.
 
-If the publisher rejects a change to an account or group because it is
-not permitted for this connection, it MUST respond with HTTP status code
-403 and a SCIM error response ({{Section 3.12 of RFC7644}}). In a bulk
-request, this is the result of that operation only. The `detail`
-attribute SHOULD give the reason. The application SHOULD report the
-rejection to its administrator and SHOULD NOT automatically repeat the
+If a change is not permitted for this connection, the publisher MUST
+respond to that operation with HTTP status code 403 and a SCIM error
+response ({{Section 3.12 of RFC7644}}). The application SHOULD report
+this to its administrator and SHOULD NOT automatically repeat the
 operation.
 
 ## Provisioned Accounts {#scim-accounts}
 
 The publisher MUST record the connection through which each account and
-group was provisioned. This depends only on the publisher's own service
-record. If the application alone removed the connection, a new setup
-that reuses or updates the publisher's active record is therefore still
-the same connection.
+group was provisioned. They stay with that connection while the
+publisher's service record is active, even if the application removes
+the connection and sets it up again.
 
-If the publisher disabled or removed its service record, a later setup
-establishes a new connection. The publisher MUST NOT treat the earlier
-accounts and groups as provisioned through the new connection, unless an
-administrator with authority over them explicitly decides this, during
-setup or later. The decision applies only to a connection with the same
-four identity values. Approval of the service alone does not include it,
-and it does not permit changes to privileged accounts or groups
-({{scim-access}}).
+After the publisher disables or removes its service record, it MUST NOT
+treat the earlier accounts and groups as provisioned through a new
+connection, unless the four identity values are the same and an
+administrator with authority over them explicitly decides this. Approval
+of the service alone is not such a decision. The restrictions on
+privileged accounts and groups still apply ({{scim-access}}).
 
-An attempt to create a resource can fail with HTTP status code 409
-because an attribute value is already in use ({{Section 3.3 of
-RFC7644}}). The application MUST NOT treat this conflict alone as
-evidence that the existing resource represents the intended user or
-group. The requirements in {{scim-access}} apply to any change to that
-resource.
+If a create request fails with HTTP status code 409 because a value is
+already in use ({{Section 3.3 of RFC7644}}), the application MUST NOT
+treat this alone as evidence that the existing resource represents the
+intended user or group.
 
 Creating or updating a user does not link the account to an identity
 used for SSO. Linking requires the same proof or assignment as for any
@@ -2238,11 +2222,10 @@ The publisher MUST verify that the application designated the
   application, tenant, and server with a previously verified customer
   contact. The restrictions on contacts in {{contact}} apply.
 
-For a per-tenant issuer ({{terminology}}), the publisher MUST also
-verify that the operator assigned that exact issuer identifier to
-`aud_tenant`. It uses trusted operator information or a customer
-contact. Neither the pushed authorization request nor the origin
-establishes this assignment.
+For a per-tenant issuer, the publisher MUST also verify that the
+operator assigned that exact issuer identifier to `aud_tenant`, using
+trusted operator information or a customer contact. Neither the pushed
+authorization request nor the origin establishes this assignment.
 
 In the example, the publisher's trusted operator information for Payroll
 maps `P42` to `https://as.payroll.example`, which is outside the
@@ -2298,9 +2281,8 @@ After confirmation ({{install}}) and immediately before installation,
 the application MUST repeat the configuration request and verify that
 the result is unchanged. Otherwise, the application could install trust
 in an issuer that the publisher has just withdrawn. If the access token
-has expired by then, the application follows {{recovery}}. Confirmation
-that can take longer than the lifetime of the access token therefore
-depends on a publisher that accepts connection assertions.
+has expired by then, the application needs a new setup unless the
+publisher accepts connection assertions ({{recovery}}).
 
 Each registration binds a source to a target:
 
@@ -2575,10 +2557,9 @@ connection remains active at the peer, and disabling a service locally
 cannot guarantee revocation there. When this matters, operators are
 advised to coordinate removal directly.
 
-A publisher can also remove a connection while the application waits for
-confirmation. Except for workload registration, the application does not
-retrieve the configuration again ({{install}}), so it can install a
-configuration that the publisher has already withdrawn.
+Except for workload registration, the application can also install a
+configuration that the publisher withdrew while confirmation was pending
+({{install}}).
 
 ## Account Linking {#linking}
 
