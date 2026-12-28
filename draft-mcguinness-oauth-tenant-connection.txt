@@ -104,9 +104,11 @@ Table of Contents
      5.1.  Service Records
      5.2.  Recovery
      5.3.  Identical Retries
-     5.4.  Disablement and Removal
-     5.5.  Restoration
-     5.6.  Metadata Changes
+     5.4.  Updating a Connection
+     5.5.  Competing Setups
+     5.6.  Disablement and Removal
+     5.7.  Restoration
+     5.8.  Metadata Changes
    6.  Optional Setup Procedures
      6.1.  Publisher-Initiated Setup
        6.1.1.  Initiation Request
@@ -137,7 +139,6 @@ Table of Contents
      8.5.  Existing Accounts
      8.6.  Disabling Single Sign-On
        8.6.1.  Re-enabling Single Sign-On
-     8.7.  Competing SSO Setups
    9.  User Provisioning
      9.1.  Authorization Details
      9.2.  Administrator Authority
@@ -708,7 +709,7 @@ Table of Contents
                                  Table 5
 
    Attributing an existing SSO configuration to a different tenant
-   (Section 8.1) or lifting a prohibition (Section 5.5) requires a
+   (Section 8.1) or lifting a prohibition (Section 5.7) requires a
    separate explicit decision by an authorized administrator.
 
 4.  Establishing a Connection
@@ -896,7 +897,7 @@ Table of Contents
 
       *  Tenant verification failed (Section 3.3).
 
-      *  A local prohibition applies (Section 5.5).
+      *  A local prohibition applies (Section 5.7).
 
       *  The request conflicts with existing configuration.
 
@@ -1148,38 +1149,34 @@ Table of Contents
    administrators who are authorized to configure the service, but not
    to the peer.
 
-     +================+=============================================+
-     | Event          | What the application does                   |
-     +================+=============================================+
-     | Nonce          | Retry with a fresh proof for the same key   |
-     | challenge      | and, where required, a fresh client         |
-     |                | assertion.                                  |
-     +----------------+---------------------------------------------+
-     | Token response | Start a new authorization with the same     |
-     | lost,          | details.                                    |
-     | including on a |                                             |
-     | poll           |                                             |
-     +----------------+---------------------------------------------+
-     | Configuration  | Retry the GET with a new proof while the    |
-     | GET            | token is valid.                             |
-     | interrupted    |                                             |
-     +----------------+---------------------------------------------+
-     | Token expired  | Obtain a new token using a connection       |
-     | after a        | assertion if possible.  Otherwise restart   |
-     | successful     | authorization with the same details.        |
-     | response       |                                             |
-     +----------------+---------------------------------------------+
-     | Confirmation   | Do not install.  If the publisher has       |
-     | refused or an  | already committed, its administrator might  |
-     | approved value | have to remove the connection before setup  |
-     | changed        | with different terms can succeed.  For SSO, |
-     |                | removal is always required (Section 8.1).   |
-     +----------------+---------------------------------------------+
-     | Identical      | Reuse the matching active record            |
-     | retry approved | (Section 5.3).                              |
-     +----------------+---------------------------------------------+
+   +======================+============================================+
+   | Event                | What the application does                  |
+   +======================+============================================+
+   | Nonce challenge      | Retry with a fresh proof for the same key  |
+   |                      | and, where required, a fresh client        |
+   |                      | assertion.                                 |
+   +----------------------+--------------------------------------------+
+   | Token response lost, | When the earlier setup is no longer        |
+   | including on a poll  | pending (Section 5.5), start a new         |
+   |                      | authorization with the same details.       |
+   +----------------------+--------------------------------------------+
+   | Configuration GET    | Retry the GET with a new proof while the   |
+   | interrupted          | token is valid.                            |
+   +----------------------+--------------------------------------------+
+   | Token expired after  | Obtain a new token using a connection      |
+   | a successful         | assertion if possible.  Otherwise restart  |
+   | response             | authorization with the same details.       |
+   +----------------------+--------------------------------------------+
+   | Confirmation refused | Do not install.  If the publisher has      |
+   | or an approved value | already committed, different terms         |
+   | changed              | require an update or removal there         |
+   |                      | (Section 5.4).                             |
+   +----------------------+--------------------------------------------+
+   | Identical retry      | Reuse the matching active record           |
+   | approved             | (Section 5.3).                             |
+   +----------------------+--------------------------------------------+
 
-                                 Table 7
+                                  Table 7
 
    After a lost token response the client MUST NOT use a connection
    assertion to finish setup.  A previously active connection could
@@ -1204,10 +1201,10 @@ Table of Contents
       referenced metadata, match the record.
 
    Verified key rotation and the other changes that a metadata refresh
-   can make (Section 5.6) preserve the match, as does a change to the
+   can make (Section 5.8) preserve the match, as does a change to the
    registered redirect URIs.  Any other changed identifier or endpoint
-   is a configuration conflict, even when the authorization details
-   object is unchanged.
+   requires an update or removal (Section 5.4), even when the
+   authorization details object is unchanged.
 
    After an identical retry is approved, each provider MUST reuse its
    active record if one is present.  The publisher returns the
@@ -1215,7 +1212,83 @@ Table of Contents
    installed it.  A provider MUST NOT adopt unrelated configuration or
    automatically reactivate a disabled record.
 
-5.4.  Disablement and Removal
+5.4.  Updating a Connection
+
+   An active connection can be updated through a new setup with the same
+   type, four identity values, and client.  Only the following values
+   can change.  Any other change requires removal of the connection
+   first.
+
+          +==============+=====================================+
+          | Service      | Values                              |
+          +==============+=====================================+
+          | SAML 2.0     | sp_metadata_uri, idp_metadata_uri,  |
+          |              | acs_locations, authorization_server |
+          +--------------+-------------------------------------+
+          | OpenID       | authorization_server                |
+          | Connect      |                                     |
+          +--------------+-------------------------------------+
+          | User         | scim_base_uri, authorization_server |
+          | provisioning |                                     |
+          +--------------+-------------------------------------+
+          | Workload     | None                                |
+          +--------------+-------------------------------------+
+
+                                 Table 8
+
+   The request does not indicate an update.  The publisher determines
+   its values as for a new setup, for example from the current service
+   provider metadata.  Each provider then compares the setup with its
+   own service record.  If the setup is not an identical retry
+   (Section 5.3), it is an update.
+
+   A provider MUST update only an active record that it established
+   using this protocol.  It MUST show the changed values to the
+   administrator who approves or confirms the update, and MUST change
+   all values atomically, including the recorded authorization details.
+
+   For every setup, a provider MUST reject the commit if its service
+   record was created or changed after the administrator's approval,
+   even if the earlier values were restored.  This does not apply to
+   permitted metadata changes (Section 5.8), or if the active record
+   already has exactly the approved values.
+
+   The publisher commits first, which can interrupt the service until
+   the application installs the update.  For SAML, adding a new ACS
+   location before removing the old one limits the interruption.  An
+   application that does not install the update keeps its earlier
+   configuration and can request the update again.
+
+5.5.  Competing Setups
+
+   The application runs competing setups, including updates, one at a
+   time.  Two setups compete if they are for one of the following:
+
+   *  The same service between the same two tenants.
+
+   *  SSO between the same two tenants, with either SSO service.
+
+   *  SSO for different application tenants, with the same issuer
+      identifier, the same publisher tenant, and the same client
+      identifier (OpenID Connect) or service provider entity identifier
+      (SAML).
+
+   The application MUST NOT start a setup while a competing setup is
+   pending.  It MUST check this and record the new setup as pending
+   atomically.  A setup is pending until the application installs the
+   configuration, or until the application discards the setup and the
+   publisher can no longer commit it.  The application MUST NOT install
+   the configuration of a discarded setup.
+
+   The publisher MUST NOT commit a setup more than 600 seconds after it
+   issues the authorization code or, if it defers the token response,
+   after the deferral code expires.  While a token request or polling
+   request is outstanding or its outcome is unknown, a discarded setup
+   remains pending for the same time, measured from when the application
+   received the authorization code or deferral code.  Canceling the
+   deferral code ends this wait.
+
+5.6.  Disablement and Removal
 
    Each provider MUST allow a service record to be reviewed, disabled,
    and removed locally.  When a provider disables or removes a service
@@ -1237,7 +1310,7 @@ Table of Contents
    returned for a grant does not change during the lifetime of the
    grant.
 
-5.5.  Restoration
+5.7.  Restoration
 
    Disablement creates a local prohibition on new setup, which remains
    in effect after removal.  Removal of an active service record does
@@ -1255,7 +1328,7 @@ Table of Contents
    provider MUST replace the disabled record atomically when it commits
    the new setup.  If the commit fails, the record remains disabled.
 
-5.6.  Metadata Changes
+5.8.  Metadata Changes
 
    After setup, a refresh MAY rotate verified keys.  Authorization
    server or OpenID Provider metadata MAY change jwks_uri and endpoints
@@ -1495,13 +1568,13 @@ Table of Contents
     |             | (Section 3.2)              |                      |
     +-------------+----------------------------+----------------------+
 
-                                  Table 8
+                                  Table 9
 
    A connection assertion identifies the caller and its tenant.  It
    conveys no administrator authority and is not evidence of tenant
    correspondence (Section 3.3).  A recipient MUST NOT use an assertion,
    or an access token obtained with one, to establish, change, or
-   restore a connection or to lift a prohibition on setup (Section 5.5).
+   restore a connection or to lift a prohibition on setup (Section 5.7).
 
    Unless the service permits access to other resources (Section 11),
    each provider can only read the peer's tenant configuration
@@ -1616,7 +1689,7 @@ Table of Contents
      | resource    | https://as.payroll.example/connection          |
      +-------------+------------------------------------------------+
 
-                                 Table 9
+                                 Table 10
 
    The authorization_details claim is the approved array in both
    directions, so its tenant value remains A17.
@@ -1809,11 +1882,11 @@ Table of Contents
    password login does not.
 
    Each provider MUST reject setup if the tenants already have any SSO
-   configuration.  The only exception is an identical retry
-   (Section 5.3) of an active connection established under this section,
-   even if only the publisher has committed it.  Different terms require
-   prior removal of the conflicting configuration wherever it exists
-   (Section 8.6).
+   configuration.  The only exceptions are an identical retry
+   (Section 5.3) and an update (Section 5.4) of an active connection
+   established under this section, even if only the publisher has
+   committed it.  Otherwise, the conflicting configuration has to be
+   removed first, wherever it exists (Section 8.6).
 
    The application checks before PAR, redemption, each poll and
    installation.  The publisher checks at authorization and at commit.
@@ -1982,6 +2055,8 @@ Table of Contents
 
    *  The application no longer has the removed configuration.
 
+   This rule also applies to an ACS location that an update removes.
+
    To apply this rule, the identity provider only needs to retain the
    two tenants, these three values, and any restriction on signing keys.
    It can delete the rest of the removed configuration.
@@ -2087,7 +2162,7 @@ Table of Contents
      | A17       | P99         | payroll-P99 | Yes                   |
      +-----------+-------------+-------------+-----------------------+
 
-                                  Table 10
+                                  Table 11
 
 8.4.  User Attributes
 
@@ -2132,10 +2207,11 @@ Table of Contents
    under another SSO configuration unless independently established
    there.
 
-   *  Identical retries and permitted metadata changes preserve
-      bindings, even on retry after publisher-only removal if the
-      application reuses its active connection.  Key rotation MUST NOT
-      change approved entity identifiers or ACS locations.
+   *  Identical retries, updates, and permitted metadata changes
+      preserve bindings.  This includes a setup after publisher-only
+      removal if the application still has its active connection.  Key
+      rotation MUST NOT change approved entity identifiers or ACS
+      locations.
 
    *  If the application removes an SSO configuration, existing accounts
       have to be linked again before their users can sign in through a
@@ -2181,41 +2257,10 @@ Table of Contents
 
    *  Verify that the recorded identifiers, endpoints, and tenant
       assignments are unchanged, except as a metadata refresh permits
-      (Section 5.6).
+      (Section 5.8).
 
    Re-enabling does not restore invalidated grants or access tokens, or
    change the state at the other provider.
-
-8.7.  Competing SSO Setups
-
-   To avoid different commitments at the two providers, the application
-   serializes setups that compete.  Two setups compete in either case
-   below.
-
-   *  The same two tenants, with either service.
-
-   *  Different application tenants, with the same issuer identifier,
-      the same publisher tenant, and the same client identifier (OpenID
-      Connect) or service provider entity identifier (SAML).
-
-   The application MUST NOT start a setup while a competing setup is
-   pending.  It MUST check this and record the new setup as pending
-   atomically.  A setup is pending until the application installs the
-   configuration, or until the application discards the setup and the
-   publisher can no longer commit it.  The application MUST NOT install
-   the configuration of a discarded setup.
-
-   The publisher MUST NOT commit a setup more than 600 seconds after it
-   issues the authorization code or, if it defers the token response,
-   after the deferral code expires.  While a token request or polling
-   request is outstanding or its outcome is unknown, a discarded setup
-   remains pending for the same time, measured from when the application
-   received the authorization code or deferral code.  Canceling the
-   deferral code ends this wait.
-
-   A new setup by the same client with the same authorization details
-   (Section 5.2) does not compete with the earlier setup.  The
-   application discards the earlier one.
 
 9.  User Provisioning
 
@@ -2237,7 +2282,7 @@ Table of Contents
      |                   | provider (A17) |                         |
      +-------------------+----------------+-------------------------+
 
-                                 Table 11
+                                 Table 12
 
    The two connections are independent.  Neither one requires the other
    or grants authority for it, and a setup check made for one is not
@@ -2298,7 +2343,9 @@ Table of Contents
    application MUST verify, using trusted operator information that is
    independent of the response, that the publisher's operator operates
    the base URI.  Otherwise, the application MUST reject the response.
-   A change to the base URI requires a new authorization.
+   A change to the base URI requires an update (Section 5.4), which MUST
+   preserve the id values of existing users and groups and their
+   association with the connection.
 
    Installation requires confirmation (Section 4.9).
 
@@ -2395,10 +2442,10 @@ Table of Contents
 
    When a provider disables or removes the connection, the application
    stops sending SCIM requests, or the publisher rejects them
-   (Section 5.4).  This does not delete, deactivate, or change users,
+   (Section 5.6).  This does not delete, deactivate, or change users,
    groups, or sessions, and does not affect SSO.  A disabled connection
    cannot be re-enabled.  Restoration requires a new setup
-   (Section 5.5).
+   (Section 5.7).
 
 10.  Workload Identity Provider Registration
 
@@ -2507,7 +2554,7 @@ Table of Contents
       authorization server and the exact application tenant.
 
    Only the jwks_uri value can change without a new authorization, as
-   described in Section 5.6.
+   described in Section 5.8.
 
 10.5.  Workload Authorization Grants
 
@@ -2590,7 +2637,7 @@ Table of Contents
 
 10.6.  Disabling and Replacing Registrations
 
-   Each provider can disable a registration locally (Section 5.4).  The
+   Each provider can disable a registration locally (Section 5.6).  The
    publisher stops issuing grants for a registration that it disables.
    The application's authorization server MUST check the status of the
    registration for every grant and reject grants for registrations that
@@ -2598,7 +2645,7 @@ Table of Contents
    configurations are unaffected.
 
    Replacement of a disabled registration requires an explicit decision
-   to lift the local prohibition and a new setup (Section 5.5).
+   to lift the local prohibition and a new setup (Section 5.7).
 
    An identical retry reuses the active registration (Section 5.3).  An
    active registration cannot otherwise be replaced.
@@ -2626,6 +2673,8 @@ Table of Contents
       configuration reads.  Each resource MUST have its own identifier
       distinct from the configuration endpoint.  A token for one MUST
       NOT be accepted at another.
+
+   *  Which values an update can change, if any (Section 5.4).
 
    *  Effects of disablement on the service, sessions and credentials,
       and conditions for re-enablement or restoration.
@@ -2676,7 +2725,7 @@ Table of Contents
    A shared hostname, or a key in metadata that a tenant can edit, does
    not prove control of an identifier or endpoint.  Each provider MUST
    verify operator assignments, including independent verification of
-   values outside the peer's origin.  Section 5.6 limits the changes
+   values outside the peer's origin.  Section 5.8 limits the changes
    that a later metadata refresh can make.
 
 12.2.  Browser and Token Security
