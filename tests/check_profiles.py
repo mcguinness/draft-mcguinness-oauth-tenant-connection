@@ -1427,6 +1427,14 @@ class UpdateConnection(unittest.TestCase):
             raise PermissionError
         return revision + 1, new
 
+    def may_send(self, approved, current, new):
+        """The application checks its record atomically with the pending setup."""
+        try:
+            self.commit(approved, current, new)
+        except PermissionError:
+            return False
+        return True
+
     def test_only_listed_values_can_change(self):
         self.assertEqual(self.decide(self.OLD, self.NEW), "update")
         self.assertEqual(self.decide(self.OLD, dict(self.OLD)), "identical")
@@ -1447,6 +1455,26 @@ class UpdateConnection(unittest.TestCase):
                                (("acs/A", "acs/other-tenant"), "identical")):
             with self.subTest(listed=listed):
                 self.assertEqual(self.decide(self.OLD, determine(listed)), result)
+
+    def test_reordered_metadata_keeps_the_registered_order(self):
+        def determine(listed, registered):
+            same = set(listed) == set(registered)
+            return dict(self.NEW, acs_locations=registered if same else listed)
+        registered = self.NEW["acs_locations"]
+        reordered = determine(registered[::-1], registered)
+        self.assertEqual(self.decide(self.NEW, reordered), "identical")
+        self.assertEqual(self.decide(self.NEW, determine(("acs/C",), registered)), "update")
+
+    def test_intervening_update_stops_the_request(self):
+        # Administrator A approves revision 1. B's update completes before A's PAR.
+        approved = (1, self.OLD)
+        current = self.commit(approved, approved, self.NEW)
+        third = dict(self.OLD, acs_locations=("acs/C",))
+        self.assertTrue(self.may_send(approved, approved, third))
+        self.assertFalse(self.may_send(approved, current, third))
+        # Restored values do not make the earlier approval usable.
+        self.assertFalse(self.may_send(approved, self.commit(current, current, self.OLD),
+                                       third))
 
     def test_disabled_and_manual_configurations_cannot_be_updated(self):
         for state in (dict(active=False), dict(from_setup=False)):
@@ -2064,18 +2092,20 @@ class SignatureAlgorithms(unittest.TestCase):
                 self.assertFalse(self.usable(only, {"RS256"}, {"ES256"}))
                 self.assertTrue(self.usable(only, {"RS256", "PS256"}, {"ES256", "PS256"}))
 
-    @staticmethod
-    def accepts_assertion(metadata, alg):
-        listed = metadata["token_endpoint_auth_signing_alg_values_supported"]
-        return alg in listed and not alg.startswith("HS")
+    ASYMMETRIC = {"RS256", "PS256", "ES256", "EdDSA"}
 
-    def test_listed_asymmetric_algorithms_sign_connection_assertions(self):
-        metadata = fixture("authorization-server-metadata.json")
-        name = "token_endpoint_auth_signing_alg_values_supported"
-        metadata[name] = ["PS256", "HS256"]
-        for alg, accepted in (("PS256", True), ("RS256", False), ("HS256", False)):
+    def must_accept_assertion(self, alg, *, setup, registered):
+        """The publisher must accept the algorithm that authenticated the client."""
+        return alg in self.ASYMMETRIC and alg == setup and alg in registered
+
+    def test_assertion_algorithm_follows_client_authentication(self):
+        # The publisher lists all three algorithms. This client uses only PS256.
+        for alg, required in (("PS256", True), ("RS256", False), ("ES256", False)):
             with self.subTest(alg=alg):
-                self.assertEqual(self.accepts_assertion(metadata, alg), accepted)
+                self.assertEqual(self.must_accept_assertion(
+                    alg, setup="PS256", registered={"PS256"}), required)
+        self.assertFalse(self.must_accept_assertion("PS256", setup="PS256",
+                                                    registered={"ES256"}))
 
 
 class SamlKeyRotation(unittest.TestCase):
@@ -2090,6 +2120,18 @@ class SamlKeyRotation(unittest.TestCase):
         cls.max_age = hours(r"retrieved more than (\d+) hours earlier")
         cls.publish = hours(r"at least (\d+) hours before using it")
         cls.retain = hours(r"decrypt with an encryption key for at least (\d+) hours")
+
+    @staticmethod
+    def must_refresh(role, *, uses_peer_keys):
+        return role == "identity provider" or uses_peer_keys
+
+    def test_identity_provider_refreshes_without_using_peer_keys(self):
+        # It needs current metadata for the ACS locations.
+        self.assertIn("apply to every identity provider",
+                      " ".join(section("saml-refresh").split()))
+        self.assertTrue(self.must_refresh("identity provider", uses_peer_keys=False))
+        self.assertTrue(self.must_refresh("service provider", uses_peer_keys=True))
+        self.assertFalse(self.must_refresh("service provider", uses_peer_keys=False))
 
     def test_removed_encryption_key_is_not_used_after_it_is_retired(self):
         # The last retrieval was just before the removal at 0. Every refresh fails.

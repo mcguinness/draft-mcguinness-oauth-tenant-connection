@@ -1115,11 +1115,12 @@ Two setups compete if they are for one of the following:
 The application MUST NOT send a pushed authorization request while a
 competing setup is pending. After tenant verification ({{evidence}}) and
 local approval, immediately before it sends the request, it MUST check
-this and record the new setup as pending atomically. A setup is pending
-until the application installs the configuration, or until the
-application discards the setup and the publisher can no longer commit
-it. The application MUST NOT install the configuration of a discarded
-setup.
+this, verify that its service record has not been created or changed
+since the approval, as {{update}} requires at commit, and record the new
+setup as pending, all atomically. A setup is pending until the
+application installs the configuration, or until the application
+discards the setup and the publisher can no longer commit it. The
+application MUST NOT install the configuration of a discarded setup.
 
 If the publisher defers the token response, it MUST NOT commit the setup
 after the deferral code expires. Otherwise, it MUST NOT commit more than
@@ -1416,11 +1417,10 @@ additional binding.
 
 A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
-parameter MUST identify an asymmetric digital signature algorithm that
-the publisher lists in the
-`token_endpoint_auth_signing_alg_values_supported` metadata parameter. A
-publisher that accepts connection assertions MUST accept every
-asymmetric algorithm in that list for them.
+parameter MUST identify an asymmetric digital signature algorithm
+({{par}}). A publisher that accepts connection assertions MUST accept
+the algorithm that the client used for client authentication during
+setup, unless the client's registration no longer permits it.
 
 The JWT contains the following claims:
 
@@ -1730,7 +1730,11 @@ additional members:
 
 `idp_entity_id`
 : REQUIRED. A string containing the entity identifier of the identity
-  provider.
+  provider. If the identity provider sets up SSO again between the same
+  tenants, it SHOULD reuse the earlier identifier if that still
+  identifies the same identity provider and tenant. Otherwise, the
+  application might have to remove its connection. Existing accounts
+  then have to be linked again ({{accounts}}).
 
 `idp_metadata_uri`
 : REQUIRED. A string containing the HTTPS URL of the identity provider's
@@ -1779,8 +1783,10 @@ A SAML certificate MUST NOT be used to verify OAuth tokens.
 
 ### Metadata Refresh and Key Rotation {#saml-refresh}
 
-While a connection is active, the following requirements apply to a
-provider that uses keys from the peer's metadata:
+While a connection is active, the following requirements apply to every
+identity provider, because it sends assertions only to ACS locations
+that the peer's metadata lists ({{acs}}), and to a service provider that
+uses keys from the peer's metadata:
 
 * It MUST attempt to retrieve the metadata again from the approved URL
   at least every 24 hours, or sooner if the metadata expires (Section
@@ -1790,8 +1796,9 @@ provider that uses keys from the peer's metadata:
 * It SHOULD also do so when it cannot verify a signature, and MUST limit
   how often this occurs.
 * It MUST stop using keys that the new metadata no longer contains.
-* If retrieval fails, it can verify signatures with the earlier metadata
-  until that metadata expires. It MUST NOT encrypt with a key from
+* If retrieval fails, it can verify signatures and send assertions to
+  registered ACS locations using the earlier metadata until that
+  metadata expires. It MUST NOT encrypt with a key from
   metadata that it retrieved more than 48 hours earlier, and MUST NOT
   omit encryption for this reason.
 
@@ -1836,8 +1843,10 @@ The following requirements apply to assertions for this connection:
   provider does not send an assertion.
 * The identity provider MUST NOT send an assertion to a registered
   location that the latest validated metadata of the service provider
-  does not list with this binding. The location remains registered, and
-  an update ({{update}}) is needed to register a new one.
+  does not list with this binding. If no registered location is listed,
+  it sends no assertions for the connection until one is listed again or
+  an update ({{update}}) registers another. The connection remains
+  active.
 
 ### Assertion Processing {#saml-processing}
 
