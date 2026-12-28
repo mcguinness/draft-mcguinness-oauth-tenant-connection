@@ -120,9 +120,9 @@ This document defines a protocol, using OAuth 2.0, for establishing
 service-specific trust relationships between tenants. Each provider
 independently verifies tenant correspondence and authorizes the
 requested service. The protocol uses Rich Authorization Requests and a
-protected configuration resource. After setup, a provider can use a JWT
-authorization grant to obtain access tokens for the connection, if the
-other provider supports it.
+protected configuration resource. After setup, the application can use a
+JWT authorization grant to obtain access tokens for the connection, if
+the publisher supports it.
 
 This document defines authorization details types for single sign-on
 using SAML 2.0 and OpenID Connect, for provisioning users with the
@@ -341,10 +341,10 @@ For example, two providers can start with OpenID Connect, one
 registered client, independent onboarding records and one administrator
 authorized at both providers. The application starts setup. With an
 immediate token response and installation within the original token
-lifetime, this case needs neither an application authorization server
-nor connection assertions. It does need the PAR, DPoP, and authorization
-details support described in {{authorization}}, and the two tenant
-claims in ID Tokens ({{oidc-processing}}).
+lifetime, this case does not need connection assertions. It does need
+the PAR, DPoP, and authorization details support described in
+{{authorization}}, and the two tenant claims in ID Tokens
+({{oidc-processing}}).
 
 # Requirements Before Setup {#prerequisites}
 
@@ -419,8 +419,7 @@ This document defines the following authorization server metadata
 parameter:
 
 `tenant_configuration_endpoint`
-: REQUIRED for the publisher's authorization server and OPTIONAL for the
-  application's authorization server ({{access-read}}). The absolute
+: REQUIRED for the publisher's authorization server. The absolute
   HTTPS URL of the tenant configuration endpoint ({{read}}). The URL
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
@@ -440,7 +439,6 @@ and MUST abort setup if any of these checks fails:
 | `token_endpoint_auth_methods_supported` | Includes `private_key_jwt` |
 | `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
 | `dpop_signing_alg_values_supported` | A supported algorithm |
-| `jwks_uri` | Present, if the request will name an `authorization_server` that accepts connection assertions |
 
 Setup does not require the publisher to accept connection assertions
 ({{access}}), unless the service requires this, as in {{scim-access}}.
@@ -602,28 +600,14 @@ strings, and any members defined for the service:
 `aud_tenant`
 : REQUIRED. The application's identifier for its tenant.
 
-`authorization_server`
-: OPTIONAL unless the service requires it. The issuer identifier
-  ({{RFC8414}}), an HTTPS URL, of the authorization server that accepts
-  grants for the application tenant ({{app-as}}). If this member is
-  absent, the publisher cannot use connection assertions. If it is
-  present, the authorization server is not required to accept them.
-
 Both providers MUST control their tenant identifiers and MUST NOT
 reassign them. A tenant identifier is an opaque string to the peer. The
 `tenant` and `aud_tenant` members can have the same value.
 
-The client identifier, the publisher's issuer identifier, `tenant`, and
-`aud_tenant` provide the values of the `iss` and `sub` claims of
-connection assertions ({{assertion}}), which always differ from each
-other ({{assertion-security}}). The following restrictions therefore
-apply:
-
-* Each of these values MUST be a StringOrURI value
-  ({{Section 2 of RFC7519}}).
-* The value of `aud_tenant` MUST differ from the client identifier.
-* The value of `tenant` MUST differ from the publisher's issuer
-  identifier.
+The client identifier and `aud_tenant` are the `iss` and `sub` claims of
+connection assertions ({{assertion}}). Both MUST be StringOrURI values
+({{Section 2 of RFC7519}}), and they MUST differ from each other
+({{assertion-security}}).
 
 The client verifies these conditions before sending the pushed
 authorization request, and the authorization server rejects a request
@@ -967,8 +951,7 @@ transaction.
 A service record is the local record in which a provider stores its side
 of a connection. A service record is active or disabled, and a
 connection is active at a provider while its service record is active.
-The record also identifies the source of the peer's verification keys
-and any approved `authorization_server`.
+The record also identifies the source of the peer's verification keys.
 
 Each provider MUST maintain at most one active service record for each
 combination of `type` and the four identity values. Each provider MUST
@@ -1046,9 +1029,9 @@ change. Any other change requires removal of the connection first.
 
 | Service | Values |
 | --- | --- |
-| SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations`, `authorization_server` |
-| OpenID Connect | `authorization_server` |
-| User provisioning | `scim_base_uri`, `authorization_server` |
+| SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations` |
+| OpenID Connect | None |
+| User provisioning | `scim_base_uri` |
 | Workload | None |
 
 The request does not indicate an update. The publisher determines its
@@ -1144,7 +1127,7 @@ or OpenID Provider metadata MAY change `jwks_uri` and endpoints if
 retrieved for the same issuer, with an exact `issuer` match and the
 checks for the relevant role:
 
-* Publisher ({{discovery}}) or application server ({{app-as}}).
+* Publisher ({{discovery}}).
 * OpenID Provider ({{oidc-processing}}).
 * Workload issuer (exact `issuer` match and `jwks_uri` only).
 * Other roles as specified by their profiles.
@@ -1347,45 +1330,36 @@ stop polling and SHOULD cancel the request as described in
 
 # Connection Assertions {#access}
 
-While a connection is active, a provider can obtain an access token for
-it without an administrator. The provider signs a JWT for its own
-tenant, called a connection assertion, and presents it to the peer's
-authorization server using the `jwt-pop` grant type
-({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}). Support is
-OPTIONAL unless the service requires it.
+While a connection is active at the publisher, the application can
+obtain an access token for it without an administrator. The application
+signs a JWT for its own tenant, called a connection assertion, and
+presents it to the publisher's authorization server using the `jwt-pop`
+grant type ({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}).
+Support is OPTIONAL unless the service requires it.
 
-The peer's authorization server meets the metadata requirements in
-{{discovery}} or {{app-as}}. Meeting them does not show that the server
-accepts connection assertions, because the same metadata can apply to
+The metadata described in {{discovery}} does not show that the publisher
+accepts connection assertions, because the same values can apply to
 other grant profiles.
 
-In this section, the caller is the provider that signs the assertion,
-and the recipient is its peer. The recipient identifies the caller from
-the connection:
+A connection assertion identifies the application and its tenant. It
+conveys no administrator authority and is not evidence of tenant
+correspondence ({{evidence}}). The publisher MUST NOT use an assertion,
+or an access token obtained with one, to establish, change, or restore a
+connection or to lift a prohibition on setup ({{restoration}}).
 
-| Caller | Issuer and verification keys | Recipient's authorization server |
-| --- | --- | --- |
-| Application | The client identifier bound to the connection, with the keys from its registration ({{client}}) | The publisher's `issuer` |
-| Publisher | The publisher's `issuer`, with the keys from the `jwks_uri` in its metadata ({{discovery}}) | The approved `authorization_server` ({{app-as}}) |
-
-A connection assertion identifies the caller and its tenant. It conveys
-no administrator authority and is not evidence of tenant correspondence
-({{evidence}}). A recipient MUST NOT use an assertion, or an access
-token obtained with one, to establish, change, or restore a connection
-or to lift a prohibition on setup ({{restoration}}).
-
-Unless the service permits access to other resources ({{profiles}}),
-each provider can only read the peer's tenant configuration
+Unless the service permits access to other resources ({{profiles}}), the
+application can only read the publisher's tenant configuration
 ({{access-read}}).
 
-The recipient evaluates an assertion against the connection that is
+The publisher evaluates an assertion against the connection that is
 active in its own service records when the assertion is presented. An
 application that received a successful token response can therefore use
 an assertion to obtain another access token if the original one expires
-before installation ({{recovery}}). If a connection is removed and set up
-again with the same details, the recipient can also accept an unexpired
-assertion that was signed before the removal. A service that restricts
-access to one particular authorization needs an additional binding.
+before installation ({{recovery}}). If a connection is removed and set
+up again with the same details, the publisher can also accept an
+unexpired assertion that was signed before the removal. A service that
+restricts access to one particular authorization needs an additional
+binding.
 
 ## Assertion Format {#assertion}
 
@@ -1393,7 +1367,7 @@ A connection assertion is a signed JWT. The `typ` JOSE header parameter
 MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
 parameter MUST identify an asymmetric digital signature algorithm.
 
-Callers and recipients MUST support the `RS256` algorithm
+Applications and publishers MUST support the `RS256` algorithm
 ({{Section 5 of RFC7523}}) for signing and verifying connection
 assertions, respectively. Providers MAY agree to use another asymmetric
 algorithm, such as `ES256`, and are not required to enable `RS256` in a
@@ -1402,24 +1376,24 @@ deployment.
 The JWT contains the following claims:
 
 `iss`
-: REQUIRED. The caller's identifier for this connection.
+: REQUIRED. The client identifier bound to the connection.
 
 `sub`
-: REQUIRED. The caller's own tenant identifier.
+: REQUIRED. The application's tenant identifier.
 
 `tenant`
 : REQUIRED. The same value as the `sub` claim.
 
 `aud`
-: REQUIRED. The issuer identifier of the recipient's authorization
+: REQUIRED. The issuer identifier of the publisher's authorization
   server, as a single string.
 
 `aud_tenant`
-: REQUIRED. The recipient's tenant identifier.
+: REQUIRED. The publisher's tenant identifier.
 
 `resource`
-: REQUIRED. The URL of the one protected resource at the recipient that
-  the caller will access ({{RFC8707}}), as a single string.
+: REQUIRED. The URL of the one protected resource at the publisher that
+  the application will access ({{RFC8707}}), as a single string.
 
 `authorization_details`
 : REQUIRED. The complete `authorization_details` array approved for the
@@ -1438,14 +1412,13 @@ The JWT contains the following claims:
 
 `cnf`
 : REQUIRED. The confirmation claim. It contains only the `jkt` member,
-  whose value is the thumbprint of the caller's DPoP key
+  whose value is the thumbprint of the application's DPoP key
   ({{Section 2.1 of I-D.mcguinness-oauth-jwt-grant-pop}}).
 
 As in {{Section 3.1 of I-D.ietf-oauth-identity-assertion-authz-grant}},
 the top-level `tenant` and `aud_tenant` claims identify the sender's
 tenant and the recipient's tenant. The nested authorization details keep
-the approved roles, so the two values are exchanged when the application
-is the caller.
+the approved roles, so the two values are exchanged there.
 
 Payroll signs the following claims to call the identity provider:
 
@@ -1475,28 +1448,9 @@ Payroll signs the following claims to call the identity provider:
 }
 ~~~
 
-Suppose that the approved request also contained the
-`authorization_server` value `https://as.payroll.example`, that Payroll
-accepts connection assertions, and that the metadata of its
-authorization server contains the `tenant_configuration_endpoint` value
-`https://as.payroll.example/connection`. When the identity provider
-calls Payroll, the claims that identify the providers, tenants, and
-resource have the following values:
-
-| Claim | Value when the identity provider is the caller |
-| --- | --- |
-| `iss` | `https://login.example` |
-| `sub`, `tenant` | `A17` |
-| `aud` | `https://as.payroll.example` |
-| `aud_tenant` | `P42` |
-| `resource` | `https://as.payroll.example/connection` |
-
-The `authorization_details` claim is the approved array in both
-directions, so its `tenant` value remains `A17`.
-
 ## Token Request {#assertion-request}
 
-The caller sends a token request with a DPoP proof for the key
+The application sends a token request with a DPoP proof for the key
 identified in the `cnf` claim and with the following parameters:
 
 `grant_type`
@@ -1510,17 +1464,17 @@ identified in the `cnf` claim and with the following parameters:
   ({{RFC8707}}). The request MUST contain exactly one `resource`
   parameter, although {{RFC8707}} permits several.
 
-The caller MUST NOT include the `authorization_details`, `scope`, or
-`client_id` parameter or separate client authentication. A DPoP proof
+The application MUST NOT include the `authorization_details`, `scope`,
+or `client_id` parameter or separate client authentication. A DPoP proof
 does not protect the integrity of the request parameters
 ({{Section 11.7 of RFC9449}}), so the assertion contains the requested
-resource. The signature on the assertion authenticates the caller. The
+resource. The signature on the assertion authenticates the client. The
 connection authorizes use of this grant type without separate
 registration for the client.
 
 ## Assertion Processing {#assertion-processing}
 
-The recipient's authorization server MUST perform the checks in
+The authorization server MUST perform the checks in
 {{Section 3.2 of I-D.mcguinness-oauth-jwt-grant-pop}}. It MUST also
 complete the following checks before issuing an access token:
 
@@ -1528,8 +1482,9 @@ complete the following checks before issuing an access token:
    the `iss`, `tenant`, and `aud_tenant` claims and the entire
    `authorization_details` claim. Until the signature is verified, these
    values serve only to select the connection.
-2. The signature is valid under the key source recorded for that
-   connection. No other key source is used.
+2. The signature is valid under the keys from the registration of the
+   client bound to that connection ({{client}}). No other key source is
+   used.
 3. The claims meet the following conditions:
 
    * The `sub` claim equals the `tenant` claim and differs from the
@@ -1542,11 +1497,11 @@ complete the following checks before issuing an access token:
 4. The `iat` value is not in the future, and the `exp` value has not
    passed, allowing for clock skew. The `exp` value is later than the
    `iat` value by at most 300 seconds, regardless of clock skew.
-5. If the application is the caller, the client still has permission for
-   its tenant and the service type ({{client}}).
+5. The client still has permission for its tenant and the service type
+   ({{client}}).
 6. The `resource` parameter exactly matches the `resource` claim
    ({{Section 6.2.1 of RFC3986}}), and the specification that defines
-   the service allows the caller to access that resource.
+   the service allows the application to access that resource.
 7. The `jti` value has not already been accepted from this `iss`. The
    check and the recording of the value are atomic.
 
@@ -1559,7 +1514,7 @@ skew.
 
 The token response has the parameters and restrictions defined in
 {{token-response}}, except that the access token is valid only at the
-requested `resource`, for this caller and connection. The authorization
+requested `resource`, for this client and connection. The authorization
 server MUST bind the access token to the DPoP key identified in the
 `cnf` claim.
 
@@ -1586,77 +1541,32 @@ to the conditions defined in this document:
 
 `invalid_target`
 : The assertion is valid, but the `resource` parameter does not match
-  the `resource` claim, or the service does not allow the caller to
+  the `resource` claim, or the service does not allow the application to
   access that resource.
 
 If the authorization server is unable to complete a check because of a
 server failure, it responds with an HTTP 5xx status code.
 
 If the authorization server returns the `use_dpop_nonce` error code, the
-caller can retry the request with the supplied nonce and a new DPoP
-proof for the same key. The caller can reuse the assertion if it has not
+application can retry the request with the supplied nonce and a new DPoP
+proof for the same key. It can reuse the assertion if it has not
 expired.
 
 ## Reading the Configuration of a Connection {#access-read}
 
-While the connection is active, either provider can read the peer's
-configuration if the peer accepts connection assertions and its
-authorization server metadata contains the
-`tenant_configuration_endpoint` parameter. The request, response, and
-errors are as defined in {{config-request}}, {{config-response}}, and
-{{config-error}}. The recipient returns the following configuration:
+If the publisher accepts connection assertions, the application can read
+the configuration that the publisher committed while the connection is
+active there. The `resource` value is the URL of the tenant
+configuration endpoint. The request, response, and errors are as defined
+in {{read}}.
 
-* The publisher returns the configuration that it committed.
-* The application returns exactly the members and values that it
-  installed. A successful response therefore shows the publisher that
-  the service is installed. The requirements in {{install}} do not apply
-  when the publisher is the caller.
-
-In both directions, `issuer` and `tenant` identify the publisher and its
-tenant. The caller MUST verify that the `type` value and the four
-identity values match its service record or, when completing
-installation, the approved setup transaction. A match applies only to
-the returned values.
+The application MUST verify that the `type` value and the four identity
+values match its service record or, when completing installation, the
+approved setup transaction. A match applies only to the returned values.
 
 Except when completing installation as described in {{recovery}}, the
-caller MUST NOT change its configuration based on the response.
+application MUST NOT change its configuration based on the response.
 Resolving a difference requires a new authorization.
-
-## Application Authorization Server {#app-as}
-
-The application needs an authorization server only if it accepts
-connection assertions from the publisher or if the service requires one.
-
-If the `authorization_server` member is present, the publisher MUST
-verify that the application designated that server for `aud_tenant`:
-
-* The authenticated pushed authorization request is sufficient if the
-  issuer identifier of the server has the application origin, and the
-  client's registration or the publisher's policy records that the
-  operator permits the client to designate authorization servers.
-* Otherwise, the publisher uses a trusted mapping, or confirms the
-  application, tenant, and server with a previously verified customer
-  contact. The restrictions on contacts in {{contact}} apply.
-
-Unless trusted operator information shows that the issuer serves several
-tenants, the publisher MUST also verify that the operator assigned that
-exact issuer identifier to `aud_tenant`. It uses trusted operator
-information or a customer contact. Neither the pushed authorization
-request nor the origin establishes this assignment.
-
-These checks do not replace the verification of tenant correspondence
-({{evidence}}).
-
-The application MUST ensure that each `aud_tenant` value identifies
-exactly one application tenant under that issuer identifier, across all
-application origins.
-
-The publisher obtains the metadata of the authorization server as
-defined in {{RFC8414}} and MUST verify that the issuer identifier
-matches exactly. It MUST NOT send an assertion unless
-`grant_types_supported` includes the `jwt-pop` grant type and
-`jwt_grant_cnf_methods_supported` includes `jkt`. These values alone do
-not authorize the use of assertions for a particular connection.
 
 # Single Sign-On {#sso}
 
@@ -1890,10 +1800,9 @@ response:
 
 Before sending the pushed authorization request, the application MUST
 obtain explicit administrator approval ({{approval}}) of the exact
-issuer identifier, client identifier, both tenants, and the
-`authorization_server` value if present. The application MUST install
-only the approved configuration. This service permits installation
-without confirmation under the conditions in {{install}}.
+issuer identifier, client identifier, and both tenants. The application
+MUST install only the approved configuration. This service permits
+installation without confirmation under the conditions in {{install}}.
 
 ### Authentication Request and ID Token Processing {#oidc-processing}
 
@@ -1988,9 +1897,9 @@ configuration unless independently established there.
   bindings. This includes a setup after publisher-only removal if the
   application still has its active connection. Key rotation MUST NOT
   change approved entity identifiers or ACS locations.
-* If the application removes an SSO configuration, existing accounts have
-  to be linked again before their users can sign in through a later one,
-  even with identical terms.
+* If the application removes an SSO configuration, existing accounts
+  have to be linked again before their users can sign in through a later
+  one, even with identical terms.
 * If the application disables an SSO configuration, its bindings do not
   authorize sign-in until it is re-enabled ({{sso-enable}}).
 
@@ -2211,8 +2120,8 @@ The publisher operates a workload identity provider. This OPTIONAL
 service supplies the registration left open by
 {{Section 6 of I-D.carleton-workload-authz-grant}}. A registration binds
 one workload tenant (`tenant`) to one application tenant at the
-application's authorization server ({{app-as}}). It grants no
-permissions and creates no workload client or credential.
+application's authorization server. It grants no permissions and creates
+no workload client or credential.
 
 The application verifies both signed tenants before evaluating
 permissions. This profile applies only to grants for these
@@ -2222,8 +2131,12 @@ registrations.
 
 This service is identified by the type
 `urn:ietf:params:oauth:tenant-connection:workload`. The authorization
-details object MUST contain the `authorization_server` member
-({{details}}), which identifies the application's authorization server.
+details object contains the following additional string member:
+
+`authorization_server`
+: REQUIRED. The issuer identifier ({{RFC8414}}), an HTTPS URL, of the
+  application's authorization server that accepts workload authorization
+  grants for `aud_tenant`.
 
 The following is an example of the decoded `authorization_details`
 parameter. Acme's workloads run in tenant `B9` of the workload identity
@@ -2249,10 +2162,26 @@ authorized to establish workload trust between these two tenants. It MAY
 require additional evidence of the assignment. An SSO configuration
 establishes neither workload trust nor authority to approve it.
 
-The publisher verifies the application's authorization server as
-described in {{app-as}}. In the example, the publisher's trusted
-operator information for Payroll maps `P42` to
-`https://as.payroll.example`, which is outside the application origin.
+The publisher MUST verify that the application designated the
+`authorization_server` value for `aud_tenant`:
+
+* The authenticated pushed authorization request is sufficient if the
+  issuer identifier has the application origin, and the client's
+  registration or the publisher's policy records that the operator
+  permits the client to designate authorization servers.
+* Otherwise, the publisher uses a trusted mapping, or confirms the
+  application, tenant, and server with a previously verified customer
+  contact. The restrictions on contacts in {{contact}} apply.
+
+Unless trusted operator information shows that the issuer serves several
+tenants, the publisher MUST also verify that the operator assigned that
+exact issuer identifier to `aud_tenant`. It uses trusted operator
+information or a customer contact. Neither the pushed authorization
+request nor the origin establishes this assignment.
+
+In the example, the publisher's trusted operator information for Payroll
+maps `P42` to `https://as.payroll.example`, which is outside the
+application origin.
 
 The application completes its checks before PAR, and both providers
 recheck before they commit. If a check by the publisher fails, it
@@ -2419,11 +2348,11 @@ A service profile specifies:
 * The roles, a distinct authorization details type, request members
   and configuration response members.
 * The required evidence, permissions and first contact policy.
-* Which providers must accept connection assertions, if any, and which
-  resources and operations each caller can access beyond configuration
-  reads. Each resource MUST have its own identifier distinct from the
-  configuration endpoint. A token for one MUST NOT be accepted at
-  another.
+* Whether the publisher must accept connection assertions, and which
+  resources and operations the application can access beyond
+  configuration reads. Each resource MUST have its own identifier
+  distinct from the configuration endpoint. A token for one MUST NOT be
+  accepted at another.
 * Which values an update can change, if any ({{update}}).
 * Effects of disablement on the service, sessions and credentials, and
   conditions for re-enablement or restoration.
@@ -2529,7 +2458,7 @@ the DPoP key to which it is bound, as described in
 ## Connection Assertion Misuse {#assertion-security}
 
 The keys that sign connection assertions can also sign client
-assertions, ID Tokens, or other grants. An authorization server MUST
+assertions or other grants. An authorization server MUST
 apply mutually exclusive validation rules to each kind of JWT that it
 accepts ({{Section 3.12 of RFC8725}}). It MUST NOT accept a connection
 assertion for client authentication or as a user or workload grant, and
@@ -2539,17 +2468,17 @@ contains the client identifier, and a connection assertion contains a
 tenant identifier.
 
 One key can sign for many tenants. The signature then proves which
-provider acted, and that provider alone determines the tenant. Each
-provider MUST sign an assertion only when acting for the tenant named in
-it and MUST prevent one tenant from causing it to sign for another.
+application acted, and that application alone determines the tenant. It
+MUST sign an assertion only when acting for the tenant named in it and
+MUST prevent one tenant from causing it to sign for another.
 
 The component that signs an assertion can differ from the one that
 redeems it. The `resource` claim prevents the redeeming component from
 using the assertion for a resource that the signer did not choose.
 
 An attacker who obtains a signing key can use every connection that
-relies on the key until the peer stops trusting it. The attacker cannot
-create or change a connection using the key ({{access}}).
+relies on the key until the publisher stops trusting it. The attacker
+cannot create or change a connection using the key ({{access}}).
 
 ## Server-Side Request Forgery {#ssrf}
 
@@ -2570,12 +2499,11 @@ XML parsers disable external entities and references.
 ## Independent Provider State {#state}
 
 A publisher can retain a configuration that the application never
-installed. A publisher that can read the application's configuration
-({{access-read}}) can confirm installation, but cannot infer from a
-rejected assertion that the installation is missing.
+installed, and it cannot tell whether installation succeeded.
 
-This protocol does not define a notification between providers. A peer
-can learn that a connection is unavailable only when an assertion fails.
+This protocol does not define a notification between providers. The
+application can learn that a connection is unavailable at the publisher
+only when an assertion fails.
 Disabling a service locally therefore cannot guarantee revocation at the
 peer. When this matters, operators are advised to coordinate removal
 directly.
@@ -2750,7 +2678,7 @@ assertion without the `application/` prefix.
 * Interoperability considerations: N/A
 * Published specification: {{assertion}} of this document
 * Applications that use this media type: Authorization servers and
-  providers that use connection assertions
+  clients that use connection assertions
 * Fragment identifier considerations: N/A
 * Additional information: N/A
 * Person & email address to contact for further information: Karl
@@ -3059,7 +2987,7 @@ protocol differs in the following ways:
   within one federation relationship.
 * The protocol is not limited to SSO and user provisioning. For example,
   it can establish trust in a workload identity provider.
-* Any service can use connection assertions ({{access}}) for later
-  access to specific resources. The recipient accepts them only while
+* The application can use connection assertions ({{access}}) for later
+  access to specific resources. The publisher accepts them only while
   the connection is active, and limits access to what the service
   permits.

@@ -282,7 +282,7 @@ class Examples(unittest.TestCase):
     def test_connection_assertion(self):
         claims, request = self.assertion, self.later[2]
         detail, = self.saml
-        # The application is the caller, so the tenant values are exchanged.
+        # The application signs for its own tenant, so the values are exchanged.
         self.assertEqual((claims["tenant"], claims["aud_tenant"]),
                          (detail["aud_tenant"], detail["tenant"]))
         self.assertEqual(claims["sub"], claims["tenant"])
@@ -298,25 +298,6 @@ class Examples(unittest.TestCase):
         self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
         self.assertEqual(claims["resource"], request["resource"])
         self.assertEqual(claims["authorization_details"], self.saml)
-
-    def test_publisher_assertion(self):
-        rows = re.findall(r"^\| (`.+`) \| `([^`]+)` \|$", section("assertion"), re.M)
-        claims = {name: value for names, value in rows
-                  for name in re.findall(r"`([^`]+)`", names)}
-        server = self.wag[0]["authorization_server"]
-        # Payroll advertises its own endpoint, at the origin of its server.
-        endpoint, = re.findall(r"`tenant_configuration_endpoint`\s+value\s+`([^`]+)`",
-                               section("assertion"))
-        self.assertEqual(urlsplit(endpoint)[:2], urlsplit(server)[:2])
-        # The publisher is the caller, so the tenant values are not exchanged.
-        self.assertEqual(claims, {
-            "iss": self.metadata["issuer"],
-            "sub": self.saml[0]["tenant"],
-            "tenant": self.saml[0]["tenant"],
-            "aud": server,
-            "aud_tenant": self.saml[0]["aud_tenant"],
-            "resource": endpoint,
-        })
 
     def test_assertion_media_type(self):
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
