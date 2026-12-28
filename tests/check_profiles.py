@@ -2008,6 +2008,8 @@ class UserProvisioning(unittest.TestCase):
                       ("P42", "root"): dict(source=self.connection, privileged=True),
                       ("P42", "u2"): dict(source=other),
                       ("P99", "u9"): dict(source=other)}
+        self.groups = {"staff": self.connection, "admins": self.connection,
+                       "local": other}
         self.privileged_groups = {"admins"}
         self.members = {"admins": {"operators"}}  # operators is nested in admins.
         self.permitted = set()  # Explicit decisions by an administrator.
@@ -2053,6 +2055,9 @@ class UserProvisioning(unittest.TestCase):
             grants = change.get("privileged") or self.privileged_group(name, self.members)
             if grants and "privileged" not in self.permitted:
                 return 403
+            if (self.groups.setdefault(name, connection) is not connection
+                    and "other accounts" not in self.permitted):
+                return 403
             self.members.setdefault(name, set()).update(change.get("members", ()))
             return 200
         if kind != "Users":
@@ -2096,6 +2101,22 @@ class UserProvisioning(unittest.TestCase):
                 self.assertEqual(self.bulk(self.connection, operations), expected)
                 self.assertEqual([self.operate(self.connection, *operation)
                                   for operation in operations], expected)
+
+    def test_new_setup_owns_earlier_accounts_only_by_explicit_decision(self):
+        operations = [("P42", "Users", "u1", {"active": False}),
+                      ("P42", "Groups", "staff", {"members": {"u1"}}),
+                      ("P42", "Groups", "local", {"members": {"u1"}}),
+                      ("P42", "Users", "root", {"active": False})]
+        self.assertEqual(self.bulk(self.connection, operations), [200, 200, 403, 403])
+        earlier, new = self.connection, dict(self.connection)
+        self.assertEqual(self.bulk(new, operations), [403] * 4)
+        for account in self.users.values():
+            if account["source"] is earlier:
+                account["source"] = new
+        self.groups = {k: new if v is earlier else v for k, v in self.groups.items()}
+        # Neither privileged accounts nor other sources are included.
+        self.assertEqual(self.bulk(new, operations), [200, 200, 403, 403])
+        self.assertEqual(self.bulk(earlier, operations), [403] * 4)
 
     def test_becoming_privileged_needs_permission(self):
         operations = [

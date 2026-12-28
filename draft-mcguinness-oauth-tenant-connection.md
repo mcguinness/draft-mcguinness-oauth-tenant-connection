@@ -2037,8 +2037,9 @@ configuration.
 An access token is valid for at most 300 seconds ({{token-response}}).
 During a long synchronization, the application obtains further access
 tokens, each with a new assertion. If the publisher rejects a SCIM
-request because the access token has expired, the application can repeat
-that request with a new one.
+request because the access token has expired (HTTP status code 401,
+{{Section 7.1 of RFC9449}}), the application can repeat that request
+with a new one.
 
 For each SCIM request, the publisher MUST do the following:
 
@@ -2059,8 +2060,8 @@ For each SCIM request, the publisher MUST do the following:
   * Creating, changing, or deleting an account or group that is
     privileged before the operation or would be privileged after it,
     including a change to the membership of a privileged group.
-  * Changing or deleting an account that was not provisioned through
-    this connection.
+  * Changing or deleting an account or group that was not provisioned
+    through this connection ({{scim-accounts}}).
 
 In a bulk request ({{Section 3.7 of RFC7644}}), the publisher MUST apply
 these requirements to each operation. The publisher determines which
@@ -2071,7 +2072,30 @@ memberships, including nested and dynamically calculated ones
 and attributes that it permits. The connection gives the publisher no
 access to users or groups at the application.
 
+If the publisher rejects a change to an account or group because it is
+not permitted for this connection, it MUST respond with HTTP status code
+403 and a SCIM error response ({{Section 3.12 of RFC7644}}). In a bulk
+request, this is the result of that operation only. The `detail`
+attribute SHOULD give the reason. The application SHOULD report the
+rejection to its administrator and SHOULD NOT automatically repeat the
+operation.
+
 ## Provisioned Accounts {#scim-accounts}
+
+The publisher MUST record the connection through which each account and
+group was provisioned. The record is unchanged by an update or an
+identical retry. If a connection is disabled or removed and then set up
+again, the publisher MUST NOT treat the earlier accounts and groups as
+provisioned through the new connection, unless an administrator with
+authority over them explicitly decides this, during setup or later. The
+decision applies only to a connection with the same four identity
+values. Approval of the service alone does not include it, and it does
+not permit changes to privileged accounts or groups ({{scim-access}}).
+
+An attempt to create a user that already exists fails with HTTP status
+code 409 ({{Section 3.3 of RFC7644}}). The application can then find the
+existing account using a query and update it, if the publisher permits
+this.
 
 Creating or updating a user does not link the account to an identity
 used for SSO. Linking requires the same proof or assignment as for any
