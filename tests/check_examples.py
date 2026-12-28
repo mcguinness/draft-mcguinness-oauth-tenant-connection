@@ -222,7 +222,7 @@ class Examples(unittest.TestCase):
         detail, = self.saml
         self.assertEqual(form(urlsplit(target).query), {
             "iss": self.metadata["issuer"], "tenant": detail["tenant"], "type": detail["type"]})
-        defined = re.findall(r"^`(\w+)`\n: ", INITIATION, re.M)
+        defined = re.findall(r"^`(\w+)`\n: ", section("initiation-request"), re.M)
         self.assertEqual(defined, ["iss", "tenant", "type"])
         self.assertIn("* Client Metadata Name: `initiate_tenant_connection_uri`\n", DRAFT)
 
