@@ -2118,19 +2118,26 @@ operation.
 ## Provisioned Accounts {#scim-accounts}
 
 The publisher MUST record the connection through which each account and
-group was provisioned. The record is unchanged by an update or an
-identical retry. If a connection is disabled or removed and then set up
-again, the publisher MUST NOT treat the earlier accounts and groups as
-provisioned through the new connection, unless an administrator with
-authority over them explicitly decides this, during setup or later. The
-decision applies only to a connection with the same four identity
-values. Approval of the service alone does not include it, and it does
-not permit changes to privileged accounts or groups ({{scim-access}}).
+group was provisioned. This depends only on the publisher's own service
+record. If the application alone removed the connection, a new setup
+that reuses or updates the publisher's active record is therefore still
+the same connection.
 
-An attempt to create a user that already exists fails with HTTP status
-code 409 ({{Section 3.3 of RFC7644}}). The application can then find the
-existing account using a query and update it, if the publisher permits
-this.
+If the publisher disabled or removed its service record, a later setup
+establishes a new connection. The publisher MUST NOT treat the earlier
+accounts and groups as provisioned through the new connection, unless an
+administrator with authority over them explicitly decides this, during
+setup or later. The decision applies only to a connection with the same
+four identity values. Approval of the service alone does not include it,
+and it does not permit changes to privileged accounts or groups
+({{scim-access}}).
+
+An attempt to create a resource can fail with HTTP status code 409
+because an attribute value is already in use ({{Section 3.3 of
+RFC7644}}). The application MUST NOT treat this conflict alone as
+evidence that the existing resource represents the intended user or
+group. The requirements in {{scim-access}} apply to any change to that
+resource.
 
 Creating or updating a user does not link the account to an identity
 used for SSO. Linking requires the same proof or assignment as for any

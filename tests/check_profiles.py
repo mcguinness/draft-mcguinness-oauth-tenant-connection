@@ -2118,6 +2118,18 @@ class UserProvisioning(unittest.TestCase):
         self.assertEqual(self.bulk(new, operations), [200, 200, 403, 403])
         self.assertEqual(self.bulk(earlier, operations), [403] * 4)
 
+    def test_ownership_follows_the_publishers_own_record(self):
+        def set_up_again(record):
+            # The publisher reuses its active record. It cannot see the application's.
+            return record if record and record["state"] == "active" else dict(
+                tenant="P42", state="active")
+        change = ("P42", "Users", "u1", {"active": False})
+        again = set_up_again(self.connection)  # Only the application removed its record.
+        self.assertEqual(self.operate(again, *change), 200)
+        for record in (dict(self.connection, state="disabled"), None):
+            with self.subTest(record=record):
+                self.assertEqual(self.operate(set_up_again(record), *change), 403)
+
     def test_becoming_privileged_needs_permission(self):
         operations = [
             ("P42", "Users", "u1", {"roles": ["admin"]}),
