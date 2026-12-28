@@ -933,7 +933,7 @@ class Installation(unittest.TestCase):
 
     @staticmethod
     def common(details, result):
-        # The approved type and the four identity values.
+        # The approved type and both qualified tenant identifiers.
         return {"type": details[0]["type"], **{k: result[k] for k in Tenants.__annotations__}}
 
     def test_response_for_another_service_is_refused(self):

@@ -194,13 +194,15 @@ Tenant
 Tenant correspondence
 : The fact that two tenants belong to the same customer.
 
-Identity values
-: The four values that identify the two tenants:
+Qualified tenant identifier
+: A pair consisting of a provider identifier and a tenant identifier
+  that the provider assigned. Different providers can assign the same
+  tenant identifier.
 
-  * the application origin ({{client}}),
-  * the application's tenant identifier (`aud_tenant`),
-  * the issuer identifier of the publisher's authorization server, and
-  * the publisher's tenant identifier (`tenant`).
+  * For the application's tenant, the application origin ({{client}})
+    and `aud_tenant`.
+  * For the publisher's tenant, the issuer identifier of the publisher's
+    authorization server and `tenant`.
 
 Per-tenant issuer
 : An issuer identifier that its operator assigned to one tenant. An
@@ -264,10 +266,10 @@ Payroll retrieves this configuration:
 }
 ~~~
 
-Payroll verifies both tenant identities, the ACS location, and the
-identity provider's metadata. The administrator confirms the result, and
-Payroll installs the configuration if its local checks still succeed.
-{{example}} shows the complete HTTP exchange.
+Payroll verifies both qualified tenant identifiers, the ACS location,
+and the identity provider's metadata. The administrator confirms the
+result, and Payroll installs the configuration if its local checks still
+succeed. {{example}} shows the complete HTTP exchange.
 
 ## Setup Flow
 
@@ -453,15 +455,15 @@ The client MUST NOT send a connection assertion unless
 
 ## Tenant Verification {#evidence}
 
-Each provider MUST independently verify the four exact identity values
-and establish common ownership. It MUST use one or both kinds of
-evidence below and respect each source's scope and validity. The
-protocol does not supply that evidence.
+Each provider MUST independently verify the exact value of both
+qualified tenant identifiers and establish common ownership. It MUST use
+one or both kinds of evidence below and respect each source's scope and
+validity. The protocol does not supply that evidence.
 
 | Evidence | What it establishes | Permitted reuse |
 | --- | --- | --- |
 | Ownership evidence | Which customer owns a tenant, verified independently of any particular setup | The services and purposes covered by the verification, while it remains valid |
-| Setup check | That the two tenants correspond, checked for a particular setup | The same four identity values, service type, and purpose, while local policy accepts it |
+| Setup check | That the two tenants correspond, checked for a particular setup | The same qualified tenant identifiers, service type, and purpose, while local policy accepts it |
 
 Client permission, consent, browser or client input, earlier approvals
 or their results, and service records MUST NOT substitute for
@@ -483,8 +485,9 @@ MUST deny the request with the `access_denied` error code.
 
 Both providers MUST recheck the evidence when they commit. The recheck
 confirms that the evidence is still valid, that it covers the same
-identity values, and that no independently verified source contradicts
-it. It does not require another check with a customer contact.
+qualified tenant identifiers, and that no independently verified source
+contradicts it. It does not require another check with a customer
+contact.
 
 ### Ownership Evidence
 
@@ -503,11 +506,11 @@ A check with a customer contact, or with a directory that is not
 authoritative for tenant ownership, is always a setup check.
 
 A provider MAY reuse a setup check while local policy accepts it. The
-provider MUST NOT reuse the check for a different identity value,
-service type, or purpose. The purpose is the use for which the check was
-made, such as establishing SSO. This restriction applies even if the
-result is later recorded in a directory, an onboarding record, or a
-federation.
+provider MUST NOT reuse the check for a different qualified tenant
+identifier, service type, or purpose. The purpose is the use for which
+the check was made, such as establishing SSO. This restriction applies
+even if the result is later recorded in a directory, an onboarding
+record, or a federation.
 
 ### First Contact {#contact}
 
@@ -557,13 +560,13 @@ and tenants, the service, affected endpoints and connections, and
 resources the peer can access without further approval. The approver can
 differ from the requester ({{separate-approval}}).
 
-The provider MUST bind approval to one setup, the service type, the
-four identity values, the client identifier and all other approved
-terms. Approval and confirmation cover the verified identifiers,
-endpoints and tenant assignments, including those in referenced
-metadata. If a covered value changes during setup, even behind the
-same URL, the provider MUST stop. Verified key rotation alone does not
-invalidate approval.
+The provider MUST bind approval to one setup, the service type, both
+qualified tenant identifiers, the client identifier and all other
+approved terms. Approval and confirmation cover the verified
+identifiers, endpoints and tenant assignments, including those in
+referenced metadata. If a covered value changes during setup, even
+behind the same URL, the provider MUST stop. Verified key rotation alone
+does not invalidate approval.
 
 Each provider MUST limit the approval's lifetime and allow revocation
 until it commits. It MUST recheck both approval validity and the
@@ -962,17 +965,17 @@ The record also identifies the source of any keys that the provider uses
 to verify the peer.
 
 Each provider MUST maintain at most one active service record for each
-combination of `type` and the four identity values. Each provider MUST
-bind the record to the OAuth client that was authenticated during setup
-and MUST reject an attempt by a different client to replace the binding
-or to create a parallel record. A client identifier is local to the
-issuer identifier of the authorization server. Key rotation preserves
-the binding. A change of client requires removal of the connection and a
-new authorization.
+combination of `type` and both qualified tenant identifiers. Each
+provider MUST bind the record to the OAuth client that was authenticated
+during setup and MUST reject an attempt by a different client to replace
+the binding or to create a parallel record. A client identifier is local
+to the issuer identifier of the authorization server. Key rotation
+preserves the binding. A change of client requires removal of the
+connection and a new authorization.
 
 Providers do not exchange local record identifiers. Neither a record
-identifier nor knowledge of the four identity values authenticates a
-caller.
+identifier nor knowledge of the qualified tenant identifiers
+authenticates a caller.
 
 The publisher commits at successful redemption or on a successful poll.
 The application commits at installation. Each provider MUST recheck
@@ -1008,7 +1011,7 @@ A provider treats a retry as identical only if all of the following
 conditions are met:
 
 * The provider established the record using this protocol, for the same
-  four identity values and the same client.
+  qualified tenant identifiers and the same client.
 * The authorization details object matches the original ({{details}}).
 * The verified identifiers and endpoints, including those from
   referenced metadata, match the record.
@@ -1028,8 +1031,9 @@ reactivate a disabled record.
 ## Updating a Connection {#update}
 
 An active connection can be updated through a new setup with the same
-`type`, four identity values, and client. Only the following values can
-change. Any other change requires removal of the connection first.
+`type`, qualified tenant identifiers, and client. Only the following
+values can change. Any other change requires removal of the connection
+first.
 
 | Service | Values |
 | --- | --- |
@@ -1562,9 +1566,10 @@ active there. The `resource` value is the URL of the tenant
 configuration endpoint. The request, response, and errors are as defined
 in {{read}}.
 
-The application MUST verify that the `type` value and the four identity
-values match its service record or, when completing installation, the
-approved setup transaction. A match applies only to the returned values.
+The application MUST verify that the `type` value and both qualified
+tenant identifiers match its service record or, when completing
+installation, the approved setup transaction. A match applies only to
+the returned values.
 
 Except when completing installation as described in {{recovery}}, the
 application MUST NOT change its configuration based on the response.
@@ -2119,7 +2124,7 @@ the connection and sets it up again.
 
 After the publisher disables or removes its service record, it MUST NOT
 treat the earlier accounts and groups as provisioned through a new
-connection, unless the four identity values are the same and an
+connection, unless both qualified tenant identifiers are the same and an
 administrator with authority over them explicitly decides this. Approval
 of the service alone is not such a decision. The restrictions on
 privileged accounts and groups still apply ({{scim-access}}).
@@ -2275,14 +2280,14 @@ discovery. The metadata MUST contain an `issuer` exactly matching
 
 ## Installation {#workload-install}
 
-The application MUST verify the `type` value and the four identity
-values and bind the configuration to the requested authorization server.
-After confirmation ({{install}}) and immediately before installation,
-the application MUST repeat the configuration request and verify that
-the result is unchanged. Otherwise, the application could install trust
-in an issuer that the publisher has just withdrawn. If the access token
-has expired by then, the application needs a new setup unless the
-publisher accepts connection assertions ({{recovery}}).
+The application MUST verify the `type` value and both qualified tenant
+identifiers and bind the configuration to the requested authorization
+server. After confirmation ({{install}}) and immediately before
+installation, the application MUST repeat the configuration request and
+verify that the result is unchanged. Otherwise, the application could
+install trust in an issuer that the publisher has just withdrawn. If the
+access token has expired by then, the application needs a new setup
+unless the publisher accepts connection assertions ({{recovery}}).
 
 Each registration binds a source to a target:
 
@@ -2907,9 +2912,10 @@ Cache-Control: no-store
 }
 ~~~
 
-Payroll checks both tenant identities and the ACS location, verifies the
-identity provider's SAML metadata, and obtains local confirmation. It
-then repeats the local checks and installs the configuration.
+Payroll checks both qualified tenant identifiers and the ACS location,
+verifies the identity provider's SAML metadata, and obtains local
+confirmation. It then repeats the local checks and installs the
+configuration.
 
 ## Later Access
 
