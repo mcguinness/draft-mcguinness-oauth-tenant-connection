@@ -38,6 +38,7 @@ OIDC = section("oidc")
 SCIM = section("scim")
 WORKLOAD = section("workload")
 ACCESS = section("access")
+SETUP = section("authorization")
 INITIATION = section("initiation")
 JWT_POP = "urn:ietf:params:oauth:grant-type:jwt-pop"
 
@@ -58,7 +59,7 @@ def form(encoded):
 
 
 def message(block):
-    # Unfold only the line breaks inserted for display in the appendix.
+    # Unfold only the line breaks inserted for display in the draft.
     head, _, body = block.partition("\n\n")
     start, *headers = head.replace("\n  ", "").splitlines()
     fields = unique([line.split(": ", 1) for line in headers])
@@ -72,6 +73,11 @@ def message(block):
     return start, fields, body
 
 
+def messages(text):
+    return [message(block)
+            for block in re.findall(r"~~~ http-message\n(.*?)\n~~~", text, re.S)]
+
+
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -81,9 +87,9 @@ class Examples(unittest.TestCase):
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
         cls.registration = fixture("client-registration.json")
-        blocks = re.findall(r"~~~\n(.*?)\n~~~", DRAFT.split("--- back")[1], re.S)
-        (cls.push, cls.created, cls.authorize, cls.found, cls.redeem,
-         cls.issued, cls.read, cls.result, cls.later, cls.error) = map(message, blocks)
+        (cls.push, cls.created, cls.error, cls.authorize, cls.found, cls.redeem,
+         cls.issued, cls.read, cls.result) = messages(SETUP)
+        cls.later, = messages(ACCESS)
         cls.assertion, = examples(ACCESS)
         cls.par, cls.reference = cls.push[2], cls.created[2]
         cls.par["authorization_details"] = json.loads(
@@ -118,7 +124,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.error[2], {"error": "invalid_authorization_details"})
         self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.redeem, self.read,
                                                 self.later)}), 4)
-        self.assertEqual(self.result[2], self.sign_in)
+        self.assertEqual(self.result[2], self.oidc_result)
 
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [
@@ -241,7 +247,7 @@ class Examples(unittest.TestCase):
 
     def test_pushed_request_and_callback(self):
         self.assertEqual(self.par["response_type"], "code")
-        self.assertEqual(self.par["authorization_details"], self.saml)
+        self.assertEqual(self.par["authorization_details"], self.oidc)
         self.assertEqual(self.par["client_id"], CLIENT)
         self.assertGreater(self.reference["expires_in"], 0)
         self.assertEqual(self.redirect, {"client_id": CLIENT,
