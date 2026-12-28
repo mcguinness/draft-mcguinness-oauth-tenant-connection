@@ -3210,10 +3210,12 @@ not contain supported authentication information
         </h3>
 <p id="section-9.4-1">The application commits by installing the verified configuration.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
 <p id="section-9.4-2">If the service permits installation without confirmation (<a href="#profiles" class="auto internal xref">Section 15</a>),
-the application <span class="bcp14">MAY</span> install the verified configuration while the
-original setup access token and the approval obtained before PAR are
-both valid. Queuing local work does not extend this window. The
-application still performs all the checks below.<a href="#section-9.4-2" class="pilcrow">¶</a></p>
+the application <span class="bcp14">MAY</span> install the verified configuration without it until
+the original setup access token expires according to its <code>expires_in</code>
+value, if the approval obtained before PAR is still valid. Queuing local
+work does not extend this time. The application still performs all the
+checks below. The publisher can disable or remove the connection during
+this time without the application's knowledge (<a href="#state" class="auto internal xref">Section 16.6</a>).<a href="#section-9.4-2" class="pilcrow">¶</a></p>
 <p id="section-9.4-3">Otherwise, an administrator <span class="bcp14">MUST</span> confirm the request and the verified
 result before installation. Confirmation cannot replace an expired or
 revoked approval. The following rules apply:<a href="#section-9.4-3" class="pilcrow">¶</a></p>
@@ -3834,10 +3836,10 @@ the same authorization details.<a href="#section-11.2-4.3.1" class="pilcrow">¶<
 </li>
           <li class="normal" id="section-11.2-4.4">
             <p id="section-11.2-4.4.1">If confirmation is refused or an approved value changes, the
-application does not install the configuration. The publisher might
-already have committed the connection. An administrator of the
-publisher then has to remove it before setup with different terms can
-succeed.<a href="#section-11.2-4.4.1" class="pilcrow">¶</a></p>
+application does not install the configuration. If the publisher has
+already committed the connection, its administrator might have to
+remove it before setup with different terms can succeed. For SSO,
+removal is always required (<a href="#sso-configurations" class="auto internal xref">Section 12.1</a>).<a href="#section-11.2-4.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
