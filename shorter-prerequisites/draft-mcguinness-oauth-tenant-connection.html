@@ -1849,7 +1849,8 @@ and keys from a trusted registration. The application origin consists of
 the <code>https</code> scheme, the host in lowercase, and the port if it is not the
 default port, with no trailing slash. The authorization server <span class="bcp14">MUST</span>
 associate each client identifier with exactly one verified application
-origin, and each origin with exactly one application operator.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+origin, and each origin with exactly one application operator. It <span class="bcp14">MUST</span>
+reject a client that can act for multiple operators.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
 <p id="section-3.1-2">If the client identifier is the URL of a Client ID Metadata Document
 (<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>), the authorization
 server <span class="bcp14">MUST</span> verify the origin before retrieving the document. It <span class="bcp14">MUST</span>
@@ -1908,11 +1909,14 @@ contain user information, a query component, or a fragment component.<a href="#s
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-3.2-7">The client <span class="bcp14">MUST</span> abort setup unless this value meets these requirements
-and the metadata indicates support for all of the following:<a href="#section-3.2-7" class="pilcrow">¶</a></p>
+<p id="section-3.2-7">The metadata <span class="bcp14">MUST</span> contain <code>authorization_endpoint</code>, <code>token_endpoint</code>,
+<code>pushed_authorization_request_endpoint</code>, and a
+<code>tenant_configuration_endpoint</code> that meets these requirements. It <span class="bcp14">MUST</span>
+also indicate support for the following. Otherwise, the client <span class="bcp14">MUST</span>
+abort setup.<a href="#section-3.2-7" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.2-8.1">
-            <p id="section-3.2-8.1.1">PAR and the requested authorization details type.<a href="#section-3.2-8.1.1" class="pilcrow">¶</a></p>
+            <p id="section-3.2-8.1.1">The requested authorization details type.<a href="#section-3.2-8.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.2-8.2">
             <p id="section-3.2-8.2.1">The <code>iss</code> authorization response parameter (<span>[<a href="#RFC9207" class="cite xref">RFC9207</a>]</span>).<a href="#section-3.2-8.2.1" class="pilcrow">¶</a></p>
@@ -1940,8 +1944,9 @@ The client <span class="bcp14">MUST NOT</span> send a connection assertion unles
 <p id="section-3.3-1">Each provider <span class="bcp14">MUST</span> independently verify the exact value of both
 qualified tenant identifiers and establish common ownership. It <span class="bcp14">MUST</span> use
 one or both of the following kinds of evidence, and any additional
-evidence that the service requires. This document does not define how a
-provider obtains the evidence.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
+evidence that the service requires. It <span class="bcp14">MUST</span> respect the scope and
+validity of each source. This document does not define how a provider
+obtains the evidence.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3.3-2">
           <dt id="section-3.3-2.1">Ownership evidence</dt>
           <dd style="margin-left: 1.5em" id="section-3.3-2.2">
@@ -1968,11 +1973,11 @@ independently verified source contradicts it. A relationship with a
 third tenant is not by itself a contradiction. Common ownership grants
 no authority. Acme might own both development and production tenants,
 and administrators approve one specific pairing.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
-<p id="section-3.3-5">The application <span class="bcp14">MUST</span> complete verification before it sends the pushed
-authorization request, and the publisher <span class="bcp14">MUST</span> complete it before it asks
-for approval, even if it defers the token response (<a href="#deferral" class="auto internal xref">Section 6.3</a>). If
-verification fails at the publisher, it <span class="bcp14">MUST</span> deny the request with the
-<code>access_denied</code> error code.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
+<p id="section-3.3-5">The application <span class="bcp14">MUST</span> successfully complete verification before it sends
+the pushed authorization request, and the publisher <span class="bcp14">MUST</span> do so before it
+asks for approval, even if it defers the token response (<a href="#deferral" class="auto internal xref">Section 6.3</a>).
+If verification fails at the publisher, it <span class="bcp14">MUST</span> deny the request with
+the <code>access_denied</code> error code.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
 <p id="section-3.3-6">Both providers <span class="bcp14">MUST</span> recheck the evidence when they commit. The recheck
 confirms that the evidence still covers the same qualified tenant
 identifiers, is still valid, and is not contradicted. It does not
