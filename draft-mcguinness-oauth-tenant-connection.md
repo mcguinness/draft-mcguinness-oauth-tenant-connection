@@ -2575,6 +2575,11 @@ connection remains active at the peer, and disabling a service locally
 cannot guarantee revocation there. When this matters, operators are
 advised to coordinate removal directly.
 
+A publisher can also remove a connection while the application waits for
+confirmation. Except for workload registration, the application does not
+retrieve the configuration again ({{install}}), so it can install a
+configuration that the publisher has already withdrawn.
+
 ## Account Linking {#linking}
 
 An attacker who controls a tenant at an identity provider could assert
