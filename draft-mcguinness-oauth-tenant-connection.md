@@ -938,10 +938,11 @@ revoked approval. The following rules apply:
 * The application MUST actively authenticate that administrator for the
   confirmation, unless the administrator is the requester and the token
   response was not deferred ({{deferral}}).
-* After confirmation, if the service requires it or the access token has
-  expired, the application MUST repeat the configuration request and
-  verify that the result is unchanged. If it needs a new token, it
-  follows {{recovery}}. Confirmation that can take longer than the
+* After confirmation, the application MUST repeat the configuration
+  request and verify that the result is unchanged if the service
+  requires it or if the access token used to retrieve the confirmed
+  configuration has expired. If it needs a new token, it follows
+  {{recovery}}. Confirmation that can take longer than the
   lifetime of the access token therefore depends on a publisher that
   accepts connection assertions.
 
@@ -1913,7 +1914,7 @@ establish compatible mappings.
 ## Existing Accounts {#accounts}
 
 Setup MUST NOT by itself link an existing account. Linking requires
-proof of ownership or assignment by an application administrator
+proof of account ownership or assignment by an application administrator
 authorized to manage those bindings. One assignment can cover multiple
 accounts. A binding MUST NOT authorize sign-in under another SSO
 configuration unless independently established there.
@@ -1922,8 +1923,11 @@ configuration unless independently established there.
   even on retry after publisher-only removal if the application reuses
   its active connection. Key rotation MUST NOT change approved entity
   identifiers or ACS locations.
-* Application removal requires fresh linking, even with identical terms.
-* Application disablement suspends use of bindings until re-enablement.
+* If the application removes an SSO configuration, existing accounts have
+  to be linked again before their users can sign in through a later one,
+  even with identical terms.
+* If the application disables an SSO configuration, its bindings do not
+  authorize sign-in until it is re-enabled ({{sso-enable}}).
 
 Account creation and privileges require independent policy.
 
