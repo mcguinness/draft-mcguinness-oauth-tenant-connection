@@ -340,7 +340,8 @@ and keys from a trusted registration. The application origin consists of
 the `https` scheme, the host in lowercase, and the port if it is not the
 default port, with no trailing slash. The authorization server MUST
 associate each client identifier with exactly one verified application
-origin, and each origin with exactly one application operator.
+origin, and each origin with exactly one application operator. It MUST
+reject a client that can act for multiple operators.
 
 If the client identifier is the URL of a Client ID Metadata Document
 ({{I-D.ietf-oauth-client-id-metadata-document}}), the authorization
@@ -392,10 +393,13 @@ parameter:
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
 
-The client MUST abort setup unless this value meets these requirements
-and the metadata indicates support for all of the following:
+The metadata MUST contain `authorization_endpoint`, `token_endpoint`,
+`pushed_authorization_request_endpoint`, and a
+`tenant_configuration_endpoint` that meets these requirements. It MUST
+also indicate support for the following. Otherwise, the client MUST
+abort setup.
 
-* PAR and the requested authorization details type.
+* The requested authorization details type.
 * The `iss` authorization response parameter ({{RFC9207}}).
 * The `S256` code challenge method.
 * `private_key_jwt` client authentication and DPoP, each with a
@@ -412,8 +416,9 @@ The client MUST NOT send a connection assertion unless
 Each provider MUST independently verify the exact value of both
 qualified tenant identifiers and establish common ownership. It MUST use
 one or both of the following kinds of evidence, and any additional
-evidence that the service requires. This document does not define how a
-provider obtains the evidence.
+evidence that the service requires. It MUST respect the scope and
+validity of each source. This document does not define how a provider
+obtains the evidence.
 
 Ownership evidence
 : Shows which customer owns a tenant, independently of any particular
@@ -437,11 +442,11 @@ third tenant is not by itself a contradiction. Common ownership grants
 no authority. Acme might own both development and production tenants,
 and administrators approve one specific pairing.
 
-The application MUST complete verification before it sends the pushed
-authorization request, and the publisher MUST complete it before it asks
-for approval, even if it defers the token response ({{deferral}}). If
-verification fails at the publisher, it MUST deny the request with the
-`access_denied` error code.
+The application MUST successfully complete verification before it sends
+the pushed authorization request, and the publisher MUST do so before it
+asks for approval, even if it defers the token response ({{deferral}}).
+If verification fails at the publisher, it MUST deny the request with
+the `access_denied` error code.
 
 Both providers MUST recheck the evidence when they commit. The recheck
 confirms that the evidence still covers the same qualified tenant
