@@ -1204,10 +1204,12 @@ Table of Contents
    The application MUST NOT send a pushed authorization request while a
    competing setup is pending.  After tenant verification (Section 3.3)
    and local approval, immediately before it sends the request, it MUST
-   check this and record the new setup as pending atomically.  A setup
-   is pending until the application installs the configuration, or until
-   the application discards the setup and the publisher can no longer
-   commit it.  The application MUST NOT install the configuration of a
+   check this, verify that its service record has not been created or
+   changed since the approval, as Section 5.4 requires at commit, and
+   record the new setup as pending, all atomically.  A setup is pending
+   until the application installs the configuration, or until the
+   application discards the setup and the publisher can no longer commit
+   it.  The application MUST NOT install the configuration of a
    discarded setup.
 
    If the publisher defers the token response, it MUST NOT commit the
@@ -1510,10 +1512,10 @@ Table of Contents
    A connection assertion is a signed JWT.  The typ JOSE header
    parameter MUST be set to oauth-tenant-connection+jwt, and the alg
    JOSE header parameter MUST identify an asymmetric digital signature
-   algorithm that the publisher lists in the
-   token_endpoint_auth_signing_alg_values_supported metadata parameter.
-   A publisher that accepts connection assertions MUST accept every
-   asymmetric algorithm in that list for them.
+   algorithm (Section 4.2).  A publisher that accepts connection
+   assertions MUST accept the algorithm that the client used for client
+   authentication during setup, unless the client's registration no
+   longer permits it.
 
    The JWT contains the following claims:
 
@@ -1816,7 +1818,12 @@ Table of Contents
    additional members:
 
    idp_entity_id  REQUIRED.  A string containing the entity identifier
-      of the identity provider.
+      of the identity provider.  If the identity provider sets up SSO
+      again between the same tenants, it SHOULD reuse the earlier
+      identifier if that still identifies the same identity provider and
+      tenant.  Otherwise, the application might have to remove its
+      connection.  Existing accounts then have to be linked again
+      (Section 8.5).
 
    idp_metadata_uri  REQUIRED.  A string containing the HTTPS URL of the
       identity provider's metadata document.
@@ -1862,8 +1869,10 @@ Table of Contents
 
 8.2.5.  Metadata Refresh and Key Rotation
 
-   While a connection is active, the following requirements apply to a
-   provider that uses keys from the peer's metadata:
+   While a connection is active, the following requirements apply to
+   every identity provider, because it sends assertions only to ACS
+   locations that the peer's metadata lists (Section 8.2.6), and to a
+   service provider that uses keys from the peer's metadata:
 
    *  It MUST attempt to retrieve the metadata again from the approved
       URL at least every 24 hours, or sooner if the metadata expires
@@ -1876,10 +1885,11 @@ Table of Contents
 
    *  It MUST stop using keys that the new metadata no longer contains.
 
-   *  If retrieval fails, it can verify signatures with the earlier
-      metadata until that metadata expires.  It MUST NOT encrypt with a
-      key from metadata that it retrieved more than 48 hours earlier,
-      and MUST NOT omit encryption for this reason.
+   *  If retrieval fails, it can verify signatures and send assertions
+      to registered ACS locations using the earlier metadata until that
+      metadata expires.  It MUST NOT encrypt with a key from metadata
+      that it retrieved more than 48 hours earlier, and MUST NOT omit
+      encryption for this reason.
 
    A provider MUST publish a new signing key at least 48 hours before
    using it, and MUST be able to decrypt with an encryption key for at
@@ -1924,9 +1934,10 @@ Table of Contents
 
    *  The identity provider MUST NOT send an assertion to a registered
       location that the latest validated metadata of the service
-      provider does not list with this binding.  The location remains
-      registered, and an update (Section 5.4) is needed to register a
-      new one.
+      provider does not list with this binding.  If no registered
+      location is listed, it sends no assertions for the connection
+      until one is listed again or an update (Section 5.4) registers
+      another.  The connection remains active.
 
 8.2.7.  Assertion Processing
 

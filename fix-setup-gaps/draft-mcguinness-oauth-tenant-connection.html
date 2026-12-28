@@ -2889,11 +2889,12 @@ identifier, the same publisher tenant, and the same client identifier
 <p id="section-5.5-3">The application <span class="bcp14">MUST NOT</span> send a pushed authorization request while a
 competing setup is pending. After tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>) and
 local approval, immediately before it sends the request, it <span class="bcp14">MUST</span> check
-this and record the new setup as pending atomically. A setup is pending
-until the application installs the configuration, or until the
-application discards the setup and the publisher can no longer commit
-it. The application <span class="bcp14">MUST NOT</span> install the configuration of a discarded
-setup.<a href="#section-5.5-3" class="pilcrow">¶</a></p>
+this, verify that its service record has not been created or changed
+since the approval, as <a href="#update" class="auto internal xref">Section 5.4</a> requires at commit, and record the new
+setup as pending, all atomically. A setup is pending until the
+application installs the configuration, or until the application
+discards the setup and the publisher can no longer commit it. The
+application <span class="bcp14">MUST NOT</span> install the configuration of a discarded setup.<a href="#section-5.5-3" class="pilcrow">¶</a></p>
 <p id="section-5.5-4">If the publisher defers the token response, it <span class="bcp14">MUST NOT</span> commit the setup
 after the deferral code expires. Otherwise, it <span class="bcp14">MUST NOT</span> commit more than
 600 seconds after it issues the authorization code. While a token
@@ -3258,11 +3259,10 @@ additional binding.<a href="#section-7-5" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-7.1-1">A connection assertion is a signed JWT. The <code>typ</code> JOSE header parameter
 <span class="bcp14">MUST</span> be set to <code>oauth-tenant-connection+jwt</code>, and the <code>alg</code> JOSE header
-parameter <span class="bcp14">MUST</span> identify an asymmetric digital signature algorithm that
-the publisher lists in the
-<code>token_endpoint_auth_signing_alg_values_supported</code> metadata parameter. A
-publisher that accepts connection assertions <span class="bcp14">MUST</span> accept every
-asymmetric algorithm in that list for them.<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+parameter <span class="bcp14">MUST</span> identify an asymmetric digital signature algorithm
+(<a href="#par" class="auto internal xref">Section 4.2</a>). A publisher that accepts connection assertions <span class="bcp14">MUST</span> accept
+the algorithm that the client used for client authentication during
+setup, unless the client's registration no longer permits it.<a href="#section-7.1-1" class="pilcrow">¶</a></p>
 <p id="section-7.1-2">The JWT contains the following claims:<a href="#section-7.1-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.1-3">
           <dt id="section-7.1-3.1"><code>iss</code></dt>
@@ -3688,7 +3688,11 @@ additional members:<a href="#section-8.2.3-1" class="pilcrow">¶</a></p>
             <dt id="section-8.2.3-2.1"><code>idp_entity_id</code></dt>
             <dd style="margin-left: 1.5em" id="section-8.2.3-2.2">
               <p id="section-8.2.3-2.2.1"><span class="bcp14">REQUIRED</span>. A string containing the entity identifier of the identity
-provider.<a href="#section-8.2.3-2.2.1" class="pilcrow">¶</a></p>
+provider. If the identity provider sets up SSO again between the same
+tenants, it <span class="bcp14">SHOULD</span> reuse the earlier identifier if that still
+identifies the same identity provider and tenant. Otherwise, the
+application might have to remove its connection. Existing accounts
+then have to be linked again (<a href="#accounts" class="auto internal xref">Section 8.5</a>).<a href="#section-8.2.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
             <dd class="break"></dd>
 <dt id="section-8.2.3-2.3"><code>idp_metadata_uri</code></dt>
@@ -3749,8 +3753,10 @@ verified mapping.<a href="#section-8.2.4-2" class="pilcrow">¶</a></p>
           <h4 id="name-metadata-refresh-and-key-ro">
 <a href="#section-8.2.5" class="section-number selfRef">8.2.5. </a><a href="#name-metadata-refresh-and-key-ro" class="section-name selfRef">Metadata Refresh and Key Rotation</a>
           </h4>
-<p id="section-8.2.5-1">While a connection is active, the following requirements apply to a
-provider that uses keys from the peer's metadata:<a href="#section-8.2.5-1" class="pilcrow">¶</a></p>
+<p id="section-8.2.5-1">While a connection is active, the following requirements apply to every
+identity provider, because it sends assertions only to ACS locations
+that the peer's metadata lists (<a href="#acs" class="auto internal xref">Section 8.2.6</a>), and to a service provider that
+uses keys from the peer's metadata:<a href="#section-8.2.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.5-2.1">
               <p id="section-8.2.5-2.1.1">It <span class="bcp14">MUST</span> attempt to retrieve the metadata again from the approved URL
@@ -3767,8 +3773,9 @@ how often this occurs.<a href="#section-8.2.5-2.2.1" class="pilcrow">¶</a></p>
               <p id="section-8.2.5-2.3.1">It <span class="bcp14">MUST</span> stop using keys that the new metadata no longer contains.<a href="#section-8.2.5-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-8.2.5-2.4">
-              <p id="section-8.2.5-2.4.1">If retrieval fails, it can verify signatures with the earlier metadata
-until that metadata expires. It <span class="bcp14">MUST NOT</span> encrypt with a key from
+              <p id="section-8.2.5-2.4.1">If retrieval fails, it can verify signatures and send assertions to
+registered ACS locations using the earlier metadata until that
+metadata expires. It <span class="bcp14">MUST NOT</span> encrypt with a key from
 metadata that it retrieved more than 48 hours earlier, and <span class="bcp14">MUST NOT</span>
 omit encryption for this reason.<a href="#section-8.2.5-2.4.1" class="pilcrow">¶</a></p>
 </li>
@@ -3820,8 +3827,10 @@ provider does not send an assertion.<a href="#section-8.2.6-5.2.1" class="pilcro
             <li class="normal" id="section-8.2.6-5.3">
               <p id="section-8.2.6-5.3.1">The identity provider <span class="bcp14">MUST NOT</span> send an assertion to a registered
 location that the latest validated metadata of the service provider
-does not list with this binding. The location remains registered, and
-an update (<a href="#update" class="auto internal xref">Section 5.4</a>) is needed to register a new one.<a href="#section-8.2.6-5.3.1" class="pilcrow">¶</a></p>
+does not list with this binding. If no registered location is listed,
+it sends no assertions for the connection until one is listed again or
+an update (<a href="#update" class="auto internal xref">Section 5.4</a>) registers another. The connection remains
+active.<a href="#section-8.2.6-5.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
