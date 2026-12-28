@@ -1001,10 +1001,10 @@ are authorized to configure the service, but not to the peer.
 | Event | What the application does |
 | --- | --- |
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
-| Token response lost, including on a poll | Start a new authorization with the same details. |
+| Token response lost, including on a poll | When the earlier setup is no longer pending ({{competing}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired after a successful response | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
-| Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, its administrator might have to remove the connection before setup with different terms can succeed. For SSO, removal is always required ({{sso-configurations}}). |
+| Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
 | Identical retry approved | Reuse the matching active record ({{retry}}). |
 
 After a lost token response the client MUST NOT use a connection
@@ -1028,15 +1028,77 @@ conditions are met:
 
 Verified key rotation and the other changes that a metadata refresh can
 make ({{metadata-refresh}}) preserve the match, as does a change to the
-registered redirect URIs. Any other changed identifier or endpoint is a
-configuration conflict, even when the authorization details object is
-unchanged.
+registered redirect URIs. Any other changed identifier or endpoint
+requires an update or removal ({{update}}), even when the authorization
+details object is unchanged.
 
 After an identical retry is approved, each provider MUST reuse its
 active record if one is present. The publisher returns the configuration
 that it committed, even if the application never installed it. A
 provider MUST NOT adopt unrelated configuration or automatically
 reactivate a disabled record.
+
+## Updating a Connection {#update}
+
+An active connection can be updated through a new setup with the same
+`type`, four identity values, and client. Only the following values can
+change. Any other change requires removal of the connection first.
+
+| Service | Values |
+| --- | --- |
+| SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations`, `authorization_server` |
+| OpenID Connect | `authorization_server` |
+| User provisioning | `scim_base_uri`, `authorization_server` |
+| Workload | None |
+
+The request does not indicate an update. The publisher determines its
+values as for a new setup, for example from the current service provider
+metadata. Each provider then compares the setup with its own service
+record. If the setup is not an identical retry ({{retry}}), it is an
+update.
+
+A provider MUST update only an active record that it established using
+this protocol. It MUST show the changed values to the administrator who
+approves or confirms the update, and MUST change all values atomically,
+including the recorded authorization details.
+
+For every setup, a provider MUST reject the commit if its service record
+was created or changed after the administrator's approval, even if the
+earlier values were restored. This does not apply to permitted metadata
+changes ({{metadata-refresh}}), or if the active record already has
+exactly the approved values.
+
+The publisher commits first, which can interrupt the service until the
+application installs the update. For SAML, adding a new ACS location
+before removing the old one limits the interruption. An application that
+does not install the update keeps its earlier configuration and can
+request the update again.
+
+## Competing Setups {#competing}
+
+The application runs competing setups, including updates, one at a time.
+Two setups compete if they are for one of the following:
+
+* The same service between the same two tenants.
+* SSO between the same two tenants, with either SSO service.
+* SSO for different application tenants, with the same issuer
+  identifier, the same publisher tenant, and the same client identifier
+  (OpenID Connect) or service provider entity identifier (SAML).
+
+The application MUST NOT start a setup while a competing setup is
+pending. It MUST check this and record the new setup as pending
+atomically. A setup is pending until the application installs the
+configuration, or until the application discards the setup and the
+publisher can no longer commit it. The application MUST NOT install the
+configuration of a discarded setup.
+
+The publisher MUST NOT commit a setup more than 600 seconds after it
+issues the authorization code or, if it defers the token response, after
+the deferral code expires. While a token request or polling request is
+outstanding or its outcome is unknown, a discarded setup remains pending
+for the same time, measured from when the application received the
+authorization code or deferral code. Canceling the deferral code ends
+this wait.
 
 ## Disablement and Removal {#disable}
 
@@ -1612,10 +1674,11 @@ profile. A disabled configuration still counts, but password login does
 not.
 
 Each provider MUST reject setup if the tenants already have any SSO
-configuration. The only exception is an identical retry ({{retry}}) of
-an active connection established under this section, even if only the
-publisher has committed it. Different terms require prior removal of
-the conflicting configuration wherever it exists ({{sso-disable}}).
+configuration. The only exceptions are an identical retry ({{retry}})
+and an update ({{update}}) of an active connection established under
+this section, even if only the publisher has committed it. Otherwise,
+the conflicting configuration has to be removed first, wherever it
+exists ({{sso-disable}}).
 
 The application checks before PAR, redemption, each poll and
 installation. The publisher checks at authorization and at commit.
@@ -1778,6 +1841,8 @@ verified one of the following:
   remain true when either configuration's keys are rotated.
 * The application no longer has the removed configuration.
 
+This rule also applies to an ACS location that an update removes.
+
 To apply this rule, the identity provider only needs to retain the two
 tenants, these three values, and any restriction on signing keys. It can
 delete the rest of the removed configuration.
@@ -1919,10 +1984,10 @@ authorized to manage those bindings. One assignment can cover multiple
 accounts. A binding MUST NOT authorize sign-in under another SSO
 configuration unless independently established there.
 
-* Identical retries and permitted metadata changes preserve bindings,
-  even on retry after publisher-only removal if the application reuses
-  its active connection. Key rotation MUST NOT change approved entity
-  identifiers or ACS locations.
+* Identical retries, updates, and permitted metadata changes preserve
+  bindings. This includes a setup after publisher-only removal if the
+  application still has its active connection. Key rotation MUST NOT
+  change approved entity identifiers or ACS locations.
 * If the application removes an SSO configuration, existing accounts have
   to be linked again before their users can sign in through a later one,
   even with identical terms.
@@ -1965,35 +2030,6 @@ provider MUST first do the following:
 
 Re-enabling does not restore invalidated grants or access tokens, or
 change the state at the other provider.
-
-## Competing SSO Setups {#sso-concurrent}
-
-To avoid different commitments at the two providers, the application
-serializes setups that compete. Two setups compete in either case below.
-
-* The same two tenants, with either service.
-* Different application tenants, with the same issuer identifier, the
-  same publisher tenant, and the same client identifier (OpenID Connect)
-  or service provider entity identifier (SAML).
-
-The application MUST NOT start a setup while a competing setup is
-pending. It MUST check this and record the new setup as pending
-atomically. A setup is pending until the application installs the
-configuration, or until the application discards the setup and the
-publisher can no longer commit it. The application MUST NOT install the
-configuration of a discarded setup.
-
-The publisher MUST NOT commit a setup more than 600 seconds after it
-issues the authorization code or, if it defers the token response, after
-the deferral code expires. While a token request or polling request is
-outstanding or its outcome is unknown, a discarded setup remains pending
-for the same time, measured from when the application received the
-authorization code or deferral code. Canceling the deferral code ends
-this wait.
-
-A new setup by the same client with the same authorization details
-({{recovery}}) does not compete with the earlier setup. The application
-discards the earlier one.
 
 # User Provisioning {#scim}
 
@@ -2074,7 +2110,9 @@ If the origin of the base URI differs from that of `issuer`, the
 application MUST verify, using trusted operator information that is
 independent of the response, that the publisher's operator operates the
 base URI. Otherwise, the application MUST reject the response. A change
-to the base URI requires a new authorization.
+to the base URI requires an update ({{update}}), which MUST preserve the
+`id` values of existing users and groups and their association with the
+connection.
 
 Installation requires confirmation ({{install}}).
 
@@ -2386,6 +2424,7 @@ A service profile specifies:
   reads. Each resource MUST have its own identifier distinct from the
   configuration endpoint. A token for one MUST NOT be accepted at
   another.
+* Which values an update can change, if any ({{update}}).
 * Effects of disablement on the service, sessions and credentials, and
   conditions for re-enablement or restoration.
 

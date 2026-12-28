@@ -5,7 +5,7 @@ import unittest
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from check_examples import CLIENT, OIDC, OVERVIEW, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture
+from check_examples import CLIENT, OIDC, OVERVIEW, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture, section
 
 
 @dataclass(frozen=True)
@@ -1456,18 +1456,121 @@ class CompetingSetups(unittest.TestCase):
         self.assertFalse(self.may_commit(601, issued=0))
 
 
+class UpdateConnection(unittest.TestCase):
+    """Each provider compares a setup with its own record, at approval and at commit."""
+
+    FIXED = dict(type="saml", client=CLIENT, sp_entity_id="sp", idp_entity_id="idp")
+    OLD = dict(FIXED, acs_locations=("acs/A",), sp_metadata_uri="md/1")
+    NEW = dict(OLD, acs_locations=("acs/A", "acs/B"))
+
+    @classmethod
+    def setUpClass(cls):
+        rows = re.findall(r"^\| ([^|]+) \| ([^|]+) \|$", section("update"), re.M)
+        cls.mutable = {service: set(re.findall(r"`(\w+)`", values)) for service, values in rows}
+
+    def decide(self, record, new, *, service="SAML 2.0", active=True, from_setup=True):
+        if record is None:
+            return "new"
+        if not (active and from_setup):
+            return "reject"
+        changed = {k for k in record.keys() | new.keys() if record.get(k) != new.get(k)}
+        if not changed:
+            return "identical"
+        return "update" if changed <= self.mutable[service] else "reject"
+
+    def commit(self, approved, current, new):
+        # Each argument but `new` is a local (revision, record). The provider keeps
+        # the revision that the administrator saw. It is never sent to the peer.
+        revision, record = current
+        if record == new:
+            return current
+        if approved[0] != revision or self.decide(record, new) == "reject":
+            raise PermissionError
+        return revision + 1, new
+
+    def test_only_listed_values_can_change(self):
+        self.assertEqual(self.decide(self.OLD, self.NEW), "update")
+        self.assertEqual(self.decide(self.OLD, dict(self.OLD)), "identical")
+        for change in (dict(type="oidc"), dict(client="other"), dict(sp_entity_id="sp2"),
+                       dict(idp_entity_id="idp2")):
+            with self.subTest(change=change):
+                self.assertEqual(self.decide(self.OLD, dict(self.NEW, **change)), "reject")
+        scim = dict(type="scim", client=CLIENT, scim_base_uri="scim/1")
+        self.assertEqual(self.decide(scim, dict(scim, scim_base_uri="scim/2"),
+                                     service="User provisioning"), "update")
+        self.assertEqual(self.mutable["Workload"], set())
+
+    def test_publisher_detects_a_change_that_the_request_does_not_show(self):
+        # The authorization details are the same. Only the metadata differs.
+        def determine(listed, attributed=("acs/A", "acs/B")):
+            return dict(self.OLD, acs_locations=tuple(a for a in listed if a in attributed))
+        for listed, result in ((("acs/A",), "identical"), (("acs/A", "acs/B"), "update"),
+                               (("acs/A", "acs/other-tenant"), "identical")):
+            with self.subTest(listed=listed):
+                self.assertEqual(self.decide(self.OLD, determine(listed)), result)
+
+    def test_disabled_and_manual_configurations_cannot_be_updated(self):
+        for state in (dict(active=False), dict(from_setup=False)):
+            with self.subTest(state=state):
+                self.assertEqual(self.decide(self.OLD, self.NEW, **state), "reject")
+
+    def test_late_commit_cannot_overwrite_a_newer_update(self):
+        older = dict(self.OLD, acs_locations=("acs/C",))
+        first = (1, self.OLD)
+        current = self.commit(first, first, self.NEW)
+        with self.assertRaises(PermissionError):
+            self.commit(first, current, older)
+        with self.assertRaises(PermissionError):  # Approved as a new connection.
+            self.commit((0, None), current, older)
+        with self.assertRaises(PermissionError):  # Approved as an identical retry.
+            self.commit(first, current, self.OLD)
+        self.assertEqual(self.commit(first, current, self.NEW), current)
+
+    def test_restored_values_do_not_revive_an_old_approval(self):
+        first = (1, self.OLD)
+        second = self.commit(first, first, self.NEW)
+        third = self.commit(second, second, self.OLD)
+        self.assertEqual(third[1], first[1])
+        with self.assertRaises(PermissionError):
+            self.commit(first, third, dict(self.OLD, acs_locations=("acs/C",)))
+        self.assertEqual(self.commit(third, third, self.NEW)[1], self.NEW)
+
+    def test_identical_retry_does_not_stop_an_earlier_update(self):
+        # An identical retry changes nothing, so the revision check cannot reject
+        # the earlier update. Only running setups one at a time prevents this.
+        first = (1, self.OLD)
+        after_retry = self.commit(first, first, self.OLD)
+        self.assertEqual(self.commit(first, after_retry, self.NEW)[1], self.NEW)
+        # The application waits until the publisher can no longer commit the update.
+        setups = CompetingSetups()
+        setups.setUp()
+        self.assertTrue(setups.start("update", "P42", "saml"))
+        setups.discard("update", safe_after=setups.safe_after(5))
+        for setups.now, started in ((60, False), (605, False), (606, True)):
+            with self.subTest(now=setups.now):
+                self.assertEqual(setups.start("retry", "P42", "saml"), started)
+                self.assertFalse(started and setups.may_commit(setups.now, issued=0))
+
+    def test_publisher_only_update_can_be_finished_or_changed(self):
+        # The publisher has the new values and the application the old ones.
+        self.assertEqual(self.decide(self.NEW, self.NEW), "identical")
+        self.assertEqual(self.decide(self.OLD, self.NEW), "update")
+        further = dict(self.OLD, acs_locations=("acs/D",))
+        self.assertEqual({self.decide(r, further) for r in (self.OLD, self.NEW)}, {"update"})
+
+
 class UninstalledSSO(unittest.TestCase):
-    """A publisher-only record still blocks a change of terms or method."""
+    """A publisher-only record still blocks a change of method, entity or client."""
 
     @staticmethod
     def may_start(existing, new):
         return (existing is None or
                 (existing["active"] and existing["from_setup"] and existing == new))
 
-    def test_only_identical_retry_can_reuse_a_record(self):
-        old = dict(active=True, from_setup=True, method="saml", client=CLIENT, acs="acs/A")
+    def test_changes_that_an_update_cannot_make_require_removal(self):
+        old = dict(active=True, from_setup=True, method="saml", client=CLIENT, entity="sp/1")
         self.assertTrue(self.may_start(old, old.copy()))
-        for change in (dict(method="oidc"), dict(acs="acs/B"), dict(client="other")):
+        for change in (dict(method="oidc"), dict(entity="sp/2"), dict(client="other")):
             new = dict(old, **change)
             self.assertFalse(self.may_start(old, new))
             self.assertTrue(self.may_start(None, new))  # After explicit removal.
