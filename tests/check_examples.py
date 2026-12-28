@@ -32,7 +32,6 @@ def section(anchor):
 
 
 SAML = section("saml")
-OIDC = section("oidc")
 SCIM = section("scim")
 WORKLOAD = section("workload")
 ACCESS = section("access")
@@ -76,11 +75,17 @@ def messages(text):
             for block in re.findall(r"~~~ http-message\n(.*?)\n~~~", text, re.S)]
 
 
+def oidc_examples():
+    """The common setup examples use OpenID Connect, which adds no members."""
+    details, = examples(section("details"))
+    return details, messages(section("config-response"))[0][2]
+
+
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.saml, cls.sign_in = examples(SAML)
-        cls.oidc, cls.oidc_result = examples(OIDC)
+        cls.oidc, cls.oidc_result = oidc_examples()
         cls.scim, cls.scim_result = examples(SCIM)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
