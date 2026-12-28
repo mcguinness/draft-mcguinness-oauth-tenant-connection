@@ -202,6 +202,11 @@ Identity values
   * the issuer identifier of the publisher's authorization server, and
   * the publisher's tenant identifier (`tenant`).
 
+Per-tenant issuer
+: An issuer identifier that its operator assigned to one tenant. An
+  issuer is treated as a per-tenant issuer unless trusted operator
+  information shows that it serves several tenants.
+
 Requester
 : The person who carries out setup in the browser. The requester can
   also be an administrator who approves the service ({{approval}}).
@@ -398,10 +403,10 @@ Before retrieving metadata, the client MUST verify the following:
 
 * The exact issuer identifier, including any path, matches trusted
   operator information that is independent of the browser.
-* For a per-tenant issuer, the operator assigned that exact issuer
-  identifier to the requested `tenant`. If the service permits first
-  contact, a check described in {{contact}} can establish this
-  assignment if it covers both the exact issuer identifier and the
+* For a per-tenant issuer ({{terminology}}), the operator assigned that
+  exact issuer identifier to the requested `tenant`. If the service
+  permits first contact, a check described in {{contact}} can establish
+  this assignment if it covers both the exact issuer identifier and the
   tenant.
 
 Browser input, a matching hostname, and metadata retrieved from the
@@ -652,6 +657,11 @@ authenticate using `private_key_jwt` ({{RFC7523}}, {{OIDC-CORE}},
 that has a unique `jti` value and the authorization server's issuer
 identifier as its sole audience. The authorization server MUST reject a
 replayed client assertion.
+
+Applications and publishers MUST support the `RS256` algorithm for
+client assertions ({{Section 5 of RFC7523}}) and the `ES256` algorithm
+for DPoP proofs. They MAY agree to use other asymmetric algorithms and
+are not required to enable these two in a deployment.
 
 The client MUST include a DPoP proof in the DPoP HTTP header field,
 using a key generated for this transaction. The proof binds the
@@ -2211,11 +2221,11 @@ The publisher MUST verify that the application designated the
   application, tenant, and server with a previously verified customer
   contact. The restrictions on contacts in {{contact}} apply.
 
-Unless trusted operator information shows that the issuer serves several
-tenants, the publisher MUST also verify that the operator assigned that
-exact issuer identifier to `aud_tenant`. It uses trusted operator
-information or a customer contact. Neither the pushed authorization
-request nor the origin establishes this assignment.
+For a per-tenant issuer ({{terminology}}), the publisher MUST also
+verify that the operator assigned that exact issuer identifier to
+`aud_tenant`. It uses trusted operator information or a customer
+contact. Neither the pushed authorization request nor the origin
+establishes this assignment.
 
 In the example, the publisher's trusted operator information for Payroll
 maps `P42` to `https://as.payroll.example`, which is outside the
@@ -2742,7 +2752,8 @@ Neither provider has an SSO configuration between these tenants. Each
 provider combines its own customer record with independent onboarding
 evidence for the peer tenant ({{evidence}}). For example, the
 publisher's records establish that Acme owns both `A17` at the publisher
-and `P42` at `https://payroll.example`.
+and `P42` at `https://payroll.example`. Payroll's application catalog
+lists `https://login.example` as an issuer that serves several tenants.
 
 Line breaks and indentation in form bodies, request targets, and the
 `Location` header field are for display purposes only. Assertions,
