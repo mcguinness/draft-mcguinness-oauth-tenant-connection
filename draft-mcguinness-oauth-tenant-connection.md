@@ -338,67 +338,51 @@ provider is the application, and Payroll is the publisher.
 The authorization server obtains the application origin, redirect URIs,
 and keys from a trusted registration. The application origin consists of
 the `https` scheme, the host in lowercase, and the port if it is not the
-default port, with no trailing slash.
+default port, with no trailing slash. The authorization server MUST
+associate each client identifier with exactly one verified application
+origin, and each origin with exactly one application operator. It MUST
+reject a client that can act for multiple operators.
 
-The authorization server MUST associate each client identifier with one
-verified application origin and one application operator. It MUST reject
-a client that can act for multiple operators and MUST NOT associate one
-origin with multiple operators.
+If the client identifier is the URL of a Client ID Metadata Document
+({{I-D.ietf-oauth-client-id-metadata-document}}), the authorization
+server MUST verify the origin before retrieving the document. It MUST
+reject the document if the redirect URIs or `jwks_uri` have another
+origin.
 
-An authorization server that supports Client ID Metadata Documents
-({{I-D.ietf-oauth-client-id-metadata-document}}) MUST do the following:
-
-* Verify the origin before retrieving a document.
-* Require the exact document URL as the `client_id` value.
-* Require that the redirect URIs and `jwks_uri` have the same origin.
-
-A client identifier can serve one or more tenants at the same
-application origin. The authorization server MUST independently verify
-which tenants the operator permits each client to represent. A client
-has permission for a tenant only if the registration or the policy of
-the authorization server does one of the following:
-
-* It names that tenant.
-* It records that the operator has designated the client for every
-  tenant that the operator assigns.
-
-The authorization server obtains the operator's designation through a
-channel that it authenticates independently of the client, for example
-during partner onboarding. Neither a tenant identifier in the
-`client_id` value nor a client metadata document alone grants
-permission. A registration can restrict the client to specific services
-using the `authorization_details_types` client metadata parameter
+A client can serve several tenants at its application origin. The
+authorization server MUST verify that the operator permits the client to
+represent the requested tenant, either by name or as one of all tenants
+that the operator assigns. It obtains this permission through a channel
+that it authenticates independently of the client, for example during
+partner onboarding. Neither a tenant identifier in the `client_id` value
+nor a client metadata document alone grants permission. The registration
+can also limit the client to specific services
 ({{Section 10 of RFC9396}}).
 
 ## Authorization Server Metadata {#discovery}
 
-The client starts setup with trusted information about the operator of
-the publisher, for example from an application catalog. After
-authenticating at the application, the requester can suggest an issuer
-identifier and enter the publisher's identifier for the tenant. Both
-values are untrusted input. The client verifies them as described in
-this section and in {{evidence}}.
-
-Before retrieving metadata, the client MUST verify the following:
+After authenticating at the application, the requester can suggest an
+issuer identifier and enter the publisher's identifier for the tenant.
+Both values are untrusted input. Before retrieving metadata, the client
+MUST verify the following:
 
 * The exact issuer identifier, including any path, matches trusted
-  operator information that is independent of the browser.
+  operator information that is independent of the browser, such as an
+  application catalog.
 * For a per-tenant issuer, the operator assigned that exact issuer
   identifier to the requested `tenant`. If the service permits first
   contact, a check described in {{contact}} can establish this
-  assignment if it covers both the exact issuer identifier and the
-  tenant.
+  assignment if it covers both values.
 
-Browser input, a matching hostname, and metadata retrieved from the
-suggested issuer cannot establish either fact, even in combination.
+A matching hostname or metadata retrieved from the suggested issuer
+cannot establish either fact.
 
-The client MUST obtain authorization server metadata as defined in
+The client MUST obtain and validate the metadata as defined in
 {{RFC8414}}. If an OpenID Provider responds with HTTP status code 404,
-the client MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for
-the same issuer identifier. No other response permits this fallback. The
-client MUST verify that the `issuer` value exactly matches the issuer
-identifier. It MUST use one metadata document, and only the endpoints in
-that document, for the entire transaction.
+and only then, the client MUST try the procedure in Section 4 of
+{{OIDC-DISCOVERY}} for the same issuer identifier. The client MUST use
+one metadata document, and only the endpoints in that document, for the
+entire transaction.
 
 This document defines the following authorization server metadata
 parameter:
@@ -409,21 +393,17 @@ parameter:
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
 
-The client MUST verify that the metadata contains the following values
-and MUST abort setup if any of these checks fails:
+The metadata MUST contain `authorization_endpoint`, `token_endpoint`,
+`pushed_authorization_request_endpoint`, and a
+`tenant_configuration_endpoint` that meets these requirements. It MUST
+also indicate support for the following. Otherwise, the client MUST
+abort setup.
 
-| Parameter | Required value |
-| --- | --- |
-| `authorization_endpoint` | Present |
-| `token_endpoint` | Present |
-| `pushed_authorization_request_endpoint` | Present |
-| `tenant_configuration_endpoint` | Present, and meets the requirements in this section |
-| `authorization_details_types_supported` | Includes the requested type |
-| `authorization_response_iss_parameter_supported` | `true` |
-| `code_challenge_methods_supported` | Includes `S256` |
-| `token_endpoint_auth_methods_supported` | Includes `private_key_jwt` |
-| `token_endpoint_auth_signing_alg_values_supported` | A supported algorithm |
-| `dpop_signing_alg_values_supported` | A supported algorithm |
+* The requested authorization details type.
+* The `iss` authorization response parameter ({{RFC9207}}).
+* The `S256` code challenge method.
+* `private_key_jwt` client authentication and DPoP, each with a
+  signature algorithm that the client supports.
 
 Setup does not require the publisher to accept connection assertions
 ({{access}}), unless the service requires this, as in {{scim-access}}.
@@ -435,60 +415,52 @@ The client MUST NOT send a connection assertion unless
 
 Each provider MUST independently verify the exact value of both
 qualified tenant identifiers and establish common ownership. It MUST use
-one or both kinds of evidence below and respect each source's scope and
-validity. The protocol does not supply that evidence.
+one or both of the following kinds of evidence, and any additional
+evidence that the service requires. It MUST respect the scope and
+validity of each source. This document does not define how a provider
+obtains the evidence.
 
-| Evidence | What it establishes | Permitted reuse |
-| --- | --- | --- |
-| Ownership evidence | Which customer owns a tenant, verified independently of any particular setup | The services and purposes covered by the verification, while it remains valid |
-| Setup check | That the two tenants correspond, checked for a particular setup | The same qualified tenant identifiers, service type, and purpose, while local policy accepts it |
+Ownership evidence
+: Shows which customer owns a tenant, independently of any particular
+  setup. Examples are onboarding records, ownership verified when
+  establishing a federation, and an authoritative directory independent
+  of the peer. Identifying the operator alone is insufficient. This
+  evidence can be reused for the services and purposes that it covers
+  while it remains valid ({{ownership-example}}).
+
+Setup check
+: Shows that two tenants correspond for a particular setup
+  ({{setup-checks}}).
 
 Client permission, consent, browser or client input, earlier approvals
 or their results, and service records MUST NOT substitute for
-independent verification. Each provider MUST check any additional
-evidence required by the service.
-
-Common ownership grants no authority. Acme might own both development
-and production tenants. Administrators approve one specific pairing.
+independent verification.
 
 Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
-third tenant is not by itself a contradiction.
+third tenant is not by itself a contradiction. Common ownership grants
+no authority. Acme might own both development and production tenants,
+and administrators approve one specific pairing.
 
-If verification fails at the application, the application MUST stop
-before sending the pushed authorization request. The publisher MUST
-verify tenant correspondence before it asks for approval, even if it
-defers the token response ({{deferral}}). If this verification fails, it
-MUST deny the request with the `access_denied` error code.
+The application MUST successfully complete verification before it sends
+the pushed authorization request, and the publisher MUST do so before it
+asks for approval, even if it defers the token response ({{deferral}}).
+If verification fails at the publisher, it MUST deny the request with
+the `access_denied` error code.
 
 Both providers MUST recheck the evidence when they commit. The recheck
-confirms that the evidence is still valid, that it covers the same
-qualified tenant identifiers, and that no independently verified source
-contradicts it. It does not require another check with a customer
-contact.
-
-### Ownership Evidence
-
-Sources include independent onboarding records, ownership verified when
-establishing a federation, and an authoritative directory independent
-of the peer. Evidence must identify the customer that owns a tenant.
-Identifying the operator alone is insufficient.
-
-A provider can combine sources or consult them during setup. Other
-specifications can define additional sources under the same rules.
-{{ownership-example}} illustrates reuse.
+confirms that the evidence still covers the same qualified tenant
+identifiers, is still valid, and is not contradicted. It does not
+require another check with a customer contact.
 
 ### Setup Checks {#setup-checks}
 
 A check with a customer contact, or with a directory that is not
-authoritative for tenant ownership, is always a setup check.
-
-A provider MAY reuse a setup check while local policy accepts it. The
-provider MUST NOT reuse the check for a different qualified tenant
-identifier, service type, or purpose. The purpose is the use for which
-the check was made, such as establishing SSO. This restriction applies
-even if the result is later recorded in a directory, an onboarding
-record, or a federation.
+authoritative for tenant ownership, is always a setup check. A provider
+MAY reuse it while local policy accepts it, but MUST NOT reuse it for a
+different qualified tenant identifier, service type, or purpose, such as
+establishing SSO. This restriction applies even if the result is later
+recorded in a directory, an onboarding record, or a federation.
 
 ### First Contact {#contact}
 
@@ -510,33 +482,30 @@ as an administrator approving or confirming this setup, even under
 another account. It MUST retain enough information to identify the
 contact for as long as it relies on the check.
 
-If the publisher needs more time, it can defer the token response
-when requested ({{deferral}}). Otherwise it denies the request with
-`access_denied`. It can complete the check later and reuse the result
-subject to {{setup-checks}}.
+If a check takes longer than the publisher can wait, the publisher
+defers the token response if the client accepts this ({{deferral}}), or
+denies the request. A check completed later can be used for a new setup.
 
 ## Administrator Authorization {#approval}
 
 An administrator authorizes the service at each provider. The requester
-can be that administrator at one provider, at both, or at neither. The
-requester uses one browser throughout the transaction, and can use
-different accounts at the two providers.
+can be that administrator at one provider, at both, or at neither
+({{separate-approval}}). The requester uses one browser throughout the
+transaction, and can use different accounts at the two providers.
 
-Each provider MUST actively authenticate the requester during setup. The
-application does so after setup starts, and the publisher does so after
-accepting the pushed authorization request. An existing session alone is
-insufficient. A provider that uses SSO MUST verify that the identity
-provider reauthenticated the requester after that event, for example
-using the `max_age` parameter and the `auth_time` claim
-(Section 3.1.2.1 of {{OIDC-CORE}}). Each provider MUST also verify that
-the requester is permitted to request the service for its tenant.
+Each provider MUST actively authenticate the requester during setup and
+verify that the requester is permitted to request the service for its
+tenant. The application does so after setup starts, and the publisher
+does so after accepting the pushed authorization request. An existing
+session alone is insufficient. A provider that uses SSO MUST verify that
+the identity provider reauthenticated the requester after that event,
+for example using the `auth_time` claim ({{OIDC-CORE}}).
 
-Even when reusing evidence, each provider MUST verify the
-administrator's authority to configure the service and obtain approval.
-It MUST show that administrator the signed-in account, both providers
-and tenants, the service, affected endpoints and connections, and
-resources the peer can access without further approval. The approver can
-differ from the requester ({{separate-approval}}).
+Each provider MUST verify the administrator's authority to configure the
+service and obtain approval. It MUST show that administrator the
+signed-in account, both providers and tenants, the service, affected
+endpoints and connections, and resources the peer can access without
+further approval.
 
 The provider MUST bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier and all other
@@ -547,17 +516,9 @@ behind the same URL, the provider MUST stop. Verified key rotation alone
 does not invalidate approval.
 
 Each provider MUST limit the approval's lifetime and allow revocation
-until it commits. It MUST recheck both approval validity and the
-administrator's authority at the following points:
-
-| Provider | When to recheck |
-| --- | --- |
-| Application | Before PAR, code redemption, each poll, and installation |
-| Publisher | Before committing at redemption or on a poll |
-
-Attributing an existing SSO configuration to a different tenant
-({{sso-configurations}}) or lifting a prohibition ({{restoration}})
-requires a separate explicit decision by an authorized administrator.
+until it commits. The application MUST recheck the approval and the
+administrator's authority before PAR, code redemption, each poll, and
+installation. The publisher MUST do so before it commits.
 
 # Establishing a Connection {#authorization}
 
@@ -1584,7 +1545,8 @@ A conflict yields `access_denied` at authorization or polling and
 Each provider identifies the peer tenant of an existing SSO
 configuration by the tenant and entity identifiers recorded for it. If
 these are inconclusive, the provider treats the configuration as a match
-unless a local administrator confirms that it belongs to another tenant.
+unless an authorized local administrator explicitly decides, separately
+from approving the setup, that it belongs to another tenant.
 An SSO configuration with a third tenant does not by itself prevent
 setup.
 
