@@ -1,7 +1,5 @@
 """Check the draft examples and HTTP exchange. No network or clock required."""
 
-import base64
-import hashlib
 import json
 import re
 import unittest
@@ -38,6 +36,7 @@ OIDC = section("oidc")
 SCIM = section("scim")
 WORKLOAD = section("workload")
 ACCESS = section("access")
+SETUP = section("authorization")
 INITIATION = section("initiation")
 JWT_POP = "urn:ietf:params:oauth:grant-type:jwt-pop"
 
@@ -58,7 +57,7 @@ def form(encoded):
 
 
 def message(block):
-    # Unfold only the line breaks inserted for display in the appendix.
+    # Unfold only the line breaks inserted for display in the draft.
     head, _, body = block.partition("\n\n")
     start, *headers = head.replace("\n  ", "").splitlines()
     fields = unique([line.split(": ", 1) for line in headers])
@@ -72,6 +71,11 @@ def message(block):
     return start, fields, body
 
 
+def messages(text):
+    return [message(block)
+            for block in re.findall(r"~~~ http-message\n(.*?)\n~~~", text, re.S)]
+
+
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -81,23 +85,16 @@ class Examples(unittest.TestCase):
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
         cls.registration = fixture("client-registration.json")
-        blocks = re.findall(r"~~~\n(.*?)\n~~~", DRAFT.split("--- back")[1], re.S)
-        (cls.push, cls.created, cls.authorize, cls.found, cls.redeem,
-         cls.issued, cls.read, cls.result, cls.later, cls.error) = map(message, blocks)
+        cls.push, cls.issued, cls.read, cls.result = messages(SETUP)
+        cls.later, = messages(ACCESS)
         cls.assertion, = examples(ACCESS)
-        cls.par, cls.reference = cls.push[2], cls.created[2]
+        cls.par, cls.token = cls.push[2], cls.issued[2]
         cls.par["authorization_details"] = json.loads(
             cls.par["authorization_details"], object_pairs_hook=unique)
-        cls.redirect = form(urlsplit(cls.authorize[0].split()[1]).query)
-        cls.location = urlsplit(cls.found[1]["Location"])
-        cls.callback = form(cls.location.query)
-        cls.redemption, cls.token = cls.redeem[2], cls.issued[2]
 
     def test_http_exchange(self):
         for request, endpoint, method in [
             (self.push, "pushed_authorization_request_endpoint", "POST"),
-            (self.authorize, "authorization_endpoint", "GET"),
-            (self.redeem, "token_endpoint", "POST"),
             (self.read, "tenant_configuration_endpoint", "GET"),
             (self.later, "token_endpoint", "POST"),
         ]:
@@ -108,17 +105,12 @@ class Examples(unittest.TestCase):
             self.assertEqual(request[1]["Host"], uri.netloc)
             if method == "POST":
                 self.assertEqual(request[1]["Content-Type"], "application/x-www-form-urlencoded")
-        self.assertEqual(self.found[0], "HTTP/1.1 302 Found")
-        self.assertEqual(self.location._replace(query="").geturl(), self.par["redirect_uri"])
-        for response, status in [(self.created, 201), (self.issued, 200),
-                                 (self.result, 200), (self.error, 400)]:
-            self.assertEqual(response[0].split()[:2], ["HTTP/1.1", str(status)])
+        for response in (self.issued, self.result):
+            self.assertEqual(response[0], "HTTP/1.1 200 OK")
             self.assertEqual(response[1]["Content-Type"], "application/json")
             self.assertEqual(response[1]["Cache-Control"], "no-store")
-        self.assertEqual(self.error[2], {"error": "invalid_authorization_details"})
-        self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.redeem, self.read,
-                                                self.later)}), 4)
-        self.assertEqual(self.result[2], self.sign_in)
+        self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.read, self.later)}), 3)
+        self.assertEqual(self.result[2], self.oidc_result)
 
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [
@@ -239,32 +231,17 @@ class Examples(unittest.TestCase):
             "iss": self.scim_result["issuer"], "tenant": detail["tenant"],
             "type": detail["type"]})
 
-    def test_pushed_request_and_callback(self):
+    def test_pushed_request(self):
         self.assertEqual(self.par["response_type"], "code")
-        self.assertEqual(self.par["authorization_details"], self.saml)
+        self.assertEqual(self.par["authorization_details"], self.oidc)
         self.assertEqual(self.par["client_id"], CLIENT)
-        self.assertGreater(self.reference["expires_in"], 0)
-        self.assertEqual(self.redirect, {"client_id": CLIENT,
-                                         "request_uri": self.reference["request_uri"]})
-        self.assertEqual(self.callback["state"], self.par["state"])
-        self.assertEqual(self.callback["iss"], self.metadata["issuer"])
-        self.assertEqual(self.redemption["grant_type"], "authorization_code")
-        self.assertEqual(self.redemption["code"], self.callback["code"])
-        self.assertEqual(self.redemption["client_id"], CLIENT)
-        self.assertEqual(self.redemption["redirect_uri"], self.par["redirect_uri"])
-        self.assertNotIn("authorization_details", self.redemption)
-
-    def test_client_auth_and_pkce(self):
-        for request in (self.par, self.redemption):
-            self.assertEqual(request["client_assertion_type"],
-                             "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")
-        self.assertNotEqual(self.par["client_assertion"], self.redemption["client_assertion"])
+        self.assertEqual(self.par["client_assertion_type"],
+                         "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")
+        self.assertTrue(self.par["client_assertion"])
+        self.assertTrue(self.par["state"])
         self.assertEqual(self.par["code_challenge_method"], "S256")
-        verifier = self.redemption["code_verifier"]
-        self.assertRegex(verifier, r"^[A-Za-z0-9._~-]{43,128}$")
-        digest = hashlib.sha256(verifier.encode("ascii")).digest()
-        challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-        self.assertEqual(self.par["code_challenge"], challenge)
+        self.assertRegex(self.par["code_challenge"], r"^[A-Za-z0-9_-]{43}$")
+        self.assertFalse({"scope", "resource"} & set(self.par))
 
     def test_token_and_configuration_get(self):
         self.assertEqual(self.token["authorization_details"], self.par["authorization_details"])
@@ -281,7 +258,7 @@ class Examples(unittest.TestCase):
 
     def test_connection_assertion(self):
         claims, request = self.assertion, self.later[2]
-        detail, = self.saml
+        detail, = self.par["authorization_details"]
         # The application signs for its own tenant, so the values are exchanged.
         self.assertEqual((claims["tenant"], claims["aud_tenant"]),
                          (detail["aud_tenant"], detail["tenant"]))
@@ -297,7 +274,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(request["grant_type"], JWT_POP)
         self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
         self.assertEqual(claims["resource"], request["resource"])
-        self.assertEqual(claims["authorization_details"], self.saml)
+        self.assertEqual(claims["authorization_details"], self.par["authorization_details"])
 
     def test_assertion_media_type(self):
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]

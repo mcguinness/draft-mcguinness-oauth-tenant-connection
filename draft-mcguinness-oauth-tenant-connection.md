@@ -529,6 +529,11 @@ The client uses the authorization code grant
 Either provider can initiate setup, but the application always
 constructs the authorization request.
 
+The examples in this section show the setup of SSO in {{oidc-flow}}.
+Line breaks and indentation in form bodies are for display purposes only
+and are not counted in `Content-Length`. Assertions, proofs, and access
+tokens are abbreviated.
+
 ## Authorization Details {#details}
 
 The client identifies the requested service and both tenants in the
@@ -614,6 +619,30 @@ Before accepting, the server MUST authenticate the client, validate
 the DPoP proof and authorization details, and verify client permission
 for `aud_tenant` and the requested type ({{client}}). The publisher
 checks tenant correspondence at the authorization endpoint.
+
+In the following example, Payroll sends the array in {{oidc-details}} as
+a single form parameter:
+
+~~~ http-message
+POST /par HTTP/1.1
+Host: login.example
+Content-Type: application/x-www-form-urlencoded
+DPoP: EXAMPLE_PAR_PROOF
+Content-Length: 548
+
+response_type=code
+  &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
+  &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
+  &state=V6NTWidm5pLCo0NG77hyJA
+  &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+  &code_challenge_method=S256
+  &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
+  %3Aclient-assertion-type%3Ajwt-bearer
+  &client_assertion=EXAMPLE_PAR_ASSERTION
+  &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
+  %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A%22A17%22
+  %2C%22aud_tenant%22%3A%22P42%22%7D%5D
+~~~
 
 ## Pushed Authorization Error Response {#par-error}
 
@@ -749,6 +778,28 @@ Before using the access token, the client MUST compare the `token_type`
 value case-insensitively and reject an incomplete or inconsistent
 response.
 
+The following is an example of a token response:
+
+~~~ http-message
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+Pragma: no-cache
+
+{
+  "access_token": "EXAMPLE_ACCESS_TOKEN",
+  "token_type": "DPoP",
+  "expires_in": 300,
+  "authorization_details": [
+    {
+      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
+      "tenant": "A17",
+      "aud_tenant": "P42"
+    }
+  ]
+}
+~~~
+
 ## Token Error Response {#token-error}
 
 If the request fails, the authorization server returns an error response
@@ -793,6 +844,16 @@ DPoP authentication scheme and contains a new DPoP proof with the `ath`
 claim ({{Section 7 of RFC9449}}). The resource server MUST reject a
 request that uses the Bearer authentication scheme.
 
+The following is an example of a configuration request:
+
+~~~ http-message
+GET /tenant-configuration HTTP/1.1
+Host: login.example
+Authorization: DPoP EXAMPLE_ACCESS_TOKEN
+DPoP: EXAMPLE_DPOP_PROOF
+Accept: application/json
+~~~
+
 The resource server MUST validate the access token, its audience and
 expiration, the underlying grant, and the DPoP proof. It MUST select the
 configuration solely from the grant and MUST reject a request whose
@@ -826,6 +887,22 @@ string members and any additional members defined for the service:
 The client MUST verify that these five values match the original
 transaction and MUST validate the complete response as required by the
 specification that defines the service.
+
+The following is an example of a configuration response:
+
+~~~ http-message
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+
+{
+  "type": "urn:ietf:params:oauth:tenant-connection:oidc",
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
+  "issuer": "https://login.example",
+  "tenant": "A17"
+}
+~~~
 
 ### Configuration Error Response {#config-error}
 
@@ -1366,7 +1443,8 @@ the top-level `tenant` and `aud_tenant` claims identify the sender's
 tenant and the recipient's tenant. The nested authorization details keep
 the approved roles, so the two values are exchanged there.
 
-Payroll signs the following claims to call the identity provider:
+For the connection set up in {{authorization}}, Payroll signs the
+following claims to call the identity provider:
 
 ~~~ json
 {
@@ -1378,11 +1456,9 @@ Payroll signs the following claims to call the identity provider:
   "resource": "https://login.example/tenant-configuration",
   "authorization_details": [
     {
-      "type": "urn:ietf:params:oauth:tenant-connection:saml",
+      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
       "tenant": "A17",
-      "aud_tenant": "P42",
-      "sp_entity_id": "https://payroll.example/sp/P42",
-      "sp_metadata_uri": "https://payroll.example/md/P42"
+      "aud_tenant": "P42"
     }
   ],
   "iat": 1798000000,
@@ -1409,6 +1485,22 @@ identified in the `cnf` claim and with the following parameters:
 : REQUIRED. The value of the `resource` claim in the assertion
   ({{RFC8707}}). The request MUST contain exactly one `resource`
   parameter, although {{RFC8707}} permits several.
+
+The following is an example of a token request with the connection
+assertion in {{assertion}}, using the display conventions in
+{{authorization}}:
+
+~~~ http-message
+POST /token HTTP/1.1
+Host: login.example
+Content-Type: application/x-www-form-urlencoded
+DPoP: EXAMPLE_ASSERTION_PROOF
+Content-Length: 160
+
+grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
+  &assertion=EXAMPLE_CONNECTION_ASSERTION
+  &resource=https%3A%2F%2Flogin.example%2Ftenant-configuration
+~~~
 
 The application MUST NOT include the `authorization_details`, `scope`,
 or `client_id` parameter or separate client authentication. A DPoP proof
@@ -1587,8 +1679,6 @@ as follows:
 4. Payroll verifies the configuration and the identity provider's
    metadata. After an administrator confirms the result, Payroll
    installs it.
-
-{{example}} shows the complete HTTP exchange.
 
 ### Authorization Details {#saml-details}
 
@@ -2806,216 +2896,7 @@ assertion without the `application/` prefix.
 
 --- back
 
-# Example of Single Sign-On Setup Using SAML {#example}
-
-This appendix is non-normative. It shows the complete exchange for the
-example in {{saml-flow}}. Payroll uses a client registered for
-`P42` and SAML service provider values specific to `P42`. {{client}} and
-{{sso-configurations}} describe how these values can be shared.
-
-Neither provider has an SSO configuration between these tenants. Each
-provider combines its own customer record with independent onboarding
-evidence for the peer tenant ({{evidence}}). For example, the
-publisher's records establish that Acme owns both `A17` at the publisher
-and `P42` at `https://payroll.example`. Payroll's application catalog
-lists `https://login.example` as an issuer that serves several tenants.
-
-Line breaks and indentation in form bodies, request targets, and the
-`Location` header field are for display purposes only. Assertions,
-proofs, codes, and access tokens are abbreviated. The `Content-Length`
-values exclude the added whitespace.
-
-## Pushed Authorization Request
-
-Payroll authenticates Acme's administrator and obtains approval for SSO
-using SAML. It sends the array in {{saml-details}} as a single form
-parameter.
-
-~~~
-POST /par HTTP/1.1
-Host: login.example
-Content-Type: application/x-www-form-urlencoded
-DPoP: EXAMPLE_PAR_PROOF
-Content-Length: 691
-
-response_type=code
-  &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-  &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
-  &state=V6NTWidm5pLCo0NG77hyJA
-  &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
-  &code_challenge_method=S256
-  &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
-  %3Aclient-assertion-type%3Ajwt-bearer
-  &client_assertion=EXAMPLE_PAR_ASSERTION
-  &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-connection%3Asaml%22%2C%22tenant%22%3A%22A17%22
-  %2C%22aud_tenant%22%3A%22P42%22%2C%22sp_entity_id%22%3A%22https%3A
-  %2F%2Fpayroll.example%2Fsp%2FP42%22%2C%22sp_metadata_uri%22%3A%22
-  https%3A%2F%2Fpayroll.example%2Fmd%2FP42%22%7D%5D
-~~~
-
-The authorization server returns a reference to the pushed request.
-
-~~~
-HTTP/1.1 201 Created
-Content-Type: application/json
-Cache-Control: no-store
-
-{
-  "request_uri": "urn:ietf:params:oauth:request_uri:example1",
-  "expires_in": 90
-}
-~~~
-
-## Authorization Request and Response
-
-Payroll redirects the browser to the authorization endpoint.
-
-~~~
-GET /authorize
-  ?client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-  &request_uri=urn%3Aietf%3Aparams%3Aoauth%3Arequest_uri
-  %3Aexample1 HTTP/1.1
-Host: login.example
-~~~
-
-The authorization server authenticates the requester, who is also the
-administrator of `A17`. The administrator approves SSO using SAML for
-Payroll tenant `P42`.
-
-~~~
-HTTP/1.1 302 Found
-Location: https://payroll.example/connection/callback
-  ?code=EXAMPLE_CODE
-  &state=V6NTWidm5pLCo0NG77hyJA
-  &iss=https%3A%2F%2Flogin.example
-~~~
-
-## Token Request and Response
-
-Payroll checks `state` and `iss` and redeems the code with a fresh
-proof for the same DPoP key.
-
-~~~
-POST /token HTTP/1.1
-Host: login.example
-Content-Type: application/x-www-form-urlencoded
-DPoP: EXAMPLE_TOKEN_PROOF
-Content-Length: 356
-
-grant_type=authorization_code
-  &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
-  &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
-  &code=EXAMPLE_CODE
-  &code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
-  &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
-  %3Aclient-assertion-type%3Ajwt-bearer
-  &client_assertion=EXAMPLE_TOKEN_ASSERTION
-~~~
-
-The authorization server commits the connection and issues an access
-token.
-
-~~~
-HTTP/1.1 200 OK
-Content-Type: application/json
-Cache-Control: no-store
-Pragma: no-cache
-
-{
-  "access_token": "EXAMPLE_ACCESS_TOKEN",
-  "token_type": "DPoP",
-  "expires_in": 300,
-  "authorization_details": [
-    {
-      "type": "urn:ietf:params:oauth:tenant-connection:saml",
-      "tenant": "A17",
-      "aud_tenant": "P42",
-      "sp_entity_id": "https://payroll.example/sp/P42",
-      "sp_metadata_uri": "https://payroll.example/md/P42"
-    }
-  ]
-}
-~~~
-
-## Configuration Request and Response
-
-Payroll compares the granted authorization details with its request.
-It retrieves the configuration with a proof covering the access token.
-
-~~~
-GET /tenant-configuration HTTP/1.1
-Host: login.example
-Authorization: DPoP EXAMPLE_ACCESS_TOKEN
-DPoP: EXAMPLE_DPOP_PROOF
-Accept: application/json
-~~~
-
-The resource server returns the approved configuration.
-
-~~~
-HTTP/1.1 200 OK
-Content-Type: application/json
-Cache-Control: no-store
-
-{
-  "type": "urn:ietf:params:oauth:tenant-connection:saml",
-  "application": "https://payroll.example",
-  "aud_tenant": "P42",
-  "issuer": "https://login.example",
-  "tenant": "A17",
-  "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17",
-  "acs_locations": ["https://payroll.example/acs/P42"]
-}
-~~~
-
-Payroll checks both qualified tenant identifiers and the ACS location,
-verifies the identity provider's SAML metadata, and obtains local
-confirmation. It then repeats the local checks and installs the
-configuration.
-
-## Later Access
-
-A month later, Payroll checks its connection. It signs the claims shown
-in {{assertion}} and redeems the assertion with a proof for a new DPoP
-key. No administrator or browser is involved.
-
-~~~
-POST /token HTTP/1.1
-Host: login.example
-Content-Type: application/x-www-form-urlencoded
-DPoP: EXAMPLE_ASSERTION_PROOF
-Content-Length: 160
-
-grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
-  &assertion=EXAMPLE_CONNECTION_ASSERTION
-  &resource=https%3A%2F%2Flogin.example%2Ftenant-configuration
-~~~
-
-The authorization server finds the active connection, verifies the
-signature with the client's registered keys, and issues a token as
-before. Payroll reads the configuration endpoint and compares the result
-with its service record. If an administrator at the identity provider
-had disabled the connection, the server would return `invalid_grant`.
-
-## Error Response
-
-If Payroll requests `P99` as the `aud_tenant` value, the authorization
-server rejects the pushed authorization request, because this client has
-permission to represent only `P42`:
-
-~~~
-HTTP/1.1 400 Bad Request
-Content-Type: application/json
-Cache-Control: no-store
-
-{
-  "error": "invalid_authorization_details"
-}
-~~~
-
-# Further Setup Examples
+# Setup Examples
 
 ## Reusing Ownership Evidence {#ownership-example}
 
@@ -3034,7 +2915,7 @@ answer for provisioning.
 
 ## First Contact {#first-contact}
 
-In this variation, neither provider has a record for the peer tenant.
+In this example, neither provider has a record for the peer tenant.
 The requester is also the administrator at both providers, which rely on
 first contact ({{contact}}):
 
@@ -3043,14 +2924,14 @@ first contact ({{contact}}):
    Acme subscribed, who is not the administrator, whether `A17` at
    `https://login.example` belongs to Acme. The customer contact checks
    directly with the identity provider outside the initiating browser.
-2. If the check succeeds, Payroll pushes the request shown above.
-   Otherwise it sends no request.
+2. If the check succeeds, Payroll sends the pushed authorization
+   request. Otherwise it sends no request.
 3. The identity provider actively authenticates the administrator.
    Before approval, it confirms through its verified customer contact
    for `A17`, who is also not the administrator, that `P42` at Payroll
    belongs to Acme. On failure, it returns the `access_denied` error
    code and does not commit any configuration.
-4. The administrator approves SSO using SAML at the identity provider.
+4. The administrator approves SSO at the identity provider.
 
 ## SSO Followed by User Provisioning {#linked-setup}
 
