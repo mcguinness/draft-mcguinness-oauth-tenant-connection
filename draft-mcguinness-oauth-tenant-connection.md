@@ -1004,7 +1004,7 @@ are authorized to configure the service, but not to the peer.
 | Token response lost, including on a poll | Start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired after a successful response | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
-| Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, setup with different terms requires an update ({{update}}) or, if the update is not permitted, removal of the publisher's connection. |
+| Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
 | Identical retry approved | Reuse the matching active record ({{retry}}). |
 
 After a lost token response the client MUST NOT use a connection
@@ -1040,21 +1040,9 @@ reactivate a disabled record.
 
 ## Updating a Connection {#update}
 
-Some values of an active connection, such as its ACS locations, can be
-changed without removing it. An update uses the ordinary setup flow with
-the same `type`, four identity values, and client. The request does not
-indicate that it is an update, and its authorization details can be the
-same as before.
-
-For each request for an active connection, the publisher determines its
-values as for a new setup. For example, it selects the ACS locations
-again from the current service provider metadata. Each provider then
-determines from its own service record whether the setup is an identical
-retry ({{retry}}). If it is not, it is an update only if this section
-permits every change. The application checks the values that it knows
-before PAR, and the complete configuration before installation.
-
-An update can change only the following values:
+An active connection can be updated through a new setup with the same
+`type`, four identity values, and client. Only the following values can
+change. Any other change requires removal of the connection first.
 
 | Service | Values |
 | --- | --- |
@@ -1063,41 +1051,33 @@ An update can change only the following values:
 | User provisioning | `scim_base_uri`, `authorization_server` |
 | Workload | None |
 
-Any other change is a configuration conflict, and the connection has to
-be removed first. All requirements for setup apply to an update. In
-addition, each provider MUST do the following:
+The request does not indicate an update. The publisher determines its
+values as for a new setup, for example from the current service provider
+metadata. Each provider then compares the setup with its own service
+record. If the setup is not an identical retry ({{retry}}), it is an
+update.
 
-* Update only an active service record that it established using this
-  protocol.
-* Show the values that change to the administrator who approves or
-  confirms the update.
-* Change all values atomically, including the recorded authorization
-  details. If the commit fails, the record keeps its earlier values.
+A provider MUST update only an active record that it established using
+this protocol. It MUST show the changed values to the administrator who
+approves or confirms the update, and MUST change all values atomically,
+including the recorded authorization details.
 
 For every setup, a provider MUST reject the commit if its service record
 was created or changed after the administrator's approval, even if the
-earlier values have since been restored. Permitted metadata changes
-({{metadata-refresh}}) do not count, and neither does a change after
-which the active record has exactly the approved values.
+earlier values were restored. This does not apply to permitted metadata changes
+({{metadata-refresh}}), or if the active record already has exactly the
+approved values.
 
-The publisher commits first, so the providers have different values
-until the application installs the update. This can interrupt the
-service, and the interruption lasts if the update is never installed.
-For example, if the authorization details changed, the publisher rejects
-connection assertions that contain the earlier ones. For SAML, an
-application can limit the interruption by adding a new ACS location in
-one update, and removing the old one in a later update after it no
-longer requests assertions there.
-
-If the application does not install the update, it keeps its earlier
-configuration. It can request the same values again, which the publisher
-treats as an identical retry, or request a further update.
+The publisher commits first, which can interrupt the service until the
+application installs the update. For SAML, adding a new ACS location
+before removing the old one limits the interruption. An application that
+does not install the update keeps its earlier configuration and can
+request the update again.
 
 ## Competing Setups {#competing}
 
-The application runs competing setups one at a time, so that the two
-providers do not commit different values. Two setups, including updates,
-compete if they are for one of the following:
+The application runs competing setups, including updates, one at a time.
+Two setups compete if they are for one of the following:
 
 * The same service between the same two tenants.
 * SSO between the same two tenants, with either SSO service.
@@ -1121,11 +1101,8 @@ authorization code or deferral code. Canceling the deferral code ends
 this wait.
 
 A new setup by the same client with the same authorization details
-({{recovery}}) does not compete with the earlier setup, even if the
-publisher's values have changed since. The application discards the
-earlier one. If the publisher commits different values for the earlier
-setup after the new one has been approved, it rejects the new one
-({{update}}), and the application starts again.
+({{recovery}}) does not compete with the earlier setup. The application
+discards the earlier one.
 
 ## Disablement and Removal {#disable}
 
@@ -1189,8 +1166,7 @@ Without a new authorization, a refresh MUST NOT change any other
 endpoint, including ACS locations, or any identifier or tenant
 assignment. It MUST NOT expand the approved resources or operations. The
 client registration governs redirect URIs ({{client}}), and a change to
-them requires no new authorization. {{update}} describes how to change
-other values.
+them requires no new authorization.
 
 # Optional Setup Procedures
 
@@ -1704,10 +1680,9 @@ not.
 Each provider MUST reject setup if the tenants already have any SSO
 configuration. The only exceptions are an identical retry ({{retry}})
 and an update ({{update}}) of an active connection established under
-this section, even if only the publisher has committed it. Any other
-change, such as a different method or entity identifier, requires prior
-removal of the conflicting configuration wherever it exists
-({{sso-disable}}).
+this section, even if only the publisher has committed it. Otherwise,
+the conflicting configuration has to be removed first, wherever it
+exists ({{sso-disable}}).
 
 The application checks before PAR, redemption, each poll and
 installation. The publisher checks at authorization and at commit.
@@ -1870,8 +1845,7 @@ verified one of the following:
   remain true when either configuration's keys are rotated.
 * The application no longer has the removed configuration.
 
-The same rule applies to an ACS location that an update removes, because
-the application might not have installed the update.
+This rule also applies to an ACS location that an update removes.
 
 To apply this rule, the identity provider only needs to retain the two
 tenants, these three values, and any restriction on signing keys. It can
@@ -2140,10 +2114,9 @@ If the origin of the base URI differs from that of `issuer`, the
 application MUST verify, using trusted operator information that is
 independent of the response, that the publisher's operator operates the
 base URI. Otherwise, the application MUST reject the response. A change
-to the base URI requires an update ({{update}}). The publisher MUST NOT
-use an update to change it unless existing users and groups keep their
-`id` values and remain associated with the connection. Moving to a
-different directory requires removal and a new setup.
+to the base URI requires an update ({{update}}), which MUST preserve the
+`id` values of existing users and groups and their association with the
+connection.
 
 Installation requires confirmation ({{install}}).
 
