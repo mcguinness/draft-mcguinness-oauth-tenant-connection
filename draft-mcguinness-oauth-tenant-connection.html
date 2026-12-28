@@ -1203,7 +1203,7 @@ services.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
                 <p id="section-toc.1-1.3.2.3.1"><a href="#section-3.3" class="auto internal xref">3.3</a>.  <a href="#name-tenant-verification" class="internal xref">Tenant Verification</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.3.2.1">
-                    <p id="section-toc.1-1.3.2.3.2.1.1"><a href="#section-3.3.1" class="auto internal xref">3.3.1</a>.  <a href="#name-setup-checks" class="internal xref">Setup Checks</a></p>
+                    <p id="section-toc.1-1.3.2.3.2.1.1"><a href="#section-3.3.1" class="auto internal xref">3.3.1</a>.  <a href="#name-tenant-pair-confirmation" class="internal xref">Tenant Pair Confirmation</a></p>
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.3.2.2">
                     <p id="section-toc.1-1.3.2.3.2.2.1"><a href="#section-3.3.2" class="auto internal xref">3.3.2</a>.  <a href="#name-first-contact" class="internal xref">First Contact</a></p>
@@ -1567,26 +1567,31 @@ independently verifies the tenants, obtains approval, and records its
 side of the connection.<a href="#section-1-3" class="pilcrow">¶</a></p>
 <p id="section-1-4">This document also defines services for SSO (<a href="#sso" class="auto internal xref">Section 8</a>), user provisioning
 (<a href="#scim" class="auto internal xref">Section 9</a>), and registration of workload identity providers
-(<a href="#workload" class="auto internal xref">Section 10</a>). Each service requires its own approval, and a provider
-implements only the services and roles that it needs.
-<a href="#fastfed-comparison" class="auto internal xref">Appendix B</a> compares this approach with FastFed.<a href="#section-1-4" class="pilcrow">¶</a></p>
-<p id="section-1-5">The following are outside the scope of this document:<a href="#section-1-5" class="pilcrow">¶</a></p>
+(<a href="#workload" class="auto internal xref">Section 10</a>). A provider implements only the services and roles that
+it needs.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-5">Different administrators can have authority over different services
+between the same tenants. Each service therefore has its own
+authorization and lifecycle. A provider can reuse its evidence that the
+tenants belong to the same customer, but the approval of one service
+does not extend to another. <a href="#fastfed-comparison" class="auto internal xref">Appendix B</a> compares this
+approach with FastFed.<a href="#section-1-5" class="pilcrow">¶</a></p>
+<p id="section-1-6">The following are outside the scope of this document:<a href="#section-1-6" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-1-6.1">
-          <p id="section-1-6.1.1">Discovery of a peer provider from an email address or domain.<a href="#section-1-6.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-1-7.1">
+          <p id="section-1-7.1.1">Discovery of a peer provider from an email address or domain.<a href="#section-1-7.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-6.2">
-          <p id="section-1-6.2.1">Establishment of trust between the operators of the two providers, for
+        <li class="normal" id="section-1-7.2">
+          <p id="section-1-7.2.1">Establishment of trust between the operators of the two providers, for
 example through a bilateral agreement, an application catalog, or
 OpenID Federation <span>[<a href="#OIDC-FEDERATION" class="cite xref">OIDC-FEDERATION</a>]</span>. Such trust does not establish
-tenant correspondence.<a href="#section-1-6.2.1" class="pilcrow">¶</a></p>
+tenant correspondence.<a href="#section-1-7.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-6.3">
-          <p id="section-1-6.3.1">Services between tenants that belong to different customers.<a href="#section-1-6.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-1-7.3">
+          <p id="section-1-7.3.1">Services between tenants that belong to different customers.<a href="#section-1-7.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-1-6.4">
-          <p id="section-1-6.4.1">Migration of existing SSO configurations, and continuity of accounts
-between independently established SSO configurations.<a href="#section-1-6.4.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-1-7.4">
+          <p id="section-1-7.4.1">Migration of existing SSO configurations, and continuity of accounts
+between independently established SSO configurations.<a href="#section-1-7.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <div id="requirements-notation-and-conventions">
@@ -1930,36 +1935,53 @@ evidence can be reused for the services and purposes that it covers
 while it remains valid (<a href="#ownership-example" class="auto internal xref">Appendix A.1</a>).<a href="#section-3.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.3-2.3">Setup check</dt>
+<dt id="section-3.3-2.3">Tenant pair confirmation</dt>
           <dd style="margin-left: 1.5em" id="section-3.3-2.4">
-            <p id="section-3.3-2.4.1">Shows that two tenants correspond for a particular setup
-(<a href="#setup-checks" class="auto internal xref">Section 3.3.1</a>).<a href="#section-3.3-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-3.3-2.4.1">Shows that two specific tenants belong to the same customer
+(<a href="#pair-confirmation" class="auto internal xref">Section 3.3.1</a>).<a href="#section-3.3-2.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
 <p id="section-3.3-3">Client permission, consent, browser or client input, earlier approvals
 or their results, and service records <span class="bcp14">MUST NOT</span> substitute for
 independent verification.<a href="#section-3.3-3" class="pilcrow">¶</a></p>
-<p id="section-3.3-4">Verification fails if the evidence is insufficient or if an
+<p id="section-3.3-4">Evidence can name a tenant by an identifier other than the qualified
+tenant identifier in the setup, for example when the roles of the
+providers reverse. The provider <span class="bcp14">MUST</span> then verify, using trusted operator
+information, that both identifiers designate the same tenant. Neither a
+common operator nor an equal tenant identifier is sufficient.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
+<p id="section-3.3-5">Verification fails if the evidence is insufficient or if an
 independently verified source contradicts it. A relationship with a
 third tenant is not by itself a contradiction. Common ownership grants
 no authority. Acme might own both development and production tenants,
-and administrators approve one specific pairing.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
-<p id="section-3.3-5">The application <span class="bcp14">MUST</span> successfully complete verification before it sends
+and administrators approve one specific pairing.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
+<p id="section-3.3-6">The application <span class="bcp14">MUST</span> successfully complete verification before it sends
 the pushed authorization request, and the publisher <span class="bcp14">MUST</span> do so before it
 asks for approval, even if it defers the token response (<a href="#deferral" class="auto internal xref">Section 6.3</a>).
-Both repeat this check later (<a href="#rechecks" class="auto internal xref">Section 3.5</a>).<a href="#section-3.3-5" class="pilcrow">¶</a></p>
-<div id="setup-checks">
+Both repeat this check later (<a href="#rechecks" class="auto internal xref">Section 3.5</a>).<a href="#section-3.3-6" class="pilcrow">¶</a></p>
+<div id="pair-confirmation">
 <section id="section-3.3.1">
-          <h4 id="name-setup-checks">
-<a href="#section-3.3.1" class="section-number selfRef">3.3.1. </a><a href="#name-setup-checks" class="section-name selfRef">Setup Checks</a>
+          <h4 id="name-tenant-pair-confirmation">
+<a href="#section-3.3.1" class="section-number selfRef">3.3.1. </a><a href="#name-tenant-pair-confirmation" class="section-name selfRef">Tenant Pair Confirmation</a>
           </h4>
 <p id="section-3.3.1-1">A check with a customer contact, or with a directory that is not
-authoritative for tenant ownership, is always a setup check. A provider
-<span class="bcp14">MAY</span> reuse it while local policy accepts it, but <span class="bcp14">MUST NOT</span> reuse it for a
-different qualified tenant identifier, service type, or purpose, such as
-establishing SSO. This restriction applies even if the result is later
-recorded in a directory, an onboarding record, or a federation.<a href="#section-3.3.1-1" class="pilcrow">¶</a></p>
+authoritative for tenant ownership, provides only a tenant pair
+confirmation, even if the result is later recorded in a directory, an
+onboarding record, or a federation. A provider <span class="bcp14">MUST NOT</span> use a tenant
+pair confirmation as ownership evidence, or combine several to relate
+two tenants that none of them covers together.<a href="#section-3.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.3.1-2">A provider <span class="bcp14">MAY</span> reuse a tenant pair confirmation, including for another
+service if that service permits it (<a href="#contact" class="auto internal xref">Section 3.3.2</a>), while local policy
+accepts it and within any limits set when it was made. It <span class="bcp14">MUST NOT</span> use
+the confirmation for any other tenant, or for any purpose other than
+establishing, updating, or re-enabling a service. The confirmation can
+outlast a connection. By itself, it does not authorize, restore, or
+re-enable a service, and each service still requires its own approval
+(<a href="#approval" class="auto internal xref">Section 3.4</a>).<a href="#section-3.3.1-2" class="pilcrow">¶</a></p>
+<p id="section-3.3.1-3">When a provider asks a customer contact, it <span class="bcp14">MUST</span> state whether it can
+reuse the answer for other services. Without that statement, the answer
+covers only the service being set up. The contact does not need to list
+services, but can limit the answer.<a href="#section-3.3.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="contact">
@@ -1967,9 +1989,11 @@ recorded in a directory, an onboarding record, or a federation.<a href="#section
           <h4 id="name-first-contact">
 <a href="#section-3.3.2" class="section-number selfRef">3.3.2. </a><a href="#name-first-contact" class="section-name selfRef">First Contact</a>
           </h4>
-<p id="section-3.3.2-1">First contact is reliance on a setup check in the absence of ownership
-evidence for the peer tenant. Only services that permit first contact
-can use it (<a href="#first-contact" class="auto internal xref">Appendix A.2</a>).<a href="#section-3.3.2-1" class="pilcrow">¶</a></p>
+<p id="section-3.3.2-1">First contact is reliance on a tenant pair confirmation in the absence
+of ownership evidence for the peer tenant (<a href="#first-contact" class="auto internal xref">Appendix A.2</a>). A
+provider <span class="bcp14">MUST NOT</span> rely on first contact unless the profile of the
+service permits it, and <span class="bcp14">MUST NOT</span> rely on a confirmation made for another
+service unless the profile also permits that.<a href="#section-3.3.2-1" class="pilcrow">¶</a></p>
 <p id="section-3.3.2-2">At first contact, a provider <span class="bcp14">MUST</span> verify the peer tenant through one of
 the following:<a href="#section-3.3.2-2" class="pilcrow">¶</a></p>
 <ul class="normal">
@@ -1985,11 +2009,17 @@ peer, outside the initiating browser.<a href="#section-3.3.2-3.2.1" class="pilcr
 <p id="section-3.3.2-4">Each time it relies on a check, including reuse and rechecks at commit,
 the provider <span class="bcp14">MUST NOT</span> use a contact it identifies as the requester or
 as an administrator approving or confirming this setup, even under
-another account. It <span class="bcp14">MUST</span> retain enough information to identify the
-contact for as long as it relies on the check.<a href="#section-3.3.2-4" class="pilcrow">¶</a></p>
-<p id="section-3.3.2-5">If a check takes longer than the publisher can wait, the publisher
+another account. A contact who approves one service does not affect
+connections already established for other services. For as long as it
+relies on the check, the provider <span class="bcp14">MUST</span> retain enough information to
+identify the contact, the two tenants, and any limits.<a href="#section-3.3.2-4" class="pilcrow">¶</a></p>
+<p id="section-3.3.2-5">The contact does not have to be an administrator. However, first contact
+is not possible for a customer without an independent directory or a
+separate contact, for example if one person is its only administrator
+and its only contact.<a href="#section-3.3.2-5" class="pilcrow">¶</a></p>
+<p id="section-3.3.2-6">If a check takes longer than the publisher can wait, the publisher
 defers the token response if the client accepts this (<a href="#deferral" class="auto internal xref">Section 6.3</a>), or
-denies the request. A check completed later can be used for a new setup.<a href="#section-3.3.2-5" class="pilcrow">¶</a></p>
+denies the request. A check completed later can be used for a new setup.<a href="#section-3.3.2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3616,7 +3646,8 @@ Resolving a difference requires a new authorization.<a href="#section-7.6-3" cla
       </h2>
 <p id="section-8-1">This section defines two <span class="bcp14">OPTIONAL</span> services for single sign-on (SSO), one
 using SAML 2.0 and one using OpenID Connect. The publisher acts as the
-identity provider. Both services permit first contact (<a href="#contact" class="auto internal xref">Section 3.3.2</a>).<a href="#section-8-1" class="pilcrow">¶</a></p>
+identity provider. Both services permit first contact, including with a
+tenant pair confirmation made for another service (<a href="#contact" class="auto internal xref">Section 3.3.2</a>).<a href="#section-8-1" class="pilcrow">¶</a></p>
 <div id="sso-configurations">
 <section id="section-8.1">
         <h3 id="name-existing-sso-configurations">
@@ -3853,10 +3884,12 @@ insufficient evidence (<a href="#evidence" class="auto internal xref">Section 3.
 <p id="section-8.2.6-2">Metadata is tenant-specific if its URL serves only that application
 tenant. The identity provider establishes this from trusted operator
 information, such as documentation of a separate URL for each tenant, or
-by including the URL in a setup check (<a href="#setup-checks" class="auto internal xref">Section 3.3.1</a>). Neither the
-presence of the URL in the request nor a tenant identifier within the
-URL is sufficient. A location listed in metadata that several tenants
-share is not attributed to a tenant by the listing alone.<a href="#section-8.2.6-2" class="pilcrow">¶</a></p>
+by including the URL in the check that provides a tenant pair
+confirmation (<a href="#pair-confirmation" class="auto internal xref">Section 3.3.1</a>). A confirmation that did not
+include the URL is insufficient, as is the presence of the URL in the
+request or a tenant identifier within the URL. A location listed in
+metadata that several tenants share is not attributed to a tenant by the
+listing alone.<a href="#section-8.2.6-2" class="pilcrow">¶</a></p>
 <p id="section-8.2.6-3">The registered locations can be a subset of those in the metadata. The
 application <span class="bcp14">MUST</span> reject the response unless its metadata lists each
 location in <code>acs_locations</code> with the HTTP POST binding and the location
@@ -4218,7 +4251,8 @@ change the state at the other provider.<a href="#section-8.6.1-3" class="pilcrow
       </h2>
 <p id="section-9-1">This section defines an <span class="bcp14">OPTIONAL</span> service that lets one provider create
 and manage users and groups at another using SCIM (<span>[<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>,
-<span>[<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). It permits first contact (<a href="#contact" class="auto internal xref">Section 3.3.2</a>).<a href="#section-9-1" class="pilcrow">¶</a></p>
+<span>[<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). It permits first contact, including with a tenant pair
+confirmation made for another service (<a href="#contact" class="auto internal xref">Section 3.3.2</a>).<a href="#section-9-1" class="pilcrow">¶</a></p>
 <p id="section-9-2">The application is the SCIM client, and the publisher is the SCIM
 service provider. If an identity provider supplies the users, the roles
 are the reverse of those for SSO between the same two tenants:<a href="#section-9-2" class="pilcrow">¶</a></p>
@@ -4790,7 +4824,9 @@ being reused or replaced.<a href="#section-10.7-3" class="pilcrow">¶</a></p>
 and configuration response members.<a href="#section-11-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.2">
-          <p id="section-11-2.2.1">The required evidence, permissions and first contact policy.<a href="#section-11-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-11-2.2.1">The required evidence and permissions, whether the service permits
+first contact, and whether it then accepts a tenant pair confirmation
+made for another service (<a href="#contact" class="auto internal xref">Section 3.3.2</a>).<a href="#section-11-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.3">
           <p id="section-11-2.3.1">Whether the publisher must accept connection assertions, and which
@@ -4846,7 +4882,9 @@ checks help prevent a connection between tenants of different customers:<a href=
 check with a customer contact does not help if the contact is the same
 person. A provider rejects a contact whom it has identified as the
 requester or administrator (<a href="#contact" class="auto internal xref">Section 3.3.2</a>), but it cannot always detect
-that two accounts belong to one person.<a href="#section-12.1-2.1.1" class="pilcrow">¶</a></p>
+that two accounts belong to one person. A contact is not asked again
+when a provider reuses the answer for another service, so only the
+approvals for that service authorize it.<a href="#section-12.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-2.2">
             <p id="section-12.1-2.2.1">The permission check at the PAR endpoint (<a href="#par" class="auto internal xref">Section 4.2</a>) prevents a client
@@ -5508,8 +5546,9 @@ first contact (<a href="#contact" class="auto internal xref">Section 3.3.2</a>):
             <p id="appendix-A.2-2.1.1">Payroll actively authenticates the administrator and obtains
 approval. It asks the customer contact it verified for <code>P42</code> when
 Acme subscribed, who is not the administrator, whether <code>A17</code> at
-<code>https://login.example</code> belongs to Acme. The customer contact checks
-directly with the identity provider outside the initiating browser.<a href="#appendix-A.2-2.1.1" class="pilcrow">¶</a></p>
+<code>https://login.example</code> belongs to Acme, and states that it can reuse
+the answer for other services. The customer contact checks directly
+with the identity provider outside the initiating browser.<a href="#appendix-A.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="appendix-A.2-2.2">
             <p id="appendix-A.2-2.2.1">If the check succeeds, Payroll sends the pushed authorization
@@ -5519,8 +5558,9 @@ request. Otherwise it sends no request.<a href="#appendix-A.2-2.2.1" class="pilc
             <p id="appendix-A.2-2.3.1">The identity provider actively authenticates the administrator.
 Before approval, it confirms through its verified customer contact
 for <code>A17</code>, who is also not the administrator, that <code>P42</code> at Payroll
-belongs to Acme. On failure, it returns the <code>access_denied</code> error
-code and does not commit any configuration.<a href="#appendix-A.2-2.3.1" class="pilcrow">¶</a></p>
+belongs to Acme, and makes the same statement about reuse. On
+failure, it returns the <code>access_denied</code> error code and does not
+commit any configuration.<a href="#appendix-A.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="appendix-A.2-2.4">
             <p id="appendix-A.2-2.4.1">The administrator approves SSO at the identity provider.<a href="#appendix-A.2-2.4.1" class="pilcrow">¶</a></p>
@@ -5560,9 +5600,12 @@ Host: login.example
             <p id="appendix-A.3-2.3.1">The identity provider, which is now the application, actively
 authenticates the administrator, who selects <code>A17</code>. It verifies
 Payroll's issuer identifier and that the two tenants correspond.
-Ownership evidence can be the same as for SSO if it covers
-provisioning, but a setup check made for SSO cannot be reused
-(<a href="#setup-checks" class="auto internal xref">Section 3.3.1</a>). The administrator approves provisioning.<a href="#appendix-A.3-2.3.1" class="pilcrow">¶</a></p>
+It can reuse the evidence from the SSO setup if that covers
+provisioning (<a href="#pair-confirmation" class="auto internal xref">Section 3.3.1</a>). That evidence might name
+Payroll's tenant by its application origin. The identity provider
+then verifies, using trusted operator information, that <code>P42</code> at
+<code>https://as.payroll.example</code> is the same tenant (<a href="#evidence" class="auto internal xref">Section 3.3</a>). The
+administrator approves provisioning.<a href="#appendix-A.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="appendix-A.3-2.4">
             <p id="appendix-A.3-2.4.1">The identity provider pushes the request shown in <a href="#scim-details" class="auto internal xref">Section 9.2</a>
@@ -5576,6 +5619,12 @@ provider installs it.<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
 <p id="appendix-A.3-3">If the second setup fails or is abandoned, SSO is not affected.<a href="#appendix-A.3-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.3-4">If this administrator cannot approve provisioning at one of the
+providers, another administrator can approve it there
+(<a href="#separate-approval" class="auto internal xref">Section 6.2</a>). That provider can still reuse its evidence from
+the SSO setup, within the original limits, unless the other
+administrator is the customer contact who confirmed the tenants
+(<a href="#contact" class="auto internal xref">Section 3.3.2</a>). SSO remains available while provisioning awaits approval.<a href="#appendix-A.3-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -5593,12 +5642,16 @@ protocol differs in the following ways:<a href="#appendix-B-1" class="pilcrow">�
 <ul class="normal">
 <li class="normal" id="appendix-B-2.1">
           <p id="appendix-B-2.1.1">Each provider verifies that the two tenants belong to the same
-customer, and can reuse the evidence within its original scope.<a href="#appendix-B-2.1.1" class="pilcrow">¶</a></p>
+customer, and can reuse the evidence within its original scope. If a
+provider has no evidence for the peer tenant, setup takes an
+additional check that FastFed does not require.<a href="#appendix-B-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-B-2.2">
-          <p id="appendix-B-2.2.1">Each service has its own authorization and lifecycle. A FastFed
-handshake (Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) can configure several services
-within one federation relationship.<a href="#appendix-B-2.2.1" class="pilcrow">¶</a></p>
+          <p id="appendix-B-2.2.1">Each service has its own authorization and lifecycle. Different
+administrators can approve services at different times, and one
+service can proceed while another awaits approval. A FastFed handshake
+(Section 7.2 of <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span>) can configure several services within one
+federation relationship.<a href="#appendix-B-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-B-2.3">
           <p id="appendix-B-2.3.1">The protocol is not limited to SSO and user provisioning. For example,
