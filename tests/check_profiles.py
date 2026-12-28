@@ -945,11 +945,9 @@ class Installation(unittest.TestCase):
                          lambda _: True)
 
     @staticmethod
-    def install(details, expected, read, confirm, *, expired=False, read_expired=None,
-                renewable=True, local_checks=True):
-        # `expired` is the original setup token. `read_expired` is the token used
-        # to read the confirmed configuration, by default the same one.
-        read_expired = expired if read_expired is None else read_expired
+    def install(details, expected, read, confirm, *, expired=False, renewable=True,
+                local_checks=True):
+        # `expired`: the access token expired after the first read.
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
             raise PermissionError
@@ -959,11 +957,11 @@ class Installation(unittest.TestCase):
         if not oidc or expired:
             if not confirm(result):
                 raise PermissionError
-        if read_expired and not renewable:
-            raise PermissionError  # Another access token needs a new authorization.
-        workload = details[0]["type"] == TYPE_PREFIX + "workload"
-        if (read_expired or workload) and read() != result:
-            raise PermissionError
+        if details[0]["type"] == TYPE_PREFIX + "workload":  # Only this service rereads.
+            if expired and not renewable:
+                raise PermissionError  # Another access token needs a new authorization.
+            if read() != result:
+                raise PermissionError
         if not local_checks:
             raise PermissionError
         return result
@@ -982,18 +980,16 @@ class Installation(unittest.TestCase):
 
     def test_queued_oidc_uses_original_expiry_and_rechecks_approval(self):
         # The window comes from the token response, not from a fixed lifetime.
-        # A replacement token avoids another GET but does not extend the window.
-        for expires_in, elapsed, replaced, valid, after in [
-                (300, 299, False, True, []), (300, 300, False, True, ["confirm", "GET"]),
-                (60, 59, False, True, []), (60, 60, False, True, ["confirm", "GET"]),
-                (60, 61, True, True, ["confirm"]), (60, 30, False, False, [])]:
+        for expires_in, elapsed, valid, after in [
+                (300, 299, True, []), (300, 300, True, ["confirm"]),
+                (60, 59, True, []), (60, 60, True, ["confirm"]), (60, 30, False, [])]:
             events = []
             expired = elapsed >= expires_in
             def finish():
                 return self.install(self.oidc, self.identity,
                                     lambda: events.append("GET") or self.result,
                                     lambda _: events.append("confirm") or True,
-                                    expired=expired, read_expired=expired and not replaced,
+                                    expired=expired,
                                     local_checks=valid)
             with self.subTest(expires_in=expires_in, elapsed=elapsed, valid=valid):
                 if valid:
@@ -1002,15 +998,10 @@ class Installation(unittest.TestCase):
                     self.assertRaises(PermissionError, finish)
                 self.assertEqual(events, ["GET"] + after)
 
-    def test_expired_oidc_needs_confirmation_and_an_unchanged_result(self):
-        reads = iter([self.result, None])
+    def test_expired_oidc_needs_confirmation(self):
         with self.assertRaises(PermissionError):
-            self.install(self.oidc, self.identity, lambda: next(reads),
-                         lambda _: True, expired=True)
-        for permitted, renewable in [(False, True), (True, False)]:
-            with self.assertRaises(PermissionError):
-                self.install(self.oidc, self.identity, lambda: self.result,
-                             lambda _: permitted, expired=True, renewable=renewable)
+            self.install(self.oidc, self.identity, lambda: self.result,
+                         lambda _: False, expired=True)
 
     def test_identity_only_profile_without_permission_requires_confirmation(self):
         # An illustrative profile with exactly the same result as OIDC.
@@ -1039,15 +1030,9 @@ class Installation(unittest.TestCase):
                 self.assertEqual(events, ["GET", "confirm"] + last)
                 with self.assertRaises(PermissionError):
                     self.install(details, expected, lambda: result, lambda _: False)
-                events.clear()
-                self.install(details, expected, lambda: events.append("GET") or result,
-                             lambda _: True, expired=True)
-                self.assertEqual(events, ["GET", "GET"])
-                reads = iter([result, dict(result, **{field: "changed"})])
-                with self.assertRaises(PermissionError):
-                    self.install(details, expected, lambda: next(reads), lambda _: True,
-                                 expired=field != "issuer")
-
+        reads = iter([result, dict(result, workload_issuer="https://changed.example")])
+        with self.assertRaises(PermissionError):
+            self.install(details, expected, lambda: next(reads), lambda _: True)
 
     def test_late_confirmation_without_connection_assertions(self):
         for example in (OVERVIEW, WORKLOAD):
@@ -1057,28 +1042,19 @@ class Installation(unittest.TestCase):
                 events = []
                 read = lambda: events.append("GET") or result
                 confirm = lambda _: events.append("confirm") or True
-                with self.assertRaises(PermissionError):
-                    self.install(details, expected, read, confirm, expired=True,
-                                 renewable=False)
-                self.assertEqual(events, ["GET", "confirm"])
+                late = lambda: self.install(details, expected, read, confirm, expired=True,
+                                            renewable=False)
+                if example is OVERVIEW:  # A slow administrator does not restart setup.
+                    self.assertEqual(late(), result)
+                    with self.assertRaises(PermissionError):  # The approval expired.
+                        self.install(details, expected, read, confirm, expired=True,
+                                     renewable=False, local_checks=False)
+                else:
+                    self.assertRaises(PermissionError, late)
+                self.assertEqual(events[:2], ["GET", "confirm"])
                 # Confirmation before the access token expires is sufficient.
                 self.assertEqual(self.install(details, expected, read, confirm,
                                               renewable=False), result)
-
-    def test_reordered_acs_locations_are_a_changed_result(self):
-        details, result = examples(OVERVIEW)
-        expected = self.common(details, result)
-        locations = result["acs_locations"] + ["https://payroll.example/acs/P42-eu"]
-        first = dict(result, acs_locations=locations)
-        for order, stable in ((locations, True), (locations[::-1], False)):
-            with self.subTest(stable=stable):
-                reads = iter([first, dict(result, acs_locations=list(order))])
-                args = (details, expected, lambda: next(reads), lambda _: True)
-                if stable:
-                    self.assertEqual(self.install(*args, expired=True), first)
-                else:
-                    with self.assertRaises(PermissionError):
-                        self.install(*args, expired=True)
 
 
 class LostTokenResponse(unittest.TestCase):

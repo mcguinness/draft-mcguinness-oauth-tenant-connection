@@ -922,13 +922,10 @@ revoked approval. The following rules apply:
 * The application MUST actively authenticate that administrator for the
   confirmation, unless the administrator is the requester and the token
   response was not deferred ({{deferral}}).
-* After confirmation, the application MUST repeat the configuration
-  request and verify that the result is unchanged if the service
-  requires it or if the access token used to retrieve the confirmed
-  configuration has expired. If it needs a new token, it follows
-  {{recovery}}. Confirmation that can take longer than the
-  lifetime of the access token therefore depends on a publisher that
-  accepts connection assertions.
+* The application installs the confirmed configuration even if the
+  access token has expired since the application retrieved it. It
+  repeats the configuration request only if the service requires this
+  ({{workload-install}}).
 
 Before installation, with or without confirmation, the application MUST
 recheck the following:
@@ -986,17 +983,13 @@ are authorized to configure the service, but not to the peer.
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
 | Token response lost, including on a poll | When the earlier setup is no longer pending ({{competing}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
-| Token expired after a successful response | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
+| Token expired before a required configuration request succeeded | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
 | Identical retry approved | Reuse the matching active record ({{retry}}). |
 
 After a lost token response the client MUST NOT use a connection
 assertion to finish setup. A previously active connection could still
 accept assertions after a rejected retry.
-
-If the application obtains the new token using a connection assertion,
-installation requires confirmation ({{install}}), whether or not the
-token response was deferred.
 
 ## Identical Retries {#retry}
 
@@ -2232,7 +2225,10 @@ values and bind the configuration to the requested authorization server.
 After confirmation ({{install}}) and immediately before installation,
 the application MUST repeat the configuration request and verify that
 the result is unchanged. Otherwise, the application could install trust
-in an issuer that the publisher has just withdrawn.
+in an issuer that the publisher has just withdrawn. If the access token
+has expired by then, the application follows {{recovery}}. Confirmation
+that can take longer than the lifetime of the access token therefore
+depends on a publisher that accepts connection assertions.
 
 Each registration binds a source to a target:
 
@@ -2854,10 +2850,8 @@ Cache-Control: no-store
 ~~~
 
 Payroll checks both tenant identities and the ACS location, verifies the
-identity provider's SAML metadata, and obtains local confirmation. The
-access token has not expired, so Payroll installs the configuration
-without repeating the configuration request if the local checks still
-succeed.
+identity provider's SAML metadata, and obtains local confirmation. It
+then repeats the local checks and installs the configuration.
 
 ## Later Access
 
