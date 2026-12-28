@@ -1795,12 +1795,29 @@ class ReturnedAcsLocations(unittest.TestCase):
             self.confirm_and_commit([self.P42], "P42",
                                     lambda: self.metadata.pop(self.P42))
 
-    def destination(self, registered, *, url=None, index=None, default=None):
+    def destination(self, registered, *, url=None, index=None, default=None,
+                    binding="HTTP-POST", default_binding="HTTP-POST"):
         """Return where the identity provider sends an assertion, if anywhere."""
-        indexed = {1: self.P42, 2: self.P42_EU, 3: self.P99}
+        # Each index selects a location and a binding. Index 4 repeats a location.
+        indexed = {1: (self.P42, "HTTP-POST"), 2: (self.P42_EU, "HTTP-POST"),
+                   3: (self.P99, "HTTP-POST"), 4: (self.P42, "HTTP-Artifact")}
         # SAML permits the default if the index is missing or invalid.
-        selected = url or indexed.get(index, default)
-        return selected if selected in registered else None
+        location, selected = (url, binding) if url else indexed.get(
+            index, (default, default_binding))
+        return location if location in registered and selected == "HTTP-POST" else None
+
+    def test_request_cannot_select_another_binding(self):
+        registered = self.install([self.P42], "P42")  # The metadata lists both bindings.
+        self.assertEqual(self.destination(registered, index=1), self.P42)
+        for request in (dict(index=4), dict(url=self.P42, binding="HTTP-Artifact"),
+                        dict(default=self.P42, default_binding="HTTP-Artifact")):
+            with self.subTest(request=request):
+                self.assertIsNone(self.destination(registered, **request))
+
+    def test_binding_removed_during_confirmation(self):
+        with self.assertRaises(PermissionError):
+            self.confirm_and_commit([self.P42], "P42",
+                                    lambda: self.metadata[self.P42].discard("HTTP-POST"))
 
     def test_identity_provider_sends_only_to_registered_locations(self):
         registered = [self.P42]

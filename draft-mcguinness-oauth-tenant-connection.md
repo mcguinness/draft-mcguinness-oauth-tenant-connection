@@ -89,6 +89,18 @@ normative:
     author:
       - org: OASIS
     date: 2005
+  SAML2-PROFILES:
+    title: "Profiles for the OASIS Security Assertion Markup Language (SAML) V2.0"
+    target: "https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf"
+    author:
+      - org: OASIS
+    date: 2005
+  SAML2-ERRATA:
+    title: "SAML Version 2.0 Errata 05"
+    target: "https://docs.oasis-open.org/security/saml/v2.0/errata05/os/saml-v2.0-errata05-os.pdf"
+    author:
+      - org: OASIS
+    date: 2012-05-01
 
 informative:
   RFC6750:
@@ -1729,10 +1741,10 @@ has verified for the requested application tenant. It MUST attribute
 each location to that tenant using tenant-specific metadata or trusted
 operator information.
 
-The identity provider MUST deliver assertions for this connection using
-the HTTP POST binding (Section 3.5 of {{SAML2-BINDINGS}}). It MUST
-register only locations that the service provider's metadata lists with
-this binding.
+This service uses only the HTTP POST binding (Section 3.5 of
+{{SAML2-BINDINGS}}) for assertions. The identity provider MUST register
+only locations that the service provider's metadata lists with this
+binding.
 
 Metadata is tenant-specific if its URL serves only that application
 tenant. The identity provider establishes this in one of the following
@@ -1760,20 +1772,24 @@ application MUST reject the response.
 The following requirements apply to assertions for this connection:
 
 * The application MUST request and accept assertions only at the
-  returned locations.
+  returned locations and only with the HTTP POST binding. If an
+  authentication request contains an index, the metadata entry with that
+  index MUST have this binding.
 * The identity provider MUST send assertions only to a registered
-  location, whether the location is determined by a URL or an index in
-  the authentication request or by the default in the metadata
-  (Section 3.4.1 of {{SAML2-CORE}}). For example, if a request does not
-  identify a location, and the default location in shared metadata
-  serves another application tenant, the identity provider does not send
-  an assertion.
+  location and only with the HTTP POST binding. This applies whether the
+  location and binding are determined by the authentication request or
+  by the default in the metadata (Section 3.4.1 of {{SAML2-CORE}}). If
+  they select another location or binding, the identity provider does
+  not send an assertion. For example, the default location in shared
+  metadata can serve another application tenant.
 
 ### Assertion Processing {#saml-processing}
 
-At sign-in, the application MUST validate the assertion as defined in
-{{SAML2-CORE}} and identify exactly one tenant using the following
-values:
+Sign-in uses the Web Browser SSO profile (Section 4.1 of
+{{SAML2-PROFILES}}), including the correction to its signature rules in
+E26 of {{SAML2-ERRATA}}. The application MUST validate the assertion as
+defined in that profile and in {{SAML2-CORE}}, and identify exactly one
+tenant using the following values:
 
 * the issuer,
 * the service provider audience, and
