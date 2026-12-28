@@ -32,7 +32,6 @@ def section(anchor):
 
 
 SAML = section("saml")
-OIDC = section("oidc")
 SCIM = section("scim")
 WORKLOAD = section("workload")
 ACCESS = section("access")
@@ -76,11 +75,17 @@ def messages(text):
             for block in re.findall(r"~~~ http-message\n(.*?)\n~~~", text, re.S)]
 
 
+def oidc_examples():
+    """The common setup examples use OpenID Connect, which adds no members."""
+    details, = examples(section("details"))
+    return details, messages(section("config-response"))[0][2]
+
+
 class Examples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.saml, cls.sign_in = examples(SAML)
-        cls.oidc, cls.oidc_result = examples(OIDC)
+        cls.oidc, cls.oidc_result = oidc_examples()
         cls.scim, cls.scim_result = examples(SCIM)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
@@ -110,7 +115,6 @@ class Examples(unittest.TestCase):
             self.assertEqual(response[1]["Content-Type"], "application/json")
             self.assertEqual(response[1]["Cache-Control"], "no-store")
         self.assertEqual(len({r[1]["DPoP"] for r in (self.push, self.read, self.later)}), 3)
-        self.assertEqual(self.result[2], self.oidc_result)
 
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [

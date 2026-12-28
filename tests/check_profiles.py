@@ -5,7 +5,10 @@ import unittest
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from check_examples import CLIENT, OIDC, SAML, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture, section
+from check_examples import (CLIENT, SAML, SCIM, TYPE_PREFIX, WORKLOAD, examples, fixture,
+                            oidc_examples, section)
+
+OIDC = section("oidc")
 
 
 @dataclass(frozen=True)
@@ -477,7 +480,7 @@ class OidcApproval(unittest.TestCase):
 
     def setUp(self):
         self.registration = fixture("client-registration.json")
-        (self.detail,), _ = examples(OIDC)
+        (self.detail,), _ = oidc_examples()
         self.issuer = "https://login.example/A17"
         self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}
         self.config = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
@@ -927,7 +930,7 @@ class Installation(unittest.TestCase):
     """Read the actual draft examples. Assume OAuth and service validation."""
 
     def setUp(self):
-        self.oidc, self.result = examples(OIDC)
+        self.oidc, self.result = oidc_examples()
         self.identity = self.common(self.oidc, self.result)
         self.assertIn("permits installation without confirmation", " ".join(OIDC.split()))
 
@@ -1271,7 +1274,7 @@ class SingleSignOn(unittest.TestCase):
         self.assertTrue(self.may_set_up([committed], "A17", terms))
 
     def test_retry_repeats_the_oidc_authorization_details(self):
-        (detail,), _ = examples(OIDC)
+        (detail,), _ = oidc_examples()
         committed = ("A17", ("oidc", detail), "profile")
         self.assertTrue(self.may_set_up([committed], "A17", ("oidc", dict(detail))))
 
@@ -1939,7 +1942,7 @@ class IdenticalRetry(unittest.TestCase):
         return redirect_uri == pushed_redirect_uri
 
     def test_recovery_after_the_registered_callback_changed(self):
-        (detail,), _ = examples(OIDC)
+        (detail,), _ = oidc_examples()
         before = fixture("client-registration.json")
         old, new = before["redirect_uris"][0], "https://payroll.example/v2/callback"
         # The publisher commits, the token response is lost, and the callback moves.
@@ -2597,7 +2600,7 @@ class SharedSignInValues(unittest.TestCase):
         return True
 
     def test_oidc_example_table(self):
-        _, result = examples(OIDC)
+        _, result = oidc_examples()
         rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| (Yes|No)",
                           OIDC, re.M)
         self.assertEqual(len(rows), 4)
@@ -2676,7 +2679,7 @@ class SharedSignInValues(unittest.TestCase):
         return selected
 
     def test_id_token_names_the_application_tenant(self):
-        _, result = examples(OIDC)
+        _, result = oidc_examples()
         key = (result["issuer"], "payroll", result["tenant"])
         application = {key: result["aud_tenant"]}
         token = dict(zip(("iss", "aud", "tenant"), key), aud_tenant="P42")
@@ -2697,7 +2700,7 @@ class SharedSignInValues(unittest.TestCase):
                     application, "payroll", {k: v for k, v in token.items() if k != claim}))
 
     def test_sign_in_through_another_tenants_configuration(self):
-        _, result = examples(OIDC)
+        _, result = oidc_examples()
         rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| Yes", OIDC, re.M)
         oidc = {(result["issuer"], client, tenant): aud_tenant
                 for tenant, aud_tenant, client in rows}
