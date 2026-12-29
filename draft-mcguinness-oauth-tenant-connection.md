@@ -1025,7 +1025,8 @@ codes:
   different key.
 
 401 `invalid_dpop_proof`
-: The DPoP proof is invalid.
+: The request presents an access token using the DPoP authentication
+  scheme, but the DPoP proof is missing or invalid.
 
 401 `use_dpop_nonce`
 : The resource server requires a nonce in the DPoP proof. The client can
@@ -1239,10 +1240,11 @@ verification. For a workload identity provider, this is the origin of
 the workload issuer.
 
 Without a new authorization, a refresh MUST NOT change any other
-endpoint, including ACS locations, or any identifier or tenant
-assignment. It MUST NOT expand the approved resources or operations. The
-client registration governs redirect URIs ({{client}}), and a change to
-them requires no new authorization.
+endpoint in the service record, including the registered ACS locations
+({{saml-refresh}}), or any identifier or tenant assignment. It MUST NOT
+expand the approved resources or operations. The client registration
+governs redirect URIs ({{client}}), and a change to them requires no new
+authorization.
 
 ## Disablement and Removal {#disable}
 
@@ -1906,13 +1908,30 @@ service provider that uses keys from the peer's metadata:
 
 * The provider MUST attempt to retrieve metadata from the approved URL
   at least every 24 hours, or sooner if the metadata expires (Section
-  4.3.1 of {{SAML2-METADATA}}). It validates the metadata as described
-  in {{saml-validation}} and {{metadata-refresh}}. HTTPS authenticates
-  the metadata. An XML signature on it is OPTIONAL.
+  4.3.1 of {{SAML2-METADATA}}). HTTPS authenticates the metadata.
+  An XML signature on it is OPTIONAL.
 * The provider SHOULD also attempt a refresh when it cannot verify a
   signature and MUST limit the frequency of these attempts.
 * After a successful refresh, the provider MUST stop using keys that
   the newly validated metadata omits.
+
+Each provider MUST validate the retrieved metadata as described in
+{{saml-validation}}. {{metadata-refresh}} limits which changes the
+provider can apply to the connection. During a refresh, the following
+rules govern endpoint validation:
+
+* A change to the ACS locations listed in service provider metadata
+  does not by itself invalidate the document. The identity provider
+  applies {{acs}} to the latest validated list. It MUST NOT register a
+  new ACS location through a refresh. Adding one to the connection
+  requires an update ({{update}}).
+* If a changed SSO service location is outside the identity provider's
+  origin and the application cannot independently verify it, the
+  application MUST ignore that location. This alone does not invalidate
+  the document. The application can use the other verified locations
+  and keys in the new metadata. If it lists no verified SSO service
+  location, the application MUST NOT send an authentication request
+  until a verified location is available.
 
 If the retrieved metadata fails validation, the provider MUST discard
 it. Neither a retrieval failure nor a validation failure changes the
@@ -2661,7 +2680,7 @@ configuration endpoint. A token for one resource MUST NOT be accepted at
 another.
 
 A profile that establishes SSO MUST specify how existing SSO
-configurations are handled and MUST apply the prohibitions in
+configurations are handled and MUST apply the requirements in
 {{sso-disable}}.
 
 A profile MAY permit installation without confirmation only if the
@@ -2797,11 +2816,19 @@ it MUST check the destination address it will actually use. It MUST
 exclude private, loopback, link-local, special-use, and infrastructure
 addresses unless separately provisioned for that purpose.
 
-The provider MUST NOT follow redirects or send ambient credentials.
-It MUST limit the request duration, the response size, and the
-resources used for decompression and parsing. When processing XML,
-it MUST disable resolution of external entities and external
-references.
+The provider MUST NOT send ambient credentials. It MUST limit the
+request duration, the response size, and the resources used for
+decompression and parsing. When processing XML, it MUST disable
+resolution of external entities and external references.
+
+The provider MUST NOT follow redirects on back-channel requests
+except for SCIM protocol requests ({{scim-access}}).
+{{Section 3.12 of RFC7644}} describes how SCIM clients handle HTTP
+status codes 307 and 308. The application MUST NOT follow a redirect
+unless the target is a SCIM endpoint under the approved `scim_base_uri`
+({{scim-token}}). When following a redirect, it MUST repeat the
+destination checks above and send a fresh DPoP proof for the new
+target URI ({{Section 7 of RFC9449}}).
 
 ## Independent Provider State {#state}
 
