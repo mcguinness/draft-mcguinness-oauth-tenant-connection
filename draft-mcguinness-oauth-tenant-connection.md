@@ -321,6 +321,12 @@ The two commits are independent. If the response in step (D) is lost,
 only the publisher knows whether it committed. {{recovery}} explains how
 the application can recover.
 
+If verification and approval finish while the requester waits, an
+application can set up SSO without publisher-initiated setup
+({{initiation}}), deferred token responses ({{deferral}}), or connection
+assertions ({{access}}). User provisioning requires connection
+assertions.
+
 # Setup Requirements {#prerequisites}
 
 ## Client Registration {#client}
@@ -608,7 +614,7 @@ publisher initiates setup. Its client uses the authorization code grant
 {{RFC9700}}.
 
 The examples follow Payroll as it sets up SSO using OpenID Connect
-({{oidc-flow}}). Assertions, proofs, and access tokens are abbreviated.
+({{oidc}}). Assertions, proofs, and access tokens are abbreviated.
 Line breaks and indentation in form bodies are for display only and do
 not count toward `Content-Length`.
 
@@ -1799,20 +1805,11 @@ The service type is `urn:ietf:params:oauth:tenant-connection:saml`. The
 application acts as the SAML service provider and the publisher as the
 SAML identity provider.
 
-### Example Flow {#saml-flow}
-
-When Acme uses SAML for SSO ({{overview-example}}), the providers
-exchange metadata URLs during setup ({{fig-flow}}).
-
-1. Payroll sends its SAML entity identifier and metadata URL.
-2. The identity provider retrieves Payroll's metadata and selects ACS
-   locations. Payroll's operator has confirmed that each metadata URL
-   serves one tenant.
-3. The identity provider returns its own entity identifier and metadata
-   URL along with the selected ACS locations.
-4. Payroll verifies the configuration and the identity provider's
-   metadata. After an administrator confirms the configuration, Payroll
-   installs it.
+During setup, the providers exchange entity identifiers and metadata
+URLs. The identity provider also returns the ACS locations that it
+selected from the service provider's metadata ({{acs}}). In the examples
+below, Payroll's operator has confirmed that each metadata URL serves
+one tenant.
 
 ### Authorization Details {#saml-details}
 
@@ -2049,21 +2046,8 @@ The service type is `urn:ietf:params:oauth:tenant-connection:oidc`. The
 authenticated client acts as the OpenID Connect Relying Party and the
 publisher as the OpenID Provider.
 
-### Example Flow {#oidc-flow}
-
 The requests and responses in {{authorization}} show Payroll setting up
-OpenID Connect with Acme's identity provider.
-
-1. Before sending the request, Payroll obtains approval for the exact
-   issuer identifier, client identifier, and tenants.
-2. The configuration contains only values Payroll already knows and has
-   approved. Payroll can install it without confirmation under the
-   conditions in {{install}}.
-3. When an employee signs in, the ID Token identifies both tenants.
-
-If verification and approval finish while the requester waits, this
-example needs no deferred token response, publisher-initiated setup, or
-connection assertions.
+this service with Acme's identity provider.
 
 ### Setup {#oidc-setup}
 
@@ -2245,22 +2229,9 @@ Payroll, the providers switch roles from those they filled for SSO.
 The two connections are independent. {{linked-setup}} shows how an
 administrator can set up both in one browser session.
 
-## Example Flow {#scim-flow}
-
-Acme wants its identity provider to manage users and groups in Payroll
-tenant `P42`.
-
-1. The identity provider checks Payroll's metadata for the grant type
-   and confirmation method required for connection assertions. It then
-   requests provisioning.
-2. Payroll obtains approval from an administrator who can manage users
-   and groups in `P42`.
-3. Payroll returns the SCIM base URI. The identity provider verifies who
-   operates it and installs the configuration after an administrator
-   confirms it.
-4. The identity provider uses connection assertions to obtain access
-   tokens for the SCIM base URI. It uses those tokens to manage users
-   and groups.
+After installing the configuration, the application uses connection
+assertions to obtain access tokens for the SCIM service provider
+({{scim-access}}).
 
 ## Authorization Details {#scim-details}
 
@@ -2454,22 +2425,12 @@ application tenant (`aud_tenant`). Registration grants no permissions
 and creates no workload client or credential. This profile applies only
 to grants for these registrations.
 
-## Example Flow {#workload-flow}
-
-Acme wants workloads in tenant `B9` at its build platform to request
-access to Payroll tenant `P42`. Payroll acts as the application and the
-build platform as the publisher.
-
-1. Payroll's request identifies the authorization server that will
-   accept grants for `P42`.
-2. The build platform verifies, using trusted operator information, that
-   Payroll's operator designated that server.
-3. The configuration contains the workload issuer. Payroll verifies who
-   operates the issuer and retrieves the issuer's metadata.
-4. After an administrator confirms the result, Payroll installs the
-   configuration.
-5. A workload presents a grant signed by the workload issuer. Payroll
-   verifies both tenants and applies its own authorization policy.
+In the examples below, Acme wants workloads in tenant `B9` at its build
+platform to request access to Payroll tenant `P42`. Payroll acts as the
+application and the build platform as the publisher. The build platform
+has verified, using trusted operator information, that Payroll's
+operator designated the authorization server that accepts grants for
+`P42`.
 
 ## Authorization Details {#workload-details}
 
