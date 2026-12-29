@@ -11,6 +11,7 @@ DRAFT = (ROOT / "draft-mcguinness-oauth-tenant-connection.md").read_text(encodin
 EXAMPLES = ROOT / "examples"
 CLIENT = "https://payroll.example/clients/P42"
 DIRECTORY = "https://login.example"
+PROVISIONER = "https://login.example/oauth/client"  # The identity provider as a client.
 BUILD = "https://build.example"
 TYPE_PREFIX = "urn:ietf:params:oauth:tenant-connection:"
 
@@ -101,7 +102,6 @@ class Examples(unittest.TestCase):
         for request, endpoint, method in [
             (self.push, "pushed_authorization_request_endpoint", "POST"),
             (self.read, "tenant_configuration_endpoint", "GET"),
-            (self.later, "token_endpoint", "POST"),
         ]:
             uri = urlsplit(self.metadata[endpoint])
             verb, target, version = request[0].split()
@@ -110,6 +110,9 @@ class Examples(unittest.TestCase):
             self.assertEqual(request[1]["Host"], uri.netloc)
             if method == "POST":
                 self.assertEqual(request[1]["Content-Type"], "application/x-www-form-urlencoded")
+        self.assertEqual(self.later[0], "POST /token HTTP/1.1")
+        self.assertEqual("https://" + self.later[1]["Host"], self.scim_result["issuer"])
+        self.assertEqual(self.later[1]["Content-Type"], "application/x-www-form-urlencoded")
         for response in (self.issued, self.result):
             self.assertEqual(response[0], "HTTP/1.1 200 OK")
             self.assertEqual(response[1]["Content-Type"], "application/json")
@@ -262,21 +265,23 @@ class Examples(unittest.TestCase):
 
     def test_connection_assertion(self):
         claims, request = self.assertion, self.later[2]
-        detail, = self.par["authorization_details"]
+        detail, = self.scim
         # The application signs for its own tenant, so the values are exchanged.
         self.assertEqual((claims["tenant"], claims["aud_tenant"]),
                          (detail["aud_tenant"], detail["tenant"]))
         self.assertEqual(claims["sub"], claims["tenant"])
-        self.assertEqual(claims["iss"], CLIENT)
+        self.assertEqual(claims["iss"], PROVISIONER)
+        self.assertEqual("https://" + urlsplit(claims["iss"]).netloc,
+                         self.scim_result["application"])
         self.assertNotEqual(claims["sub"], claims["iss"])  # Not a client assertion.
-        self.assertEqual(claims["aud"], self.metadata["issuer"])
+        self.assertEqual(claims["aud"], self.scim_result["issuer"])
         self.assertTrue(0 < claims["exp"] - claims["iat"] <= 300)
         self.assertTrue(claims["jti"])
         self.assertEqual(set(claims["cnf"]), {"jkt"})
         self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
         self.assertEqual(set(request), {"grant_type", "assertion", "resource"})
         self.assertEqual(request["grant_type"], JWT_POP)
-        self.assertEqual(request["resource"], detail["type"])
+        self.assertEqual(request["resource"], self.scim_result["scim_base_uri"])
         self.assertEqual(claims["resource"], request["resource"])
         self.assertNotIn("authorization_details", claims)
 
