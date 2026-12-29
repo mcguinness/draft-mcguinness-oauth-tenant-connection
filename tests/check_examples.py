@@ -9,7 +9,7 @@ from urllib.parse import parse_qsl, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT = (ROOT / "draft-mcguinness-oauth-tenant-connection.md").read_text(encoding="utf-8")
 EXAMPLES = ROOT / "examples"
-CLIENT = "https://payroll.example/clients/P42"
+CLIENT = "https://payroll.example/oauth/client"
 DIRECTORY = "https://login.example"
 PROVISIONER = "https://login.example/oauth/client"  # The identity provider as a client.
 BUILD = "https://build.example"
@@ -197,12 +197,25 @@ class Examples(unittest.TestCase):
         self.assertIn(self.par["redirect_uri"], client["redirect_uris"])
         self.assertCountEqual(client["authorization_details_types"],
                               self.metadata["authorization_details_types_supported"])
-        self.assertEqual(client["token_endpoint_auth_method"], "private_key_jwt")
-        self.assertIn(client["token_endpoint_auth_method"],
-                      self.metadata["token_endpoint_auth_methods_supported"])
+        self.assertEqual(client["token_endpoint_auth_methods_supported"], ["private_key_jwt"])
+        self.assertIn("private_key_jwt", self.metadata["token_endpoint_auth_methods_supported"])
         self.assertEqual(client["token_endpoint_auth_signing_alg"], "ES256")
         self.assertIn(client["token_endpoint_auth_signing_alg"],
                       self.metadata["token_endpoint_auth_signing_alg_values_supported"])
+
+    def test_client_id_metadata_document(self):
+        document, = examples(section("client"))
+        self.assertEqual(document["client_id"], CLIENT)
+        # The file in the examples directory adds members for sign-in.
+        self.assertEqual({k: self.registration[k] for k in document}, document)
+        self.assertIs(self.metadata["client_id_metadata_document_supported"], True)
+        for uri in (*document["redirect_uris"], document["jwks_uri"],
+                    document["initiate_tenant_connection_uri"]):
+            self.assertEqual(urlsplit(uri)[:2], urlsplit(CLIENT)[:2])
+        # One document serves every customer, so it names no tenant.
+        detail, = self.oidc
+        for tenant in (detail["tenant"], detail["aud_tenant"]):
+            self.assertNotIn(tenant, json.dumps(document))
 
     def test_setup_initiation_request(self):
         block, = re.findall(r"~~~ http-message\n(.*?)\n~~~", INITIATION, re.S)

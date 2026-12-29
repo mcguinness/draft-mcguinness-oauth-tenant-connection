@@ -30,6 +30,45 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("MUST apply the requirements in {{sso-disable}}",
                       " ".join(section("profiles").split()))
 
+    def test_client_id_metadata_document_rules(self):
+        text = " ".join(section("client").split())
+        self.assertIn("The RECOMMENDED client identifier is the URL of a Client ID "
+                      "Metadata Document", text)
+        self.assertIn("Authorization servers SHOULD support these documents.", text)
+        self.assertIn("The application origin is the origin of the client identifier. The "
+                      "authorization server MUST verify this origin and its operator "
+                      "before retrieving the document.", text)
+        self.assertIn("MUST reject the document if the redirect URIs or `jwks_uri` have "
+                      "another origin", text)
+        self.assertIn("apply whenever the authorization server uses a Client ID Metadata "
+                      "Document, including for a client that it registered in advance", text)
+        self.assertIn("The document MUST list `private_key_jwt` as a supported client "
+                      "authentication method. The authorization server MUST reject a "
+                      "document that does not meet this requirement.", text)
+        self.assertIn("Permission for all tenants is given once for a client identifier",
+                      text)
+        self.assertIn("nor a Client ID Metadata Document alone grants permission", text)
+        self.assertIn("If the publisher has not registered the client in advance, the "
+                      "client MUST NOT send a pushed authorization request unless the "
+                      "metadata also contains `client_id_metadata_document_supported` with "
+                      "the value `true`", " ".join(section("discovery").split()))
+
+    def test_connection_assertion_replaces_client_authentication(self):
+        text = " ".join(section("assertion-request").split())
+        self.assertRegex(text, r"the assertion signature replaces the client authentication "
+                         r"that Section 5 of \S+ requires of a client that supports "
+                         r"`private_key_jwt`\. The authorization server MUST NOT require a "
+                         r"separate client assertion\.")
+
+    def test_unusable_client_metadata_has_the_same_errors_everywhere(self):
+        for anchor in ("par-error", "token-error", "assertion-error"):
+            with self.subTest(anchor=anchor):
+                error, = re.findall(r"^`invalid_client`\n: (.*?)\n\n", section(anchor),
+                                    re.M | re.S)
+                self.assertIn("Client ID Metadata Document is not acceptable",
+                              " ".join(error.split()))
+                self.assertIn("503" if anchor == "par-error" else "{{par-error}}", error)
+
     def test_disabled_workload_registration_stops_issuance(self):
         text = " ".join(section("workload-disable").split())
         self.assertIn("The publisher MUST stop issuing grants for a registration "
@@ -2583,6 +2622,85 @@ class MetadataRoles(unittest.TestCase):
                 without = {k: v for k, v in publisher.items() if k != name}
                 self.assertFalse(self.can_receive_assertions(without))
                 self.assertTrue(self.valid("publisher", publisher["issuer"], without))
+
+
+class ClientIdMetadata(unittest.TestCase):
+    """Decide whether the publisher accepts a client that it did not register."""
+
+    @staticmethod
+    def accept(client_id, tenant, *, document, operators, permissions):
+        """Permissions name one tenant, or "*" for all that the operator assigns."""
+        origin = "{0.scheme}://{0.netloc}".format(urlsplit(client_id))
+        if origin not in operators:  # Checked before the document is retrieved.
+            return False
+        fetched = document()
+        # Keys are inline or at a URL, but not both (Section 4.1 of CIMD).
+        if ("jwks" in fetched) == ("jwks_uri" in fetched):
+            return False
+        # The server can also read the older member with a single method.
+        methods = fetched.get("token_endpoint_auth_methods_supported",
+                              [fetched.get("token_endpoint_auth_method", "none")])
+        uris = [*fetched.get("redirect_uris", ()), *filter(None, [fetched.get("jwks_uri")])]
+        return (fetched.get("client_id") == client_id
+                and bool(fetched.get("redirect_uris"))
+                and all(uri.startswith(origin + "/") for uri in uris)
+                and "private_key_jwt" in methods
+                and bool({tenant, "*"} & permissions.get(client_id, set())))
+
+    def setUp(self):
+        self.document = fixture("client-registration.json")
+        self.state = dict(document=lambda: self.document,
+                          operators={"https://payroll.example": "Payroll"},
+                          permissions={CLIENT: {"*"}})
+
+    def test_one_permission_covers_every_customer(self):
+        for tenant in ("P42", "P99", "added-later"):
+            with self.subTest(tenant=tenant):
+                self.assertTrue(self.accept(CLIENT, tenant, **self.state))
+        self.state["permissions"] = {CLIENT: {"P42"}}
+        self.assertTrue(self.accept(CLIENT, "P42", **self.state))
+        self.assertFalse(self.accept(CLIENT, "P99", **self.state))
+
+    def test_document_alone_grants_nothing(self):
+        self.state["permissions"] = {}
+        self.assertFalse(self.accept(CLIENT, "P42", **self.state))
+
+    def test_permission_is_for_the_exact_client_identifier(self):
+        other = CLIENT + "/other"
+        self.document = dict(self.document, client_id=other)
+        self.assertFalse(self.accept(other, "P42", **self.state))
+
+    def test_unknown_origin_is_never_retrieved(self):
+        self.state["document"] = lambda: self.fail("The document was retrieved.")
+        self.assertFalse(self.accept("https://evil.example/client", "P42", **self.state))
+
+    def test_unacceptable_documents(self):
+        for change in ({"client_id": "https://payroll.example/other"},
+                       {"jwks_uri": "https://keys.example/jwks"},
+                       {"redirect_uris": ["https://evil.example/callback"]},
+                       {"token_endpoint_auth_methods_supported": ["none"]}):
+            with self.subTest(change=change):
+                self.document = dict(fixture("client-registration.json"), **change)
+                self.assertFalse(self.accept(CLIENT, "P42", **self.state))
+
+    def without(self, *names, **added):
+        self.document = {k: v for k, v in fixture("client-registration.json").items()
+                         if k not in names} | added
+        return self.accept(CLIENT, "P42", **self.state)
+
+    def test_other_forms_of_keys_and_methods(self):
+        plural, single = ("token_endpoint_auth_methods_supported",
+                          "token_endpoint_auth_method")
+        self.assertTrue(self.without("jwks_uri", jwks={"keys": []}))
+        self.assertTrue(self.without(plural, **{single: "private_key_jwt"}))
+        self.assertFalse(self.without(plural, **{single: "none"}))
+        self.assertFalse(self.without(jwks={"keys": []}))  # Both forms of keys.
+
+    def test_incomplete_documents_are_rejected(self):
+        for name in ("client_id", "redirect_uris", "jwks_uri",
+                     "token_endpoint_auth_methods_supported"):
+            with self.subTest(missing=name):
+                self.assertFalse(self.without(name))
 
 
 class IssuerAssignment(unittest.TestCase):
