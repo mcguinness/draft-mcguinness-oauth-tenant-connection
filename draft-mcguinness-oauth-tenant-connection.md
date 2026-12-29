@@ -7,6 +7,8 @@ submissiontype: IETF
 number:
 date:
 v: 3
+area: "Security"
+workgroup: "Web Authorization Protocol"
 keyword:
  - federation
  - SAML
@@ -15,6 +17,13 @@ keyword:
  - workload identity
  - bootstrap
  - OAuth
+venue:
+  group: "Web Authorization Protocol"
+  type: "Working Group"
+  mail: "oauth@ietf.org"
+  arch: "https://mailarchive.ietf.org/arch/browse/oauth/"
+  github: "mcguinness/draft-mcguinness-oauth-tenant-connection"
+  latest: "https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html"
 
 author:
  -
@@ -129,7 +138,7 @@ other provider. Where supported, a JWT authorization grant lets the
 requesting provider obtain access tokens for the connection after setup.
 
 This document defines authorization details types for single sign-on
-using SAML 2.0 or OpenID Connect, user provisioning using the System for
+using OpenID Connect or SAML 2.0, user provisioning using the System for
 Cross-domain Identity Management (SCIM), and registration of workload
 identity providers. Other specifications can define additional services.
 
@@ -144,12 +153,15 @@ provider to its tenant at the payroll service.
 
 Administrators typically exchange identifiers, metadata, and keys
 manually or through product-specific integrations. Even an administrator
-with valid credentials at both providers can select the wrong tenant.
+with valid credentials at both providers can select the wrong tenant, or
+be tricked into connecting one that an attacker controls. Users of that
+tenant could then sign in to the organization's payroll service.
 
-Registering an application as an OAuth 2.0 client leaves two questions
-open. Do the selected tenants belong to the same customer? Has the
-customer authorized this service between them? Each provider answers
-both questions independently.
+An application can serve many customers through one OAuth 2.0 client.
+Registering that client leaves two questions open for each customer. Do
+the selected tenants belong to the same customer? Has the customer
+authorized this service between them? Each provider answers both
+questions independently.
 
 This protocol establishes a connection for one service between two
 tenants. One provider, the application, requests the service using the
@@ -162,6 +174,9 @@ Different administrators can control SSO and user provisioning. Even
 when the same person sets up both services, each requires separate
 approval. A provider can reuse evidence of common ownership for the
 purposes it covers ({{evidence}}).
+
+This protocol specifies what each provider must verify. How providers
+obtain evidence of tenant ownership is outside its scope.
 
 ## Scope {#scope}
 
@@ -263,9 +278,10 @@ Payroll retrieves and verifies the configuration, then installs it after
 any required confirmation.
 
 If Acme also wants its identity provider to provision users at Payroll,
-the roles reverse. The identity provider now requests the configuration
-for provisioning, and Payroll supplies it ({{linked-setup}}). The two
-services run independently. Disabling provisioning leaves SSO in place.
+the roles reverse. The identity provider becomes the application and
+requests the configuration for provisioning. Payroll becomes the
+publisher and supplies it ({{linked-setup}}). The two services run
+independently. Disabling provisioning leaves SSO in place.
 
 ## Setup Flow {#setup-flow}
 
@@ -317,8 +333,33 @@ the application can recover.
 If verification and approval finish while the requester waits, an
 application can set up SSO without publisher-initiated setup
 ({{initiation}}), deferred token responses ({{deferral}}), or connection
-assertions ({{access}}). User provisioning requires connection
-assertions.
+assertions ({{access}}).
+
+## Services {#service-comparison}
+
+The authorization details object identifies the service and both tenants
+({{details}}). The configuration response repeats these values and
+identifies the two providers ({{config-response}}). The following table
+shows what each service adds to them and how the services differ.
+
+| Service | Request adds | Response adds | First contact | Updates |
+| --- | --- | --- | --- | --- |
+| OpenID Connect | Nothing | Nothing | Yes | No |
+| SAML 2.0 | Entity identifier, metadata URL | Entity identifier, metadata URL, assertion consumer service locations | Yes | Yes |
+| User provisioning | Nothing | SCIM base URI | Yes | Yes |
+| Workload | Authorization server issuer | Workload issuer | No | No |
+
+"Workload" is registration of a workload identity provider. "First
+contact" shows whether a provider without ownership evidence can rely on
+a confirmation that covers only the two tenants ({{contact}}).
+"Updates" shows whether a later setup can change the configuration of an
+active connection ({{update}}).
+
+Two features each apply to one service. User provisioning requires
+connection assertions, with which the application obtains access tokens
+after setup ({{access}}). OpenID Connect permits the application to
+install the returned configuration without an administrator's
+confirmation, under the conditions in {{install}}.
 
 # Setup Requirements {#prerequisites}
 
@@ -467,15 +508,24 @@ outside the scope of this document.
 
 Ownership evidence
 : Shows which customer owns a tenant, independently of any particular
-  setup. Examples are onboarding records, ownership verified when
-  establishing a federation, and an authoritative directory independent
-  of the peer. Identifying the operator alone is insufficient. This
-  evidence can be reused for the services and purposes that it covers
-  while it remains valid ({{ownership-example}}).
+  setup. Identifying the operator alone is insufficient. This evidence
+  can be reused for the services and purposes that it covers while it
+  remains valid ({{ownership-example}}).
 
 Tenant pair confirmation
 : Shows that two specific tenants belong to the same customer
   ({{pair-confirmation}}).
+
+The following table shows what some common sources establish.
+
+| Source | What it establishes |
+| --- | --- |
+| Onboarding or federation record, if ownership itself was verified | Ownership of the tenants it covers |
+| Directory that is independent of the peer and authoritative for tenant ownership | Ownership of the tenants it covers |
+| Directory that is independent of the peer but not authoritative for tenant ownership | One tenant pair, if the directory itself linked both tenants to the same customer |
+| Previously verified customer contact who neither requests, approves, nor confirms this setup | The tenant pair that the contact checked |
+| Administrator's approval of the service | Nothing |
+| Existing connection for another service | Nothing |
 
 Client permission, consent, browser or client input, earlier approvals
 or their results, and service records MUST NOT substitute for
@@ -1173,8 +1223,8 @@ Any other difference
 
 | Service | Values that an update can change |
 | --- | --- |
-| SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations` |
 | OpenID Connect | None |
+| SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations` |
 | User provisioning | `scim_base_uri` |
 | Workload | None |
 
@@ -1792,7 +1842,7 @@ expired.
 # Single Sign-On {#sso}
 
 This section defines two OPTIONAL services for single sign-on (SSO), one
-using SAML 2.0 and one using OpenID Connect. The publisher acts as the
+using OpenID Connect and one using SAML 2.0. The publisher acts as the
 identity provider. Both services permit first contact, including with a
 tenant pair confirmation made for another service ({{contact}}).
 
@@ -1831,6 +1881,84 @@ configuration, and therefore one tenant at each provider:
 * When the application initiates sign-in for a specific application
   tenant, it MUST reject an assertion or ID Token that selects an SSO
   configuration of another application tenant.
+
+## OpenID Connect {#oidc}
+
+The service type is `urn:ietf:params:oauth:tenant-connection:oidc`. The
+authenticated client acts as the OpenID Connect Relying Party and the
+publisher as the OpenID Provider.
+
+The requests and responses in {{authorization}} show Payroll setting up
+this service with Acme's identity provider.
+
+### Setup {#oidc-setup}
+
+The authorization details object and the configuration response contain
+only the members defined in {{details}} and {{config-response}}. The
+redirect URIs for sign-in are those in the trusted client registration
+({{client}}).
+
+Before sending the pushed authorization request, the application MUST
+obtain explicit administrator approval ({{admin-approval}}) of the exact
+issuer identifier, client identifier, and both tenants. This service
+permits installation without confirmation under the conditions in
+{{install}}.
+
+### Authentication Request and ID Token Processing {#oidc-processing}
+
+Each sign-in uses the authorization code flow with PKCE and client
+authentication. The publisher MUST NOT issue an authorization code for
+sign-in unless it has verified the following:
+
+* An active SSO configuration that uses OpenID Connect exists for its
+  issuer identifier, the client identifier, and the user's tenant.
+* The `redirect_uri` parameter of the Authentication Request exactly
+  matches a redirect URI in the trusted client registration.
+
+The client MUST use the issuer identifier verified during setup as the
+Issuer Identifier for the OpenID Provider for this connection. The
+client validates discovery metadata and ID Tokens as defined in
+{{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
+
+For sign-in through this service, the OpenID Provider MUST include
+both of the following claims in the ID Token, even if either provider
+serves only one tenant:
+
+`tenant`
+: The approved `tenant` value, as a stable identifier of a specific
+  tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
+
+`aud_tenant`
+: The application tenant identifier from the approved SSO
+  configuration, as a string. In this ID Token, the recipient is the
+  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
+  let the user or the Authentication Request override this value.
+
+The issuer identifier, client identifier, and publisher tenant together
+select the SSO configuration ({{sso-selection}}). The client MUST
+reject the ID Token unless both tenant claims are strings that exactly
+match the corresponding identifiers in that configuration. It MUST NOT
+use `aud_tenant` to select a configuration or as a substitute for
+validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
+
+For example, the publisher might replace a configuration for `P42`
+with one for `P99` while the application still has the one for `P42`.
+If the issuer, client identifier, and publisher tenant are unchanged,
+the check of `aud_tenant` prevents sign-in to `P42` with a token
+issued for `P99`.
+
+For a given issuer and publisher tenant, each application tenant
+therefore needs a distinct client identifier. An application that uses
+Client ID Metadata Documents publishes another document for each one. A
+different redirect URI alone is insufficient. The table shows successive setup requests at one
+issuer.
+
+| Publisher tenant | Application tenant | Client | Allowed |
+| --- | --- | --- | --- |
+| A17 | P42 | `payroll` | Yes |
+| A66 | P99 | `payroll` | Yes |
+| A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
+| A17 | P99 | `payroll-P99` | Yes |
 
 ## SAML 2.0 {#saml}
 
@@ -1977,15 +2105,20 @@ metadata.
 
 After either failure, the provider can use the last validated metadata
 to verify signatures and send assertions to registered ACS locations
-until that metadata expires. It MUST NOT encrypt with a key from
-metadata that it retrieved more than 48 hours earlier and MUST NOT
-omit encryption for this reason. Without valid metadata, the provider
-MUST stop operations that depend on it until a refresh succeeds.
+until that metadata expires, subject to the limit on encryption keys
+below. Without valid metadata, the provider MUST stop operations that
+depend on it until a refresh succeeds.
 
-A provider MUST publish a new signing key at least 48 hours before using
-it, and MUST be able to decrypt with an encryption key for at least 72
-hours after removing it from its metadata. Neither requirement applies
-if the earlier key is compromised.
+The following limits apply to key rotation:
+
+* A provider MUST publish a new signing key at least 48 hours before
+  using it, unless the earlier key is compromised.
+* A provider MUST NOT encrypt with a key from metadata that it retrieved
+  more than 48 hours earlier and MUST NOT omit encryption for this
+  reason.
+* A provider MUST be able to decrypt with an encryption key for at least
+  72 hours after removing it from its metadata, unless that key is
+  compromised.
 
 ### Assertion Consumer Service Locations {#acs}
 
@@ -2079,84 +2212,6 @@ unless it has verified one of the following conditions:
 This rule also applies to an ACS location that an update removes. To
 apply it, the identity provider only needs to retain the two tenants,
 these three values, and any restriction on signing keys.
-
-## OpenID Connect {#oidc}
-
-The service type is `urn:ietf:params:oauth:tenant-connection:oidc`. The
-authenticated client acts as the OpenID Connect Relying Party and the
-publisher as the OpenID Provider.
-
-The requests and responses in {{authorization}} show Payroll setting up
-this service with Acme's identity provider.
-
-### Setup {#oidc-setup}
-
-The authorization details object and the configuration response contain
-only the members defined in {{details}} and {{config-response}}. The
-redirect URIs for sign-in are those in the trusted client registration
-({{client}}).
-
-Before sending the pushed authorization request, the application MUST
-obtain explicit administrator approval ({{admin-approval}}) of the exact
-issuer identifier, client identifier, and both tenants. This service
-permits installation without confirmation under the conditions in
-{{install}}.
-
-### Authentication Request and ID Token Processing {#oidc-processing}
-
-Each sign-in uses the authorization code flow with PKCE and client
-authentication. The publisher MUST NOT issue an authorization code for
-sign-in unless it has verified the following:
-
-* An active SSO configuration that uses OpenID Connect exists for its
-  issuer identifier, the client identifier, and the user's tenant.
-* The `redirect_uri` parameter of the Authentication Request exactly
-  matches a redirect URI in the trusted client registration.
-
-The client MUST use the issuer identifier verified during setup as the
-Issuer Identifier for the OpenID Provider for this connection. The
-client validates discovery metadata and ID Tokens as defined in
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
-
-For sign-in through this service, the OpenID Provider MUST include
-both of the following claims in the ID Token, even if either provider
-serves only one tenant:
-
-`tenant`
-: The approved `tenant` value, as a stable identifier of a specific
-  tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
-
-`aud_tenant`
-: The application tenant identifier from the approved SSO
-  configuration, as a string. In this ID Token, the recipient is the
-  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
-  let the user or the Authentication Request override this value.
-
-The issuer identifier, client identifier, and publisher tenant together
-select the SSO configuration ({{sso-selection}}). The client MUST
-reject the ID Token unless both tenant claims are strings that exactly
-match the corresponding identifiers in that configuration. It MUST NOT
-use `aud_tenant` to select a configuration or as a substitute for
-validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
-
-For example, the publisher might replace a configuration for `P42`
-with one for `P99` while the application still has the one for `P42`.
-If the issuer, client identifier, and publisher tenant are unchanged,
-the check of `aud_tenant` prevents sign-in to `P42` with a token
-issued for `P99`.
-
-For a given issuer and publisher tenant, each application tenant
-therefore needs a distinct client identifier. An application that uses
-Client ID Metadata Documents publishes another document for each one. A
-different redirect URI alone is insufficient. The table shows successive setup requests at one
-issuer.
-
-| Publisher tenant | Application tenant | Client | Allowed |
-| --- | --- | --- | --- |
-| A17 | P42 | `payroll` | Yes |
-| A66 | P99 | `payroll` | Yes |
-| A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
-| A17 | P99 | `payroll-P99` | Yes |
 
 ## User Attributes {#sso-attributes}
 
@@ -2673,12 +2728,11 @@ service type, even after it removes the connections that used it.
 Otherwise, it could accept an assertion that was signed for one service
 as an assertion for another.
 
-A resource identifier does not have to be the URL at which the resource
-is accessed. If a service can share a URL with another service, such as
-a SCIM base URI, its profile MUST define a different resource identifier
-and specify how the application obtains and validates both the
-identifier and the URL. The publisher then uses the access token, not
-the URL, to determine which resource a request can access.
+If a service can share a URL with another service, such as a SCIM base
+URI, its profile MUST define a different resource identifier and specify
+how the application obtains and validates both the identifier and the
+URL. The publisher then uses the access token, not the URL, to determine
+which resource a request can access.
 
 A profile that requires the publisher to accept connection assertions
 MUST also require its metadata to include the values that {{discovery}}
@@ -3104,3 +3158,21 @@ confirmation ({{contact}}).
 
 SSO remains available while provisioning awaits approval. A failed or
 abandoned provisioning setup leaves SSO unchanged.
+
+# Open Issues {#issues}
+{:removeinrfc}
+
+Feedback on the following questions would help direct this document.
+
+1. Tenant verification: Can providers obtain the evidence that
+   {{evidence}} requires? Should another specification define an
+   interoperable way to obtain it?
+2. Client authentication: For connection assertions, the assertion
+   signature replaces the client authentication that Section 5 of
+   {{I-D.ietf-oauth-client-id-metadata-document}} requires
+   ({{assertion-request}}). Is this appropriate, and which document
+   should define it?
+3. Tenant claim: {{I-D.ietf-oauth-identity-assertion-authz-grant}}
+   defines `aud_tenant` for the tenant of a resource authorization
+   server. Is it also the right claim for the tenant of a Relying Party
+   ({{oidc-processing}})?
