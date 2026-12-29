@@ -4351,9 +4351,10 @@ service provider that uses keys from the peer's metadata:<a href="#section-8.3.4
 <ul class="normal">
 <li class="normal" id="section-8.3.4-2.1">
               <p id="section-8.3.4-2.1.1">The provider <span class="bcp14">MUST</span> attempt to retrieve metadata from the approved URL
-at least every 24 hours, or sooner if the metadata expires (Section
-4.3.1 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). HTTPS authenticates the metadata.
-An XML signature on it is <span class="bcp14">OPTIONAL</span>.<a href="#section-8.3.4-2.1.1" class="pilcrow">¶</a></p>
+at least every 24 hours, or sooner if an applicable <code>cacheDuration</code>
+value is shorter or the metadata expires (Section 4.3.1 of
+<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). HTTPS authenticates the metadata. An XML
+signature on it is <span class="bcp14">OPTIONAL</span>.<a href="#section-8.3.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-8.3.4-2.2">
               <p id="section-8.3.4-2.2.1">The provider <span class="bcp14">SHOULD</span> also attempt a refresh when it cannot verify a
@@ -4395,21 +4396,27 @@ to verify signatures and send assertions to registered ACS locations
 until that metadata expires, subject to the limit on encryption keys
 below. Without valid metadata, the provider <span class="bcp14">MUST</span> stop operations that
 depend on it until a refresh succeeds.<a href="#section-8.3.4-6" class="pilcrow">¶</a></p>
-<p id="section-8.3.4-7">The following limits apply to key rotation:<a href="#section-8.3.4-7" class="pilcrow">¶</a></p>
+<p id="section-8.3.4-7">The provider <span class="bcp14">MUST</span> treat metadata as expired at the earliest <code>validUntil</code>
+time that applies to the entity and role (E76 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-ERRATA</a>]</span>) or 7
+days after retrieving it, whichever comes first. This limits how long a
+provider can trust a withdrawn key if refreshes keep failing. A
+<code>cacheDuration</code> value affects only when to refresh the metadata, not
+when it expires (E94 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-ERRATA</a>]</span>).<a href="#section-8.3.4-7" class="pilcrow">¶</a></p>
+<p id="section-8.3.4-8">The following limits apply to key rotation:<a href="#section-8.3.4-8" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-8.3.4-8.1">
-              <p id="section-8.3.4-8.1.1">A provider <span class="bcp14">MUST</span> publish a new signing key at least 48 hours before
-using it, unless the earlier key is compromised.<a href="#section-8.3.4-8.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-8.3.4-9.1">
+              <p id="section-8.3.4-9.1.1">A provider <span class="bcp14">MUST</span> publish a new signing key at least 48 hours before
+using it, unless the earlier key is compromised.<a href="#section-8.3.4-9.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-8.3.4-8.2">
-              <p id="section-8.3.4-8.2.1">A provider <span class="bcp14">MUST NOT</span> encrypt with a key from metadata that it retrieved
+            <li class="normal" id="section-8.3.4-9.2">
+              <p id="section-8.3.4-9.2.1">A provider <span class="bcp14">MUST NOT</span> encrypt with a key from metadata that it retrieved
 more than 48 hours earlier and <span class="bcp14">MUST NOT</span> omit encryption for this
-reason.<a href="#section-8.3.4-8.2.1" class="pilcrow">¶</a></p>
+reason.<a href="#section-8.3.4-9.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-8.3.4-8.3">
-              <p id="section-8.3.4-8.3.1">A provider <span class="bcp14">MUST</span> be able to decrypt with an encryption key for at least
+            <li class="normal" id="section-8.3.4-9.3">
+              <p id="section-8.3.4-9.3.1">A provider <span class="bcp14">MUST</span> be able to decrypt with an encryption key for at least
 72 hours after removing it from its metadata, unless that key is
-compromised.<a href="#section-8.3.4-8.3.1" class="pilcrow">¶</a></p>
+compromised.<a href="#section-8.3.4-9.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
