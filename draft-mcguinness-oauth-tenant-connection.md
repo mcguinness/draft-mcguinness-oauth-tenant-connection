@@ -1841,6 +1841,84 @@ configuration, and therefore one tenant at each provider:
   tenant, it MUST reject an assertion or ID Token that selects an SSO
   configuration of another application tenant.
 
+## OpenID Connect {#oidc}
+
+The service type is `urn:ietf:params:oauth:tenant-connection:oidc`. The
+authenticated client acts as the OpenID Connect Relying Party and the
+publisher as the OpenID Provider.
+
+The requests and responses in {{authorization}} show Payroll setting up
+this service with Acme's identity provider.
+
+### Setup {#oidc-setup}
+
+The authorization details object and the configuration response contain
+only the members defined in {{details}} and {{config-response}}. The
+redirect URIs for sign-in are those in the trusted client registration
+({{client}}).
+
+Before sending the pushed authorization request, the application MUST
+obtain explicit administrator approval ({{admin-approval}}) of the exact
+issuer identifier, client identifier, and both tenants. This service
+permits installation without confirmation under the conditions in
+{{install}}.
+
+### Authentication Request and ID Token Processing {#oidc-processing}
+
+Each sign-in uses the authorization code flow with PKCE and client
+authentication. The publisher MUST NOT issue an authorization code for
+sign-in unless it has verified the following:
+
+* An active SSO configuration that uses OpenID Connect exists for its
+  issuer identifier, the client identifier, and the user's tenant.
+* The `redirect_uri` parameter of the Authentication Request exactly
+  matches a redirect URI in the trusted client registration.
+
+The client MUST use the issuer identifier verified during setup as the
+Issuer Identifier for the OpenID Provider for this connection. The
+client validates discovery metadata and ID Tokens as defined in
+{{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
+
+For sign-in through this service, the OpenID Provider MUST include
+both of the following claims in the ID Token, even if either provider
+serves only one tenant:
+
+`tenant`
+: The approved `tenant` value, as a stable identifier of a specific
+  tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
+
+`aud_tenant`
+: The application tenant identifier from the approved SSO
+  configuration, as a string. In this ID Token, the recipient is the
+  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
+  let the user or the Authentication Request override this value.
+
+The issuer identifier, client identifier, and publisher tenant together
+select the SSO configuration ({{sso-selection}}). The client MUST
+reject the ID Token unless both tenant claims are strings that exactly
+match the corresponding identifiers in that configuration. It MUST NOT
+use `aud_tenant` to select a configuration or as a substitute for
+validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
+
+For example, the publisher might replace a configuration for `P42`
+with one for `P99` while the application still has the one for `P42`.
+If the issuer, client identifier, and publisher tenant are unchanged,
+the check of `aud_tenant` prevents sign-in to `P42` with a token
+issued for `P99`.
+
+For a given issuer and publisher tenant, each application tenant
+therefore needs a distinct client identifier. An application that uses
+Client ID Metadata Documents publishes another document for each one. A
+different redirect URI alone is insufficient. The table shows successive setup requests at one
+issuer.
+
+| Publisher tenant | Application tenant | Client | Allowed |
+| --- | --- | --- | --- |
+| A17 | P42 | `payroll` | Yes |
+| A66 | P99 | `payroll` | Yes |
+| A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
+| A17 | P99 | `payroll-P99` | Yes |
+
 ## SAML 2.0 {#saml}
 
 The service type is `urn:ietf:params:oauth:tenant-connection:saml`. The
@@ -2088,84 +2166,6 @@ unless it has verified one of the following conditions:
 This rule also applies to an ACS location that an update removes. To
 apply it, the identity provider only needs to retain the two tenants,
 these three values, and any restriction on signing keys.
-
-## OpenID Connect {#oidc}
-
-The service type is `urn:ietf:params:oauth:tenant-connection:oidc`. The
-authenticated client acts as the OpenID Connect Relying Party and the
-publisher as the OpenID Provider.
-
-The requests and responses in {{authorization}} show Payroll setting up
-this service with Acme's identity provider.
-
-### Setup {#oidc-setup}
-
-The authorization details object and the configuration response contain
-only the members defined in {{details}} and {{config-response}}. The
-redirect URIs for sign-in are those in the trusted client registration
-({{client}}).
-
-Before sending the pushed authorization request, the application MUST
-obtain explicit administrator approval ({{admin-approval}}) of the exact
-issuer identifier, client identifier, and both tenants. This service
-permits installation without confirmation under the conditions in
-{{install}}.
-
-### Authentication Request and ID Token Processing {#oidc-processing}
-
-Each sign-in uses the authorization code flow with PKCE and client
-authentication. The publisher MUST NOT issue an authorization code for
-sign-in unless it has verified the following:
-
-* An active SSO configuration that uses OpenID Connect exists for its
-  issuer identifier, the client identifier, and the user's tenant.
-* The `redirect_uri` parameter of the Authentication Request exactly
-  matches a redirect URI in the trusted client registration.
-
-The client MUST use the issuer identifier verified during setup as the
-Issuer Identifier for the OpenID Provider for this connection. The
-client validates discovery metadata and ID Tokens as defined in
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
-
-For sign-in through this service, the OpenID Provider MUST include
-both of the following claims in the ID Token, even if either provider
-serves only one tenant:
-
-`tenant`
-: The approved `tenant` value, as a stable identifier of a specific
-  tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
-
-`aud_tenant`
-: The application tenant identifier from the approved SSO
-  configuration, as a string. In this ID Token, the recipient is the
-  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
-  let the user or the Authentication Request override this value.
-
-The issuer identifier, client identifier, and publisher tenant together
-select the SSO configuration ({{sso-selection}}). The client MUST
-reject the ID Token unless both tenant claims are strings that exactly
-match the corresponding identifiers in that configuration. It MUST NOT
-use `aud_tenant` to select a configuration or as a substitute for
-validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
-
-For example, the publisher might replace a configuration for `P42`
-with one for `P99` while the application still has the one for `P42`.
-If the issuer, client identifier, and publisher tenant are unchanged,
-the check of `aud_tenant` prevents sign-in to `P42` with a token
-issued for `P99`.
-
-For a given issuer and publisher tenant, each application tenant
-therefore needs a distinct client identifier. An application that uses
-Client ID Metadata Documents publishes another document for each one. A
-different redirect URI alone is insufficient. The table shows successive setup requests at one
-issuer.
-
-| Publisher tenant | Application tenant | Client | Allowed |
-| --- | --- | --- | --- |
-| A17 | P42 | `payroll` | Yes |
-| A66 | P99 | `payroll` | Yes |
-| A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
-| A17 | P99 | `payroll-P99` | Yes |
 
 ## User Attributes {#sso-attributes}
 
