@@ -175,6 +175,11 @@ when the same person sets up both services, each requires separate
 approval. A provider can reuse evidence of common ownership for the
 purposes it covers ({{evidence}}).
 
+This protocol specifies what each provider must verify. How providers
+obtain evidence of tenant ownership is outside its scope.
+
+{{issues}} lists open questions for working group reviewers.
+
 ## Scope {#scope}
 
 Providers implement the roles and services they need. This document
@@ -334,9 +339,10 @@ assertions ({{access}}).
 
 ## Services {#service-comparison}
 
-Every request identifies the service and both tenants, and every
-response repeats these values with the identifiers of the two providers
-({{details}}, {{config-response}}). The services differ as follows:
+The authorization details object identifies the service and both tenants
+({{details}}). The configuration response repeats these values and
+identifies the two providers ({{config-response}}). The following table
+shows what each service adds to them and how the services differ.
 
 | Service | Request adds | Response adds | First contact | Updates |
 | --- | --- | --- | --- | --- |
@@ -519,7 +525,7 @@ The following table shows what some common sources establish.
 | Onboarding or federation record, if ownership itself was verified | Ownership of the tenants it covers |
 | Directory that is independent of the peer and authoritative for tenant ownership | Ownership of the tenants it covers |
 | Directory that is independent of the peer but not authoritative for tenant ownership | One tenant pair, if the directory itself linked both tenants to the same customer |
-| Previously verified customer contact who is neither the requester nor an approving administrator | The tenant pair that the contact checked |
+| Previously verified customer contact who neither requests, approves, nor confirms this setup | The tenant pair that the contact checked |
 | Administrator's approval of the service | Nothing |
 | Existing connection for another service | Nothing |
 
@@ -2105,8 +2111,7 @@ until that metadata expires, subject to the limit on encryption keys
 below. Without valid metadata, the provider MUST stop operations that
 depend on it until a refresh succeeds.
 
-The following limits allow keys to be replaced without interruption even
-if one daily refresh fails:
+The following limits apply to key rotation:
 
 * A provider MUST publish a new signing key at least 48 hours before
   using it, unless the earlier key is compromised.
@@ -3159,7 +3164,8 @@ abandoned provisioning setup leaves SSO unchanged.
 # Open Issues {#issues}
 {:removeinrfc}
 
-Feedback on the following questions would help direct this document:
+Feedback on the following questions would help direct this document. The
+reference to this appendix in the Introduction is to be removed with it.
 
 1. Tenant verification: Can providers obtain the evidence that
    {{evidence}} requires, and can customers use first contact
@@ -3175,9 +3181,9 @@ Feedback on the following questions would help direct this document:
 3. Separate services: Should each service have its own
    authorization and lifecycle, or should one authorization be able to
    cover several services?
-4. OpenID Connect tenants: An application needs a different client
-   identifier for each of its tenants that connects to the same
-   publisher tenant ({{oidc-processing}}). Is this acceptable?
+4. OpenID Connect tenants: For a given issuer and publisher tenant, each
+   application tenant needs a distinct client identifier
+   ({{oidc-processing}}). Is this acceptable?
    {{I-D.ietf-oauth-identity-assertion-authz-grant}} defines `aud_tenant`
    for the tenant of a resource authorization server. Is it also the
    right claim for the tenant of a Relying Party?
@@ -3185,9 +3191,10 @@ Feedback on the following questions would help direct this document:
    application retrieves the configuration, the administrators repeat
    the authorization ({{recovery}}). Is this acceptable, including after
    a long wait for a deferred approval ({{deferral}})?
-6. Existing SSO: Any SSO configuration that this protocol did not
-   establish has to be removed before setup ({{sso-configurations}}).
-   Should this document define a migration procedure?
+6. Existing SSO: Any SSO configuration between the two tenants that this
+   protocol did not establish has to be removed before setup
+   ({{sso-configurations}}). Should this document define a migration
+   procedure?
 7. SAML metadata: Are the refresh and key rotation intervals in
    {{saml-refresh}} appropriate? Metadata without an expiration time
    remains usable for verifying signatures however long refreshes keep
