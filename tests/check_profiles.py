@@ -67,6 +67,16 @@ class DraftRequirements(unittest.TestCase):
         self.assertRegex(text, r"`invalid_target` : The assertion is valid, but the "
                          r"`resource` parameter does not match the `resource` claim\.")
 
+    def test_additional_services_keep_resources_unambiguous(self):
+        text = " ".join(section("profiles").split())
+        self.assertIn("The authorization details type MUST be an absolute URI without a "
+                      "fragment component", text)
+        self.assertIn("distinct from the configuration endpoint and from every "
+                      "authorization details type", text)
+        self.assertIn("A publisher MUST NOT use the same additional resource identifier "
+                      "for more than one service type, even after it removes the "
+                      "connections that used it", text)
+
     def test_workload_grants_use_only_the_registered_key_source(self):
         text = " ".join(section("workload-validation").split())
         self.assertIn("MUST verify the signature using only keys obtained from the "
@@ -1524,6 +1534,32 @@ class ConnectionAssertions(unittest.TestCase):
             self.assertEqual(self.issue(claims)[2], detail["type"])
         self.connections.pop()
         self.assertEqual(self.issue(dict(claims, jti="2")), "invalid_grant")
+
+    @staticmethod
+    def may_use(used, resource, service):
+        """Decide whether a connection of this type can add the resource.
+
+        The publisher keeps the type of each identifier after removal.
+        """
+        return used.setdefault(resource, service) == service
+
+    def test_resource_never_moves_to_another_service(self):
+        first, second = self.detail["type"], TYPE_PREFIX + "workload"
+        used = {}
+        self.assertTrue(self.may_use(used, self.USERS, first))
+        self.connection["extra"] = (self.USERS,)
+        signed = dict(self.app, resource=self.USERS)
+        self.connections.clear()  # Removed. The signed assertion has not expired.
+        new = dict(detail=dict(self.detail, type=second), active=True, extra=(self.USERS,))
+        self.permitted.add(("P42", second))
+        self.assertFalse(self.may_use(used, self.USERS, second))
+        self.assertEqual(self.issue(signed), "invalid_grant")
+        # Without the rule, the assertion would select the other service.
+        self.connections.append(new)
+        self.assertEqual(self.issue(signed)[2], second)
+        # The same service can be set up again or serve other tenants.
+        self.assertTrue(self.may_use(used, self.USERS, first))
+        self.assertTrue(self.may_use(used, "https://login.example/groups", second))
 
     def test_resource_shared_by_two_connections_is_rejected(self):
         other = dict(self.detail, type=TYPE_PREFIX + "workload")

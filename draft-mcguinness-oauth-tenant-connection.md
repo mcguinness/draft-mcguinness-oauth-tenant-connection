@@ -2628,9 +2628,18 @@ for that service. It specifies the following details:
 * How disablement affects the service, sessions, and credentials, and
   when a provider can re-enable or restore the service.
 
-Each additional resource MUST have its own identifier distinct from the
-configuration endpoint. A token for one resource MUST NOT be accepted at
-another.
+The authorization details type MUST be an absolute URI without a
+fragment component, because it also identifies the configuration as a
+resource ({{access-read}}, {{Section 2 of RFC8707}}).
+
+Each additional resource MUST have its own identifier, distinct from the
+configuration endpoint and from every authorization details type. A
+token for one resource MUST NOT be accepted at another.
+
+A publisher MUST NOT use the same additional resource identifier for
+more than one service type, even after it removes the connections that
+used it. Otherwise, it could accept an assertion that was signed for one
+service as an assertion for another.
 
 A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the requirements in
