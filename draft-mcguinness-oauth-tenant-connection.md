@@ -476,15 +476,24 @@ outside the scope of this document.
 
 Ownership evidence
 : Shows which customer owns a tenant, independently of any particular
-  setup. Examples are onboarding records, ownership verified when
-  establishing a federation, and an authoritative directory independent
-  of the peer. Identifying the operator alone is insufficient. This
-  evidence can be reused for the services and purposes that it covers
-  while it remains valid ({{ownership-example}}).
+  setup. Identifying the operator alone is insufficient. This evidence
+  can be reused for the services and purposes that it covers while it
+  remains valid ({{ownership-example}}).
 
 Tenant pair confirmation
 : Shows that two specific tenants belong to the same customer
   ({{pair-confirmation}}).
+
+The following table shows what some common sources establish.
+
+| Source | What it establishes |
+| --- | --- |
+| Onboarding or federation record, if ownership itself was verified | Ownership of the tenants it covers |
+| Directory that is independent of the peer and authoritative for tenant ownership | Ownership of the tenants it covers |
+| Directory that is independent of the peer but not authoritative for tenant ownership | One tenant pair, if the directory itself linked both tenants to the same customer |
+| Previously verified customer contact who is neither the requester nor an approving administrator | The tenant pair that the contact checked |
+| Administrator's approval of the service | Nothing |
+| Existing connection for another service | Nothing |
 
 Client permission, consent, browser or client input, earlier approvals
 or their results, and service records MUST NOT substitute for
