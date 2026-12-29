@@ -3726,7 +3726,10 @@ complete the following checks before issuing an access token:<a href="#section-7
 the <code>iss</code>, <code>tenant</code>, and <code>aud_tenant</code> claims and gives the application
 access to the resource identified by the <code>resource</code> claim. Until the
 signature is verified, these values serve only to select the
-connection.<a href="#section-7.4-2.1.1" class="pilcrow">¶</a></p>
+connection. They are compared exactly (<a href="#details" class="auto internal xref">Section 4.1</a>). A connection
+gives access to its configuration (<a href="#access-read" class="auto internal xref">Section 7.7</a>) and to any other
+resources that the specification for the service allows
+(<a href="#profiles" class="auto internal xref">Section 11</a>).<a href="#section-7.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-7.4-2.2">
             <p id="section-7.4-2.2.1">The signature is valid under the keys from the registration of the
@@ -3789,7 +3792,8 @@ skew.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
 the publisher recorded for the connection. The response is
 inconsistent if the <code>type</code>, <code>tenant</code>, or <code>aud_tenant</code> member does not
 match the connection for which the application requested the token.
-Other members can differ if the application did not install an update
+Other members can differ if the publisher updated or re-established
+the connection and the application still has an earlier configuration
 (<a href="#access-read" class="auto internal xref">Section 7.7</a>). When completing installation as described in
 <a href="#recovery" class="auto internal xref">Section 5.4</a>, the application <span class="bcp14">MUST</span> verify that the entire array
 matches the approved setup transaction.<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
@@ -5071,22 +5075,29 @@ when a provider can re-enable or restore the service.<a href="#section-11-2.5.1"
 fragment component, because it also identifies the configuration as a
 resource (<a href="#access-read" class="auto internal xref">Section 7.7</a>, <span><a href="https://rfc-editor.org/rfc/rfc8707#section-2" class="relref">Section 2</a> of [<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>).<a href="#section-11-3" class="pilcrow">¶</a></p>
 <p id="section-11-4">Each additional resource <span class="bcp14">MUST</span> have its own identifier, distinct from the
-configuration endpoint and from every authorization details type. A
-token for one resource <span class="bcp14">MUST NOT</span> be accepted at another.<a href="#section-11-4" class="pilcrow">¶</a></p>
+configuration endpoint and from every authorization details type that
+the publisher supports. A token for one resource <span class="bcp14">MUST NOT</span> be accepted at
+another.<a href="#section-11-4" class="pilcrow">¶</a></p>
 <p id="section-11-5">A publisher <span class="bcp14">MUST NOT</span> use the same additional resource identifier for
 more than one service type, even after it removes the connections that
 used it. Otherwise, it could accept an assertion that was signed for one
 service as an assertion for another.<a href="#section-11-5" class="pilcrow">¶</a></p>
-<p id="section-11-6">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
+<p id="section-11-6">A resource identifier does not have to be the URL at which the resource
+is accessed. If a service can share a URL with another service, such as
+a SCIM base URI, its profile <span class="bcp14">MUST</span> define a different resource identifier
+and specify how the application obtains and validates both the
+identifier and the URL. The publisher then uses the access token, not
+the URL, to determine which resource a request can access.<a href="#section-11-6" class="pilcrow">¶</a></p>
+<p id="section-11-7">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
 configurations are handled and <span class="bcp14">MUST</span> apply the requirements in
-<a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-6" class="pilcrow">¶</a></p>
-<p id="section-11-7">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
+<a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-7" class="pilcrow">¶</a></p>
+<p id="section-11-8">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
 configuration response has no additional members (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>).
 Without explicit permission, the application obtains confirmation as
-described in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-11-7" class="pilcrow">¶</a></p>
-<p id="section-11-8">Control of a service record does not establish tenant correspondence
+described in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-11-8" class="pilcrow">¶</a></p>
+<p id="section-11-9">Control of a service record does not establish tenant correspondence
 (<a href="#evidence" class="auto internal xref">Section 3.3</a>). Acceptance of an issuer, key, or configuration for one
-service does not authorize another service.<a href="#section-11-8" class="pilcrow">¶</a></p>
+service does not authorize another service.<a href="#section-11-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security">

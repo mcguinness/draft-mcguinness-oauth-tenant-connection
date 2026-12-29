@@ -1793,7 +1793,10 @@ Table of Contents
        matches the iss, tenant, and aud_tenant claims and gives the
        application access to the resource identified by the resource
        claim.  Until the signature is verified, these values serve only
-       to select the connection.
+       to select the connection.  They are compared exactly
+       (Section 4.1).  A connection gives access to its configuration
+       (Section 7.7) and to any other resources that the specification
+       for the service allows (Section 11).
 
    2.  The signature is valid under the keys from the registration of
        the client bound to that connection (Section 3.1).  No other key
@@ -1838,9 +1841,10 @@ Table of Contents
       that the publisher recorded for the connection.  The response is
       inconsistent if the type, tenant, or aud_tenant member does not
       match the connection for which the application requested the
-      token.  Other members can differ if the application did not
-      install an update (Section 7.7).  When completing installation as
-      described in Section 5.4, the application MUST verify that the
+      token.  Other members can differ if the publisher updated or re-
+      established the connection and the application still has an
+      earlier configuration (Section 7.7).  When completing installation
+      as described in Section 5.4, the application MUST verify that the
       entire array matches the approved setup transaction.
 
    *  A token for the configuration is valid only at the publisher's
@@ -2835,13 +2839,22 @@ Table of Contents
    resource (Section 7.7, Section 2 of [RFC8707]).
 
    Each additional resource MUST have its own identifier, distinct from
-   the configuration endpoint and from every authorization details type.
-   A token for one resource MUST NOT be accepted at another.
+   the configuration endpoint and from every authorization details type
+   that the publisher supports.  A token for one resource MUST NOT be
+   accepted at another.
 
    A publisher MUST NOT use the same additional resource identifier for
    more than one service type, even after it removes the connections
    that used it.  Otherwise, it could accept an assertion that was
    signed for one service as an assertion for another.
+
+   A resource identifier does not have to be the URL at which the
+   resource is accessed.  If a service can share a URL with another
+   service, such as a SCIM base URI, its profile MUST define a different
+   resource identifier and specify how the application obtains and
+   validates both the identifier and the URL.  The publisher then uses
+   the access token, not the URL, to determine which resource a request
+   can access.
 
    A profile that establishes SSO MUST specify how existing SSO
    configurations are handled and MUST apply the requirements in
