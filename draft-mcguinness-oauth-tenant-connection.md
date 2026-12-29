@@ -407,11 +407,15 @@ The client MUST NOT send a connection assertion unless
 
 Each provider MUST independently verify the exact values of both
 qualified tenant identifiers and establish that the same customer owns
-both tenants. The application MUST complete verification before it sends
-the pushed authorization request. The publisher MUST complete
-verification before it asks for approval, even if it defers the token
-response ({{deferral}}). Both repeat the check during setup
-({{rechecks}}).
+both tenants. Each provider MUST complete verification before it asks
+an administrator to approve the service. This applies even if the
+provider seeks approval in advance ({{separate-approval}}) or the
+publisher defers the token response ({{deferral}}).
+
+Both providers recheck the evidence during setup ({{rechecks}}). In
+particular, the application MUST verify tenant correspondence before
+sending the pushed authorization request, even if it already has
+approval.
 
 Each provider MUST use one or both kinds of evidence described below,
 along with any additional evidence the service requires. It MUST respect
@@ -484,7 +488,12 @@ another service unless the profile also permits that reuse.
 At first contact, the provider MUST verify the peer tenant through one
 of the following sources:
 
-* A trusted directory that is independent of the peer.
+* A directory independent of the peer that the provider trusts to
+  confirm that the two qualified tenant identifiers belong to the same
+  customer. A directory that merely repeats identifiers supplied by the
+  requester or the peer cannot confirm the pair. Unless the directory
+  is authoritative for tenant ownership, its answer is only a tenant
+  pair confirmation ({{pair-confirmation}}).
 * A previously verified customer contact for its own tenant. The
   customer contact checks the operator and the tenant directly with the
   peer, outside the initiating browser.
@@ -569,7 +578,7 @@ and installing the configuration.
 | Check | Application | Publisher |
 | --- | --- | --- |
 | The approval is valid, and the administrator still has authority ({{admin-approval}}). | Before every step | At commit |
-| The evidence establishes tenant correspondence ({{evidence}}). | Before every step | Before approval and at commit |
+| The evidence establishes tenant correspondence ({{evidence}}). | Before requesting approval and before every step | Before requesting approval and at commit |
 | The client has permission for the tenant and service ({{client}}). | None | At PAR and at commit |
 | Existing configuration, the service record and its client, and any local prohibition permit setup. | Before every step | At authorization and at commit |
 | Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At installation | At commit |
@@ -2698,9 +2707,10 @@ for setup.
 A malicious requester or an attacker controlling a requester's account
 might count on an administrator approving a service without examining
 the request. An administrator who did not initiate setup relies on what
-the provider displays. The provider therefore verifies tenant
-correspondence before asking for approval ({{evidence}}) and identifies
-the requester to the administrator ({{separate-approval}}).
+the provider displays. Both the application and the publisher verify
+tenant correspondence before asking for approval ({{evidence}}). Each
+identifies the requester to the administrator or, for advance approval,
+identifies who can use it ({{separate-approval}}).
 
 A provider can notify administrators about a pending request. Following
 a link in a notification MUST NOT by itself approve the request.
@@ -2858,10 +2868,17 @@ limit disclosure:
   example by including `Referrer-Policy: no-referrer` in its response
   ({{Section 4.2.4 of RFC9700}}).
 
-Providers SHOULD use opaque tenant identifiers, retain only the approved
-terms and the evidence needed for audit, and discard transaction secrets
-after use. Tenant identifiers and sign-in endpoints are disclosed only
-to the parties that administer the connection.
+Providers SHOULD use opaque tenant identifiers and discard transaction
+secrets after use. Tenant identifiers and sign-in endpoints are
+disclosed only to the parties that administer the connection.
+
+Providers SHOULD retain only the information needed to operate the
+service, meet the requirements of this specification, and support
+audit. Some records remain necessary after removal. For example, a
+provider that still relies on a customer contact's answer needs the
+information specified in {{contact}}. A provider can also need records
+to enforce a local prohibition ({{restoration}}) or to prevent unsafe
+reuse of SAML identifiers and locations ({{saml-reuse}}).
 
 After setup, user provisioning ({{scim}}) transfers personal data. The
 application SHOULD send only the users, groups, and attributes the
@@ -2981,14 +2998,14 @@ rely on first contact ({{contact}}). The same person requests and
 approves SSO at both providers. Each provider has a previously verified
 contact for its own tenant. Neither contact is the administrator.
 
-1. Payroll actively authenticates the administrator and obtains approval
-   for SSO.
+1. Payroll actively authenticates the administrator.
 2. Payroll asks its contact for `P42` whether `A17` at
    `https://login.example` belongs to Acme. Payroll explains that it can
    reuse the answer for other services. The contact checks directly with
    the identity provider outside the initiating browser.
-3. If the check succeeds, Payroll sends the pushed authorization
-   request. Otherwise, setup stops before Payroll sends the request.
+3. If the check fails, Payroll stops without asking for approval. If it
+   succeeds, Payroll obtains approval for SSO and sends the pushed
+   authorization request.
 4. The identity provider actively authenticates the administrator. It
    asks its contact for `A17` whether `P42` at Payroll belongs to Acme
    and explains the same terms of reuse. If verification fails, the

@@ -877,6 +877,16 @@ class SeparateApproval(unittest.TestCase):
     TERMS = {"issuer": "https://login.example", "tenant": "A17", "aud_tenant": "P42",
              "application": "https://payroll.example", "client_id": CLIENT}
 
+    def test_verification_precedes_approval_at_both_providers(self):
+        # Check the two schedules in the draft, including the later rechecks.
+        row, = [line for line in section("rechecks").splitlines()
+                if line.startswith("|") and "{{evidence}}" in line]
+        _, application, publisher = [cell.strip() for cell in row.strip("|").split("|")]
+        for schedule in (application, publisher):
+            self.assertIn("before requesting approval", schedule.lower())
+        self.assertIn("before every step", application)
+        self.assertIn("at commit", publisher)
+
     @staticmethod
     def approve(terms, *, approver="admin", requester="user", authority=True,
                 authenticated=True, requester_shown=True):
