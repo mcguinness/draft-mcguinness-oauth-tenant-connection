@@ -2688,12 +2688,11 @@ service type, even after it removes the connections that used it.
 Otherwise, it could accept an assertion that was signed for one service
 as an assertion for another.
 
-A resource identifier does not have to be the URL at which the resource
-is accessed. If a service can share a URL with another service, such as
-a SCIM base URI, its profile MUST define a different resource identifier
-and specify how the application obtains and validates both the
-identifier and the URL. The publisher then uses the access token, not
-the URL, to determine which resource a request can access.
+If a service can share a URL with another service, such as a SCIM base
+URI, its profile MUST define a different resource identifier and specify
+how the application obtains and validates both the identifier and the
+URL. The publisher then uses the access token, not the URL, to determine
+which resource a request can access.
 
 A profile that requires the publisher to accept connection assertions
 MUST also require its metadata to include the values that {{discovery}}
