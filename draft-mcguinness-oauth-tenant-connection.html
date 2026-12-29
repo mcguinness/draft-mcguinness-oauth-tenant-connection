@@ -3851,7 +3851,10 @@ the <code>resource</code> claim.<a href="#section-7.6-2.8.1" class="pilcrow">¶<
         <dd class="break"></dd>
 </dl>
 <p id="section-7.6-3">If the authorization server is unable to complete a check because of a
-server failure, it responds with an HTTP 5xx status code.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
+server failure, it responds with an HTTP 5xx status code. After such a
+response, or if the response is lost, the application can send a new
+assertion with a new <code>jti</code> value. The restrictions on retries in
+<a href="#recovery" class="auto internal xref">Section 5.4</a> apply only to setup requests.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
 <p id="section-7.6-4">If the authorization server returns the <code>use_dpop_nonce</code> error code, the
 application can retry the request with the supplied nonce and a new DPoP
 proof for the same key. It can reuse the assertion if it has not
@@ -4615,10 +4618,10 @@ connection.<a href="#section-9.3-6" class="pilcrow">¶</a></p>
 <a href="#section-9.4" class="section-number selfRef">9.4. </a><a href="#name-access-to-the-scim-service-" class="section-name selfRef">Access to the SCIM Service Provider</a>
         </h3>
 <p id="section-9.4-1">The publisher <span class="bcp14">MUST</span> accept connection assertions (<a href="#access" class="auto internal xref">Section 7</a>) for SCIM
-access. Before PAR, the application <span class="bcp14">MUST</span> check the publisher's metadata
-for the values required by <a href="#discovery" class="auto internal xref">Section 3.2</a> for connection assertions. If
-any are missing, it <span class="bcp14">MUST</span> abort setup. The application <span class="bcp14">MUST NOT</span> send a
-SCIM request before installing the configuration.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
+access. Its metadata <span class="bcp14">MUST</span> include the values that <a href="#discovery" class="auto internal xref">Section 3.2</a> requires
+for connection assertions. Before PAR, the application <span class="bcp14">MUST</span> check for
+these values. If any are missing, it <span class="bcp14">MUST</span> abort setup. The application
+<span class="bcp14">MUST NOT</span> send a SCIM request before installing the configuration.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
 <div id="scim-token">
 <section id="section-9.4.1">
           <h4 id="name-obtaining-a-scim-access-tok">
@@ -5088,16 +5091,19 @@ a SCIM base URI, its profile <span class="bcp14">MUST</span> define a different 
 and specify how the application obtains and validates both the
 identifier and the URL. The publisher then uses the access token, not
 the URL, to determine which resource a request can access.<a href="#section-11-6" class="pilcrow">¶</a></p>
-<p id="section-11-7">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
+<p id="section-11-7">A profile that requires the publisher to accept connection assertions
+<span class="bcp14">MUST</span> also require its metadata to include the values that <a href="#discovery" class="auto internal xref">Section 3.2</a>
+requires for them.<a href="#section-11-7" class="pilcrow">¶</a></p>
+<p id="section-11-8">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
 configurations are handled and <span class="bcp14">MUST</span> apply the requirements in
-<a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-7" class="pilcrow">¶</a></p>
-<p id="section-11-8">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
+<a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-8" class="pilcrow">¶</a></p>
+<p id="section-11-9">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
 configuration response has no additional members (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>).
 Without explicit permission, the application obtains confirmation as
-described in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-11-8" class="pilcrow">¶</a></p>
-<p id="section-11-9">Control of a service record does not establish tenant correspondence
+described in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-11-9" class="pilcrow">¶</a></p>
+<p id="section-11-10">Control of a service record does not establish tenant correspondence
 (<a href="#evidence" class="auto internal xref">Section 3.3</a>). Acceptance of an issuer, key, or configuration for one
-service does not authorize another service.<a href="#section-11-9" class="pilcrow">¶</a></p>
+service does not authorize another service.<a href="#section-11-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security">

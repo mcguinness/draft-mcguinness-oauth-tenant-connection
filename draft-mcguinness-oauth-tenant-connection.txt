@@ -1883,7 +1883,10 @@ Table of Contents
       does not match the resource claim.
 
    If the authorization server is unable to complete a check because of
-   a server failure, it responds with an HTTP 5xx status code.
+   a server failure, it responds with an HTTP 5xx status code.  After
+   such a response, or if the response is lost, the application can send
+   a new assertion with a new jti value.  The restrictions on retries in
+   Section 5.4 apply only to setup requests.
 
    If the authorization server returns the use_dpop_nonce error code,
    the application can retry the request with the supplied nonce and a
@@ -2476,10 +2479,10 @@ Table of Contents
 9.4.  Access to the SCIM Service Provider
 
    The publisher MUST accept connection assertions (Section 7) for SCIM
-   access.  Before PAR, the application MUST check the publisher's
-   metadata for the values required by Section 3.2 for connection
-   assertions.  If any are missing, it MUST abort setup.  The
-   application MUST NOT send a SCIM request before installing the
+   access.  Its metadata MUST include the values that Section 3.2
+   requires for connection assertions.  Before PAR, the application MUST
+   check for these values.  If any are missing, it MUST abort setup.
+   The application MUST NOT send a SCIM request before installing the
    configuration.
 
 9.4.1.  Obtaining a SCIM Access Token
@@ -2855,6 +2858,10 @@ Table of Contents
    validates both the identifier and the URL.  The publisher then uses
    the access token, not the URL, to determine which resource a request
    can access.
+
+   A profile that requires the publisher to accept connection assertions
+   MUST also require its metadata to include the values that Section 3.2
+   requires for them.
 
    A profile that establishes SSO MUST specify how existing SSO
    configurations are handled and MUST apply the requirements in
