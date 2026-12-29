@@ -115,18 +115,6 @@ informative:
       - ins: D. McAdams
         org: Amazon
     date: 2020-10-07
-  OIDC-FEDERATION:
-    title: "OpenID Federation 1.0"
-    target: "https://openid.net/specs/openid-federation-1_0-final.html"
-    author:
-      - ins: R. Hedberg
-        role: editor
-      - ins: M.B. Jones
-      - ins: A.Å. Solberg
-      - ins: J. Bradley
-      - ins: G. De Marco
-      - ins: V. Dzhuvinov
-    date: 2026-02-17
 
 --- abstract
 
@@ -193,10 +181,8 @@ services, such as registration of workload identity providers.
 The following are outside the scope of this document:
 
 * Discovering a peer provider from an email address or domain.
-* Establishing trust between provider operators, for example through a
-  bilateral agreement, an application catalog, or OpenID Federation
-  {{OIDC-FEDERATION}}. Trust between operators does not establish who
-  owns their tenants.
+* Establishing trust between provider operators. Trust between operators
+  does not establish who owns their tenants.
 * Connecting tenants that belong to different customers.
 * Migrating existing SSO configurations or preserving account continuity
   across independently established SSO configurations.
@@ -522,9 +508,7 @@ For as long as the provider relies on the check, it MUST retain enough
 information to identify the contact, the two tenants, and any limits.
 
 The contact need not be an administrator. A customer with no independent
-directory and no separate contact cannot use first contact. This can
-happen when one person is both the only administrator and the only
-contact.
+directory and no separate contact cannot use first contact.
 
 If a check takes longer than the publisher can wait, the publisher
 defers the token response if the client accepts this ({{deferral}}), or
@@ -2836,8 +2820,7 @@ sources. Publishers SHOULD also permit only the operations and
 attributes that the service needs.
 
 While provisioning is disabled, the publisher does not learn that a user
-has left, and the user's account remains active. Operators are advised
-to deactivate such accounts by other means.
+has left, and the user's account remains active.
 
 ## Workload Trust {#workload-security}
 
@@ -2870,10 +2853,9 @@ The following rules keep workload trust separate from other uses:
   ({{assertion-security}}).
 
 After a registration is disabled, the peer can continue to accept
-outstanding grants until they expire. Access tokens, sessions, and
-credentials remain subject to their own expiration and revocation rules.
-Operators are advised to coordinate emergency removal directly with the
-peer ({{state}}).
+outstanding grants until they expire ({{state}}). Access tokens,
+sessions, and credentials remain subject to their own expiration and
+revocation rules.
 
 # Privacy Considerations
 
