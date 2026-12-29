@@ -276,9 +276,9 @@ class Examples(unittest.TestCase):
         self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
         self.assertEqual(set(request), {"grant_type", "assertion", "resource"})
         self.assertEqual(request["grant_type"], JWT_POP)
-        self.assertEqual(request["resource"], self.metadata["tenant_configuration_endpoint"])
+        self.assertEqual(request["resource"], detail["type"])
         self.assertEqual(claims["resource"], request["resource"])
-        self.assertEqual(claims["authorization_details"], self.par["authorization_details"])
+        self.assertNotIn("authorization_details", claims)
 
     def test_assertion_media_type(self):
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]

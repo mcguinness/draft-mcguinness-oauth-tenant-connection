@@ -1506,9 +1506,10 @@ assertion. This timing has two consequences.
 * If the application received a successful token response but the token
   expired before it could read the configuration, it can use an
   assertion to obtain a new token ({{recovery}}).
-* If a connection is removed and set up again with the same details, the
-  publisher can accept an unexpired assertion signed before removal. A
-  service that limits access to a particular authorization needs an
+* If a connection is updated, or is removed and set up again, the
+  publisher can accept an unexpired assertion signed before the change.
+  The current service record determines what the application can access.
+  A service that limits access to a particular authorization needs an
   additional binding.
 
 ## Assertion Format {#assertion}
@@ -1539,13 +1540,11 @@ The JWT contains the following claims:
 : REQUIRED. The publisher's tenant identifier.
 
 `resource`
-: REQUIRED. The URL of the one protected resource at the publisher that
-  the application will access ({{RFC8707}}), as a single string.
-
-`authorization_details`
-: REQUIRED. The complete `authorization_details` array approved for the
-  connection ({{RFC9396}}), unchanged. This claim limits the assertion
-  to one connection.
+: REQUIRED. An absolute URI, as a single string, that identifies the one
+  protected resource at the publisher that the application will access
+  ({{RFC8707}}). To read the configuration, the value is the
+  authorization details type of the service ({{access-read}}). A service
+  can define other values ({{profiles}}).
 
 `iat`
 : REQUIRED. The time at which the assertion was issued.
@@ -1564,25 +1563,23 @@ The JWT contains the following claims:
 
 ### Tenant Identifiers in the Assertion {#assertion-tenants}
 
-The top-level `tenant` and `aud_tenant` claims identify the sender's and
+The `tenant` and `aud_tenant` claims identify the sender's and
 recipient's tenants, respectively ({{Section 3.1 of
 I-D.ietf-oauth-identity-assertion-authz-grant}}). In a connection
-assertion the application is the sender. The top-level claims therefore
-reverse the order of the tenants in the setup request. The nested
-`authorization_details` array retains the original values.
+assertion the application is the sender. The claims therefore reverse
+the order of the tenants in the setup request.
 
 | Object | tenant | aud_tenant |
 | --- | --- | --- |
-| Connection assertion, top level | Application's | Publisher's |
-| Authorization details, including those in an assertion | Publisher's | Application's |
+| Connection assertion | Application's | Publisher's |
+| Authorization details | Publisher's | Application's |
 | Configuration response | Publisher's | Application's |
 | ID Token ({{oidc-processing}}) | Publisher's | Application's |
 | Workload grant ({{workload-claims}}) | Publisher's | Application's |
 
 For example, Payroll signs the following assertion to read the
-configuration from {{authorization}}. Payroll's tenant `P42` appears in
-the top-level `tenant` claim and in `aud_tenant` inside
-`authorization_details`.
+configuration from {{authorization}}. The `resource` claim contains the
+service type for OpenID Connect.
 
 ~~~ json
 {
@@ -1591,14 +1588,7 @@ the top-level `tenant` claim and in `aud_tenant` inside
   "tenant": "P42",
   "aud": "https://login.example",
   "aud_tenant": "A17",
-  "resource": "https://login.example/tenant-configuration",
-  "authorization_details": [
-    {
-      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-      "tenant": "A17",
-      "aud_tenant": "P42"
-    }
-  ],
+  "resource": "urn:ietf:params:oauth:tenant-connection:oidc",
   "iat": 1798000000,
   "exp": 1798000300,
   "jti": "b7c1f0a2e95d4c38",
@@ -1641,11 +1631,11 @@ POST /token HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_ASSERTION_PROOF
-Content-Length: 160
+Content-Length: 164
 
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &assertion=EXAMPLE_CONNECTION_ASSERTION
-  &resource=https%3A%2F%2Flogin.example%2Ftenant-configuration
+  &resource=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Aoidc
 ~~~
 
 ## Assertion Processing {#assertion-processing}
@@ -1655,9 +1645,10 @@ The authorization server MUST perform the checks in
 complete the following checks before issuing an access token:
 
 1. The `typ` value is correct, and exactly one active connection matches
-   the `iss`, `tenant`, and `aud_tenant` claims and the entire
-   `authorization_details` claim. Until the signature is verified, these
-   values serve only to select the connection.
+   the `iss`, `tenant`, and `aud_tenant` claims and gives the application
+   access to the resource identified by the `resource` claim. Until the
+   signature is verified, these values serve only to select the
+   connection.
 2. The signature is valid under the keys from the registration of the
    client bound to that connection ({{client}}). No other key source is
    used.
@@ -1674,10 +1665,9 @@ complete the following checks before issuing an access token:
    passed, allowing for clock skew. The `exp` value is later than the
    `iat` value by at most 300 seconds, regardless of clock skew.
 5. The client still has permission for its tenant and the service type
-   ({{client}}).
+   of the connection ({{client}}).
 6. The `resource` parameter exactly matches the `resource` claim
-   ({{Section 6.2.1 of RFC3986}}), and the specification that defines
-   the service allows the application to access that resource.
+   ({{Section 6.2.1 of RFC3986}}).
 7. The `jti` value has not already been accepted from this `iss`. The
    check and the recording of the value are atomic.
 
@@ -1689,10 +1679,23 @@ skew.
 ## Token Response {#assertion-response}
 
 The token response has the parameters and restrictions defined in
-{{token-response}}, except that the access token is valid only at the
-requested `resource`, for this client and connection. The authorization
-server MUST bind the access token to the DPoP key identified in the
-`cnf` claim.
+{{token-response}}, with two exceptions:
+
+* The `authorization_details` parameter contains the complete array that
+  the publisher recorded for the connection. The response is
+  inconsistent if the `type`, `tenant`, or `aud_tenant` member does not
+  match the connection for which the application requested the token.
+  Other members can differ if the application did not install an update
+  ({{access-read}}). When completing installation as described in
+  {{recovery}}, the application MUST verify that the entire array
+  matches the approved setup transaction.
+* A token for the configuration is valid only at the publisher's tenant
+  configuration endpoint. Any other token is valid only at the requested
+  `resource`. In both cases, the token is valid only for this client and
+  connection.
+
+The authorization server MUST bind the access token to the DPoP key
+identified in the `cnf` claim.
 
 ## Token Error Response {#assertion-error}
 
@@ -1711,17 +1714,18 @@ the following error codes:
   ({{Section 4.3 of RFC9449}}).
 
 `invalid_grant`
-: The assertion is invalid or was already used, no active connection
-  matches it, or the client no longer has permission. This error also
-  applies if the DPoP proof is missing or the key in a valid proof does
-  not match the `jkt` thumbprint in the assertion's `cnf` claim
-  ({{Section 3.2 of I-D.mcguinness-oauth-jwt-grant-pop}}). The
+: The assertion is invalid or was already used, the client no longer has
+  permission, or there is not exactly one active connection that matches
+  the assertion and gives access to the signed resource. The signed
+  resource is part of the grant because it selects the connection. This
+  error also applies if the DPoP proof is missing or the key in a valid
+  proof does not match the `jkt` thumbprint in the assertion's `cnf`
+  claim ({{Section 3.2 of I-D.mcguinness-oauth-jwt-grant-pop}}). The
   restriction on disclosure in {{token-error}} also applies here.
 
 `invalid_target`
 : The assertion is valid, but the `resource` parameter does not match
-  the `resource` claim, or the service does not allow the application to
-  access that resource.
+  the `resource` claim.
 
 If the authorization server is unable to complete a check because of a
 server failure, it responds with an HTTP 5xx status code.
@@ -1735,8 +1739,11 @@ expired.
 
 While the connection is active at a publisher that accepts connection
 assertions, the application can read the configuration the publisher
-committed. It uses the tenant configuration endpoint URL as `resource`.
-{{read}} defines the request, response, and errors.
+committed. It uses the authorization details type of the service as
+`resource`. This value selects the configuration but does not locate it.
+The application sends the configuration request to the
+`tenant_configuration_endpoint` in the publisher's metadata
+({{discovery}}). {{read}} defines the request, response, and errors.
 
 The application MUST verify that the `type` value and both qualified
 tenant identifiers match its service record or, when completing
@@ -2740,6 +2747,13 @@ The component that signs an assertion can differ from the one that
 redeems it. The `resource` claim prevents the redeeming component from
 using the assertion for a resource that the signer did not choose.
 
+The `resource` value for a configuration is the same at every publisher
+({{access-read}}). The `aud` claim limits the assertion to one
+publisher, and the resulting token is valid only at that publisher's
+tenant configuration endpoint. The application obtains the location of
+the endpoint from metadata that it validated ({{discovery}}), not from
+the `resource` value ({{Section 3 of RFC8707}}).
+
 An attacker who obtains a signing key can use every connection that
 relies on the key until the publisher stops trusting it. Connection
 assertions cannot create or change a connection ({{assertion-scope}}).
@@ -2882,8 +2896,10 @@ publisher needs.
 ## OAuth URI Registration
 
 IANA is requested to register the following URNs in the "OAuth URI"
-registry established by {{RFC6755}}. Until IANA registers them, the
-values are provisional.
+registry established by {{RFC6755}}. Each URN identifies an authorization
+details type and, in a connection assertion, the configuration for that
+service ({{access-read}}). Until IANA registers them, the values are
+provisional.
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:saml`
