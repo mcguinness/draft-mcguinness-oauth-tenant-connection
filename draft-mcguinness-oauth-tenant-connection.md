@@ -2064,15 +2064,21 @@ metadata.
 
 After either failure, the provider can use the last validated metadata
 to verify signatures and send assertions to registered ACS locations
-until that metadata expires. It MUST NOT encrypt with a key from
-metadata that it retrieved more than 48 hours earlier and MUST NOT
-omit encryption for this reason. Without valid metadata, the provider
-MUST stop operations that depend on it until a refresh succeeds.
+until that metadata expires, subject to the limit on encryption keys
+below. Without valid metadata, the provider MUST stop operations that
+depend on it until a refresh succeeds.
 
-A provider MUST publish a new signing key at least 48 hours before using
-it, and MUST be able to decrypt with an encryption key for at least 72
-hours after removing it from its metadata. Neither requirement applies
-if the earlier key is compromised.
+The following limits allow keys to be replaced without interruption even
+if one daily refresh fails:
+
+* A provider MUST publish a new signing key at least 48 hours before
+  using it, unless the earlier key is compromised.
+* A provider MUST NOT encrypt with a key from metadata that it retrieved
+  more than 48 hours earlier and MUST NOT omit encryption for this
+  reason.
+* A provider MUST be able to decrypt with an encryption key for at least
+  72 hours after removing it from its metadata, unless that key is
+  compromised.
 
 ### Assertion Consumer Service Locations {#acs}
 
