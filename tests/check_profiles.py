@@ -35,6 +35,59 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("The publisher MUST stop issuing grants for a registration "
                       "when it disables or removes that registration", text)
 
+    def test_assertion_resource_selects_the_connection(self):
+        text = " ".join(section("assertion-processing").split())
+        self.assertIn("exactly one active connection matches the `iss`, `tenant`, and "
+                      "`aud_tenant` claims and gives the application access to the "
+                      "resource identified by the `resource` claim", text)
+        self.assertIn("They are compared exactly ({{details}}). A connection gives "
+                      "access to its configuration ({{access-read}}) and to any other "
+                      "resources that the specification for the service allows "
+                      "({{profiles}}).", text)
+        self.assertNotIn("authorization_details", text)
+        self.assertIn("It uses the authorization details type of the service as `resource`.",
+                      " ".join(section("access-read").split()))
+        self.assertIn("A token for the configuration is valid only at the publisher's "
+                      "tenant configuration endpoint. Any other token is valid only at "
+                      "the requested `resource`.",
+                      " ".join(section("assertion-response").split()))
+
+    def test_assertion_response_uses_the_recorded_details(self):
+        text = " ".join(section("assertion-response").split())
+        self.assertIn("contains the complete array that the publisher recorded for the "
+                      "connection", text)
+        self.assertIn("inconsistent if the `type`, `tenant`, or `aud_tenant` member does "
+                      "not match the connection", text)
+        self.assertIn("Other members can differ if the publisher updated or "
+                      "re-established the connection and the application still has an "
+                      "earlier configuration", text)
+        self.assertIn("When completing installation as described in {{recovery}}, the "
+                      "application MUST verify that the entire array matches the "
+                      "approved setup transaction.", text)
+
+    def test_unavailable_resource_is_not_distinguished(self):
+        text = " ".join(section("assertion-error").split())
+        self.assertIn("there is not exactly one active connection that matches the "
+                      "assertion and gives access to the signed resource", text)
+        self.assertRegex(text, r"`invalid_target` : The assertion is valid, but the "
+                         r"`resource` parameter does not match the `resource` claim\.")
+
+    def test_additional_services_keep_resources_unambiguous(self):
+        text = " ".join(section("profiles").split())
+        self.assertIn("The authorization details type MUST be an absolute URI without a "
+                      "fragment component", text)
+        self.assertIn("distinct from the configuration endpoint and from every "
+                      "authorization details type that the publisher supports", text)
+        self.assertIn("If a service can share a URL with another service, such as a SCIM "
+                      "base URI, its profile MUST define a different resource identifier "
+                      "and specify how the application obtains and validates both the "
+                      "identifier and the URL. The publisher then uses the access token, "
+                      "not the URL, to determine which resource a request can access.",
+                      text)
+        self.assertIn("A publisher MUST NOT use the same additional resource identifier "
+                      "for more than one service type, even after it removes the "
+                      "connections that used it", text)
+
     def test_workload_grants_use_only_the_registered_key_source(self):
         text = " ".join(section("workload-validation").split())
         self.assertIn("MUST verify the signature using only keys obtained from the "
@@ -1362,12 +1415,14 @@ class LostTokenResponse(unittest.TestCase):
 class ConnectionAssertions(unittest.TestCase):
     """Decide whether to issue a token. Signatures are modeled by key names."""
 
-    READ = "https://login.example/tenant-configuration"
+    ENDPOINT = "https://login.example/tenant-configuration"
+    USERS = "https://login.example/users"
     NOW, SKEW = 1000, 30
 
     def setUp(self):
         (self.detail,), result = examples(SAML)
         self.issuer, self.origin = result["issuer"], result["application"]
+        self.read = self.detail["type"]
         self.connection = dict(detail=self.detail, active=True)
         self.connections = [self.connection]
         self.permitted = {("P42", self.detail["type"])}
@@ -1375,8 +1430,8 @@ class ConnectionAssertions(unittest.TestCase):
         self.app = self.claims(CLIENT, "P42", self.issuer, "A17")
 
     def claims(self, iss, tenant, aud, aud_tenant):
-        return dict(authorization_details=[self.detail], iss=iss, sub=tenant, tenant=tenant,
-                    aud=aud, aud_tenant=aud_tenant, resource=aud + "/tenant-configuration",
+        return dict(iss=iss, sub=tenant, tenant=tenant,
+                    aud=aud, aud_tenant=aud_tenant, resource=self.read,
                     iat=1000, exp=1300, jti="1", jkt="caller-key")
 
     def issue(self, claims, *, key="client-key", proof="caller-key", valid_proof=True,
@@ -1395,17 +1450,20 @@ class ConnectionAssertions(unittest.TestCase):
         resource, = values
         if proof is not None and not valid_proof:
             return "invalid_dpop_proof"
-        # The signed details select the connection.
+        # The signed claims select the connection. The service type identifies its
+        # configuration. A service can add other resources.
         matches = [item for item in self.connections
-                   if claims["authorization_details"] == [item["detail"]]]
+                   if item["active"]
+                   and (claims["iss"], claims["tenant"], claims["aud_tenant"])
+                   == (item.get("client", CLIENT), item["detail"]["aud_tenant"],
+                       item["detail"]["tenant"])
+                   and claims["resource"] in (item["detail"]["type"], *item.get("extra", ()))]
         if len(matches) != 1:
             return "invalid_grant"
         connection, = matches
         detail = connection["detail"]
-        tenant, aud_tenant = detail["aud_tenant"], detail["tenant"]
-        if (typ != "oauth-tenant-connection+jwt" or not connection["active"]
-                or (claims["iss"], claims["tenant"], claims["aud_tenant"])
-                != (CLIENT, tenant, aud_tenant)
+        tenant = detail["aud_tenant"]
+        if (typ != "oauth-tenant-connection+jwt"
                 or key != "client-key"
                 or claims["sub"] != claims["tenant"]
                 or claims["sub"] == claims["iss"] or claims["aud"] != self.issuer
@@ -1419,16 +1477,15 @@ class ConnectionAssertions(unittest.TestCase):
             return "invalid_grant"
         if resource != claims["resource"]:
             return "invalid_target"
-        if claims["resource"] != self.READ:
-            return "invalid_target"
         if (claims["iss"], claims["jti"]) in self.seen:
             return "invalid_grant"
         self.seen.add((claims["iss"], claims["jti"]))
-        return claims["resource"], CLIENT, detail["type"], proof
+        valid_at = self.ENDPOINT if resource == detail["type"] else resource
+        return valid_at, claims["iss"], detail["type"], proof
 
     def test_application_can_call(self):
         self.assertEqual(self.issue(self.app),
-                         (self.READ, CLIENT, self.detail["type"], "caller-key"))
+                         (self.ENDPOINT, CLIENT, self.detail["type"], "caller-key"))
 
     def test_each_changed_claim_is_rejected(self):
         for change in ({"iss": self.issuer}, {"sub": "P99"}, {"tenant": "A17"},
@@ -1465,8 +1522,7 @@ class ConnectionAssertions(unittest.TestCase):
         # These claims could pass as a client assertion.
         self.connection["detail"] = dict(self.detail, aud_tenant=CLIENT)
         self.permitted.add((CLIENT, self.detail["type"]))
-        claims = dict(self.app, sub=CLIENT, tenant=CLIENT,
-                      authorization_details=[self.connection["detail"]])
+        claims = dict(self.app, sub=CLIENT, tenant=CLIENT)
         self.assertEqual(self.issue(claims), "invalid_grant")
 
     def test_setup_direction_is_rejected(self):
@@ -1485,32 +1541,121 @@ class ConnectionAssertions(unittest.TestCase):
         self.connections.append(dict(detail=other, active=True))
         self.permitted.add(("P42", other["type"]))
         for detail in (self.detail, other):
-            claims = dict(self.app, authorization_details=[detail], jti=detail["type"])
+            claims = dict(self.app, resource=detail["type"], jti=detail["type"])
             self.assertEqual(self.issue(claims)[2], detail["type"])
         self.connections.pop()
         self.assertEqual(self.issue(dict(claims, jti="2")), "invalid_grant")
-        self.assertEqual(self.issue(self.app,
-                                    resource="https://login.example/users"), "invalid_target")
+
+    @staticmethod
+    def may_use(used, resource, service):
+        """Decide whether a connection of this type can add the resource.
+
+        The publisher keeps the type of each identifier after removal.
+        """
+        return used.setdefault(resource, service) == service
+
+    def test_resource_never_moves_to_another_service(self):
+        first, second = self.detail["type"], TYPE_PREFIX + "workload"
+        used = {}
+        self.assertTrue(self.may_use(used, self.USERS, first))
+        self.connection["extra"] = (self.USERS,)
+        signed = dict(self.app, resource=self.USERS)
+        self.connections.clear()  # Removed. The signed assertion has not expired.
+        new = dict(detail=dict(self.detail, type=second), active=True, extra=(self.USERS,))
+        self.permitted.add(("P42", second))
+        self.assertFalse(self.may_use(used, self.USERS, second))
+        self.assertEqual(self.issue(signed), "invalid_grant")
+        # Without the rule, the assertion would select the other service.
+        self.connections.append(new)
+        self.assertEqual(self.issue(signed)[2], second)
+        # The same service can be set up again or serve other tenants.
+        self.assertTrue(self.may_use(used, self.USERS, first))
+        self.assertTrue(self.may_use(used, "https://login.example/groups", second))
+
+    def test_resource_shared_by_two_connections_is_rejected(self):
+        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        self.connection["extra"] = (self.USERS,)
+        self.connections.append(dict(detail=other, active=True, extra=(self.USERS,)))
+        self.permitted.add(("P42", other["type"]))
+        shared = dict(self.app, resource=self.USERS)
+        self.assertEqual(self.issue(shared), "invalid_grant")
+        self.assertNotIsInstance(self.issue(self.app), str)  # Configuration reads still work.
+        self.connections[1]["active"] = False
+        self.assertEqual(self.issue(dict(shared, jti="2"))[0], self.USERS)
+
+    def test_services_at_one_url_use_different_identifiers(self):
+        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        identifier = "urn:example:devices"  # Accessed at the same URL as USERS.
+        self.connection["extra"] = (self.USERS,)
+        self.connections.append(dict(detail=other, active=True, extra=(identifier,)))
+        self.permitted.add(("P42", other["type"]))
+        for resource, service in ((self.USERS, self.detail["type"]),
+                                  (identifier, other["type"])):
+            with self.subTest(resource=resource):
+                result = self.issue(dict(self.app, resource=resource, jti=resource))
+                self.assertEqual((result[0], result[2]), (resource, service))
+
+    def test_assertion_never_selects_the_connection_of_another_client(self):
+        detail = dict(self.detail, type=TYPE_PREFIX + "workload")
+        other = dict(detail=detail, active=True, client="https://other.example/client")
+        self.permitted.add(("P42", detail["type"]))
+        self.connections.append(other)
+        self.assertEqual(self.issue(dict(self.app, resource=detail["type"])),
+                         "invalid_grant")
+        # Each client gets a token for itself and its own connection.
+        for client, service in ((CLIENT, self.detail["type"]),
+                                (other["client"], detail["type"])):
+            with self.subTest(client=client):
+                result = self.issue(dict(self.app, iss=client, resource=service))
+                self.assertEqual(result[1:3], (client, service))
+
+    @staticmethod
+    def accept_details(expected, returned, *, completing):
+        """Check the array in a token response against the record or the transaction."""
+        if completing:
+            return returned == expected
+        return all(returned[name] == expected[name]
+                   for name in ("type", "tenant", "aud_tenant"))
+
+    def test_response_details_match_in_full_when_completing_installation(self):
+        updated = dict(self.detail, sp_metadata_uri="https://payroll.example/md/new")
+        for completing in (False, True):
+            with self.subTest(completing=completing):
+                self.assertTrue(self.accept_details(self.detail, dict(self.detail),
+                                                    completing=completing))
+                self.assertEqual(self.accept_details(self.detail, updated,
+                                                     completing=completing), not completing)
+                for name in ("type", "tenant", "aud_tenant"):
+                    self.assertFalse(self.accept_details(
+                        self.detail, dict(self.detail, **{name: "other"}),
+                        completing=completing))
 
     def test_signed_resource_limits_the_request(self):
-        users = "https://login.example/users"
+        self.connection["extra"] = (self.USERS,)
         # The redeeming component cannot replace the resource the signer chose.
-        self.assertEqual(self.issue(dict(self.app, resource=users),
-                                    resource=self.READ), "invalid_target")
-        self.assertEqual(self.issue(self.app, resource=self.READ + "/"),
+        self.assertEqual(self.issue(dict(self.app, resource=self.USERS),
+                                    resource=self.read), "invalid_target")
+        self.assertEqual(self.issue(self.app, resource=self.USERS), "invalid_target")
+        self.assertEqual(self.issue(self.app, resource=self.read + "/"),
                          "invalid_target")
-        for values in ([self.READ, self.READ], [self.READ, users], [], [""], ""):
+        for values in ([self.read, self.read], [self.read, self.USERS], [], [""], ""):
             with self.subTest(values=values):
                 self.assertEqual(self.issue(self.app, resource=values),
                                  "invalid_request")
-        # Signing a resource does not make the service allow it.
-        self.assertEqual(self.issue(dict(self.app, resource=users)),
-                         "invalid_target")
-        for value in (None, [self.READ], [self.READ, users]):
+        # Signing a resource does not give access to it. The location of the
+        # configuration endpoint does not identify a configuration.
+        for value in ("https://login.example/other", self.ENDPOINT):
+            with self.subTest(value=value):
+                self.assertEqual(self.issue(dict(self.app, resource=value)),
+                                 "invalid_grant")
+        for value in (None, [self.read], [self.read, self.USERS]):
             with self.subTest(value=value):
                 self.assertEqual(self.issue(dict(self.app, resource=value),
-                                            resource=self.READ), "invalid_grant")
-        self.assertEqual(self.issue(self.app, resource=self.READ)[0], self.READ)
+                                            resource=self.read), "invalid_grant")
+        # A token for one resource is not valid at the other.
+        self.assertEqual(self.issue(self.app)[0], self.ENDPOINT)
+        self.assertEqual(self.issue(dict(self.app, resource=self.USERS, jti="2"))[0],
+                         self.USERS)
 
     def test_disabled_connection_or_withdrawn_permission(self):
         self.permitted.clear()
@@ -1524,7 +1669,9 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertNotIsInstance(self.issue(used), str)
         self.connections.clear()
         self.assertEqual(self.issue(self.app), "invalid_grant")
-        self.connections.append(dict(self.connection))  # Set up again, same details.
+        # Set up again with another metadata URL. The assertion does not contain it.
+        detail = dict(self.detail, sp_metadata_uri="https://payroll.example/md/new")
+        self.connections.append(dict(self.connection, detail=detail))
         self.assertNotIsInstance(self.issue(self.app), str)
         self.assertEqual(self.issue(used), "invalid_grant")
 
@@ -2557,9 +2704,11 @@ class UserProvisioning(unittest.TestCase):
         # The publisher decides which resources an assertion can name.
         if self.connection["state"] != "active":
             return "invalid_grant"
-        if resource not in (self.config, self.base):
-            return "invalid_target"
-        return dict(resource=resource, connection=self.connection, jkt="key")
+        # The service type identifies the configuration, which is read at the endpoint.
+        valid_at = {self.detail["type"]: self.config, self.base: self.base}.get(resource)
+        if valid_at is None:
+            return "invalid_grant"
+        return dict(resource=valid_at, connection=self.connection, jkt="key")
 
     def update(self, token, tenant, user, change, *, scheme="DPoP", proof="key"):
         """Return the HTTP status code of a SCIM request."""
@@ -2735,10 +2884,11 @@ class UserProvisioning(unittest.TestCase):
                 self.assertFalse(self.accept(base))
 
     def test_token_for_one_resource(self):
-        self.assertEqual(self.token("https://payroll.example/scim/v2/P99"), "invalid_target")
+        self.assertEqual(self.token("https://payroll.example/scim/v2/P99"), "invalid_grant")
         args = ("P42", "u1", {"active": False})
         self.assertEqual(self.update(self.token(self.base), *args), 200)
-        reading = self.token(self.config)
+        reading = self.token(self.detail["type"])
+        self.assertEqual(reading["resource"], self.config)
         self.assertEqual(self.update(reading, *args), 401)
 
     def test_requests_need_proof_and_stay_in_the_tenant(self):
