@@ -449,12 +449,13 @@ production tenant.
 
 ### Tenant Pair Confirmation {#pair-confirmation}
 
-A customer contact or a directory that lacks authority over tenant
-ownership can confirm only a specific pair of tenants. Recording the
-result in a directory, onboarding record, or federation does not change
-its scope. A provider MUST NOT treat a tenant pair confirmation as
-ownership evidence or combine confirmations to relate two tenants that
-no single confirmation covers together.
+A check with a customer contact provides only a tenant pair
+confirmation. The same limit applies to a check with a directory that
+is not authoritative for tenant ownership. Recording the result in a
+directory, onboarding record, or federation does not change its scope.
+A provider MUST NOT treat a tenant pair confirmation as ownership
+evidence or combine confirmations to relate two tenants that no single
+confirmation covers together.
 
 When asking a customer contact, the provider MUST state whether it can
 reuse the answer for other services. Without that statement, the answer
@@ -1713,10 +1714,10 @@ assertions, the application can read the configuration the publisher
 committed. It uses the tenant configuration endpoint URL as `resource`.
 {{read}} defines the request, response, and errors.
 
-The application MUST verify that `type` and both qualified tenant
-identifiers match its service record. When completing installation, it
-checks against the approved setup transaction instead. A match applies
-only to the values in the response.
+The application MUST verify that the `type` value and both qualified
+tenant identifiers match its service record or, when completing
+installation, the approved setup transaction. A match applies only to
+the returned values.
 
 Except when completing installation as described in {{recovery}}, the
 application MUST NOT change its configuration based on the response.
@@ -1731,15 +1732,17 @@ tenant pair confirmation made for another service ({{contact}}).
 
 ## Existing SSO Configurations {#sso-configurations}
 
-Each provider MUST reject setup if the tenants already have an SSO
-configuration. An SSO configuration counts even if disabled, regardless
-of how it was created or which sign-in protocol it uses. Password login
-does not count as SSO.
+An SSO configuration is any configuration that enables single sign-on
+between two tenants, regardless of the sign-in protocol and of how it
+was created. A disabled configuration still counts, but password login
+does not.
 
-The only exceptions are identical retries and updates ({{update}}) of an
-active connection established under this section. These exceptions apply
-even if only the publisher has committed. Any other SSO configuration
-between the tenants has to be removed first, wherever it exists.
+Each provider MUST reject setup if the tenants already have an SSO
+configuration. The only exceptions are identical retries and updates
+({{update}}) of an active connection established under this section.
+These exceptions apply even if only the publisher has committed. Any
+other SSO configuration between the tenants has to be removed first,
+wherever it exists.
 
 To identify the peer tenant, each provider checks the tenant and entity
 identifiers recorded for the existing configuration. If the identifiers
@@ -1969,13 +1972,14 @@ verified routing value.
 
 ### Reuse After Removal
 
-The application may still have an SSO configuration that the identity
-provider removed ({{state}}). A new assertion could still select that
+The application can retain an SSO configuration that the identity
+provider removed ({{state}}). A new assertion could select that
 configuration if it uses the same issuer, service provider entity
 identifier, and ACS location.
 
-If either tenant changes, the identity provider MUST NOT reuse that
-combination unless it has verified one of the following conditions.
+The identity provider MUST NOT reuse that combination in a
+configuration for a different publisher tenant or application tenant
+unless it has verified one of the following conditions.
 
 * The application would reject the assertions of the new configuration
   for the removed one, for example because they are signed with a key
@@ -2246,9 +2250,9 @@ differs from the origin of Payroll's authorization server.
 ~~~
 
 If `scim_base_uri` and `issuer` have different origins, the application
-MUST reject the response unless it verifies that the same operator runs
-the publisher and the SCIM service at that URI. The verification relies
-on trusted operator information independent of the response.
+MUST reject the response unless it verifies, using trusted operator
+information independent of the response, that the same operator runs
+the publisher and the SCIM service at that URI.
 
 An update that changes the base URI ({{update}}) MUST preserve the `id`
 values of existing users and groups and their association with the
@@ -2476,9 +2480,9 @@ The publisher MUST return a workload issuer only if `tenant` identifies
 the same tenant at both `workload_issuer` and `issuer`.
 
 If the issuers differ, the application MUST reject the response unless
-it verifies that the same operator runs both issuers. It performs this
-check before retrieving workload metadata, using trusted information
-independent of the response.
+it verifies, using trusted information independent of the response and
+before retrieving workload metadata, that the same operator runs both
+issuers.
 
 The application retrieves the metadata of the workload issuer using the
 procedure in {{discovery}}, including the fallback to OpenID Connect
