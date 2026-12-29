@@ -3113,7 +3113,7 @@ response is pending (<a href="#polling" class="auto internal xref">Section 6.3.2
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Token expired before the configuration request succeeded</td>
-              <td class="text-left" rowspan="1" colspan="1">Start a new authorization with the same details.</td>
+              <td class="text-left" rowspan="1" colspan="1">Discard the unfinished setup and start a new authorization with the same details.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Confirmation refused or an approved value changed</td>
@@ -3775,9 +3775,10 @@ skew.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
             <p id="section-7.5-2.1.1">The <code>authorization_details</code> parameter contains the complete array that
 the publisher recorded for the connection. The response is
 inconsistent if the <code>type</code>, <code>tenant</code>, or <code>aud_tenant</code> member does not
-match the application's service record. Other members can differ if the
-publisher updated or re-established the connection and the application
-still has an earlier configuration.<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
+match the service record of the connection for which the application
+requested the token. Other members can differ if the publisher updated
+or re-established the connection and the application still has an
+earlier configuration.<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-7.5-2.2">
             <p id="section-7.5-2.2.1">The access token is valid only at the requested <code>resource</code>, for this

@@ -1331,9 +1331,9 @@ Table of Contents
    | Configuration GET    | Retry the GET with a new proof while       |
    | interrupted          | the token is valid.                        |
    +----------------------+--------------------------------------------+
-   | Token expired before | Start a new authorization with the         |
-   | the configuration    | same details.                              |
-   | request succeeded    |                                            |
+   | Token expired before | Discard the unfinished setup and           |
+   | the configuration    | start a new authorization with the         |
+   | request succeeded    | same details.                              |
    +----------------------+--------------------------------------------+
    | Confirmation refused | Do not install.  If the publisher          |
    | or an approved value | has already committed, different           |
@@ -1829,8 +1829,9 @@ Table of Contents
    *  The authorization_details parameter contains the complete array
       that the publisher recorded for the connection.  The response is
       inconsistent if the type, tenant, or aud_tenant member does not
-      match the application's service record.  Other members can differ
-      if the publisher updated or re-established the connection and the
+      match the service record of the connection for which the
+      application requested the token.  Other members can differ if the
+      publisher updated or re-established the connection and the
       application still has an earlier configuration.
 
    *  The access token is valid only at the requested resource, for this
