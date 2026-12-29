@@ -254,45 +254,6 @@ Administrators **approve** a service for a specific pair of tenants and,
 where required, **confirm** the returned configuration. Each provider
 **commits** when it makes its own configuration effective.
 
-## Issues for Discussion {#issues}
-{:removeinrfc}
-
-Feedback on the following questions would help direct this document:
-
-1. Tenant verification: Can providers obtain the evidence that
-   {{evidence}} requires, and can customers use first contact
-   ({{contact}})? Should another specification define how providers
-   obtain such evidence?
-2. Operator trust: Is a Client ID Metadata Document, together with
-   permission obtained independently from the operator, a sufficient
-   basis for accepting a client ({{client}})? For connection assertions,
-   is it appropriate that the signature of the assertion replaces the
-   client authentication that Section 5 of
-   {{I-D.ietf-oauth-client-id-metadata-document}} requires
-   ({{assertion-request}})?
-3. Separate services: Should each service have its own
-   authorization and lifecycle, or should one authorization be able to
-   cover several services?
-4. OpenID Connect tenants: An application needs a different client
-   identifier for each of its tenants that connects to the same
-   publisher tenant ({{oidc-processing}}). Is this acceptable?
-   {{I-D.ietf-oauth-identity-assertion-authz-grant}} defines `aud_tenant`
-   for the tenant of a resource authorization server. Is it also the
-   right claim for the tenant of a Relying Party?
-5. Expired access tokens: If the setup access token expires before the
-   application retrieves the configuration, the administrators repeat
-   the authorization ({{recovery}}). Is this acceptable, including after
-   a long wait for a deferred approval ({{deferral}})?
-6. Existing SSO: Any SSO configuration that this protocol did not
-   establish has to be removed before setup ({{sso-configurations}}).
-   Should this document define a migration procedure?
-7. SAML metadata: Are the refresh and key rotation intervals in
-   {{saml-refresh}} appropriate? Metadata without an expiration time
-   remains usable for verifying signatures however long refreshes keep
-   failing. Should there be a limit?
-8. Document structure: Should the service profiles
-   ({{sso}}, {{scim}}, {{workload}}) become separate documents?
-
 # Protocol Overview {#overview}
 
 The requester starts setup in a browser at the application or, if
@@ -3194,3 +3155,42 @@ confirmation ({{contact}}).
 
 SSO remains available while provisioning awaits approval. A failed or
 abandoned provisioning setup leaves SSO unchanged.
+
+# Open Issues {#issues}
+{:removeinrfc}
+
+Feedback on the following questions would help direct this document:
+
+1. Tenant verification: Can providers obtain the evidence that
+   {{evidence}} requires, and can customers use first contact
+   ({{contact}})? Should another specification define how providers
+   obtain such evidence?
+2. Operator trust: Is a Client ID Metadata Document, together with
+   permission obtained independently from the operator, a sufficient
+   basis for accepting a client ({{client}})? For connection assertions,
+   is it appropriate that the signature of the assertion replaces the
+   client authentication that Section 5 of
+   {{I-D.ietf-oauth-client-id-metadata-document}} requires
+   ({{assertion-request}})?
+3. Separate services: Should each service have its own
+   authorization and lifecycle, or should one authorization be able to
+   cover several services?
+4. OpenID Connect tenants: An application needs a different client
+   identifier for each of its tenants that connects to the same
+   publisher tenant ({{oidc-processing}}). Is this acceptable?
+   {{I-D.ietf-oauth-identity-assertion-authz-grant}} defines `aud_tenant`
+   for the tenant of a resource authorization server. Is it also the
+   right claim for the tenant of a Relying Party?
+5. Expired access tokens: If the setup access token expires before the
+   application retrieves the configuration, the administrators repeat
+   the authorization ({{recovery}}). Is this acceptable, including after
+   a long wait for a deferred approval ({{deferral}})?
+6. Existing SSO: Any SSO configuration that this protocol did not
+   establish has to be removed before setup ({{sso-configurations}}).
+   Should this document define a migration procedure?
+7. SAML metadata: Are the refresh and key rotation intervals in
+   {{saml-refresh}} appropriate? Metadata without an expiration time
+   remains usable for verifying signatures however long refreshes keep
+   failing. Should there be a limit?
+8. Document structure: Should the service profiles
+   ({{sso}}, {{scim}}, {{workload}}) become separate documents?
