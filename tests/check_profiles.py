@@ -40,6 +40,10 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("exactly one active connection matches the `iss`, `tenant`, and "
                       "`aud_tenant` claims and gives the application access to the "
                       "resource identified by the `resource` claim", text)
+        self.assertIn("They are compared exactly ({{details}}). A connection gives "
+                      "access to its configuration ({{access-read}}) and to any other "
+                      "resources that the specification for the service allows "
+                      "({{profiles}}).", text)
         self.assertNotIn("authorization_details", text)
         self.assertIn("It uses the authorization details type of the service as `resource`.",
                       " ".join(section("access-read").split()))

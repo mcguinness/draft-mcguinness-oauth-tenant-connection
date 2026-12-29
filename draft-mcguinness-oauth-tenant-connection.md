@@ -1648,7 +1648,10 @@ complete the following checks before issuing an access token:
    the `iss`, `tenant`, and `aud_tenant` claims and gives the application
    access to the resource identified by the `resource` claim. Until the
    signature is verified, these values serve only to select the
-   connection.
+   connection. They are compared exactly ({{details}}). A connection
+   gives access to its configuration ({{access-read}}) and to any other
+   resources that the specification for the service allows
+   ({{profiles}}).
 2. The signature is valid under the keys from the registration of the
    client bound to that connection ({{client}}). No other key source is
    used.
