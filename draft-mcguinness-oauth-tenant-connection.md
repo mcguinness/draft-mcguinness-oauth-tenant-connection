@@ -1201,7 +1201,7 @@ response is pending ({{polling}}).
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
 | Token response lost, including on a poll | When the earlier setup is no longer pending ({{commit-deadlines}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
-| Token expired before the configuration request succeeded | Start a new authorization with the same details. |
+| Token expired before the configuration request succeeded | Discard the unfinished setup and start a new authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
 | Identical retry approved | Reuse the matching active record ({{update}}). |
 
@@ -1678,9 +1678,10 @@ The token response has the parameters and restrictions defined in
 * The `authorization_details` parameter contains the complete array that
   the publisher recorded for the connection. The response is
   inconsistent if the `type`, `tenant`, or `aud_tenant` member does not
-  match the application's service record. Other members can differ if the
-  publisher updated or re-established the connection and the application
-  still has an earlier configuration.
+  match the service record of the connection for which the application
+  requested the token. Other members can differ if the publisher updated
+  or re-established the connection and the application still has an
+  earlier configuration.
 * The access token is valid only at the requested `resource`, for this
   client and connection.
 

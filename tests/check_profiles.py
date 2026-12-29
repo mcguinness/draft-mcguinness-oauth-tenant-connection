@@ -53,8 +53,9 @@ class DraftRequirements(unittest.TestCase):
                       "({{read}}). The application reads the configuration only with the "
                       "access token issued during setup.",
                       " ".join(section("assertion-scope").split()))
-        self.assertIn("| Token expired before the configuration request succeeded | Start "
-                      "a new authorization with the same details. |", section("recovery"))
+        self.assertIn("| Token expired before the configuration request succeeded | "
+                      "Discard the unfinished setup and start a new authorization with "
+                      "the same details. |", section("recovery"))
         self.assertIn("Of the services in this document, only user provisioning uses them",
                       " ".join(section("access").split()))
 
@@ -63,7 +64,8 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("contains the complete array that the publisher recorded for the "
                       "connection", text)
         self.assertIn("inconsistent if the `type`, `tenant`, or `aud_tenant` member does "
-                      "not match the application's service record", text)
+                      "not match the service record of the connection for which the "
+                      "application requested the token", text)
         self.assertIn("Other members can differ if the publisher updated or "
                       "re-established the connection and the application still has an "
                       "earlier configuration", text)
@@ -1414,6 +1416,7 @@ class ConnectionAssertions(unittest.TestCase):
     ENDPOINT = "https://as.payroll.example/tenant-configuration"
     USERS = "https://payroll.example/users"
     NOW, SKEW = 1000, 30
+    OTHER = "https://example.org/connections/devices"  # An illustrative service.
 
     def setUp(self):
         (self.detail,), result = examples(SCIM)
@@ -1535,7 +1538,7 @@ class ConnectionAssertions(unittest.TestCase):
 
     def test_one_connection_gives_no_access_to_another(self):
         # Both services are active for the same client, tenants, issuer, and keys.
-        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        other = dict(self.detail, type=self.OTHER)
         self.connections.append(dict(detail=other, active=True, resources=(self.USERS,)))
         self.permitted.add(("A17", other["type"]))
         for detail, resource in ((self.detail, self.base), (other, self.USERS)):
@@ -1553,7 +1556,7 @@ class ConnectionAssertions(unittest.TestCase):
         return used.setdefault(resource, service) == service
 
     def test_resource_never_moves_to_another_service(self):
-        first, second = self.detail["type"], TYPE_PREFIX + "workload"
+        first, second = self.detail["type"], self.OTHER
         used = {}
         self.assertTrue(self.may_use(used, self.USERS, first))
         self.connection["resources"] = (self.base, self.USERS)
@@ -1571,7 +1574,7 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertTrue(self.may_use(used, "https://payroll.example/groups", second))
 
     def test_resource_shared_by_two_connections_is_rejected(self):
-        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        other = dict(self.detail, type=self.OTHER)
         self.connection["resources"] = (self.base, self.USERS)
         self.connections.append(dict(detail=other, active=True, resources=(self.USERS,)))
         self.permitted.add(("A17", other["type"]))
@@ -1582,7 +1585,7 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertEqual(self.issue(dict(shared, jti="2"))[0], self.USERS)
 
     def test_services_at_one_url_use_different_identifiers(self):
-        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        other = dict(self.detail, type=self.OTHER)
         identifier = "urn:example:devices"  # Accessed at the same URL as USERS.
         self.connection["resources"] = (self.base, self.USERS)
         self.connections.append(dict(detail=other, active=True, resources=(identifier,)))
@@ -1594,7 +1597,7 @@ class ConnectionAssertions(unittest.TestCase):
                 self.assertEqual((result[0], result[2]), (resource, service))
 
     def test_assertion_never_selects_the_connection_of_another_client(self):
-        detail = dict(self.detail, type=TYPE_PREFIX + "workload")
+        detail = dict(self.detail, type=self.OTHER)
         other = dict(detail=detail, active=True, client="https://other.example/client",
                      resources=(self.USERS,))
         self.permitted.add(("A17", detail["type"]))
@@ -1608,6 +1611,25 @@ class ConnectionAssertions(unittest.TestCase):
             with self.subTest(client=client):
                 result = self.issue(dict(self.app, iss=client, resource=resource))
                 self.assertEqual(result[1:3], (client, service))
+
+    def test_services_without_resources_accept_no_assertion(self):
+        for example in (SAML, WORKLOAD):
+            details, result, *_ = examples(example)
+            self.check_no_access(details, result)
+        self.check_no_access(*oidc_examples())
+
+    def check_no_access(self, details, result):
+        detail, = details
+        self.issuer, self.seen = result["issuer"], set()
+        self.connections = [dict(detail=detail, active=True, client=CLIENT, resources=())]
+        self.permitted = {(detail["aud_tenant"], detail["type"])}
+        claims = self.claims(CLIENT, detail["aud_tenant"], self.issuer, detail["tenant"])
+        for resource in (detail["type"], self.issuer + "/tenant-configuration", self.base):
+            with self.subTest(service=detail["type"], resource=resource):
+                self.assertEqual(self.issue(dict(claims, resource=resource)), "invalid_grant")
+        # The connection is otherwise usable. Only the missing resource matters.
+        self.connections[0]["resources"] = (self.base,)
+        self.assertNotIsInstance(self.issue(claims), str)
 
     @staticmethod
     def accept_details(recorded, returned):
@@ -1810,6 +1832,18 @@ class CompetingSetups(unittest.TestCase):
             with self.subTest(now=self.now):
                 self.assertEqual(self.start("second", "P42", "oidc"), started)
                 self.assertFalse(started and self.may_commit(self.now, issued=0))
+
+    def test_expired_token_needs_the_setup_to_be_discarded(self):
+        self.assertTrue(self.start("first", "P42", "saml"))
+        self.assertTrue(self.redeem("first"))  # The application received the token.
+        self.now = 301  # The token expired before the configuration was read.
+        self.assertFalse(self.start("second", "P42", "saml"))
+        # The publisher has already committed, so there is nothing to wait for.
+        self.discard("first")
+        self.assertTrue(self.start("second", "P42", "saml"))
+        self.assertTrue(self.redeem("second"))
+        self.install("second")
+        self.assertTrue(self.agree())
 
     def test_canceling_the_deferral_code_ends_the_wait(self):
         self.start("first", "P42", "saml")
