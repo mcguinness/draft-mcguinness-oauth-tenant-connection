@@ -2816,6 +2816,40 @@ class SamlKeyRotation(unittest.TestCase):
                 self.assertIsNone(usable_key(result, 60))
         self.assertEqual(usable_key(fresh, 60, encrypt=True), "new")
 
+    def test_metadata_without_an_expiration_time_does_not_last_forever(self):
+        text = " ".join(section("saml-refresh").split())
+        self.assertIn("Metadata expires at the `validUntil` time that applies to the "
+                      "entity and role. If there is none, the provider MUST treat the "
+                      "metadata as expired", text)
+        self.assertIn("A `cacheDuration` value affects only when to refresh the metadata, "
+                      "not when it expires", text)
+        self.assertIn("or sooner if its `cacheDuration` value is shorter", text)
+        limit = 24 * int(re.search(r"expired (\d+) days after retrieving it", text).group(1))
+
+        def expires(retrieved, *, valid_until=None, cache_duration=None):
+            return retrieved + limit if valid_until is None else valid_until
+
+        def refresh_due(retrieved, *, valid_until=None, cache_duration=None):
+            times = [retrieved + self.refresh, expires(retrieved, valid_until=valid_until)]
+            if cache_duration is not None:
+                times.append(retrieved + cache_duration)
+            return min(times)
+
+        self.assertEqual(expires(0), 168)
+        # A failed refresh does not change the retrieval time. A successful one does.
+        self.assertEqual(expires(24), 192)
+        # An explicit time applies whether it is earlier or later than the limit.
+        self.assertEqual(expires(0, valid_until=60), 60)
+        self.assertEqual(expires(0, valid_until=240), 240)
+        # A short cache duration brings the refresh forward, not the expiration.
+        self.assertEqual(expires(0, cache_duration=6), 168)
+        self.assertEqual(refresh_due(0, cache_duration=6), 6)
+        self.assertEqual(refresh_due(0, cache_duration=72), self.refresh)
+        self.assertEqual(refresh_due(0, valid_until=12), 12)
+        # The limit leaves room for the daily refreshes and for key rotation.
+        self.assertGreater(limit, self.publish)
+        self.assertGreater(limit, self.max_age)
+
 
 class UserProvisioning(unittest.TestCase):
     """The identity provider is the application and calls the publisher's SCIM service."""
