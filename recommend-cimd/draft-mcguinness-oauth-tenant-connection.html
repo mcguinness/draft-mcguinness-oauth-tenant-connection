@@ -1890,8 +1890,9 @@ same client identifier at every publisher without registering separately
 with each. One identifier can also serve all its tenants, except in the
 case described in <a href="#oidc-processing" class="auto internal xref">Section 8.3.2</a>. The URL needs to be stable,
 because a change of client requires a new connection (<a href="#records" class="auto internal xref">Section 5.1</a>).<a href="#section-3.1-3" class="pilcrow">¶</a></p>
-<p id="section-3.1-4">The following requirements apply when the authorization server retrieves
-a Client ID Metadata Document:<a href="#section-3.1-4" class="pilcrow">¶</a></p>
+<p id="section-3.1-4">The following requirements apply whenever the authorization server uses a
+Client ID Metadata Document, including for a client that it registered
+in advance:<a href="#section-3.1-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.1-5.1">
             <p id="section-3.1-5.1.1">The application origin is the origin of the client identifier. The
@@ -1903,10 +1904,9 @@ retrieving the document.<a href="#section-3.1-5.1.1" class="pilcrow">¶</a></p>
 or <code>jwks_uri</code> have another origin.<a href="#section-3.1-5.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.1-5.3">
-            <p id="section-3.1-5.3.1">The document <span class="bcp14">MUST</span> list <code>private_key_jwt</code> as a client authentication
-method. Otherwise, the authorization server treats the client as
-public (Section 5 of
-<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>).<a href="#section-3.1-5.3.1" class="pilcrow">¶</a></p>
+            <p id="section-3.1-5.3.1">The document <span class="bcp14">MUST</span> list <code>private_key_jwt</code> as a supported client
+authentication method. The authorization server <span class="bcp14">MUST</span> reject a document
+that does not meet this requirement.<a href="#section-3.1-5.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-3.1-6">A document that meets these requirements serves as the trusted
@@ -2718,7 +2718,9 @@ Pragma: no-cache
 <span class="break"></span><dl class="dlParallel" id="section-4.6-2">
           <dt id="section-4.6-2.1"><code>invalid_client</code></dt>
           <dd style="margin-left: 1.5em" id="section-4.6-2.2">
-            <p id="section-4.6-2.2.1">Client authentication failed.<a href="#section-4.6-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-4.6-2.2.1">Client authentication failed, or the Client ID Metadata Document is
+not acceptable. <a href="#par-error" class="auto internal xref">Section 4.2.3</a> also describes the response to a
+temporary retrieval failure.<a href="#section-4.6-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-4.6-2.3"><code>invalid_dpop_proof</code></dt>
@@ -3741,14 +3743,20 @@ parameter, although <span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</sp
 </dl>
 <p id="section-7.3-3">The application <span class="bcp14">MUST NOT</span> include <code>authorization_details</code>, <code>scope</code>,
 <code>client_id</code>, or separate client authentication. The assertion signature
-authenticates the client. The connection authorizes the client to use
-this grant type without separate registration.<a href="#section-7.3-3" class="pilcrow">¶</a></p>
-<p id="section-7.3-4">A DPoP proof does not protect the integrity of request parameters
+authenticates the client with a key from its registration. The
+connection authorizes the client to use this grant type without separate
+registration.<a href="#section-7.3-3" class="pilcrow">¶</a></p>
+<p id="section-7.3-4">For this grant, the assertion signature replaces the client
+authentication that Section 5 of
+<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span> requires of a client that
+supports <code>private_key_jwt</code>. The authorization server <span class="bcp14">MUST NOT</span> require a
+separate client assertion.<a href="#section-7.3-4" class="pilcrow">¶</a></p>
+<p id="section-7.3-5">A DPoP proof does not protect the integrity of request parameters
 (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-11.7" class="relref">Section 11.7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). The signed assertion therefore includes
-the requested resource.<a href="#section-7.3-4" class="pilcrow">¶</a></p>
-<p id="section-7.3-5">Payroll sends the assertion from <a href="#assertion-tenants" class="auto internal xref">Section 7.2.1</a> in this request,
-abbreviated as in <a href="#authorization" class="auto internal xref">Section 4</a>.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
-<div class="lang-http-message sourcecode" id="section-7.3-6">
+the requested resource.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
+<p id="section-7.3-6">Payroll sends the assertion from <a href="#assertion-tenants" class="auto internal xref">Section 7.2.1</a> in this request,
+abbreviated as in <a href="#authorization" class="auto internal xref">Section 4</a>.<a href="#section-7.3-6" class="pilcrow">¶</a></p>
+<div class="lang-http-message sourcecode" id="section-7.3-7">
 <pre>
 POST /token HTTP/1.1
 Host: login.example
@@ -3759,7 +3767,7 @@ Content-Length: 164
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &amp;assertion=EXAMPLE_CONNECTION_ASSERTION
   &amp;resource=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Aoidc
-</pre><a href="#section-7.3-6" class="pilcrow">¶</a>
+</pre><a href="#section-7.3-7" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -3876,28 +3884,34 @@ contains the <code>authorization_details</code>, <code>scope</code>, or <code>cl
 parameter or client authentication.<a href="#section-7.6-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.6-2.3"><code>invalid_dpop_proof</code></dt>
+<dt id="section-7.6-2.3"><code>invalid_client</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.6-2.4">
-            <p id="section-7.6-2.4.1">The request includes a DPoP proof that fails validation
-(<span><a href="https://rfc-editor.org/rfc/rfc9449#section-4.3" class="relref">Section 4.3</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-7.6-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-7.6-2.4.1">The Client ID Metadata Document is not acceptable. <a href="#par-error" class="auto internal xref">Section 4.2.3</a> also
+describes the response to a temporary retrieval failure.<a href="#section-7.6-2.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.6-2.5"><code>invalid_grant</code></dt>
+<dt id="section-7.6-2.5"><code>invalid_dpop_proof</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.6-2.6">
-            <p id="section-7.6-2.6.1">The assertion is invalid or was already used, the client no longer has
+            <p id="section-7.6-2.6.1">The request includes a DPoP proof that fails validation
+(<span><a href="https://rfc-editor.org/rfc/rfc9449#section-4.3" class="relref">Section 4.3</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-7.6-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-7.6-2.7"><code>invalid_grant</code></dt>
+          <dd style="margin-left: 1.5em" id="section-7.6-2.8">
+            <p id="section-7.6-2.8.1">The assertion is invalid or was already used, the client no longer has
 permission, or there is not exactly one active connection that matches
 the assertion and gives access to the signed resource. The signed
 resource is part of the grant because it selects the connection. This
 error also applies if the DPoP proof is missing or the key in a valid
 proof does not match the <code>jkt</code> thumbprint in the assertion's <code>cnf</code>
 claim (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3.2" class="relref">Section 3.2</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>). The
-restriction on disclosure in <a href="#token-error" class="auto internal xref">Section 4.6</a> also applies here.<a href="#section-7.6-2.6.1" class="pilcrow">¶</a></p>
+restriction on disclosure in <a href="#token-error" class="auto internal xref">Section 4.6</a> also applies here.<a href="#section-7.6-2.8.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.6-2.7"><code>invalid_target</code></dt>
-          <dd style="margin-left: 1.5em" id="section-7.6-2.8">
-            <p id="section-7.6-2.8.1">The assertion is valid, but the <code>resource</code> parameter does not match
-the <code>resource</code> claim.<a href="#section-7.6-2.8.1" class="pilcrow">¶</a></p>
+<dt id="section-7.6-2.9"><code>invalid_target</code></dt>
+          <dd style="margin-left: 1.5em" id="section-7.6-2.10">
+            <p id="section-7.6-2.10.1">The assertion is valid, but the <code>resource</code> parameter does not match
+the <code>resource</code> claim.<a href="#section-7.6-2.10.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
