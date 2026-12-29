@@ -180,8 +180,15 @@ purposes it covers ({{evidence}}).
 Providers implement the roles and services they need. This document
 covers SSO ({{sso}}), user provisioning ({{scim}}), and registration of
 workload identity providers ({{workload}}). {{profiles}} describes how
-to define other services. {{fastfed-comparison}} compares this approach
-with FastFed.
+to define other services.
+
+FastFed {{FASTFED}} also automates setup of SSO and user provisioning
+and requires administrator confirmation at both providers. One handshake
+can configure several services within a federation relationship. FastFed
+does not require the providers to verify that both tenants belong to the
+same customer. This protocol requires each provider to do so, and gives
+each service its own approval and lifecycle. It also supports other
+services, such as registration of workload identity providers.
 
 The following are outside the scope of this document:
 
@@ -3076,29 +3083,3 @@ confirmation ({{contact}}).
 
 SSO remains available while provisioning awaits approval. A failed or
 abandoned provisioning setup leaves SSO unchanged.
-
-# Relationship to FastFed {#fastfed-comparison}
-
-FastFed {{FASTFED}} also automates SSO and user provisioning setup and
-requires administrator confirmation at both providers. It defines
-provider discovery, capability negotiation, and a common format for
-attribute requirements.
-
-The main differences concern tenant verification, service approval, and
-access after setup.
-
-* Each provider using this protocol verifies that the tenants belong to
-  the same customer. A provider can reuse evidence within its original
-  scope. If it lacks evidence for the peer tenant, it performs an
-  additional check that FastFed does not require.
-* A FastFed handshake (Section 7.2 of {{FASTFED}}) can configure several
-  services within one federation relationship. In this protocol, each
-  service has its own authorization and lifecycle. Different
-  administrators can approve services at different times, and one
-  service can proceed while another awaits approval.
-* This protocol also supports other services, such as registration of a
-  workload identity provider.
-* The application can use connection assertions ({{access}}) for later
-  access to specific resources. The publisher accepts them only while
-  the connection is active and limits access to what the service
-  permits.
