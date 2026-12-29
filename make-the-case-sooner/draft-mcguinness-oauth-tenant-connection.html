@@ -1643,6 +1643,9 @@ records its side of the connection and can disable it independently
 when the same person sets up both services, each requires separate
 approval. A provider can reuse evidence of common ownership for the
 purposes it covers (<a href="#evidence" class="auto internal xref">Section 3.3</a>).<a href="#section-1-5" class="pilcrow">¶</a></p>
+<p id="section-1-6">This protocol specifies what each provider must verify. How providers
+obtain evidence of tenant ownership is outside its scope.<a href="#section-1-6" class="pilcrow">¶</a></p>
+<p id="section-1-7"><a href="#issues" class="auto internal xref">Appendix B</a> lists open questions for working group reviewers.<a href="#section-1-7" class="pilcrow">¶</a></p>
 <div id="scope">
 <section id="section-1.1">
         <h3 id="name-scope">
@@ -1882,9 +1885,10 @@ assertions (<a href="#access" class="auto internal xref">Section 7</a>).<a href=
         <h3 id="name-services">
 <a href="#section-2.3" class="section-number selfRef">2.3. </a><a href="#name-services" class="section-name selfRef">Services</a>
         </h3>
-<p id="section-2.3-1">Every request identifies the service and both tenants, and every
-response repeats these values with the identifiers of the two providers
-(<a href="#details" class="auto internal xref">Section 4.1</a>, <a href="#config-response" class="auto internal xref">Section 4.7.2</a>). The services differ as follows:<a href="#section-2.3-1" class="pilcrow">¶</a></p>
+<p id="section-2.3-1">The authorization details object identifies the service and both tenants
+(<a href="#details" class="auto internal xref">Section 4.1</a>). The configuration response repeats these values and
+identifies the two providers (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>). The following table
+shows what each service adds to them and how the services differ.<a href="#section-2.3-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
           <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -2149,7 +2153,7 @@ remains valid (<a href="#ownership-example" class="auto internal xref">Appendix 
               <td class="text-left" rowspan="1" colspan="1">One tenant pair, if the directory itself linked both tenants to the same customer</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Previously verified customer contact who is neither the requester nor an approving administrator</td>
+              <td class="text-left" rowspan="1" colspan="1">Previously verified customer contact who neither requests, approves, nor confirms this setup</td>
               <td class="text-left" rowspan="1" colspan="1">The tenant pair that the contact checked</td>
             </tr>
             <tr>
@@ -4392,8 +4396,7 @@ to verify signatures and send assertions to registered ACS locations
 until that metadata expires, subject to the limit on encryption keys
 below. Without valid metadata, the provider <span class="bcp14">MUST</span> stop operations that
 depend on it until a refresh succeeds.<a href="#section-8.3.4-6" class="pilcrow">¶</a></p>
-<p id="section-8.3.4-7">The following limits allow keys to be replaced without interruption even
-if one daily refresh fails:<a href="#section-8.3.4-7" class="pilcrow">¶</a></p>
+<p id="section-8.3.4-7">The following limits apply to key rotation:<a href="#section-8.3.4-7" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.3.4-8.1">
               <p id="section-8.3.4-8.1.1">A provider <span class="bcp14">MUST</span> publish a new signing key at least 48 hours before
@@ -5990,7 +5993,8 @@ abandoned provisioning setup leaves SSO unchanged.<a href="#appendix-A.3-4" clas
 <a href="#appendix-B" class="section-number selfRef">Appendix B. </a><a href="#name-open-issues" class="section-name selfRef">Open Issues</a>
       </h2>
 <p id="appendix-B-1">This section is to be removed before publishing as an RFC.<a href="#appendix-B-1" class="pilcrow">¶</a></p>
-<p id="appendix-B-2">Feedback on the following questions would help direct this document:<a href="#appendix-B-2" class="pilcrow">¶</a></p>
+<p id="appendix-B-2">Feedback on the following questions would help direct this document. The
+reference to this appendix in the Introduction is to be removed with it.<a href="#appendix-B-2" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="appendix-B-3">
 <li id="appendix-B-3.1">
           <p id="appendix-B-3.1.1">Tenant verification: Can providers obtain the evidence that
@@ -6013,9 +6017,9 @@ authorization and lifecycle, or should one authorization be able to
 cover several services?<a href="#appendix-B-3.3.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-B-3.4">
-          <p id="appendix-B-3.4.1">OpenID Connect tenants: An application needs a different client
-identifier for each of its tenants that connects to the same
-publisher tenant (<a href="#oidc-processing" class="auto internal xref">Section 8.2.2</a>). Is this acceptable?
+          <p id="appendix-B-3.4.1">OpenID Connect tenants: For a given issuer and publisher tenant, each
+application tenant needs a distinct client identifier
+(<a href="#oidc-processing" class="auto internal xref">Section 8.2.2</a>). Is this acceptable?
 <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span> defines <code>aud_tenant</code>
 for the tenant of a resource authorization server. Is it also the
 right claim for the tenant of a Relying Party?<a href="#appendix-B-3.4.1" class="pilcrow">¶</a></p>
@@ -6027,9 +6031,10 @@ the authorization (<a href="#recovery" class="auto internal xref">Section 5.4</a
 a long wait for a deferred approval (<a href="#deferral" class="auto internal xref">Section 6.3</a>)?<a href="#appendix-B-3.5.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-B-3.6">
-          <p id="appendix-B-3.6.1">Existing SSO: Any SSO configuration that this protocol did not
-establish has to be removed before setup (<a href="#sso-configurations" class="auto internal xref">Section 8.1</a>).
-Should this document define a migration procedure?<a href="#appendix-B-3.6.1" class="pilcrow">¶</a></p>
+          <p id="appendix-B-3.6.1">Existing SSO: Any SSO configuration between the two tenants that this
+protocol did not establish has to be removed before setup
+(<a href="#sso-configurations" class="auto internal xref">Section 8.1</a>). Should this document define a migration
+procedure?<a href="#appendix-B-3.6.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-B-3.7">
           <p id="appendix-B-3.7.1">SAML metadata: Are the refresh and key rotation intervals in

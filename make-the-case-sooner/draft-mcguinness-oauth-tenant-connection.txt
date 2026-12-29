@@ -242,6 +242,11 @@ Table of Contents
    approval.  A provider can reuse evidence of common ownership for the
    purposes it covers (Section 3.3).
 
+   This protocol specifies what each provider must verify.  How
+   providers obtain evidence of tenant ownership is outside its scope.
+
+   Appendix B lists open questions for working group reviewers.
+
 1.1.  Scope
 
    Providers implement the roles and services they need.  This document
@@ -408,10 +413,11 @@ Table of Contents
 
 2.3.  Services
 
-   Every request identifies the service and both tenants, and every
-   response repeats these values with the identifiers of the two
-   providers (Section 4.1, Section 4.7.2).  The services differ as
-   follows:
+   The authorization details object identifies the service and both
+   tenants (Section 4.1).  The configuration response repeats these
+   values and identifies the two providers (Section 4.7.2).  The
+   following table shows what each service adds to them and how the
+   services differ.
 
    +==============+===============+===============+=========+=========+
    | Service      | Request adds  | Response adds | First   | Updates |
@@ -609,33 +615,32 @@ Table of Contents
 
    The following table shows what some common sources establish.
 
-    +==================================+==============================+
-    | Source                           | What it establishes          |
-    +==================================+==============================+
-    | Onboarding or federation record, | Ownership of the tenants it  |
-    | if ownership itself was verified | covers                       |
-    +----------------------------------+------------------------------+
-    | Directory that is independent of | Ownership of the tenants it  |
-    | the peer and authoritative for   | covers                       |
-    | tenant ownership                 |                              |
-    +----------------------------------+------------------------------+
-    | Directory that is independent of | One tenant pair, if the      |
-    | the peer but not authoritative   | directory itself linked both |
-    | for tenant ownership             | tenants to the same customer |
-    +----------------------------------+------------------------------+
-    | Previously verified customer     | The tenant pair that the     |
-    | contact who is neither the       | contact checked              |
-    | requester nor an approving       |                              |
-    | administrator                    |                              |
-    +----------------------------------+------------------------------+
-    | Administrator's approval of the  | Nothing                      |
-    | service                          |                              |
-    +----------------------------------+------------------------------+
-    | Existing connection for another  | Nothing                      |
-    | service                          |                              |
-    +----------------------------------+------------------------------+
+   +===================================+==============================+
+   | Source                            | What it establishes          |
+   +===================================+==============================+
+   | Onboarding or federation record,  | Ownership of the tenants it  |
+   | if ownership itself was verified  | covers                       |
+   +-----------------------------------+------------------------------+
+   | Directory that is independent of  | Ownership of the tenants it  |
+   | the peer and authoritative for    | covers                       |
+   | tenant ownership                  |                              |
+   +-----------------------------------+------------------------------+
+   | Directory that is independent of  | One tenant pair, if the      |
+   | the peer but not authoritative    | directory itself linked both |
+   | for tenant ownership              | tenants to the same customer |
+   +-----------------------------------+------------------------------+
+   | Previously verified customer      | The tenant pair that the     |
+   | contact who neither requests,     | contact checked              |
+   | approves, nor confirms this setup |                              |
+   +-----------------------------------+------------------------------+
+   | Administrator's approval of the   | Nothing                      |
+   | service                           |                              |
+   +-----------------------------------+------------------------------+
+   | Existing connection for another   | Nothing                      |
+   | service                           |                              |
+   +-----------------------------------+------------------------------+
 
-                                  Table 2
+                                 Table 2
 
    Client permission, consent, browser or client input, earlier
    approvals or their results, and service records MUST NOT substitute
@@ -2310,8 +2315,7 @@ Table of Contents
    encryption keys below.  Without valid metadata, the provider MUST
    stop operations that depend on it until a refresh succeeds.
 
-   The following limits allow keys to be replaced without interruption
-   even if one daily refresh fails:
+   The following limits apply to key rotation:
 
    *  A provider MUST publish a new signing key at least 48 hours before
       using it, unless the earlier key is compromised.
@@ -3615,7 +3619,9 @@ Appendix B.  Open Issues
 
    This section is to be removed before publishing as an RFC.
 
-   Feedback on the following questions would help direct this document:
+   Feedback on the following questions would help direct this document.
+   The reference to this appendix in the Introduction is to be removed
+   with it.
 
    1.  Tenant verification: Can providers obtain the evidence that
        Section 3.3 requires, and can customers use first contact
@@ -3634,9 +3640,9 @@ Appendix B.  Open Issues
        and lifecycle, or should one authorization be able to cover
        several services?
 
-   4.  OpenID Connect tenants: An application needs a different client
-       identifier for each of its tenants that connects to the same
-       publisher tenant (Section 8.2.2).  Is this acceptable?
+   4.  OpenID Connect tenants: For a given issuer and publisher tenant,
+       each application tenant needs a distinct client identifier
+       (Section 8.2.2).  Is this acceptable?
        [I-D.ietf-oauth-identity-assertion-authz-grant] defines
        aud_tenant for the tenant of a resource authorization server.  Is
        it also the right claim for the tenant of a Relying Party?
@@ -3647,9 +3653,10 @@ Appendix B.  Open Issues
        including after a long wait for a deferred approval
        (Section 6.3)?
 
-   6.  Existing SSO: Any SSO configuration that this protocol did not
-       establish has to be removed before setup (Section 8.1).  Should
-       this document define a migration procedure?
+   6.  Existing SSO: Any SSO configuration between the two tenants that
+       this protocol did not establish has to be removed before setup
+       (Section 8.1).  Should this document define a migration
+       procedure?
 
    7.  SAML metadata: Are the refresh and key rotation intervals in
        Section 8.3.4 appropriate?  Metadata without an expiration time
