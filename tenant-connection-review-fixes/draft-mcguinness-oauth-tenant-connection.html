@@ -2830,7 +2830,8 @@ different key.<a href="#section-4.7.3-2.4.1" class="pilcrow">¶</a></p>
 <dt id="section-4.7.3-2.5">401 <code>invalid_dpop_proof</code>
 </dt>
             <dd style="margin-left: 1.5em" id="section-4.7.3-2.6">
-              <p id="section-4.7.3-2.6.1">The DPoP proof is invalid.<a href="#section-4.7.3-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-4.7.3-2.6.1">The request presents an access token using the DPoP authentication
+scheme, but the DPoP proof is missing or invalid.<a href="#section-4.7.3-2.6.1" class="pilcrow">¶</a></p>
 </dd>
             <dd class="break"></dd>
 <dt id="section-4.7.3-2.7">401 <code>use_dpop_nonce</code>
@@ -3176,10 +3177,11 @@ approved <code>idp_metadata_uri</code> and validated for the approved
 verification. For a workload identity provider, this is the origin of
 the workload issuer.<a href="#section-5.5-4" class="pilcrow">¶</a></p>
 <p id="section-5.5-5">Without a new authorization, a refresh <span class="bcp14">MUST NOT</span> change any other
-endpoint, including ACS locations, or any identifier or tenant
-assignment. It <span class="bcp14">MUST NOT</span> expand the approved resources or operations. The
-client registration governs redirect URIs (<a href="#client" class="auto internal xref">Section 3.1</a>), and a change to
-them requires no new authorization.<a href="#section-5.5-5" class="pilcrow">¶</a></p>
+endpoint in the service record, including the registered ACS locations
+(<a href="#saml-refresh" class="auto internal xref">Section 8.2.5</a>), or any identifier or tenant assignment. It <span class="bcp14">MUST NOT</span>
+expand the approved resources or operations. The client registration
+governs redirect URIs (<a href="#client" class="auto internal xref">Section 3.1</a>), and a change to them requires no new
+authorization.<a href="#section-5.5-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="disable">
@@ -4087,9 +4089,8 @@ service provider that uses keys from the peer's metadata:<a href="#section-8.2.5
 <li class="normal" id="section-8.2.5-2.1">
               <p id="section-8.2.5-2.1.1">The provider <span class="bcp14">MUST</span> attempt to retrieve metadata from the approved URL
 at least every 24 hours, or sooner if the metadata expires (Section
-4.3.1 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). It validates the metadata as described
-in <a href="#saml-validation" class="auto internal xref">Section 8.2.4</a> and <a href="#metadata-refresh" class="auto internal xref">Section 5.5</a>. HTTPS authenticates
-the metadata. An XML signature on it is <span class="bcp14">OPTIONAL</span>.<a href="#section-8.2.5-2.1.1" class="pilcrow">¶</a></p>
+4.3.1 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). HTTPS authenticates the metadata.
+An XML signature on it is <span class="bcp14">OPTIONAL</span>.<a href="#section-8.2.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-8.2.5-2.2">
               <p id="section-8.2.5-2.2.1">The provider <span class="bcp14">SHOULD</span> also attempt a refresh when it cannot verify a
@@ -4100,20 +4101,42 @@ signature and <span class="bcp14">MUST</span> limit the frequency of these attem
 the newly validated metadata omits.<a href="#section-8.2.5-2.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-8.2.5-3">If the retrieved metadata fails validation, the provider <span class="bcp14">MUST</span> discard
+<p id="section-8.2.5-3">Each provider <span class="bcp14">MUST</span> validate the retrieved metadata as described in
+<a href="#saml-validation" class="auto internal xref">Section 8.2.4</a>. <a href="#metadata-refresh" class="auto internal xref">Section 5.5</a> limits which changes the
+provider can apply to the connection. During a refresh, the following
+rules govern endpoint validation:<a href="#section-8.2.5-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-8.2.5-4.1">
+              <p id="section-8.2.5-4.1.1">A change to the ACS locations listed in service provider metadata
+does not by itself invalidate the document. The identity provider
+applies <a href="#acs" class="auto internal xref">Section 8.2.6</a> to the latest validated list. It <span class="bcp14">MUST NOT</span> register a
+new ACS location through a refresh. Adding one to the connection
+requires an update (<a href="#update" class="auto internal xref">Section 5.2</a>).<a href="#section-8.2.5-4.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-8.2.5-4.2">
+              <p id="section-8.2.5-4.2.1">If a changed SSO service location is outside the identity provider's
+origin and the application cannot independently verify it, the
+application <span class="bcp14">MUST</span> ignore that location. This alone does not invalidate
+the document. The application can use the other verified locations
+and keys in the new metadata. If it lists no verified SSO service
+location, the application <span class="bcp14">MUST NOT</span> send an authentication request
+until a verified location is available.<a href="#section-8.2.5-4.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-8.2.5-5">If the retrieved metadata fails validation, the provider <span class="bcp14">MUST</span> discard
 it. Neither a retrieval failure nor a validation failure changes the
 retrieval time or expiration of the last successfully validated
-metadata.<a href="#section-8.2.5-3" class="pilcrow">¶</a></p>
-<p id="section-8.2.5-4">After either failure, the provider can use the last validated metadata
+metadata.<a href="#section-8.2.5-5" class="pilcrow">¶</a></p>
+<p id="section-8.2.5-6">After either failure, the provider can use the last validated metadata
 to verify signatures and send assertions to registered ACS locations
 until that metadata expires. It <span class="bcp14">MUST NOT</span> encrypt with a key from
 metadata that it retrieved more than 48 hours earlier and <span class="bcp14">MUST NOT</span>
 omit encryption for this reason. Without valid metadata, the provider
-<span class="bcp14">MUST</span> stop operations that depend on it until a refresh succeeds.<a href="#section-8.2.5-4" class="pilcrow">¶</a></p>
-<p id="section-8.2.5-5">A provider <span class="bcp14">MUST</span> publish a new signing key at least 48 hours before using
+<span class="bcp14">MUST</span> stop operations that depend on it until a refresh succeeds.<a href="#section-8.2.5-6" class="pilcrow">¶</a></p>
+<p id="section-8.2.5-7">A provider <span class="bcp14">MUST</span> publish a new signing key at least 48 hours before using
 it, and <span class="bcp14">MUST</span> be able to decrypt with an encryption key for at least 72
 hours after removing it from its metadata. Neither requirement applies
-if the earlier key is compromised.<a href="#section-8.2.5-5" class="pilcrow">¶</a></p>
+if the earlier key is compromised.<a href="#section-8.2.5-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="acs">
@@ -5158,7 +5181,7 @@ when a provider can re-enable or restore the service.<a href="#section-11-2.5.1"
 configuration endpoint. A token for one resource <span class="bcp14">MUST NOT</span> be accepted at
 another.<a href="#section-11-3" class="pilcrow">¶</a></p>
 <p id="section-11-4">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
-configurations are handled and <span class="bcp14">MUST</span> apply the prohibitions in
+configurations are handled and <span class="bcp14">MUST</span> apply the requirements in
 <a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-4" class="pilcrow">¶</a></p>
 <p id="section-11-5">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
 configuration response has no additional members (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>).
@@ -5299,11 +5322,18 @@ use HTTPS and verify the certificate and host. After DNS resolution,
 it <span class="bcp14">MUST</span> check the destination address it will actually use. It <span class="bcp14">MUST</span>
 exclude private, loopback, link-local, special-use, and infrastructure
 addresses unless separately provisioned for that purpose.<a href="#section-12.5-1" class="pilcrow">¶</a></p>
-<p id="section-12.5-2">The provider <span class="bcp14">MUST NOT</span> follow redirects or send ambient credentials.
-It <span class="bcp14">MUST</span> limit the request duration, the response size, and the
-resources used for decompression and parsing. When processing XML,
-it <span class="bcp14">MUST</span> disable resolution of external entities and external
-references.<a href="#section-12.5-2" class="pilcrow">¶</a></p>
+<p id="section-12.5-2">The provider <span class="bcp14">MUST NOT</span> send ambient credentials. It <span class="bcp14">MUST</span> limit the
+request duration, the response size, and the resources used for
+decompression and parsing. When processing XML, it <span class="bcp14">MUST</span> disable
+resolution of external entities and external references.<a href="#section-12.5-2" class="pilcrow">¶</a></p>
+<p id="section-12.5-3">The provider <span class="bcp14">MUST NOT</span> follow redirects on back-channel requests
+except for SCIM protocol requests (<a href="#scim-access" class="auto internal xref">Section 9.5</a>).
+<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.12" class="relref">Section 3.12</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span> describes how SCIM clients handle HTTP
+status codes 307 and 308. The application <span class="bcp14">MUST NOT</span> follow a redirect
+unless the target is a SCIM endpoint under the approved <code>scim_base_uri</code>
+(<a href="#scim-token" class="auto internal xref">Section 9.5.1</a>). When following a redirect, it <span class="bcp14">MUST</span> repeat the
+destination checks above and send a fresh DPoP proof for the new
+target URI (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="relref">Section 7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-12.5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="state">
