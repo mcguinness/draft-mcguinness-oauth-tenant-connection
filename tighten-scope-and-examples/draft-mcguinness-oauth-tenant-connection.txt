@@ -2499,9 +2499,9 @@ Table of Contents
    apply these requirements to each operation.  The publisher determines
    which accounts and groups are privileged.  It MUST consider the
    effects of changes to attributes, such as roles and entitlements, and
-   of nested or dynamically calculated group memberships (Section 4.1.2
-   of [RFC7643]).  It can further restrict the operations and attributes
-   that it permits.
+   to group memberships, including nested and dynamically calculated
+   ones (Section 4.1.2 of [RFC7643]).  It can further restrict the
+   operations and attributes that it permits.
 
    If a change is not permitted for this connection, the publisher MUST
    respond to that operation with HTTP status code 403 and a SCIM error
@@ -2733,7 +2733,9 @@ Table of Contents
    hints from the caller provide no evidence of either tenant.
 
    1.  The server verifies that it is the audience of the grant and
-       verifies the signed issuer.
+       verifies the signed issuer.  It MUST verify the signature using
+       only keys obtained from the jwks_uri currently registered for the
+       workload issuer (Section 10.4).
 
    2.  It MUST reject a grant if tenant is missing or does not exactly
        match the registered workload tenant.
@@ -2909,6 +2911,10 @@ Table of Contents
    [RFC8725]).  It MUST NOT accept a connection assertion for client
    authentication or as a user or workload grant.  It MUST NOT accept
    any other JWT as a connection assertion.
+
+   The sub claim also distinguishes the two kinds of assertion.  In a
+   client assertion, it contains the client identifier.  In a connection
+   assertion, it contains a tenant identifier.
 
    One key can sign for many tenants.  The signature then proves which
    application acted, and that application alone determines the tenant.

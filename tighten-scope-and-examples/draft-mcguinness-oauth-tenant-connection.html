@@ -4650,8 +4650,8 @@ through this connection (<a href="#scim-accounts" class="auto internal xref">Sec
 <p id="section-9.4.2-3">In a bulk request (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.7" class="relref">Section 3.7</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>), the publisher <span class="bcp14">MUST</span> apply
 these requirements to each operation. The publisher determines which
 accounts and groups are privileged. It <span class="bcp14">MUST</span> consider the effects of
-changes to attributes, such as <code>roles</code> and <code>entitlements</code>, and of nested
-or dynamically calculated group memberships
+changes to attributes, such as <code>roles</code> and <code>entitlements</code>, and to group
+memberships, including nested and dynamically calculated ones
 (<span><a href="https://rfc-editor.org/rfc/rfc7643#section-4.1.2" class="relref">Section 4.1.2</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>). It can further restrict the operations
 and attributes that it permits.<a href="#section-9.4.2-3" class="pilcrow">¶</a></p>
 <p id="section-9.4.2-4">If a change is not permitted for this connection, the publisher <span class="bcp14">MUST</span>
@@ -4950,7 +4950,9 @@ evidence of either tenant.<a href="#section-10.5.2-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-10.5.2-2">
 <li id="section-10.5.2-2.1">
               <p id="section-10.5.2-2.1.1">The server verifies that it is the audience of the grant and verifies
-the signed issuer.<a href="#section-10.5.2-2.1.1" class="pilcrow">¶</a></p>
+the signed issuer. It <span class="bcp14">MUST</span> verify the signature using only keys
+obtained from the <code>jwks_uri</code> currently registered for the workload
+issuer (<a href="#workload-install" class="auto internal xref">Section 10.4</a>).<a href="#section-10.5.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-10.5.2-2.2">
               <p id="section-10.5.2-2.2.1">It <span class="bcp14">MUST</span> reject a grant if <code>tenant</code> is missing or does not exactly
@@ -5152,20 +5154,23 @@ other grants. An authorization server <span class="bcp14">MUST</span> apply mutu
 validation rules to each kind of JWT it accepts (<span><a href="https://rfc-editor.org/rfc/rfc8725#section-3.12" class="relref">Section 3.12</a> of [<a href="#RFC8725" class="cite xref">RFC8725</a>]</span>). It <span class="bcp14">MUST NOT</span> accept a connection assertion for client
 authentication or as a user or workload grant. It <span class="bcp14">MUST NOT</span> accept any
 other JWT as a connection assertion.<a href="#section-12.4-1" class="pilcrow">¶</a></p>
-<p id="section-12.4-2">One key can sign for many tenants. The signature then proves which
+<p id="section-12.4-2">The <code>sub</code> claim also distinguishes the two kinds of assertion. In a
+client assertion, it contains the client identifier. In a connection
+assertion, it contains a tenant identifier.<a href="#section-12.4-2" class="pilcrow">¶</a></p>
+<p id="section-12.4-3">One key can sign for many tenants. The signature then proves which
 application acted, and that application alone determines the tenant. It
 <span class="bcp14">MUST</span> sign an assertion only when acting for the tenant named in it and
-<span class="bcp14">MUST</span> prevent one tenant from causing it to sign for another.<a href="#section-12.4-2" class="pilcrow">¶</a></p>
-<p id="section-12.4-3">The component that signs an assertion can differ from the one that
+<span class="bcp14">MUST</span> prevent one tenant from causing it to sign for another.<a href="#section-12.4-3" class="pilcrow">¶</a></p>
+<p id="section-12.4-4">The component that signs an assertion can differ from the one that
 redeems it. The <code>resource</code> claim prevents the redeeming component from
-using the assertion for a resource that the signer did not choose.<a href="#section-12.4-3" class="pilcrow">¶</a></p>
-<p id="section-12.4-4">An attacker who obtains a signing key can use every connection that
+using the assertion for a resource that the signer did not choose.<a href="#section-12.4-4" class="pilcrow">¶</a></p>
+<p id="section-12.4-5">An attacker who obtains a signing key can use every connection that
 relies on the key until the publisher stops trusting it. Connection
 assertions cannot create or change a connection (<a href="#assertion-scope" class="auto internal xref">Section 7.1</a>).
 However, if the key also authenticates the client, the attacker can
 request a connection that the application did not approve. Only the
 publisher's tenant verification and administrator approval then prevent
-it.<a href="#section-12.4-4" class="pilcrow">¶</a></p>
+it.<a href="#section-12.4-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="ssrf">
