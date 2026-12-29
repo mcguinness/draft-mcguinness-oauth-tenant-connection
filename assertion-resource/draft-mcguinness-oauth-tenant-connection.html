@@ -3790,7 +3790,9 @@ the publisher recorded for the connection. The response is
 inconsistent if the <code>type</code>, <code>tenant</code>, or <code>aud_tenant</code> member does not
 match the connection for which the application requested the token.
 Other members can differ if the application did not install an update
-(<a href="#access-read" class="auto internal xref">Section 7.7</a>).<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
+(<a href="#access-read" class="auto internal xref">Section 7.7</a>). When completing installation as described in
+<a href="#recovery" class="auto internal xref">Section 5.4</a>, the application <span class="bcp14">MUST</span> verify that the entire array
+matches the approved setup transaction.<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-7.5-2.2">
             <p id="section-7.5-2.2.1">A token for the configuration is valid only at the publisher's tenant
@@ -3827,12 +3829,14 @@ parameter or client authentication.<a href="#section-7.6-2.2.1" class="pilcrow">
           <dd class="break"></dd>
 <dt id="section-7.6-2.5"><code>invalid_grant</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.6-2.6">
-            <p id="section-7.6-2.6.1">The assertion is invalid or was already used, no active connection
-matches it and gives access to the <code>resource</code> value, or the client no
-longer has permission. This error also applies if the DPoP proof is
-missing or the key in a valid proof does not match the <code>jkt</code>
-thumbprint in the assertion's <code>cnf</code> claim (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3.2" class="relref">Section 3.2</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>). The restriction on disclosure
-in <a href="#token-error" class="auto internal xref">Section 4.6</a> also applies here.<a href="#section-7.6-2.6.1" class="pilcrow">¶</a></p>
+            <p id="section-7.6-2.6.1">The assertion is invalid or was already used, the client no longer has
+permission, or there is not exactly one active connection that matches
+the assertion and gives access to the signed resource. The signed
+resource is part of the grant because it selects the connection. This
+error also applies if the DPoP proof is missing or the key in a valid
+proof does not match the <code>jkt</code> thumbprint in the assertion's <code>cnf</code>
+claim (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3.2" class="relref">Section 3.2</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>). The
+restriction on disclosure in <a href="#token-error" class="auto internal xref">Section 4.6</a> also applies here.<a href="#section-7.6-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-7.6-2.7"><code>invalid_target</code></dt>
@@ -5069,10 +5073,10 @@ resource (<a href="#access-read" class="auto internal xref">Section 7.7</a>, <sp
 <p id="section-11-4">Each additional resource <span class="bcp14">MUST</span> have its own identifier, distinct from the
 configuration endpoint and from every authorization details type. A
 token for one resource <span class="bcp14">MUST NOT</span> be accepted at another.<a href="#section-11-4" class="pilcrow">¶</a></p>
-<p id="section-11-5">A publisher <span class="bcp14">MUST NOT</span> have two active connections that give the same
-client access to the same additional resource for the same two tenants.
-An assertion for that resource would match both. This applies to a new
-setup, an update, and re-enabling a connection.<a href="#section-11-5" class="pilcrow">¶</a></p>
+<p id="section-11-5">A publisher <span class="bcp14">MUST NOT</span> use the same additional resource identifier for
+more than one service type, even after it removes the connections that
+used it. Otherwise, it could accept an assertion that was signed for one
+service as an assertion for another.<a href="#section-11-5" class="pilcrow">¶</a></p>
 <p id="section-11-6">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
 configurations are handled and <span class="bcp14">MUST</span> apply the requirements in
 <a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-6" class="pilcrow">¶</a></p>

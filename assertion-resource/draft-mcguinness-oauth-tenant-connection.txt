@@ -1839,7 +1839,9 @@ Table of Contents
       inconsistent if the type, tenant, or aud_tenant member does not
       match the connection for which the application requested the
       token.  Other members can differ if the application did not
-      install an update (Section 7.7).
+      install an update (Section 7.7).  When completing installation as
+      described in Section 5.4, the application MUST verify that the
+      entire array matches the approved setup transaction.
 
    *  A token for the configuration is valid only at the publisher's
       tenant configuration endpoint.  Any other token is valid only at
@@ -1863,13 +1865,15 @@ Table of Contents
    invalid_dpop_proof  The request includes a DPoP proof that fails
       validation (Section 4.3 of [RFC9449]).
 
-   invalid_grant  The assertion is invalid or was already used, no
-      active connection matches it and gives access to the resource
-      value, or the client no longer has permission.  This error also
-      applies if the DPoP proof is missing or the key in a valid proof
-      does not match the jkt thumbprint in the assertion's cnf claim
-      (Section 3.2 of [I-D.mcguinness-oauth-jwt-grant-pop]).  The
-      restriction on disclosure in Section 4.6 also applies here.
+   invalid_grant  The assertion is invalid or was already used, the
+      client no longer has permission, or there is not exactly one
+      active connection that matches the assertion and gives access to
+      the signed resource.  The signed resource is part of the grant
+      because it selects the connection.  This error also applies if the
+      DPoP proof is missing or the key in a valid proof does not match
+      the jkt thumbprint in the assertion's cnf claim (Section 3.2 of
+      [I-D.mcguinness-oauth-jwt-grant-pop]).  The restriction on
+      disclosure in Section 4.6 also applies here.
 
    invalid_target  The assertion is valid, but the resource parameter
       does not match the resource claim.
@@ -2834,10 +2838,10 @@ Table of Contents
    the configuration endpoint and from every authorization details type.
    A token for one resource MUST NOT be accepted at another.
 
-   A publisher MUST NOT have two active connections that give the same
-   client access to the same additional resource for the same two
-   tenants.  An assertion for that resource would match both.  This
-   applies to a new setup, an update, and re-enabling a connection.
+   A publisher MUST NOT use the same additional resource identifier for
+   more than one service type, even after it removes the connections
+   that used it.  Otherwise, it could accept an assertion that was
+   signed for one service as an assertion for another.
 
    A profile that establishes SSO MUST specify how existing SSO
    configurations are handled and MUST apply the requirements in
