@@ -342,18 +342,18 @@ with each. One identifier can also serve all its tenants, except in the
 case described in {{oidc-processing}}. The URL needs to be stable,
 because a change of client requires a new connection ({{records}}).
 
-The following requirements apply when the authorization server retrieves
-a Client ID Metadata Document:
+The following requirements apply whenever the authorization server uses a
+Client ID Metadata Document, including for a client that it registered
+in advance:
 
 * The application origin is the origin of the client identifier. The
   authorization server MUST verify this origin and its operator before
   retrieving the document.
 * The authorization server MUST reject the document if the redirect URIs
   or `jwks_uri` have another origin.
-* The document MUST list `private_key_jwt` as a client authentication
-  method. Otherwise, the authorization server treats the client as
-  public (Section 5 of
-  {{I-D.ietf-oauth-client-id-metadata-document}}).
+* The document MUST list `private_key_jwt` as a supported client
+  authentication method. The authorization server MUST reject a document
+  that does not meet this requirement.
 
 A document that meets these requirements serves as the trusted
 registration. For example, Payroll publishes this document at the URL in
@@ -951,7 +951,9 @@ The authorization server reports errors as defined in {{Section 5.2 of
 RFC6749}}. This protocol uses the following error codes:
 
 `invalid_client`
-: Client authentication failed.
+: Client authentication failed, or the Client ID Metadata Document is
+  not acceptable. {{par-error}} also describes the response to a
+  temporary retrieval failure.
 
 `invalid_dpop_proof`
 : The DPoP proof is missing or invalid, or the proof uses a different
@@ -1655,8 +1657,15 @@ identified in the `cnf` claim and with the following parameters:
 
 The application MUST NOT include `authorization_details`, `scope`,
 `client_id`, or separate client authentication. The assertion signature
-authenticates the client. The connection authorizes the client to use
-this grant type without separate registration.
+authenticates the client with a key from its registration. The
+connection authorizes the client to use this grant type without separate
+registration.
+
+For this grant, the assertion signature replaces the client
+authentication that Section 5 of
+{{I-D.ietf-oauth-client-id-metadata-document}} requires of a client that
+supports `private_key_jwt`. The authorization server MUST NOT require a
+separate client assertion.
 
 A DPoP proof does not protect the integrity of request parameters
 ({{Section 11.7 of RFC9449}}). The signed assertion therefore includes
@@ -1746,6 +1755,10 @@ the following error codes:
   `resource` parameter, even with identical values, or the request
   contains the `authorization_details`, `scope`, or `client_id`
   parameter or client authentication.
+
+`invalid_client`
+: The Client ID Metadata Document is not acceptable. {{par-error}} also
+  describes the response to a temporary retrieval failure.
 
 `invalid_dpop_proof`
 : The request includes a DPoP proof that fails validation
