@@ -3422,11 +3422,19 @@ class SharedSignInValues(unittest.TestCase):
         self.assertIn(document["client_id"], used)
         for client in used:
             self.assertTrue(client.startswith(result["application"] + "/"))
-        configs = {}
+            # A client identifier can reveal a tenant that it names.
+            for tenant, aud_tenant, _, _ in rows:
+                self.assertNotIn(tenant, client)
+                self.assertNotIn(aud_tenant, client)
+        configs, connected = {}, set()
         for tenant, aud_tenant, client, allowed in rows:
+            # No row can fail only because the tenants already have an SSO configuration.
+            self.assertNotIn((tenant, aud_tenant), connected)
             key = (result["issuer"], client, tenant)
             self.assertEqual(self.add(configs, key, aud_tenant),
                              allowed == "Yes")
+            if allowed == "Yes":
+                connected.add((tenant, aud_tenant))
 
     @staticmethod
     def ambiguous_saml(records, new):

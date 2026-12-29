@@ -1952,9 +1952,11 @@ therefore needs a distinct client identifier. An application that uses
 Client ID Metadata Documents publishes a separate document for each
 client identifier. A different redirect URI alone is insufficient.
 
-The following table shows successive setup requests at one issuer.
-Client 1 is `https://payroll.example/oauth/client`, and client 2 is
-`https://payroll.example/oauth/client-P99`.
+The following table shows successive setup requests at one issuer. Acme
+owns all four tenants, and both clients have permission to represent
+both application tenants. Client 1 is
+`https://payroll.example/oauth/client`, and client 2 is
+`https://payroll.example/oauth/client-2`.
 
 | Publisher tenant | Application tenant | Client | Allowed |
 | --- | --- | --- | --- |
