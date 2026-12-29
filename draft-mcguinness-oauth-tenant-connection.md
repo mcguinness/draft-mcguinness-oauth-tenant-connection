@@ -2636,13 +2636,21 @@ fragment component, because it also identifies the configuration as a
 resource ({{access-read}}, {{Section 2 of RFC8707}}).
 
 Each additional resource MUST have its own identifier, distinct from the
-configuration endpoint and from every authorization details type. A
-token for one resource MUST NOT be accepted at another.
+configuration endpoint and from every authorization details type that
+the publisher supports. A token for one resource MUST NOT be accepted at
+another.
 
 A publisher MUST NOT use the same additional resource identifier for
 more than one service type, even after it removes the connections that
 used it. Otherwise, it could accept an assertion that was signed for one
 service as an assertion for another.
+
+A resource identifier does not have to be the URL at which the resource
+is accessed. If a service can share a URL with another service, such as
+a SCIM base URI, its profile MUST define a different resource identifier
+and specify how the application obtains and validates both the
+identifier and the URL. The publisher then uses the access token, not
+the URL, to determine which resource a request can access.
 
 A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the requirements in

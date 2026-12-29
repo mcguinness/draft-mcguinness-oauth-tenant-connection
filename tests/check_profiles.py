@@ -76,7 +76,13 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("The authorization details type MUST be an absolute URI without a "
                       "fragment component", text)
         self.assertIn("distinct from the configuration endpoint and from every "
-                      "authorization details type", text)
+                      "authorization details type that the publisher supports", text)
+        self.assertIn("If a service can share a URL with another service, such as a SCIM "
+                      "base URI, its profile MUST define a different resource identifier "
+                      "and specify how the application obtains and validates both the "
+                      "identifier and the URL. The publisher then uses the access token, "
+                      "not the URL, to determine which resource a request can access.",
+                      text)
         self.assertIn("A publisher MUST NOT use the same additional resource identifier "
                       "for more than one service type, even after it removes the "
                       "connections that used it", text)
@@ -1575,6 +1581,18 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertNotIsInstance(self.issue(self.app), str)  # Configuration reads still work.
         self.connections[1]["active"] = False
         self.assertEqual(self.issue(dict(shared, jti="2"))[0], self.USERS)
+
+    def test_services_at_one_url_use_different_identifiers(self):
+        other = dict(self.detail, type=TYPE_PREFIX + "workload")
+        identifier = "urn:example:devices"  # Accessed at the same URL as USERS.
+        self.connection["extra"] = (self.USERS,)
+        self.connections.append(dict(detail=other, active=True, extra=(identifier,)))
+        self.permitted.add(("P42", other["type"]))
+        for resource, service in ((self.USERS, self.detail["type"]),
+                                  (identifier, other["type"])):
+            with self.subTest(resource=resource):
+                result = self.issue(dict(self.app, resource=resource, jti=resource))
+                self.assertEqual((result[0], result[2]), (resource, service))
 
     def test_assertion_never_selects_the_connection_of_another_client(self):
         detail = dict(self.detail, type=TYPE_PREFIX + "workload")
