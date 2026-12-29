@@ -2816,6 +2816,64 @@ class SamlKeyRotation(unittest.TestCase):
                 self.assertIsNone(usable_key(result, 60))
         self.assertEqual(usable_key(fresh, 60, encrypt=True), "new")
 
+    def test_metadata_expires_within_seven_days(self):
+        text = " ".join(section("saml-refresh").split())
+        for rule in (
+                "The provider MUST treat metadata as expired at the earliest `validUntil` "
+                "time that applies to the entity and role",
+                "whichever comes first",
+                "Neither a retrieval failure nor a validation failure changes the "
+                "retrieval time or expiration of the last successfully validated metadata.",
+                "Without valid metadata, the provider MUST stop operations that depend on "
+                "it until a refresh succeeds.",
+                "or sooner if an applicable `cacheDuration` value is shorter",
+                "A `cacheDuration` value affects only when to refresh the metadata, not "
+                "when it expires"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+        limit = 24 * int(re.search(r"or (\d+) days after retrieving it", text).group(1))
+
+        def expires(metadata):
+            # Each list holds the values on the root, entity, and role, if present.
+            return min([metadata["retrieved"] + limit, *metadata.get("valid_until", [])])
+
+        def refresh_due(metadata):
+            retrieved = metadata["retrieved"]
+            return min([retrieved + self.refresh, expires(metadata),
+                        *(retrieved + d for d in metadata.get("cache_duration", []))])
+
+        def after_refresh(current, result):
+            return result if result and result["valid"] else current
+
+        def operates(metadata, now):
+            return now < expires(metadata)
+
+        for valid_until, expected in (([], 168), ([48], 48), ([720], 168), ([87600], 168),
+                                      ([720, 60], 60), ([60, 720], 60), ([720, 240, 12], 12)):
+            with self.subTest(valid_until=valid_until):
+                self.assertEqual(expires(dict(retrieved=0, valid_until=valid_until)), expected)
+
+        # Failed refreshes extend neither deadline. Use stops at exactly 168 hours.
+        for valid_until, last in (([], 168), ([87600], 168), ([100], 100)):
+            metadata = dict(retrieved=0, valid=True, valid_until=valid_until)
+            for now in range(self.refresh, last, self.refresh):
+                for result in (None, dict(retrieved=now, valid=False)):
+                    metadata = after_refresh(metadata, result)
+            with self.subTest(valid_until=valid_until):
+                self.assertTrue(operates(metadata, last - 1))
+                self.assertFalse(operates(metadata, last))
+                # A successful refresh restores operation.
+                renewed = after_refresh(metadata, dict(retrieved=last, valid=True))
+                self.assertTrue(operates(renewed, last))
+
+        # A short cache duration brings the refresh forward, not the expiration.
+        cached = dict(retrieved=0, cache_duration=[72, 6])
+        self.assertEqual((refresh_due(cached), expires(cached)), (6, 168))
+        self.assertEqual(refresh_due(dict(retrieved=0, cache_duration=[72])), self.refresh)
+        self.assertEqual(refresh_due(dict(retrieved=0, valid_until=[12])), 12)
+        # The limit leaves room for daily refreshes and for key rotation.
+        self.assertGreater(limit, max(self.publish, self.max_age))
+
 
 class UserProvisioning(unittest.TestCase):
     """The identity provider is the application and calls the publisher's SCIM service."""

@@ -2072,9 +2072,10 @@ the following requirements apply to every identity provider and to any
 service provider that uses keys from the peer's metadata:
 
 * The provider MUST attempt to retrieve metadata from the approved URL
-  at least every 24 hours, or sooner if the metadata expires (Section
-  4.3.1 of {{SAML2-METADATA}}). HTTPS authenticates the metadata.
-  An XML signature on it is OPTIONAL.
+  at least every 24 hours, or sooner if an applicable `cacheDuration`
+  value is shorter or the metadata expires (Section 4.3.1 of
+  {{SAML2-METADATA}}). HTTPS authenticates the metadata. An XML
+  signature on it is OPTIONAL.
 * The provider SHOULD also attempt a refresh when it cannot verify a
   signature and MUST limit the frequency of these attempts.
 * After a successful refresh, the provider MUST stop using keys that
@@ -2108,6 +2109,13 @@ to verify signatures and send assertions to registered ACS locations
 until that metadata expires, subject to the limit on encryption keys
 below. Without valid metadata, the provider MUST stop operations that
 depend on it until a refresh succeeds.
+
+The provider MUST treat metadata as expired at the earliest `validUntil`
+time that applies to the entity and role (E76 of {{SAML2-ERRATA}}) or 7
+days after retrieving it, whichever comes first. This limits how long a
+provider can trust a withdrawn key if refreshes keep failing. A
+`cacheDuration` value affects only when to refresh the metadata, not
+when it expires (E94 of {{SAML2-ERRATA}}).
 
 The following limits apply to key rotation:
 
