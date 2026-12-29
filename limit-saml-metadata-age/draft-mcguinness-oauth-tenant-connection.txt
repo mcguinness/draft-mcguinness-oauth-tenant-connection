@@ -2273,10 +2273,10 @@ Table of Contents
    metadata:
 
    *  The provider MUST attempt to retrieve metadata from the approved
-      URL at least every 24 hours, or sooner if its cacheDuration value
-      is shorter or the metadata expires (Section 4.3.1 of
-      [SAML2-METADATA]).  HTTPS authenticates the metadata.  An XML
-      signature on it is OPTIONAL.
+      URL at least every 24 hours, or sooner if an applicable
+      cacheDuration value is shorter or the metadata expires
+      (Section 4.3.1 of [SAML2-METADATA]).  HTTPS authenticates the
+      metadata.  An XML signature on it is OPTIONAL.
 
    *  The provider SHOULD also attempt a refresh when it cannot verify a
       signature and MUST limit the frequency of these attempts.
@@ -2314,12 +2314,12 @@ Table of Contents
    encryption keys below.  Without valid metadata, the provider MUST
    stop operations that depend on it until a refresh succeeds.
 
-   Metadata expires at the validUntil time that applies to the entity
-   and role.  If there is none, the provider MUST treat the metadata as
-   expired 7 days after retrieving it.  Otherwise, a provider whose
-   refreshes keep failing could trust a withdrawn key indefinitely.  A
-   cacheDuration value affects only when to refresh the metadata, not
-   when it expires (E94 of [SAML2-ERRATA]).
+   The provider MUST treat metadata as expired at the earliest
+   validUntil time that applies to the entity and role (E76 of
+   [SAML2-ERRATA]) or 7 days after retrieving it, whichever comes first.
+   This limits how long a provider can trust a withdrawn key if
+   refreshes keep failing.  A cacheDuration value affects only when to
+   refresh the metadata, not when it expires (E94 of [SAML2-ERRATA]).
 
    The following limits apply to key rotation:
 

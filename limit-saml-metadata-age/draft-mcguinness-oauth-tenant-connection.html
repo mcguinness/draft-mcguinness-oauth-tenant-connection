@@ -4351,8 +4351,8 @@ service provider that uses keys from the peer's metadata:<a href="#section-8.3.4
 <ul class="normal">
 <li class="normal" id="section-8.3.4-2.1">
               <p id="section-8.3.4-2.1.1">The provider <span class="bcp14">MUST</span> attempt to retrieve metadata from the approved URL
-at least every 24 hours, or sooner if its <code>cacheDuration</code> value is
-shorter or the metadata expires (Section 4.3.1 of
+at least every 24 hours, or sooner if an applicable <code>cacheDuration</code>
+value is shorter or the metadata expires (Section 4.3.1 of
 <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). HTTPS authenticates the metadata. An XML
 signature on it is <span class="bcp14">OPTIONAL</span>.<a href="#section-8.3.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
@@ -4396,12 +4396,12 @@ to verify signatures and send assertions to registered ACS locations
 until that metadata expires, subject to the limit on encryption keys
 below. Without valid metadata, the provider <span class="bcp14">MUST</span> stop operations that
 depend on it until a refresh succeeds.<a href="#section-8.3.4-6" class="pilcrow">¶</a></p>
-<p id="section-8.3.4-7">Metadata expires at the <code>validUntil</code> time that applies to the entity and
-role. If there is none, the provider <span class="bcp14">MUST</span> treat the metadata as expired
-7 days after retrieving it. Otherwise, a provider whose refreshes keep
-failing could trust a withdrawn key indefinitely. A <code>cacheDuration</code>
-value affects only when to refresh the metadata, not when it expires
-(E94 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-ERRATA</a>]</span>).<a href="#section-8.3.4-7" class="pilcrow">¶</a></p>
+<p id="section-8.3.4-7">The provider <span class="bcp14">MUST</span> treat metadata as expired at the earliest <code>validUntil</code>
+time that applies to the entity and role (E76 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-ERRATA</a>]</span>) or 7
+days after retrieving it, whichever comes first. This limits how long a
+provider can trust a withdrawn key if refreshes keep failing. A
+<code>cacheDuration</code> value affects only when to refresh the metadata, not
+when it expires (E94 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-ERRATA</a>]</span>).<a href="#section-8.3.4-7" class="pilcrow">¶</a></p>
 <p id="section-8.3.4-8">The following limits apply to key rotation:<a href="#section-8.3.4-8" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.3.4-9.1">
