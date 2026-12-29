@@ -1813,6 +1813,13 @@ string members:
 `sp_metadata_uri`
 : REQUIRED. The HTTPS URL of the service provider's metadata document.
 
+The service provider's metadata SHOULD list the user attributes that the
+application needs in `RequestedAttribute` elements and use `isRequired`
+to mark those that it cannot work without (Section 2.4.4.2 of
+{{SAML2-METADATA}}). The publisher can use this information to configure
+them during setup. Their release still requires permission
+({{sso-attributes}}).
+
 Payroll's decoded `authorization_details` parameter includes its entity
 identifier and metadata URL for `P42`.
 
@@ -2111,21 +2118,9 @@ issuer.
 ## User Attributes {#sso-attributes}
 
 An application usually needs attributes of the users who sign in, such
-as an email address. The publisher can use the following information to
-configure them during setup:
-
-* For SAML, the service provider's metadata SHOULD list the attributes
-  in `RequestedAttribute` elements and use `isRequired` to mark those
-  that the application cannot work without (Section 2.4.4.2 of
-  {{SAML2-METADATA}}). It SHOULD also list the supported name identifier
-  formats in `NameIDFormat` elements (Section 2.4.2 of
-  {{SAML2-METADATA}}). If there are several `AttributeConsumingService`
-  elements, the publisher uses the one that `isDefault` marks or lets
-  the administrator choose.
-* For OpenID Connect, the `scope` client metadata parameter
-  ({{Section 2 of RFC7591}}) indicates which claims the client might
-  request (Section 5.4 of {{OIDC-CORE}}). It does not indicate which
-  claims the application requires.
+as an email address. Providers configure attribute names and mappings
+separately. Successful setup does not establish that they are
+compatible.
 
 The publisher MUST NOT release a user attribute through an SSO
 configuration unless an administrator at the publisher has permitted its
@@ -2135,9 +2130,6 @@ This rule covers SAML assertions, ID Tokens, and UserInfo responses.
 Permission is specific to each SSO configuration, even when several
 share metadata or a client registration. A change to metadata or
 registration MUST NOT expand the set of attributes released.
-
-Providers configure attribute names and mappings separately. Successful
-setup does not establish that they are compatible.
 
 ## Existing Accounts {#accounts}
 
