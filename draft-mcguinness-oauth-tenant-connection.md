@@ -396,8 +396,8 @@ abort setup.
 * `private_key_jwt` client authentication and DPoP, each with a
   signature algorithm that the client supports.
 
-Support for connection assertions ({{access}}) is optional unless a
-service requires it, as user provisioning does ({{scim-access}}).
+Support for connection assertions ({{access}}) is needed only for
+services that use them, such as user provisioning ({{scim-access}}).
 The client MUST NOT send a connection assertion unless
 `grant_types_supported` includes the `jwt-pop` grant type and
 `jwt_grant_cnf_methods_supported` includes `jkt`.
@@ -934,9 +934,8 @@ publisher committed, even when the response contains only the common
 members in {{config-response}}.
 
 Separating the configuration request from the token request lets the
-application retry a read without repeating authorization. If the
-publisher accepts connection assertions, the application can also
-retrieve the current configuration later ({{access-read}}).
+application retry a read without repeating authorization while the
+access token is valid.
 
 ### Configuration Request {#config-request}
 
@@ -1197,16 +1196,12 @@ a denied request. A failed authorization or token request requires a new
 transaction, except after a nonce challenge or while a deferred token
 response is pending ({{polling}}).
 
-If the token response was lost, the client MUST NOT use a connection
-assertion to finish setup. An assertion could succeed against an earlier
-connection even if the publisher rejected the retry.
-
 | Event | What the application does |
 | --- | --- |
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
 | Token response lost, including on a poll | When the earlier setup is no longer pending ({{commit-deadlines}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
-| Token expired before the configuration request succeeded | Obtain a new token using a connection assertion if possible. Otherwise restart authorization with the same details. |
+| Token expired before the configuration request succeeded | Start a new authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
 | Identical retry approved | Reuse the matching active record ({{update}}). |
 
@@ -1483,16 +1478,18 @@ administrator. It presents the assertion to the publisher's
 authorization server using the `jwt-pop` grant type ({{Section 3 of
 I-D.mcguinness-oauth-jwt-grant-pop}}).
 
-Support is OPTIONAL unless the service requires it. The metadata values
-in {{discovery}} also apply to other grant profiles, so their presence
-alone does not establish that a publisher accepts connection assertions.
+The specification for a service determines whether the service uses
+connection assertions and which resources they give access to
+({{profiles}}). Of the services in this document, only user provisioning
+uses them ({{scim-token}}). The metadata values in {{discovery}} also
+apply to other grant profiles, so their presence alone does not
+establish that a publisher accepts connection assertions.
 
 ## Scope of an Assertion {#assertion-scope}
 
-By default, the application can only read the publisher's tenant
-configuration ({{access-read}}). A service can permit access to other
-resources ({{profiles}}), such as the SCIM service provider
-({{scim-token}}).
+An assertion gives no access to the tenant configuration endpoint
+({{read}}). The application reads the configuration only with the access
+token issued during setup.
 
 An assertion identifies the application and its tenant. It conveys no
 administrator authority and provides no evidence of tenant
@@ -1501,16 +1498,11 @@ or a resulting access token to establish, change, or restore a
 connection or to lift a prohibition on setup ({{restoration}}).
 
 The publisher checks its own service records when it receives the
-assertion. This timing has two consequences.
-
-* If the application received a successful token response but the token
-  expired before it could read the configuration, it can use an
-  assertion to obtain a new token ({{recovery}}).
-* If a connection is updated, or is removed and set up again, the
-  publisher can accept an unexpired assertion signed before the change.
-  The current service record determines what the application can access.
-  A service that limits access to a particular authorization needs an
-  additional binding.
+assertion. If a connection is updated, or is removed and set up again,
+the publisher can therefore accept an unexpired assertion signed before
+the change. The current service record determines what the application
+can access. A service that limits access to a particular authorization
+needs an additional binding.
 
 ## Assertion Format {#assertion}
 
@@ -1542,9 +1534,8 @@ The JWT contains the following claims:
 `resource`
 : REQUIRED. An absolute URI, as a single string, that identifies the one
   protected resource at the publisher that the application will access
-  ({{RFC8707}}). To read the configuration, the value is the
-  authorization details type of the service ({{access-read}}). A service
-  can define other values ({{profiles}}).
+  ({{RFC8707}}). The specification for the service defines the value
+  ({{profiles}}).
 
 `iat`
 : REQUIRED. The time at which the assertion was issued.
@@ -1577,18 +1568,19 @@ the order of the tenants in the setup request.
 | ID Token ({{oidc-processing}}) | Publisher's | Application's |
 | Workload grant ({{workload-claims}}) | Publisher's | Application's |
 
-For example, Payroll signs the following assertion to read the
-configuration from {{authorization}}. The `resource` claim contains the
-service type for OpenID Connect.
+For example, Acme's identity provider signs the following assertion to
+provision users at Payroll. For this service, the identity provider is
+the application ({{scim}}). The `resource` claim contains the SCIM base
+URI from {{scim-response}}.
 
 ~~~ json
 {
-  "iss": "https://payroll.example/clients/P42",
-  "sub": "P42",
-  "tenant": "P42",
-  "aud": "https://login.example",
-  "aud_tenant": "A17",
-  "resource": "urn:ietf:params:oauth:tenant-connection:oidc",
+  "iss": "https://login.example/oauth/client",
+  "sub": "A17",
+  "tenant": "A17",
+  "aud": "https://as.payroll.example",
+  "aud_tenant": "P42",
+  "resource": "https://payroll.example/scim/v2/P42",
   "iat": 1798000000,
   "exp": 1798000300,
   "jti": "b7c1f0a2e95d4c38",
@@ -1623,19 +1615,19 @@ A DPoP proof does not protect the integrity of request parameters
 ({{Section 11.7 of RFC9449}}). The signed assertion therefore includes
 the requested resource.
 
-Payroll sends the assertion from {{assertion-tenants}} in this request,
-abbreviated as in {{authorization}}.
+The identity provider sends the assertion from {{assertion-tenants}} in
+this request, abbreviated as in {{authorization}}.
 
 ~~~ http-message
 POST /token HTTP/1.1
-Host: login.example
+Host: as.payroll.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_ASSERTION_PROOF
-Content-Length: 164
+Content-Length: 157
 
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &assertion=EXAMPLE_CONNECTION_ASSERTION
-  &resource=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Aoidc
+  &resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FP42
 ~~~
 
 ## Assertion Processing {#assertion-processing}
@@ -1649,9 +1641,8 @@ complete the following checks before issuing an access token:
    access to the resource identified by the `resource` claim. Until the
    signature is verified, these values serve only to select the
    connection. They are compared exactly ({{details}}). A connection
-   gives access to its configuration ({{access-read}}) and to any other
-   resources that the specification for the service allows
-   ({{profiles}}).
+   gives access only to resources that the specification for the service
+   allows ({{profiles}}).
 2. The signature is valid under the keys from the registration of the
    client bound to that connection ({{client}}). No other key source is
    used.
@@ -1687,16 +1678,11 @@ The token response has the parameters and restrictions defined in
 * The `authorization_details` parameter contains the complete array that
   the publisher recorded for the connection. The response is
   inconsistent if the `type`, `tenant`, or `aud_tenant` member does not
-  match the connection for which the application requested the token.
-  Other members can differ if the publisher updated or re-established
-  the connection and the application still has an earlier configuration
-  ({{access-read}}). When completing installation as described in
-  {{recovery}}, the application MUST verify that the entire array
-  matches the approved setup transaction.
-* A token for the configuration is valid only at the publisher's tenant
-  configuration endpoint. Any other token is valid only at the requested
-  `resource`. In both cases, the token is valid only for this client and
-  connection.
+  match the application's service record. Other members can differ if the
+  publisher updated or re-established the connection and the application
+  still has an earlier configuration.
+* The access token is valid only at the requested `resource`, for this
+  client and connection.
 
 The authorization server MUST bind the access token to the DPoP key
 identified in the `cnf` claim.
@@ -1741,25 +1727,6 @@ If the authorization server returns the `use_dpop_nonce` error code, the
 application can retry the request with the supplied nonce and a new DPoP
 proof for the same key. It can reuse the assertion if it has not
 expired.
-
-## Reading the Current Configuration {#access-read}
-
-While the connection is active at a publisher that accepts connection
-assertions, the application can read the configuration the publisher
-committed. It uses the authorization details type of the service as
-`resource`. This value selects the configuration but does not locate it.
-The application sends the configuration request to the
-`tenant_configuration_endpoint` in the publisher's metadata
-({{discovery}}). {{read}} defines the request, response, and errors.
-
-The application MUST verify that the `type` value and both qualified
-tenant identifiers match its service record or, when completing
-installation, the approved setup transaction. A match applies only to
-the returned values.
-
-Except when completing installation as described in {{recovery}}, the
-application MUST NOT change its configuration based on the response.
-Resolving a difference requires a new authorization.
 
 # Single Sign-On {#sso}
 
@@ -2628,26 +2595,21 @@ for that service. It specifies the following details:
 * The evidence and permissions each provider needs. The profile states
   whether it permits first contact and, if so, whether it accepts a
   tenant pair confirmation made for another service ({{contact}}).
-* Whether the publisher must accept connection assertions and which
-  resources and operations the application can access beyond
-  configuration reads.
+* Whether the service uses connection assertions and, if so, whether the
+  publisher must accept them and which resources and operations they
+  give access to ({{access}}).
 * Which values an update can change, if any ({{update}}).
 * How disablement affects the service, sessions, and credentials, and
   when a provider can re-enable or restore the service.
 
-The authorization details type MUST be an absolute URI without a
-fragment component, because it also identifies the configuration as a
-resource ({{access-read}}, {{Section 2 of RFC8707}}).
+Each resource that connection assertions give access to MUST have its
+own identifier, distinct from the configuration endpoint. A token for
+one resource MUST NOT be accepted at another.
 
-Each additional resource MUST have its own identifier, distinct from the
-configuration endpoint and from every authorization details type that
-the publisher supports. A token for one resource MUST NOT be accepted at
-another.
-
-A publisher MUST NOT use the same additional resource identifier for
-more than one service type, even after it removes the connections that
-used it. Otherwise, it could accept an assertion that was signed for one
-service as an assertion for another.
+A publisher MUST NOT use the same resource identifier for more than one
+service type, even after it removes the connections that used it.
+Otherwise, it could accept an assertion that was signed for one service
+as an assertion for another.
 
 A resource identifier does not have to be the URL at which the resource
 is accessed. If a service can share a URL with another service, such as
@@ -2774,13 +2736,6 @@ MUST prevent one tenant from causing it to sign for another.
 The component that signs an assertion can differ from the one that
 redeems it. The `resource` claim prevents the redeeming component from
 using the assertion for a resource that the signer did not choose.
-
-The `resource` value for a configuration is the same at every publisher
-({{access-read}}). The `aud` claim limits the assertion to one
-publisher, and the resulting token is valid only at that publisher's
-tenant configuration endpoint. The application obtains the location of
-the endpoint from metadata that it validated ({{discovery}}), not from
-the `resource` value ({{Section 3 of RFC8707}}).
 
 An attacker who obtains a signing key can use every connection that
 relies on the key until the publisher stops trusting it. Connection
@@ -2925,9 +2880,7 @@ publisher needs.
 
 IANA is requested to register the following URNs in the "OAuth URI"
 registry established by {{RFC6755}}. Each URN identifies an authorization
-details type and, in a connection assertion, the configuration for that
-service ({{access-read}}). Until IANA registers them, the values are
-provisional.
+details type. Until IANA registers them, the values are provisional.
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:saml`
