@@ -407,11 +407,15 @@ The client MUST NOT send a connection assertion unless
 
 Each provider MUST independently verify the exact values of both
 qualified tenant identifiers and establish that the same customer owns
-both tenants. The application MUST complete verification before it sends
-the pushed authorization request. The publisher MUST complete
-verification before it asks for approval, even if it defers the token
-response ({{deferral}}). Both repeat the check during setup
-({{rechecks}}).
+both tenants. Each provider MUST complete verification before it asks
+an administrator to approve the service. This applies even if the
+provider seeks approval in advance ({{separate-approval}}) or the
+publisher defers the token response ({{deferral}}).
+
+Both providers recheck the evidence during setup ({{rechecks}}). In
+particular, the application MUST verify tenant correspondence before
+sending the pushed authorization request, even if it already has
+approval.
 
 Each provider MUST use one or both kinds of evidence described below,
 along with any additional evidence the service requires. It MUST respect
@@ -484,7 +488,12 @@ another service unless the profile also permits that reuse.
 At first contact, the provider MUST verify the peer tenant through one
 of the following sources:
 
-* A trusted directory that is independent of the peer.
+* A trusted directory independent of the peer. The provider relies on
+  the directory's own checks linking both qualified tenant identifiers
+  to the same customer. A directory that merely repeats identifiers
+  supplied by the requester or the peer cannot confirm the pair.
+  Unless the directory is authoritative for tenant ownership, its
+  answer is only a tenant pair confirmation ({{pair-confirmation}}).
 * A previously verified customer contact for its own tenant. The
   customer contact checks the operator and the tenant directly with the
   peer, outside the initiating browser.
@@ -569,7 +578,7 @@ and installing the configuration.
 | Check | Application | Publisher |
 | --- | --- | --- |
 | The approval is valid, and the administrator still has authority ({{admin-approval}}). | Before every step | At commit |
-| The evidence establishes tenant correspondence ({{evidence}}). | Before every step | Before approval and at commit |
+| The evidence establishes tenant correspondence ({{evidence}}). | Before requesting approval and before every step | Before requesting approval and at commit |
 | The client has permission for the tenant and service ({{client}}). | None | At PAR and at commit |
 | Existing configuration, the service record and its client, and any local prohibition permit setup. | Before every step | At authorization and at commit |
 | Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At installation | At commit |
@@ -738,15 +747,18 @@ RFC9126}}. This protocol uses the following error codes:
 : Client authentication failed.
 
 `invalid_dpop_proof`
-: The DPoP proof is invalid.
+: The DPoP proof is missing or invalid. A `dpop_jkt` parameter alone
+  does not satisfy the proof requirement ({{client-auth}}).
 
 `invalid_authorization_details`
 : The authorization details are invalid, the type is not supported, or
   the client does not have permission for the tenant or type.
 
 `invalid_request`
-: The `S256` code challenge method is missing, or the `scope` or
-  `resource` parameter is present.
+: The `S256` code challenge method is missing, the `scope` or
+  `resource` parameter is present, or a supplied `dpop_jkt` value
+  differs from the thumbprint of the key in a valid DPoP proof
+  ({{Section 10.1 of RFC9449}}).
 
 If the authorization server returns the `use_dpop_nonce` error code
 ({{Section 8 of RFC9449}}), the client can retry the request with the
@@ -898,8 +910,8 @@ RFC6749}}. This protocol uses the following error codes:
 : Client authentication failed.
 
 `invalid_dpop_proof`
-: The DPoP proof is invalid, or its key differs from the key used at the
-  PAR endpoint.
+: The DPoP proof is missing or invalid, or the proof uses a different
+  key from the one used at the PAR endpoint.
 
 `invalid_request`
 : The `authorization_details` parameter is present, or the
@@ -1013,7 +1025,8 @@ codes:
   different key.
 
 401 `invalid_dpop_proof`
-: The DPoP proof is invalid.
+: The request presents an access token using the DPoP authentication
+  scheme, but the DPoP proof is missing or invalid.
 
 401 `use_dpop_nonce`
 : The resource server requires a nonce in the DPoP proof. The client can
@@ -1039,7 +1052,7 @@ conditions hold:
 
 Otherwise, an administrator MUST confirm the request and the verified
 configuration before installation. Confirmation cannot replace an
-expired or revoked approval.
+expired or revoked approval. The following rules govern confirmation:
 
 * The administrator who confirms can differ from the one who approved
   the service, but MUST have the authority to configure it.
@@ -1227,10 +1240,11 @@ verification. For a workload identity provider, this is the origin of
 the workload issuer.
 
 Without a new authorization, a refresh MUST NOT change any other
-endpoint, including ACS locations, or any identifier or tenant
-assignment. It MUST NOT expand the approved resources or operations. The
-client registration governs redirect URIs ({{client}}), and a change to
-them requires no new authorization.
+endpoint in the service record, including the registered ACS locations
+({{saml-refresh}}), or any identifier or tenant assignment. It MUST NOT
+expand the approved resources or operations. The client registration
+governs redirect URIs ({{client}}), and a change to them requires no new
+authorization.
 
 ## Disablement and Removal {#disable}
 
@@ -1438,7 +1452,12 @@ changes no configuration.
 
 The error codes in {{Section 6.6 of
 I-D.ietf-oauth-deferred-token-response}} apply to polling requests.
+The following rules apply to this protocol:
 
+* The authorization server returns `invalid_dpop_proof` if the DPoP
+  proof is missing or invalid, or if the proof uses a different key
+  from the one bound to the deferral code. For a nonce challenge, it
+  returns `use_dpop_nonce` ({{Section 8 of RFC9449}}).
 * The authorization server returns the `access_denied` error code if
   approval is denied, or if tenant verification or a later check fails.
   It MUST NOT reveal which check failed.
@@ -1691,12 +1710,16 @@ the following error codes:
   parameter or client authentication.
 
 `invalid_dpop_proof`
-: The DPoP proof is invalid.
+: The request includes a DPoP proof that fails validation
+  ({{Section 4.3 of RFC9449}}).
 
 `invalid_grant`
 : The assertion is invalid or was already used, no active connection
-  matches it, or the client no longer has permission. The restriction on
-  the `invalid_grant` error code in {{token-error}} also applies here.
+  matches it, or the client no longer has permission. This error also
+  applies if the DPoP proof is missing or the key in a valid proof does
+  not match the `jkt` thumbprint in the assertion's `cnf` claim
+  ({{Section 3.2 of I-D.mcguinness-oauth-jwt-grant-pop}}). The
+  restriction on disclosure in {{token-error}} also applies here.
 
 `invalid_target`
 : The assertion is valid, but the `resource` parameter does not match
@@ -1885,18 +1908,42 @@ service provider that uses keys from the peer's metadata:
 
 * The provider MUST attempt to retrieve metadata from the approved URL
   at least every 24 hours, or sooner if the metadata expires (Section
-  4.3.1 of {{SAML2-METADATA}}). It validates the metadata as described
-  in {{saml-validation}} and {{metadata-refresh}}. HTTPS authenticates
-  the metadata. An XML signature on it is OPTIONAL.
+  4.3.1 of {{SAML2-METADATA}}). HTTPS authenticates the metadata.
+  An XML signature on it is OPTIONAL.
 * The provider SHOULD also attempt a refresh when it cannot verify a
   signature and MUST limit the frequency of these attempts.
-* The provider MUST stop using keys that the new metadata omits.
+* After a successful refresh, the provider MUST stop using keys that
+  the newly validated metadata omits.
 
-If retrieval fails, the provider can use the earlier metadata to verify
-signatures and send assertions to registered ACS locations until that
-metadata expires. It MUST NOT encrypt with a key from metadata that it
-retrieved more than 48 hours earlier and MUST NOT omit encryption for
-this reason.
+Each provider MUST validate the retrieved metadata as described in
+{{saml-validation}}. {{metadata-refresh}} limits which changes the
+provider can apply to the connection. During a refresh, the following
+rules govern endpoint validation:
+
+* A change to the ACS locations listed in service provider metadata
+  does not by itself invalidate the document. The identity provider
+  applies {{acs}} to the latest validated list. It MUST NOT register a
+  new ACS location through a refresh. Adding one to the connection
+  requires an update ({{update}}).
+* If a changed SSO service location is outside the identity provider's
+  origin and the application cannot independently verify it, the
+  application MUST ignore that location. This alone does not invalidate
+  the document. The application can use the other verified locations
+  and keys in the new metadata. If it lists no verified SSO service
+  location, the application MUST NOT send an authentication request
+  until a verified location is available.
+
+If the retrieved metadata fails validation, the provider MUST discard
+it. Neither a retrieval failure nor a validation failure changes the
+retrieval time or expiration of the last successfully validated
+metadata.
+
+After either failure, the provider can use the last validated metadata
+to verify signatures and send assertions to registered ACS locations
+until that metadata expires. It MUST NOT encrypt with a key from
+metadata that it retrieved more than 48 hours earlier and MUST NOT
+omit encryption for this reason. Without valid metadata, the provider
+MUST stop operations that depend on it until a refresh succeeds.
 
 A provider MUST publish a new signing key at least 48 hours before using
 it, and MUST be able to decrypt with an encryption key for at least 72
@@ -2047,23 +2094,32 @@ Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
 
-Each ID Token issued for sign-in MUST contain the following claims:
+For sign-in through this service, the OpenID Provider MUST include
+both of the following claims in the ID Token, even if either provider
+serves only one tenant:
 
 `tenant`
 : The approved `tenant` value, as a stable identifier of a specific
   tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
 
 `aud_tenant`
-: The approved `aud_tenant` value, as a string. As in a connection
-  assertion ({{assertion-tenants}}), the claim identifies the
-  recipient's tenant, which here is the application's tenant.
+: The application tenant identifier from the approved SSO
+  configuration, as a string. In this ID Token, the recipient is the
+  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
+  let the user or the Authentication Request override this value.
 
 The issuer identifier, client identifier, and publisher tenant together
 select the SSO configuration ({{sso-selection}}). The client MUST
-reject the ID Token if either tenant claim is missing or differs from
-the selected configuration. The `aud_tenant` claim lets the client
-detect a disagreement about the application tenant. It plays no part in
-selecting the configuration.
+reject the ID Token unless both tenant claims are strings that exactly
+match the corresponding identifiers in that configuration. It MUST NOT
+use `aud_tenant` to select a configuration or as a substitute for
+validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
+
+For example, the publisher might replace a configuration for `P42`
+with one for `P99` while the application still has the one for `P42`.
+If the issuer, client identifier, and publisher tenant are unchanged,
+the check of `aud_tenant` prevents sign-in to `P42` with a token
+issued for `P99`.
 
 For a given issuer and publisher tenant, each application tenant
 therefore needs a distinct client identifier. A different redirect URI
@@ -2129,12 +2185,19 @@ Account creation and privileges require independent policy.
 
 ## Disabling Single Sign-On {#sso-disable}
 
-When a provider disables or removes an SSO configuration, new sign-ins
-that use it stop locally. The provider MUST cancel unfinished setup of
-SSO between the same two tenants and apply any prohibition on new setup
-({{restoration}}) to all methods of SSO between them, including SSO
-configurations established by profiles. Existing sessions and
-credentials remain subject to their own revocation rules.
+Each provider MUST refuse sign-in through a configuration that is
+disabled or removed locally. This applies even if sign-in began while
+the configuration was active. The publisher MUST check that its
+configuration is active before issuing a SAML assertion, a sign-in
+authorization code, or an ID Token. The application MUST check that
+its selected configuration is active before accepting the assertion
+or ID Token to complete sign-in. Existing sessions and credentials
+remain subject to their own revocation rules.
+
+When a provider disables or removes an SSO configuration, it MUST
+cancel unfinished setup of SSO between the same two tenants and apply
+any prohibition on new setup ({{restoration}}) to all methods of SSO
+between them, including SSO configurations established by profiles.
 
 Because a disabled SSO configuration still exists
 ({{sso-configurations}}), it prevents setup of both services defined in
@@ -2580,14 +2643,16 @@ it.
 
 ## Disabling and Replacing Registrations {#workload-disable}
 
-The publisher stops issuing grants for a registration that it disables
-or removes. The application's authorization server MUST check the status
-of the registration for every grant, as described in
-{{workload-validation}}.
+The publisher MUST stop issuing grants for a registration when it
+disables or removes that registration. The application's authorization
+server MUST check the status of its local registration for every grant
+({{workload-validation}}). Disabling a registration at one provider
+does not notify the other ({{workload-security}}).
 
 To replace a disabled registration at commit ({{restoration}}), the
 client, authorization details, issuer, and workload issuer MUST all
-remain unchanged. Otherwise, the registration is removed first.
+remain unchanged. If any of these values differ, the provider MUST
+reject the replacement until the disabled registration is removed.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -2615,7 +2680,7 @@ configuration endpoint. A token for one resource MUST NOT be accepted at
 another.
 
 A profile that establishes SSO MUST specify how existing SSO
-configurations are handled and MUST apply the prohibitions in
+configurations are handled and MUST apply the requirements in
 {{sso-disable}}.
 
 A profile MAY permit installation without confirmation only if the
@@ -2698,9 +2763,10 @@ for setup.
 A malicious requester or an attacker controlling a requester's account
 might count on an administrator approving a service without examining
 the request. An administrator who did not initiate setup relies on what
-the provider displays. The provider therefore verifies tenant
-correspondence before asking for approval ({{evidence}}) and identifies
-the requester to the administrator ({{separate-approval}}).
+the provider displays. Both the application and the publisher verify
+tenant correspondence before asking for approval ({{evidence}}). Each
+identifies the requester to the administrator or, for advance approval,
+identifies who can use it ({{separate-approval}}).
 
 A provider can notify administrators about a pending request. Following
 a link in a notification MUST NOT by itself approve the request.
@@ -2744,18 +2810,25 @@ it.
 ## Server-Side Request Forgery {#ssrf}
 
 Providers retrieve metadata and keys from URLs that the peer supplies.
-Both providers MUST use HTTPS and verify the certificate and host. For
-each back-channel request, including a refresh, the provider does the
-following:
+For each back-channel request, including a refresh, the provider MUST
+use HTTPS and verify the certificate and host. After DNS resolution,
+it MUST check the destination address it will actually use. It MUST
+exclude private, loopback, link-local, special-use, and infrastructure
+addresses unless separately provisioned for that purpose.
 
-* It checks the actual destination address after DNS resolution and
-  excludes private, loopback, link-local, special-use, and
-  infrastructure addresses unless they are separately provisioned.
-* It does not follow redirects or send ambient credentials.
-* It limits the duration of the request, the size of the response, and
-  the resources used for decompression and parsing.
+The provider MUST NOT send ambient credentials. It MUST limit the
+request duration, the response size, and the resources used for
+decompression and parsing. When processing XML, it MUST disable
+resolution of external entities and external references.
 
-XML parsers disable external entities and references.
+The provider MUST NOT follow redirects on back-channel requests
+except for SCIM protocol requests ({{scim-access}}).
+{{Section 3.12 of RFC7644}} describes how SCIM clients handle HTTP
+status codes 307 and 308. The application MUST NOT follow a redirect
+unless the target is a SCIM endpoint under the approved `scim_base_uri`
+({{scim-token}}). When following a redirect, it MUST repeat the
+destination checks above and send a fresh DPoP proof for the new
+target URI ({{Section 7 of RFC9449}}).
 
 ## Independent Provider State {#state}
 
@@ -2858,10 +2931,17 @@ limit disclosure:
   example by including `Referrer-Policy: no-referrer` in its response
   ({{Section 4.2.4 of RFC9700}}).
 
-Providers SHOULD use opaque tenant identifiers, retain only the approved
-terms and the evidence needed for audit, and discard transaction secrets
-after use. Tenant identifiers and sign-in endpoints are disclosed only
-to the parties that administer the connection.
+Providers SHOULD use opaque tenant identifiers and discard transaction
+secrets after use. Tenant identifiers and sign-in endpoints are
+disclosed only to the parties that administer the connection.
+
+Providers SHOULD retain only the information needed to operate the
+service, meet the requirements of this specification, and support
+audit. Some records remain necessary after removal. For example, a
+provider that still relies on a customer contact's answer needs the
+information specified in {{contact}}. A provider can also need records
+to enforce a local prohibition ({{restoration}}) or to prevent unsafe
+reuse of SAML identifiers and locations ({{saml-reuse}}).
 
 After setup, user provisioning ({{scim}}) transfers personal data. The
 application SHOULD send only the users, groups, and attributes the
@@ -2981,14 +3061,14 @@ rely on first contact ({{contact}}). The same person requests and
 approves SSO at both providers. Each provider has a previously verified
 contact for its own tenant. Neither contact is the administrator.
 
-1. Payroll actively authenticates the administrator and obtains approval
-   for SSO.
+1. Payroll actively authenticates the administrator.
 2. Payroll asks its contact for `P42` whether `A17` at
    `https://login.example` belongs to Acme. Payroll explains that it can
    reuse the answer for other services. The contact checks directly with
    the identity provider outside the initiating browser.
-3. If the check succeeds, Payroll sends the pushed authorization
-   request. Otherwise, setup stops before Payroll sends the request.
+3. If the check fails, Payroll stops without asking for approval. If it
+   succeeds, Payroll obtains approval for SSO and sends the pushed
+   authorization request.
 4. The identity provider actively authenticates the administrator. It
    asks its contact for `A17` whether `P42` at Payroll belongs to Acme
    and explains the same terms of reuse. If verification fails, the

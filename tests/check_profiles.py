@@ -12,6 +12,52 @@ from check_examples import (CLIENT, SAML, SCIM, TYPE_PREFIX, WORKLOAD, examples,
 OIDC = section("oidc")
 
 
+class DraftRequirements(unittest.TestCase):
+    """Keep normative clauses in sync with the decisions modeled below."""
+
+    def test_failed_metadata_validation_requires_discard(self):
+        text = " ".join(section("saml-refresh").split())
+        self.assertIn("If the retrieved metadata fails validation, the provider MUST "
+                      "discard it.", text)
+        self.assertIn("MUST NOT register a new ACS location through a refresh", text)
+        self.assertIn("application MUST ignore that location", text)
+
+    def test_sso_publisher_checks_active_configuration(self):
+        text = " ".join(section("sso-disable").split())
+        self.assertIn("The publisher MUST check that its configuration is active "
+                      "before issuing a SAML assertion, a sign-in authorization code, "
+                      "or an ID Token", text)
+        self.assertIn("MUST apply the requirements in {{sso-disable}}",
+                      " ".join(section("profiles").split()))
+
+    def test_disabled_workload_registration_stops_issuance(self):
+        text = " ".join(section("workload-disable").split())
+        self.assertIn("The publisher MUST stop issuing grants for a registration "
+                      "when it disables or removes that registration", text)
+
+    def test_id_token_requires_both_tenant_claims(self):
+        text = section("oidc-processing")
+        self.assertIn("OpenID Provider MUST include both of the following claims "
+                      "in the ID Token", " ".join(text.split()))
+        self.assertEqual(re.findall(r"^`(\w+)`\n: ", text, re.M), ["tenant", "aud_tenant"])
+
+    def test_missing_configuration_proof_and_bearer_challenge(self):
+        text = " ".join(section("config-error").split())
+        self.assertRegex(text, r"401 `invalid_dpop_proof` : [^.]*DPoP authentication "
+                         r"scheme, but the DPoP proof is missing or invalid")
+        self.assertIn("Bearer authentication scheme, the challenge MUST NOT contain "
+                      "an error code", text)
+
+    def test_scim_redirects_stay_under_the_approved_base(self):
+        text = " ".join(section("ssrf").split())
+        self.assertIn("MUST NOT follow redirects on back-channel requests except "
+                      "for SCIM protocol requests", text)
+        self.assertIn("MUST NOT follow a redirect unless the target is a SCIM "
+                      "endpoint under the approved `scim_base_uri`", text)
+        self.assertIn("MUST repeat the destination checks above and send a fresh "
+                      "DPoP proof for the new target URI", text)
+
+
 @dataclass(frozen=True)
 class Tenants:
     application: str
@@ -877,6 +923,16 @@ class SeparateApproval(unittest.TestCase):
     TERMS = {"issuer": "https://login.example", "tenant": "A17", "aud_tenant": "P42",
              "application": "https://payroll.example", "client_id": CLIENT}
 
+    def test_verification_precedes_approval_at_both_providers(self):
+        # Check the two schedules in the draft, including the later rechecks.
+        row, = [line for line in section("rechecks").splitlines()
+                if line.startswith("|") and "{{evidence}}" in line]
+        _, application, publisher = [cell.strip() for cell in row.strip("|").split("|")]
+        for schedule in (application, publisher):
+            self.assertIn("before requesting approval", schedule.lower())
+        self.assertIn("before every step", application)
+        self.assertIn("at commit", publisher)
+
     @staticmethod
     def approve(terms, *, approver="admin", requester="user", authority=True,
                 authenticated=True, requester_shown=True):
@@ -1101,6 +1157,7 @@ class DeferredTokenResponse(unittest.TestCase):
         deferral = self.defer()
         self.resolve(deferral)
         self.assertEqual(self.publisher.poll(deferral, client="other"), "invalid_grant")
+        self.assertEqual(self.publisher.poll(deferral, key=None), "invalid_dpop_proof")
         self.assertEqual(self.publisher.poll(deferral, key="k2"), "invalid_dpop_proof")
         self.assertEqual(self.publisher.committed, [])
 
@@ -1116,8 +1173,10 @@ class CodeConsumption(unittest.TestCase):
     """Token endpoint order for a setup code."""
 
     @staticmethod
-    def redeem(code, *, nonce=True, grant=True, recheck=True, commit=True):
+    def redeem(code, *, proof="par-key", nonce=True, grant=True, recheck=True, commit=True):
         # Validate the proof and any nonce, then the grant, before consuming the code.
+        if proof != "par-key":
+            return "invalid_dpop_proof"
         if not nonce:
             return "use_dpop_nonce"
         if code["consumed"] or not grant:
@@ -1131,6 +1190,24 @@ class CodeConsumption(unittest.TestCase):
         code = {"consumed": False}
         self.assertEqual(self.redeem(code, nonce=False), "use_dpop_nonce")
         self.assertEqual(self.redeem(code), "token")
+
+    def test_missing_or_mismatched_proof_precedes_code_consumption(self):
+        code = {"consumed": False}
+        for proof in (None, "other-key"):
+            self.assertEqual(self.redeem(code, proof=proof), "invalid_dpop_proof")
+            self.assertFalse(code["consumed"])
+
+    def test_missing_proof_error_depends_on_the_grant(self):
+        # Check the definitions in the draft, not just the modeled responses.
+        for anchor, expected in (("par-error", "invalid_dpop_proof"),
+                                 ("token-error", "invalid_dpop_proof"),
+                                 ("assertion-error", "invalid_grant")):
+            with self.subTest(section=anchor):
+                definitions = re.findall(r"^`(\w+)`\n: (.*?)(?=\n\n)",
+                                         section(anchor), re.M | re.S)
+                errors = [code for code, body in definitions
+                          if "DPoP proof is missing" in " ".join(body.split())]
+                self.assertEqual(errors, [expected])
 
     def test_failed_recheck_or_commit_consumes_code(self):
         for failure, error in (("recheck", "invalid_grant"), ("commit", "HTTP 5xx")):
@@ -1297,7 +1374,7 @@ class ConnectionAssertions(unittest.TestCase):
                     aud=aud, aud_tenant=aud_tenant, resource=aud + "/tenant-configuration",
                     iat=1000, exp=1300, jti="1", jkt="caller-key")
 
-    def issue(self, claims, *, key="client-key", proof="caller-key",
+    def issue(self, claims, *, key="client-key", proof="caller-key", valid_proof=True,
               typ="oauth-tenant-connection+jwt", resource=None):
         """Return the token's restrictions, or the error code.
 
@@ -1311,6 +1388,8 @@ class ConnectionAssertions(unittest.TestCase):
         if len(values) != 1 or values[0] == "":
             return "invalid_request"
         resource, = values
+        if proof is not None and not valid_proof:
+            return "invalid_dpop_proof"
         # The signed details select the connection.
         matches = [item for item in self.connections
                    if claims["authorization_details"] == [item["detail"]]]
@@ -1445,6 +1524,8 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertEqual(self.issue(used), "invalid_grant")
 
     def test_replay_and_failed_requests(self):
+        self.assertEqual(self.issue(self.app, proof=None), "invalid_grant")
+        self.assertEqual(self.issue(self.app, valid_proof=False), "invalid_dpop_proof")
         self.assertEqual(self.issue(self.app, proof="thief-key"),
                          "invalid_grant")
         self.assertNotIsInstance(self.issue(self.app), str)
@@ -1976,6 +2057,17 @@ class ReenableSso(unittest.TestCase):
         self.assertEqual(self.sign_in("alice"), "account-7")
         self.assertEqual(self.config["tokens"], set())
 
+    def test_local_disablement_while_sign_in_is_in_progress(self):
+        # The peer has already issued a valid assertion or ID Token.
+        self.assertIn("MUST refuse sign-in", " ".join(section("sso-disable").split()))
+        for state in ("disabled", "removed"):
+            with self.subTest(state=state):
+                self.config["state"] = "active"
+                subject = "alice"
+                self.assertIn(subject, self.config["bindings"])
+                self.config["state"] = state
+                self.assertIsNone(self.sign_in(subject, peer_active=True))
+
     def test_each_failed_check_leaves_it_disabled(self):
         self.disable()
         for check in self.CHECKS:
@@ -2148,14 +2240,47 @@ class IdenticalRetry(unittest.TestCase):
     def refresh(cls, record, metadata, *, verified_outside_origin=()):
         if metadata["issuer"] != record["issuer"]:
             raise ValueError("issuer")
+        changes = dict(metadata)
+        # The list in the document can change without changing the registration.
+        changes.pop("acs", None)
         for name in cls.REFRESHABLE - {"keys"}:
             url = metadata.get(name, record.get(name))
             if (url != record.get(name) and url not in verified_outside_origin
                     and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
+                if name == "sso_location":
+                    # This model lists only one location. The old one was removed.
+                    changes[name] = None
+                    continue
                 raise ValueError(name)
-        if not set(metadata) <= cls.REFRESHABLE | {"issuer"}:
+        if not set(changes) <= cls.REFRESHABLE | {"issuer"}:
             raise ValueError("fixed value")
-        return dict(record, **metadata)
+        return dict(record, **changes)
+
+    def test_key_rotation_during_acs_transition(self):
+        old, = self.record["acs"]
+        new = "https://payroll.example/acs/new"
+        record = self.record
+        for listed, usable, key in [((old, new), {old}, "k2"),
+                                    ((new,), set(), "k3"),
+                                    ((old, new), {old}, "k4")]:
+            with self.subTest(listed=listed, key=key):
+                metadata = dict(issuer=record["issuer"], acs=listed, keys=(key,))
+                record = self.refresh(record, metadata)
+                self.assertEqual(record["keys"], (key,))
+                self.assertEqual(record["acs"], (old,))
+                self.assertEqual(set(listed).intersection(record["acs"]), usable)
+        # Only the approved update registers the new location.
+        self.assertFalse(self.identical(record, dict(record, acs=(old, new))))
+
+    def test_unverified_sso_move_does_not_block_key_rotation(self):
+        metadata = dict(issuer=self.record["issuer"], keys=("k2",),
+                        sso_location="https://sso.example/saml")
+        refreshed = self.refresh(self.record, metadata)
+        self.assertIsNone(refreshed["sso_location"])
+        self.assertEqual(refreshed["keys"], ("k2",))
+        verified = self.refresh(refreshed, metadata,
+                                verified_outside_origin=(metadata["sso_location"],))
+        self.assertEqual(verified["sso_location"], metadata["sso_location"])
 
     def test_identity_provider_moves_its_sso_location(self):
         moved = dict(self.record, sso_location="https://login.example/saml/v2/sso")
@@ -2178,7 +2303,7 @@ class IdenticalRetry(unittest.TestCase):
         outside = "https://keys.example/jwks"
         for bad in ({"issuer": "https://other.example"},
                     {"issuer": issuer, "jwks_uri": outside},
-                    {"issuer": issuer, "acs": ("https://payroll.example/acs/new",)}):
+                    {"issuer": issuer, "entity_id": "other"}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 self.refresh(self.record, bad)
         self.refresh(self.record, {"issuer": issuer, "jwks_uri": outside},
@@ -2370,6 +2495,28 @@ class SamlKeyRotation(unittest.TestCase):
         # The metadata was retrieved just before the new key was added at 0.
         second_attempt = 2 * self.refresh
         self.assertLessEqual(second_attempt, self.publish)
+
+    def test_invalid_refresh_cannot_replace_keys_or_extend_lifetime(self):
+        _, config = examples(SAML)
+        entity = config["idp_entity_id"]
+        cached = dict(entity=entity, key="old", retrieved=0, expires=60)
+        fresh = dict(entity=entity, key="new", retrieved=self.refresh, expires=120)
+
+        def usable_key(result, now, *, encrypt=False):
+            # Model a retrieval failure or a document for the wrong entity.
+            current = result if result and result["entity"] == entity else cached
+            if now >= current["expires"]:
+                return None
+            if encrypt and now - current["retrieved"] > self.max_age:
+                return None
+            return current["key"]
+
+        for result in (None, dict(fresh, entity="https://login.example/saml/A66")):
+            with self.subTest(result=result):
+                self.assertEqual(usable_key(result, 49), "old")
+                self.assertIsNone(usable_key(result, 49, encrypt=True))
+                self.assertIsNone(usable_key(result, 60))
+        self.assertEqual(usable_key(fresh, 60, encrypt=True), "new")
 
 
 class UserProvisioning(unittest.TestCase):
@@ -2642,9 +2789,21 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(self.grant, "P42"))
 
     @staticmethod
-    def sign(registration, *, serves_one_tenant):
+    def sign(registration, *, serves_one_tenant, state="active"):
+        if state != "active":
+            raise PermissionError
         # Sign the approved target whatever the receiving AS serves.
         return dict(registration)
+
+    def test_disable_stops_local_issuance_and_local_acceptance_independently(self):
+        outstanding = self.sign(self.grant, serves_one_tenant=True)
+        for state in ("disabled", "removed"):
+            with self.subTest(state=state), self.assertRaises(PermissionError):
+                self.sign(self.grant, serves_one_tenant=True, state=state)
+        # The recipient learns nothing about the publisher's local action.
+        self.assertTrue(self.eligible(outstanding, "P42"))
+        self.registrations.clear()
+        self.assertFalse(self.eligible(outstanding, "P42"))
 
     def test_every_grant_carries_signed_target(self):
         for one in (True, False):
@@ -2959,6 +3118,8 @@ class SharedSignInValues(unittest.TestCase):
         if client not in ([audience] if isinstance(audience, str) else audience):
             return None
         # The aud_tenant claim is compared with the configuration. It selects nothing.
+        if not all(isinstance(token.get(name), str) for name in ("tenant", "aud_tenant")):
+            return None
         selected = configs.get((token.get("iss"), client, token.get("tenant")))
         if selected is None or token.get("aud_tenant") != selected:
             return None
@@ -2980,6 +3141,11 @@ class SharedSignInValues(unittest.TestCase):
         # Only the publisher removed P42. It then configured P99 with the same client.
         self.assertIsNone(self.id_token_tenant(
             application, "payroll", dict(token, aud_tenant="P99")))
+        for name in ("tenant", "aud_tenant"):
+            for value in ([token[name]], token[name].lower(), None):
+                with self.subTest(claim=name, value=value):
+                    changed = dict(token, **{name: value})
+                    self.assertIsNone(self.id_token_tenant(application, "payroll", changed))
         for claim in token:
             with self.subTest(missing=claim):
                 self.assertIsNone(self.id_token_tenant(
