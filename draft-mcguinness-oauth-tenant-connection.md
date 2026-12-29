@@ -488,12 +488,12 @@ another service unless the profile also permits that reuse.
 At first contact, the provider MUST verify the peer tenant through one
 of the following sources:
 
-* A directory independent of the peer that the provider trusts to
-  confirm that the two qualified tenant identifiers belong to the same
-  customer. A directory that merely repeats identifiers supplied by the
-  requester or the peer cannot confirm the pair. Unless the directory
-  is authoritative for tenant ownership, its answer is only a tenant
-  pair confirmation ({{pair-confirmation}}).
+* A trusted directory independent of the peer. The provider relies on
+  the directory's own checks linking both qualified tenant identifiers
+  to the same customer. A directory that merely repeats identifiers
+  supplied by the requester or the peer cannot confirm the pair.
+  Unless the directory is authoritative for tenant ownership, its
+  answer is only a tenant pair confirmation ({{pair-confirmation}}).
 * A previously verified customer contact for its own tenant. The
   customer contact checks the operator and the tenant directly with the
   peer, outside the initiating browser.
@@ -1051,7 +1051,7 @@ conditions hold:
 
 Otherwise, an administrator MUST confirm the request and the verified
 configuration before installation. Confirmation cannot replace an
-expired or revoked approval.
+expired or revoked approval. The following rules govern confirmation:
 
 * The administrator who confirms can differ from the one who approved
   the service, but MUST have the authority to configure it.
