@@ -12,6 +12,52 @@ from check_examples import (CLIENT, SAML, SCIM, TYPE_PREFIX, WORKLOAD, examples,
 OIDC = section("oidc")
 
 
+class DraftRequirements(unittest.TestCase):
+    """Keep normative clauses in sync with the decisions modeled below."""
+
+    def test_failed_metadata_validation_requires_discard(self):
+        text = " ".join(section("saml-refresh").split())
+        self.assertIn("If the retrieved metadata fails validation, the provider MUST "
+                      "discard it.", text)
+        self.assertIn("MUST NOT register a new ACS location through a refresh", text)
+        self.assertIn("application MUST ignore that location", text)
+
+    def test_sso_publisher_checks_active_configuration(self):
+        text = " ".join(section("sso-disable").split())
+        self.assertIn("The publisher MUST check that its configuration is active "
+                      "before issuing a SAML assertion, a sign-in authorization code, "
+                      "or an ID Token", text)
+        self.assertIn("MUST apply the requirements in {{sso-disable}}",
+                      " ".join(section("profiles").split()))
+
+    def test_disabled_workload_registration_stops_issuance(self):
+        text = " ".join(section("workload-disable").split())
+        self.assertIn("The publisher MUST stop issuing grants for a registration "
+                      "when it disables or removes that registration", text)
+
+    def test_id_token_requires_both_tenant_claims(self):
+        text = section("oidc-processing")
+        self.assertIn("OpenID Provider MUST include both of the following claims "
+                      "in the ID Token", " ".join(text.split()))
+        self.assertEqual(re.findall(r"^`(\w+)`\n: ", text, re.M), ["tenant", "aud_tenant"])
+
+    def test_missing_configuration_proof_and_bearer_challenge(self):
+        text = " ".join(section("config-error").split())
+        self.assertRegex(text, r"401 `invalid_dpop_proof` : [^.]*DPoP authentication "
+                         r"scheme, but the DPoP proof is missing or invalid")
+        self.assertIn("Bearer authentication scheme, the challenge MUST NOT contain "
+                      "an error code", text)
+
+    def test_scim_redirects_stay_under_the_approved_base(self):
+        text = " ".join(section("ssrf").split())
+        self.assertIn("MUST NOT follow redirects on back-channel requests except "
+                      "for SCIM protocol requests", text)
+        self.assertIn("MUST NOT follow a redirect unless the target is a SCIM "
+                      "endpoint under the approved `scim_base_uri`", text)
+        self.assertIn("MUST repeat the destination checks above and send a fresh "
+                      "DPoP proof for the new target URI", text)
+
+
 @dataclass(frozen=True)
 class Tenants:
     application: str
@@ -2194,14 +2240,47 @@ class IdenticalRetry(unittest.TestCase):
     def refresh(cls, record, metadata, *, verified_outside_origin=()):
         if metadata["issuer"] != record["issuer"]:
             raise ValueError("issuer")
+        changes = dict(metadata)
+        # The list in the document can change without changing the registration.
+        changes.pop("acs", None)
         for name in cls.REFRESHABLE - {"keys"}:
             url = metadata.get(name, record.get(name))
             if (url != record.get(name) and url not in verified_outside_origin
                     and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
+                if name == "sso_location":
+                    # This model lists only one location. The old one was removed.
+                    changes[name] = None
+                    continue
                 raise ValueError(name)
-        if not set(metadata) <= cls.REFRESHABLE | {"issuer"}:
+        if not set(changes) <= cls.REFRESHABLE | {"issuer"}:
             raise ValueError("fixed value")
-        return dict(record, **metadata)
+        return dict(record, **changes)
+
+    def test_key_rotation_during_acs_transition(self):
+        old, = self.record["acs"]
+        new = "https://payroll.example/acs/new"
+        record = self.record
+        for listed, usable, key in [((old, new), {old}, "k2"),
+                                    ((new,), set(), "k3"),
+                                    ((old, new), {old}, "k4")]:
+            with self.subTest(listed=listed, key=key):
+                metadata = dict(issuer=record["issuer"], acs=listed, keys=(key,))
+                record = self.refresh(record, metadata)
+                self.assertEqual(record["keys"], (key,))
+                self.assertEqual(record["acs"], (old,))
+                self.assertEqual(set(listed).intersection(record["acs"]), usable)
+        # Only the approved update registers the new location.
+        self.assertFalse(self.identical(record, dict(record, acs=(old, new))))
+
+    def test_unverified_sso_move_does_not_block_key_rotation(self):
+        metadata = dict(issuer=self.record["issuer"], keys=("k2",),
+                        sso_location="https://sso.example/saml")
+        refreshed = self.refresh(self.record, metadata)
+        self.assertIsNone(refreshed["sso_location"])
+        self.assertEqual(refreshed["keys"], ("k2",))
+        verified = self.refresh(refreshed, metadata,
+                                verified_outside_origin=(metadata["sso_location"],))
+        self.assertEqual(verified["sso_location"], metadata["sso_location"])
 
     def test_identity_provider_moves_its_sso_location(self):
         moved = dict(self.record, sso_location="https://login.example/saml/v2/sso")
@@ -2224,7 +2303,7 @@ class IdenticalRetry(unittest.TestCase):
         outside = "https://keys.example/jwks"
         for bad in ({"issuer": "https://other.example"},
                     {"issuer": issuer, "jwks_uri": outside},
-                    {"issuer": issuer, "acs": ("https://payroll.example/acs/new",)}):
+                    {"issuer": issuer, "entity_id": "other"}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 self.refresh(self.record, bad)
         self.refresh(self.record, {"issuer": issuer, "jwks_uri": outside},
