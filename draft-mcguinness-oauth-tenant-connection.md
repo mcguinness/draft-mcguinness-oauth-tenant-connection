@@ -7,6 +7,8 @@ submissiontype: IETF
 number:
 date:
 v: 3
+area: "Security"
+workgroup: "Web Authorization Protocol"
 keyword:
  - federation
  - SAML
@@ -15,6 +17,13 @@ keyword:
  - workload identity
  - bootstrap
  - OAuth
+venue:
+  group: "Web Authorization Protocol"
+  type: "Working Group"
+  mail: "oauth@ietf.org"
+  arch: "https://mailarchive.ietf.org/arch/browse/oauth/"
+  github: "mcguinness/draft-mcguinness-oauth-tenant-connection"
+  latest: "https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html"
 
 author:
  -
