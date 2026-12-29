@@ -2149,8 +2149,10 @@ Table of Contents
    insufficient.
 
    The following table shows successive setup requests at one issuer.
-   Client 1 is https://payroll.example/oauth/client, and client 2 is
-   https://payroll.example/oauth/client-P99.
+   Acme owns all four tenants, and both clients have permission to
+   represent both application tenants.  Client 1 is
+   https://payroll.example/oauth/client, and client 2 is
+   https://payroll.example/oauth/client-2.
 
     +===========+=============+========+==============================+
     | Publisher | Application | Client | Allowed                      |
