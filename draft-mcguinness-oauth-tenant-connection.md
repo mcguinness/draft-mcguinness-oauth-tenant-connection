@@ -2293,10 +2293,10 @@ connection.
 ## Access to the SCIM Service Provider {#scim-access}
 
 The publisher MUST accept connection assertions ({{access}}) for SCIM
-access. Before PAR, the application MUST check the publisher's metadata
-for the values required by {{discovery}} for connection assertions. If
-any are missing, it MUST abort setup. The application MUST NOT send a
-SCIM request before installing the configuration.
+access. Its metadata MUST include the values that {{discovery}} requires
+for connection assertions. Before PAR, the application MUST check for
+these values. If any are missing, it MUST abort setup. The application
+MUST NOT send a SCIM request before installing the configuration.
 
 ### Obtaining a SCIM Access Token {#scim-token}
 
@@ -2652,6 +2652,10 @@ a SCIM base URI, its profile MUST define a different resource identifier
 and specify how the application obtains and validates both the
 identifier and the URL. The publisher then uses the access token, not
 the URL, to determine which resource a request can access.
+
+A profile that requires the publisher to accept connection assertions
+MUST also require its metadata to include the values that {{discovery}}
+requires for them.
 
 A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the requirements in

@@ -88,6 +88,15 @@ class DraftRequirements(unittest.TestCase):
                       "for more than one service type, even after it removes the "
                       "connections that used it", text)
 
+    def test_required_assertion_support_is_advertised(self):
+        self.assertIn("Its metadata MUST include the values that {{discovery}} requires "
+                      "for connection assertions. Before PAR, the application MUST check "
+                      "for these values.", " ".join(section("scim-access").split()))
+        self.assertIn("A profile that requires the publisher to accept connection "
+                      "assertions MUST also require its metadata to include the values "
+                      "that {{discovery}} requires for them.",
+                      " ".join(section("profiles").split()))
+
     def test_workload_grants_use_only_the_registered_key_source(self):
         text = " ".join(section("workload-validation").split())
         self.assertIn("MUST verify the signature using only keys obtained from the "
