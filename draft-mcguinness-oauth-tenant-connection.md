@@ -3002,18 +3002,14 @@ assertion without the `application/` prefix.
 
 When Acme subscribes, Payroll verifies that Acme owns `P42` and the
 identity provider verifies that Acme owns `A17`. Each provider
-independently checks both assignments in an authoritative directory.
-Each records the exact operator, tenant, customer, source, validity, and
-covered purposes.
+independently checks both assignments in an authoritative directory that
+covers both SSO and provisioning. The directory distinguishes Payroll's
+application origin from its authorization server issuer.
 
-The directory distinguishes Payroll's application origin from its
-authorization server issuer and covers both SSO and provisioning. When
-the providers switch roles for provisioning, each rechecks the
+When the providers switch roles for provisioning, each rechecks the
 assignments for the new roles and identifiers, including Payroll's
-issuer. Each obtains fresh approval for provisioning.
-
-If the directory covered only SSO, neither provider could reuse its
-answer for provisioning.
+issuer, and obtains fresh approval. If the directory covered only SSO,
+neither provider could reuse its answer for provisioning.
 
 ## First Contact {#first-contact}
 
@@ -3022,21 +3018,17 @@ rely on first contact ({{contact}}). The same person requests and
 approves SSO at both providers. Each provider has a previously verified
 contact for its own tenant. Neither contact is the administrator.
 
-1. Payroll actively authenticates the administrator.
-2. Payroll asks its contact for `P42` whether `A17` at
-   `https://login.example` belongs to Acme. Payroll explains that it can
-   reuse the answer for other services. The contact checks directly with
-   the identity provider outside the initiating browser.
-3. If the check fails, Payroll stops without asking for approval. If it
-   succeeds, Payroll obtains approval for SSO and sends the pushed
-   authorization request.
-4. The identity provider actively authenticates the administrator. It
-   asks its contact for `A17` whether `P42` at Payroll belongs to Acme
-   and explains the same terms of reuse. If verification fails, the
-   identity provider returns `access_denied` and commits no
-   configuration.
-5. After successful verification, the administrator approves SSO at the
-   identity provider.
+Before asking for approval, Payroll asks its contact for `P42` whether
+`A17` at `https://login.example` belongs to Acme. Payroll explains that
+it can reuse the answer for other services. The contact checks directly
+with the identity provider outside the initiating browser. If the check
+fails, Payroll stops. If it succeeds, Payroll obtains approval for SSO
+and sends the pushed authorization request.
+
+The identity provider likewise asks its contact for `A17` whether `P42`
+at Payroll belongs to Acme, and explains the same terms of reuse. If
+verification fails, it returns `access_denied` and commits no
+configuration. Otherwise, it asks the administrator to approve SSO.
 
 ## SSO Followed by User Provisioning {#linked-setup}
 
