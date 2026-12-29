@@ -1835,7 +1835,11 @@ Table of Contents
    Section 4.5, with two exceptions:
 
    *  The authorization_details parameter contains the complete array
-      that the publisher recorded for the connection.
+      that the publisher recorded for the connection.  The response is
+      inconsistent if the type, tenant, or aud_tenant member does not
+      match the connection for which the application requested the
+      token.  Other members can differ if the application did not
+      install an update (Section 7.7).
 
    *  A token for the configuration is valid only at the publisher's
       tenant configuration endpoint.  Any other token is valid only at

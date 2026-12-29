@@ -3786,7 +3786,11 @@ skew.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.5-2.1">
             <p id="section-7.5-2.1.1">The <code>authorization_details</code> parameter contains the complete array that
-the publisher recorded for the connection.<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
+the publisher recorded for the connection. The response is
+inconsistent if the <code>type</code>, <code>tenant</code>, or <code>aud_tenant</code> member does not
+match the connection for which the application requested the token.
+Other members can differ if the application did not install an update
+(<a href="#access-read" class="auto internal xref">Section 7.7</a>).<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-7.5-2.2">
             <p id="section-7.5-2.2.1">A token for the configuration is valid only at the publisher's tenant
