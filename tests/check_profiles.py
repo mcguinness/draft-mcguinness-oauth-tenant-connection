@@ -3403,11 +3403,25 @@ class SharedSignInValues(unittest.TestCase):
         configs[key] = aud_tenant
         return True
 
+    @staticmethod
+    def example_rows():
+        """The rows of the example table, with each client number resolved."""
+        clients = dict(re.findall(r"client (\d) is `([^`]+)`", " ".join(OIDC.split()), re.I))
+        return [(tenant, aud_tenant, clients[number], allowed)
+                for tenant, aud_tenant, number, allowed in re.findall(
+                    r"^\| (A\d+) \| (P\d+) \| (\d) \| (Yes|No)", OIDC, re.M)]
+
     def test_oidc_example_table(self):
         _, result = oidc_examples()
-        rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| (Yes|No)",
-                          OIDC, re.M)
+        rows = self.example_rows()
         self.assertEqual(len(rows), 4)
+        # Both clients belong to Payroll, and the first is the one used elsewhere.
+        document, = examples(section("client"))
+        used = {client for _, _, client, _ in rows}
+        self.assertEqual(len(used), 2)
+        self.assertIn(document["client_id"], used)
+        for client in used:
+            self.assertTrue(client.startswith(result["application"] + "/"))
         configs = {}
         for tenant, aud_tenant, client, allowed in rows:
             key = (result["issuer"], client, tenant)
@@ -3512,14 +3526,15 @@ class SharedSignInValues(unittest.TestCase):
 
     def test_sign_in_through_another_tenants_configuration(self):
         _, result = oidc_examples()
-        rows = re.findall(r"^\| (A\d+) \| (P\d+) \| `([^`]+)` \| Yes", OIDC, re.M)
+        document, = examples(section("client"))
         oidc = {(result["issuer"], client, tenant): aud_tenant
-                for tenant, aud_tenant, client in rows}
+                for tenant, aud_tenant, client, allowed in self.example_rows()
+                if allowed == "Yes"}
         audience, acs = "https://payroll.example/sp", "https://payroll.example/acs"
         a66 = "https://login.example/saml/A66"
         saml = {("https://login.example/saml/A17", audience, acs): "P42",
                 (a66, audience, acs): "P99"}
-        for name, configs, key in (("oidc", oidc, (result["issuer"], "payroll", "A66")),
+        for name, configs, key in (("oidc", oidc, (result["issuer"], document["client_id"], "A66")),
                                   ("saml", saml, (a66, audience, acs))):
             with self.subTest(protocol=name):
                 self.assertIsNone(self.sign_in(configs, key, intended="P42"))

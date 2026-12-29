@@ -1949,16 +1949,19 @@ issued for `P99`.
 
 For a given issuer and publisher tenant, each application tenant
 therefore needs a distinct client identifier. An application that uses
-Client ID Metadata Documents publishes another document for each one. A
-different redirect URI alone is insufficient. The table shows successive setup requests at one
-issuer.
+Client ID Metadata Documents publishes a separate document for each
+client identifier. A different redirect URI alone is insufficient.
+
+The following table shows successive setup requests at one issuer.
+Client 1 is `https://payroll.example/oauth/client`, and client 2 is
+`https://payroll.example/oauth/client-P99`.
 
 | Publisher tenant | Application tenant | Client | Allowed |
 | --- | --- | --- | --- |
-| A17 | P42 | `payroll` | Yes |
-| A66 | P99 | `payroll` | Yes |
-| A17 | P99 | `payroll` | No, same issuer, client, and publisher tenant as row 1 |
-| A17 | P99 | `payroll-P99` | Yes |
+| A17 | P42 | 1 | Yes |
+| A66 | P99 | 1 | Yes |
+| A17 | P99 | 1 | No, same issuer, client, and publisher tenant as row 1 |
+| A17 | P99 | 2 | Yes |
 
 ## SAML 2.0 {#saml}
 
