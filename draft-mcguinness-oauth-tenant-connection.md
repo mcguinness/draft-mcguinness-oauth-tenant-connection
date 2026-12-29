@@ -2717,10 +2717,8 @@ for setup.
 A malicious requester or an attacker controlling a requester's account
 might count on an administrator approving a service without examining
 the request. An administrator who did not initiate setup relies on what
-the provider displays. Both the application and the publisher verify
-tenant correspondence before asking for approval ({{evidence}}). Each
-identifies the requester to the administrator or, for advance approval,
-identifies who can use it ({{separate-approval}}).
+the provider verifies ({{evidence}}) and displays
+({{admin-approval}}, {{separate-approval}}).
 
 A provider can notify administrators about a pending request. Following
 a link in a notification MUST NOT by itself approve the request.
@@ -2843,16 +2841,7 @@ on the publisher to ensure that `tenant` identifies the same tenant
 there ({{workload-response}}). If it does not, workloads of another
 customer could obtain access.
 
-The following rules keep workload trust separate from other uses:
-
-* The application's authorization server verifies the grant signature
-  using only keys obtained from the registered key source and validates
-  the grant as described in {{workload-validation}}.
-* The application never forwards the access token issued for setup to
-  that server.
-* A workload registration conveys no authority to issue user grants, and
-  a connection assertion is not a workload grant
-  ({{assertion-security}}).
+A workload registration conveys no authority to issue user grants.
 
 After a registration is disabled, the peer can continue to accept
 outstanding grants until they expire ({{state}}). Access tokens,
