@@ -3510,9 +3510,10 @@ expired before it could read the configuration, it can use an
 assertion to obtain a new token (<a href="#recovery" class="auto internal xref">Section 5.4</a>).<a href="#section-7.1-4.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-7.1-4.2">
-            <p id="section-7.1-4.2.1">If a connection is removed and set up again with the same details, the
-publisher can accept an unexpired assertion signed before removal. A
-service that limits access to a particular authorization needs an
+            <p id="section-7.1-4.2.1">If a connection is updated, or is removed and set up again, the
+publisher can accept an unexpired assertion signed before the change.
+The current service record determines what the application can access.
+A service that limits access to a particular authorization needs an
 additional binding.<a href="#section-7.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
@@ -3559,38 +3560,34 @@ server, as a single string.<a href="#section-7.2-3.8.1" class="pilcrow">¶</a></
           <dd class="break"></dd>
 <dt id="section-7.2-3.11"><code>resource</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.2-3.12">
-            <p id="section-7.2-3.12.1"><span class="bcp14">REQUIRED</span>. The URL of the one protected resource at the publisher that
-the application will access (<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>), as a single string.<a href="#section-7.2-3.12.1" class="pilcrow">¶</a></p>
+            <p id="section-7.2-3.12.1"><span class="bcp14">REQUIRED</span>. An absolute URI, as a single string, that identifies the one
+protected resource at the publisher that the application will access
+(<span>[<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>). To read the configuration, the value is the
+authorization details type of the service (<a href="#access-read" class="auto internal xref">Section 7.7</a>). A service
+can define other values (<a href="#profiles" class="auto internal xref">Section 11</a>).<a href="#section-7.2-3.12.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.2-3.13"><code>authorization_details</code></dt>
+<dt id="section-7.2-3.13"><code>iat</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.2-3.14">
-            <p id="section-7.2-3.14.1"><span class="bcp14">REQUIRED</span>. The complete <code>authorization_details</code> array approved for the
-connection (<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>), unchanged. This claim limits the assertion
-to one connection.<a href="#section-7.2-3.14.1" class="pilcrow">¶</a></p>
+            <p id="section-7.2-3.14.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion was issued.<a href="#section-7.2-3.14.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.2-3.15"><code>iat</code></dt>
+<dt id="section-7.2-3.15"><code>exp</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.2-3.16">
-            <p id="section-7.2-3.16.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion was issued.<a href="#section-7.2-3.16.1" class="pilcrow">¶</a></p>
+            <p id="section-7.2-3.16.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion expires. This time <span class="bcp14">MUST</span> be
+within 300 seconds of issuance.<a href="#section-7.2-3.16.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.2-3.17"><code>exp</code></dt>
+<dt id="section-7.2-3.17"><code>jti</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.2-3.18">
-            <p id="section-7.2-3.18.1"><span class="bcp14">REQUIRED</span>. The time at which the assertion expires. This time <span class="bcp14">MUST</span> be
-within 300 seconds of issuance.<a href="#section-7.2-3.18.1" class="pilcrow">¶</a></p>
+            <p id="section-7.2-3.18.1"><span class="bcp14">REQUIRED</span>. A unique identifier for the assertion.<a href="#section-7.2-3.18.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-7.2-3.19"><code>jti</code></dt>
+<dt id="section-7.2-3.19"><code>cnf</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.2-3.20">
-            <p id="section-7.2-3.20.1"><span class="bcp14">REQUIRED</span>. A unique identifier for the assertion.<a href="#section-7.2-3.20.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-7.2-3.21"><code>cnf</code></dt>
-          <dd style="margin-left: 1.5em" id="section-7.2-3.22">
-            <p id="section-7.2-3.22.1"><span class="bcp14">REQUIRED</span>. The confirmation claim. It contains only the <code>jkt</code> member,
+            <p id="section-7.2-3.20.1"><span class="bcp14">REQUIRED</span>. The confirmation claim. It contains only the <code>jkt</code> member,
 whose value is the thumbprint of the application's DPoP key
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-2.1" class="relref">Section 2.1</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>).<a href="#section-7.2-3.22.1" class="pilcrow">¶</a></p>
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-2.1" class="relref">Section 2.1</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>).<a href="#section-7.2-3.20.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -3599,11 +3596,10 @@ whose value is the thumbprint of the application's DPoP key
           <h4 id="name-tenant-identifiers-in-the-a">
 <a href="#section-7.2.1" class="section-number selfRef">7.2.1. </a><a href="#name-tenant-identifiers-in-the-a" class="section-name selfRef">Tenant Identifiers in the Assertion</a>
           </h4>
-<p id="section-7.2.1-1">The top-level <code>tenant</code> and <code>aud_tenant</code> claims identify the sender's and
+<p id="section-7.2.1-1">The <code>tenant</code> and <code>aud_tenant</code> claims identify the sender's and
 recipient's tenants, respectively (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>). In a connection
-assertion the application is the sender. The top-level claims therefore
-reverse the order of the tenants in the setup request. The nested
-<code>authorization_details</code> array retains the original values.<a href="#section-7.2.1-1" class="pilcrow">¶</a></p>
+assertion the application is the sender. The claims therefore reverse
+the order of the tenants in the setup request.<a href="#section-7.2.1-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-5">
             <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
 <thead>
@@ -3615,12 +3611,12 @@ reverse the order of the tenants in the setup request. The nested
             </thead>
             <tbody>
               <tr>
-                <td class="text-left" rowspan="1" colspan="1">Connection assertion, top level</td>
+                <td class="text-left" rowspan="1" colspan="1">Connection assertion</td>
                 <td class="text-left" rowspan="1" colspan="1">Application's</td>
                 <td class="text-left" rowspan="1" colspan="1">Publisher's</td>
               </tr>
               <tr>
-                <td class="text-left" rowspan="1" colspan="1">Authorization details, including those in an assertion</td>
+                <td class="text-left" rowspan="1" colspan="1">Authorization details</td>
                 <td class="text-left" rowspan="1" colspan="1">Publisher's</td>
                 <td class="text-left" rowspan="1" colspan="1">Application's</td>
               </tr>
@@ -3642,9 +3638,8 @@ reverse the order of the tenants in the setup request. The nested
             </tbody>
           </table>
 <p id="section-7.2.1-3">For example, Payroll signs the following assertion to read the
-configuration from <a href="#authorization" class="auto internal xref">Section 4</a>. Payroll's tenant <code>P42</code> appears in
-the top-level <code>tenant</code> claim and in <code>aud_tenant</code> inside
-<code>authorization_details</code>.<a href="#section-7.2.1-3" class="pilcrow">¶</a></p>
+configuration from <a href="#authorization" class="auto internal xref">Section 4</a>. The <code>resource</code> claim contains the
+service type for OpenID Connect.<a href="#section-7.2.1-3" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-7.2.1-4">
 <pre>
 {
@@ -3653,14 +3648,7 @@ the top-level <code>tenant</code> claim and in <code>aud_tenant</code> inside
   "tenant": "P42",
   "aud": "https://login.example",
   "aud_tenant": "A17",
-  "resource": "https://login.example/tenant-configuration",
-  "authorization_details": [
-    {
-      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-      "tenant": "A17",
-      "aud_tenant": "P42"
-    }
-  ],
+  "resource": "urn:ietf:params:oauth:tenant-connection:oidc",
   "iat": 1798000000,
   "exp": 1798000300,
   "jti": "b7c1f0a2e95d4c38",
@@ -3715,11 +3703,11 @@ POST /token HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_ASSERTION_PROOF
-Content-Length: 160
+Content-Length: 164
 
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &amp;assertion=EXAMPLE_CONNECTION_ASSERTION
-  &amp;resource=https%3A%2F%2Flogin.example%2Ftenant-configuration
+  &amp;resource=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Aoidc
 </pre><a href="#section-7.3-6" class="pilcrow">¶</a>
 </div>
 </section>
@@ -3735,9 +3723,13 @@ complete the following checks before issuing an access token:<a href="#section-7
 <ol start="1" type="1" class="normal type-1" id="section-7.4-2">
 <li id="section-7.4-2.1">
             <p id="section-7.4-2.1.1">The <code>typ</code> value is correct, and exactly one active connection matches
-the <code>iss</code>, <code>tenant</code>, and <code>aud_tenant</code> claims and the entire
-<code>authorization_details</code> claim. Until the signature is verified, these
-values serve only to select the connection.<a href="#section-7.4-2.1.1" class="pilcrow">¶</a></p>
+the <code>iss</code>, <code>tenant</code>, and <code>aud_tenant</code> claims and gives the application
+access to the resource identified by the <code>resource</code> claim. Until the
+signature is verified, these values serve only to select the
+connection. They are compared exactly (<a href="#details" class="auto internal xref">Section 4.1</a>). A connection
+gives access to its configuration (<a href="#access-read" class="auto internal xref">Section 7.7</a>) and to any other
+resources that the specification for the service allows
+(<a href="#profiles" class="auto internal xref">Section 11</a>).<a href="#section-7.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-7.4-2.2">
             <p id="section-7.4-2.2.1">The signature is valid under the keys from the registration of the
@@ -3770,12 +3762,11 @@ passed, allowing for clock skew. The <code>exp</code> value is later than the
 </li>
           <li id="section-7.4-2.5">
             <p id="section-7.4-2.5.1">The client still has permission for its tenant and the service type
-(<a href="#client" class="auto internal xref">Section 3.1</a>).<a href="#section-7.4-2.5.1" class="pilcrow">¶</a></p>
+of the connection (<a href="#client" class="auto internal xref">Section 3.1</a>).<a href="#section-7.4-2.5.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-7.4-2.6">
             <p id="section-7.4-2.6.1">The <code>resource</code> parameter exactly matches the <code>resource</code> claim
-(<span><a href="https://rfc-editor.org/rfc/rfc3986#section-6.2.1" class="relref">Section 6.2.1</a> of [<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>), and the specification that defines
-the service allows the application to access that resource.<a href="#section-7.4-2.6.1" class="pilcrow">¶</a></p>
+(<span><a href="https://rfc-editor.org/rfc/rfc3986#section-6.2.1" class="relref">Section 6.2.1</a> of [<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>).<a href="#section-7.4-2.6.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-7.4-2.7">
             <p id="section-7.4-2.7.1">The <code>jti</code> value has not already been accepted from this <code>iss</code>. The
@@ -3794,10 +3785,28 @@ skew.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
 <a href="#section-7.5" class="section-number selfRef">7.5. </a><a href="#name-token-response-2" class="section-name selfRef">Token Response</a>
         </h3>
 <p id="section-7.5-1">The token response has the parameters and restrictions defined in
-<a href="#token-response" class="auto internal xref">Section 4.5</a>, except that the access token is valid only at the
-requested <code>resource</code>, for this client and connection. The authorization
-server <span class="bcp14">MUST</span> bind the access token to the DPoP key identified in the
-<code>cnf</code> claim.<a href="#section-7.5-1" class="pilcrow">¶</a></p>
+<a href="#token-response" class="auto internal xref">Section 4.5</a>, with two exceptions:<a href="#section-7.5-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-7.5-2.1">
+            <p id="section-7.5-2.1.1">The <code>authorization_details</code> parameter contains the complete array that
+the publisher recorded for the connection. The response is
+inconsistent if the <code>type</code>, <code>tenant</code>, or <code>aud_tenant</code> member does not
+match the connection for which the application requested the token.
+Other members can differ if the publisher updated or re-established
+the connection and the application still has an earlier configuration
+(<a href="#access-read" class="auto internal xref">Section 7.7</a>). When completing installation as described in
+<a href="#recovery" class="auto internal xref">Section 5.4</a>, the application <span class="bcp14">MUST</span> verify that the entire array
+matches the approved setup transaction.<a href="#section-7.5-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.5-2.2">
+            <p id="section-7.5-2.2.1">A token for the configuration is valid only at the publisher's tenant
+configuration endpoint. Any other token is valid only at the requested
+<code>resource</code>. In both cases, the token is valid only for this client and
+connection.<a href="#section-7.5-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-7.5-3">The authorization server <span class="bcp14">MUST</span> bind the access token to the DPoP key
+identified in the <code>cnf</code> claim.<a href="#section-7.5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion-error">
@@ -3824,19 +3833,20 @@ parameter or client authentication.<a href="#section-7.6-2.2.1" class="pilcrow">
           <dd class="break"></dd>
 <dt id="section-7.6-2.5"><code>invalid_grant</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.6-2.6">
-            <p id="section-7.6-2.6.1">The assertion is invalid or was already used, no active connection
-matches it, or the client no longer has permission. This error also
-applies if the DPoP proof is missing or the key in a valid proof does
-not match the <code>jkt</code> thumbprint in the assertion's <code>cnf</code> claim
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3.2" class="relref">Section 3.2</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>). The
+            <p id="section-7.6-2.6.1">The assertion is invalid or was already used, the client no longer has
+permission, or there is not exactly one active connection that matches
+the assertion and gives access to the signed resource. The signed
+resource is part of the grant because it selects the connection. This
+error also applies if the DPoP proof is missing or the key in a valid
+proof does not match the <code>jkt</code> thumbprint in the assertion's <code>cnf</code>
+claim (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3.2" class="relref">Section 3.2</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>). The
 restriction on disclosure in <a href="#token-error" class="auto internal xref">Section 4.6</a> also applies here.<a href="#section-7.6-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-7.6-2.7"><code>invalid_target</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.6-2.8">
             <p id="section-7.6-2.8.1">The assertion is valid, but the <code>resource</code> parameter does not match
-the <code>resource</code> claim, or the service does not allow the application to
-access that resource.<a href="#section-7.6-2.8.1" class="pilcrow">¶</a></p>
+the <code>resource</code> claim.<a href="#section-7.6-2.8.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -3855,8 +3865,11 @@ expired.<a href="#section-7.6-4" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-7.7-1">While the connection is active at a publisher that accepts connection
 assertions, the application can read the configuration the publisher
-committed. It uses the tenant configuration endpoint URL as <code>resource</code>.
-<a href="#read" class="auto internal xref">Section 4.7</a> defines the request, response, and errors.<a href="#section-7.7-1" class="pilcrow">¶</a></p>
+committed. It uses the authorization details type of the service as
+<code>resource</code>. This value selects the configuration but does not locate it.
+The application sends the configuration request to the
+<code>tenant_configuration_endpoint</code> in the publisher's metadata
+(<a href="#discovery" class="auto internal xref">Section 3.2</a>). <a href="#read" class="auto internal xref">Section 4.7</a> defines the request, response, and errors.<a href="#section-7.7-1" class="pilcrow">¶</a></p>
 <p id="section-7.7-2">The application <span class="bcp14">MUST</span> verify that the <code>type</code> value and both qualified
 tenant identifiers match its service record or, when completing
 installation, the approved setup transaction. A match applies only to
@@ -5058,19 +5071,33 @@ configuration reads.<a href="#section-11-2.3.1" class="pilcrow">¶</a></p>
 when a provider can re-enable or restore the service.<a href="#section-11-2.5.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-11-3">Each additional resource <span class="bcp14">MUST</span> have its own identifier distinct from the
-configuration endpoint. A token for one resource <span class="bcp14">MUST NOT</span> be accepted at
-another.<a href="#section-11-3" class="pilcrow">¶</a></p>
-<p id="section-11-4">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
+<p id="section-11-3">The authorization details type <span class="bcp14">MUST</span> be an absolute URI without a
+fragment component, because it also identifies the configuration as a
+resource (<a href="#access-read" class="auto internal xref">Section 7.7</a>, <span><a href="https://rfc-editor.org/rfc/rfc8707#section-2" class="relref">Section 2</a> of [<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>).<a href="#section-11-3" class="pilcrow">¶</a></p>
+<p id="section-11-4">Each additional resource <span class="bcp14">MUST</span> have its own identifier, distinct from the
+configuration endpoint and from every authorization details type that
+the publisher supports. A token for one resource <span class="bcp14">MUST NOT</span> be accepted at
+another.<a href="#section-11-4" class="pilcrow">¶</a></p>
+<p id="section-11-5">A publisher <span class="bcp14">MUST NOT</span> use the same additional resource identifier for
+more than one service type, even after it removes the connections that
+used it. Otherwise, it could accept an assertion that was signed for one
+service as an assertion for another.<a href="#section-11-5" class="pilcrow">¶</a></p>
+<p id="section-11-6">A resource identifier does not have to be the URL at which the resource
+is accessed. If a service can share a URL with another service, such as
+a SCIM base URI, its profile <span class="bcp14">MUST</span> define a different resource identifier
+and specify how the application obtains and validates both the
+identifier and the URL. The publisher then uses the access token, not
+the URL, to determine which resource a request can access.<a href="#section-11-6" class="pilcrow">¶</a></p>
+<p id="section-11-7">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
 configurations are handled and <span class="bcp14">MUST</span> apply the requirements in
-<a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-4" class="pilcrow">¶</a></p>
-<p id="section-11-5">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
+<a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-7" class="pilcrow">¶</a></p>
+<p id="section-11-8">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
 configuration response has no additional members (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>).
 Without explicit permission, the application obtains confirmation as
-described in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-11-5" class="pilcrow">¶</a></p>
-<p id="section-11-6">Control of a service record does not establish tenant correspondence
+described in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-11-8" class="pilcrow">¶</a></p>
+<p id="section-11-9">Control of a service record does not establish tenant correspondence
 (<a href="#evidence" class="auto internal xref">Section 3.3</a>). Acceptance of an issuer, key, or configuration for one
-service does not authorize another service.<a href="#section-11-6" class="pilcrow">¶</a></p>
+service does not authorize another service.<a href="#section-11-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security">
@@ -5178,13 +5205,19 @@ application acted, and that application alone determines the tenant. It
 <p id="section-12.4-4">The component that signs an assertion can differ from the one that
 redeems it. The <code>resource</code> claim prevents the redeeming component from
 using the assertion for a resource that the signer did not choose.<a href="#section-12.4-4" class="pilcrow">¶</a></p>
-<p id="section-12.4-5">An attacker who obtains a signing key can use every connection that
+<p id="section-12.4-5">The <code>resource</code> value for a configuration is the same at every publisher
+(<a href="#access-read" class="auto internal xref">Section 7.7</a>). The <code>aud</code> claim limits the assertion to one
+publisher, and the resulting token is valid only at that publisher's
+tenant configuration endpoint. The application obtains the location of
+the endpoint from metadata that it validated (<a href="#discovery" class="auto internal xref">Section 3.2</a>), not from
+the <code>resource</code> value (<span><a href="https://rfc-editor.org/rfc/rfc8707#section-3" class="relref">Section 3</a> of [<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>).<a href="#section-12.4-5" class="pilcrow">¶</a></p>
+<p id="section-12.4-6">An attacker who obtains a signing key can use every connection that
 relies on the key until the publisher stops trusting it. Connection
 assertions cannot create or change a connection (<a href="#assertion-scope" class="auto internal xref">Section 7.1</a>).
 However, if the key also authenticates the client, the attacker can
 request a connection that the application did not approve. Only the
 publisher's tenant verification and administrator approval then prevent
-it.<a href="#section-12.4-5" class="pilcrow">¶</a></p>
+it.<a href="#section-12.4-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="ssrf">
@@ -5346,8 +5379,10 @@ publisher needs.<a href="#section-13-7" class="pilcrow">¶</a></p>
 <a href="#section-14.1" class="section-number selfRef">14.1. </a><a href="#name-oauth-uri-registration" class="section-name selfRef">OAuth URI Registration</a>
         </h3>
 <p id="section-14.1-1">IANA is requested to register the following URNs in the "OAuth URI"
-registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>. Until IANA registers them, the
-values are provisional.<a href="#section-14.1-1" class="pilcrow">¶</a></p>
+registry established by <span>[<a href="#RFC6755" class="cite xref">RFC6755</a>]</span>. Each URN identifies an authorization
+details type and, in a connection assertion, the configuration for that
+service (<a href="#access-read" class="auto internal xref">Section 7.7</a>). Until IANA registers them, the values are
+provisional.<a href="#section-14.1-1" class="pilcrow">¶</a></p>
 <ul class="compact">
 <li class="compact" id="section-14.1-2.1">
             <p id="section-14.1-2.1.1">URN: <code>urn:ietf:params:oauth:tenant-connection:saml</code><a href="#section-14.1-2.1.1" class="pilcrow">¶</a></p>
