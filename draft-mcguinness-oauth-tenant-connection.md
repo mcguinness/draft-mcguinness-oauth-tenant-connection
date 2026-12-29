@@ -2624,14 +2624,16 @@ it.
 
 ## Disabling and Replacing Registrations {#workload-disable}
 
-The publisher stops issuing grants for a registration that it disables
-or removes. The application's authorization server MUST check the status
-of the registration for every grant, as described in
-{{workload-validation}}.
+The publisher MUST stop issuing grants for a registration when it
+disables or removes that registration. The application's authorization
+server MUST check the status of its local registration for every grant
+({{workload-validation}}). Disabling a registration at one provider
+does not notify the other ({{workload-security}}).
 
 To replace a disabled registration at commit ({{restoration}}), the
 client, authorization details, issuer, and workload issuer MUST all
-remain unchanged. Otherwise, the registration is removed first.
+remain unchanged. If any of these values differ, the provider MUST
+reject the replacement until the disabled registration is removed.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
@@ -2789,18 +2791,17 @@ it.
 ## Server-Side Request Forgery {#ssrf}
 
 Providers retrieve metadata and keys from URLs that the peer supplies.
-Both providers MUST use HTTPS and verify the certificate and host. For
-each back-channel request, including a refresh, the provider does the
-following:
+For each back-channel request, including a refresh, the provider MUST
+use HTTPS and verify the certificate and host. After DNS resolution,
+it MUST check the destination address it will actually use. It MUST
+exclude private, loopback, link-local, special-use, and infrastructure
+addresses unless separately provisioned for that purpose.
 
-* It checks the actual destination address after DNS resolution and
-  excludes private, loopback, link-local, special-use, and
-  infrastructure addresses unless they are separately provisioned.
-* It does not follow redirects or send ambient credentials.
-* It limits the duration of the request, the size of the response, and
-  the resources used for decompression and parsing.
-
-XML parsers disable external entities and references.
+The provider MUST NOT follow redirects or send ambient credentials.
+It MUST limit the request duration, the response size, and the
+resources used for decompression and parsing. When processing XML,
+it MUST disable resolution of external entities and external
+references.
 
 ## Independent Provider State {#state}
 

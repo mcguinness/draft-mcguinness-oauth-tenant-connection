@@ -2710,9 +2710,21 @@ class SharedRecipient(unittest.TestCase):
         self.assertFalse(self.eligible(self.grant, "P42"))
 
     @staticmethod
-    def sign(registration, *, serves_one_tenant):
+    def sign(registration, *, serves_one_tenant, state="active"):
+        if state != "active":
+            raise PermissionError
         # Sign the approved target whatever the receiving AS serves.
         return dict(registration)
+
+    def test_disable_stops_local_issuance_and_local_acceptance_independently(self):
+        outstanding = self.sign(self.grant, serves_one_tenant=True)
+        for state in ("disabled", "removed"):
+            with self.subTest(state=state), self.assertRaises(PermissionError):
+                self.sign(self.grant, serves_one_tenant=True, state=state)
+        # The recipient learns nothing about the publisher's local action.
+        self.assertTrue(self.eligible(outstanding, "P42"))
+        self.registrations.clear()
+        self.assertFalse(self.eligible(outstanding, "P42"))
 
     def test_every_grant_carries_signed_target(self):
         for one in (True, False):
