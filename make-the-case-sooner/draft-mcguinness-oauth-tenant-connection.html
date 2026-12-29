@@ -1194,16 +1194,10 @@ identity providers. Other specifications can define additional services.<a href=
                 <p id="section-toc.1-1.2.2.1.1"><a href="#section-2.1" class="auto internal xref">2.1</a>.  <a href="#name-connecting-acme-to-payroll" class="internal xref">Connecting Acme to Payroll</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.2">
-                <p id="section-toc.1-1.2.2.2.1"><a href="#section-2.2" class="auto internal xref">2.2</a>.  <a href="#name-prerequisites" class="internal xref">Prerequisites</a></p>
+                <p id="section-toc.1-1.2.2.2.1"><a href="#section-2.2" class="auto internal xref">2.2</a>.  <a href="#name-setup-flow" class="internal xref">Setup Flow</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.3">
-                <p id="section-toc.1-1.2.2.3.1"><a href="#section-2.3" class="auto internal xref">2.3</a>.  <a href="#name-setup-flow" class="internal xref">Setup Flow</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.4">
-                <p id="section-toc.1-1.2.2.4.1"><a href="#section-2.4" class="auto internal xref">2.4</a>.  <a href="#name-services" class="internal xref">Services</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.5">
-                <p id="section-toc.1-1.2.2.5.1"><a href="#section-2.5" class="auto internal xref">2.5</a>.  <a href="#name-smallest-implementation" class="internal xref">Smallest Implementation</a></p>
+                <p id="section-toc.1-1.2.2.3.1"><a href="#section-2.3" class="auto internal xref">2.3</a>.  <a href="#name-services" class="internal xref">Services</a></p>
 </li>
             </ul>
 </li>
@@ -1625,59 +1619,30 @@ identity providers. Other specifications can define additional services.<a href=
       <h2 id="name-introduction">
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-1-1">Suppose a payroll service lets each customer set up single sign-on (SSO)
-with an identity provider. An attacker with a tenant at the same identity
-provider sends one customer's administrator a link that names the
-attacker's tenant. The attacker can approve the connection at that
-tenant. If the administrator approves it at the payroll service, the
-attacker's users can sign in to that customer's payroll. An
-administrator who works for several customers can also select the wrong
-tenant by mistake, even with valid credentials at both providers.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">OAuth client registration does not prevent this. An application provider
-can serve thousands of customers through a single OAuth client.
-Registering that client establishes how the application authenticates
-and where it receives authorization responses. It does not establish
-which customer owns a particular tenant or which services that customer
-has authorized.<a href="#section-1-2" class="pilcrow">¶</a></p>
-<p id="section-1-3">This document defines a protocol for connecting two tenants for one
-service. One provider, the application, requests the service using the
+<p id="section-1-1">Consider an organization that wants employees to sign in to a payroll
+service with their work accounts. To set up single sign-on (SSO), an
+administrator connects the organization's tenant at its identity
+provider to its tenant at the payroll service.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">Administrators typically exchange identifiers, metadata, and keys
+manually or through product-specific integrations. Even an administrator
+with valid credentials at both providers can select the wrong tenant, or
+be tricked into connecting one that an attacker controls. Users of that
+tenant could then sign in to the organization's payroll service.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">An application can serve many customers through one OAuth 2.0 client.
+Registering that client leaves two questions open for each customer. Do
+the selected tenants belong to the same customer? Has the customer
+authorized this service between them? Each provider answers both
+questions independently.<a href="#section-1-3" class="pilcrow">¶</a></p>
+<p id="section-1-4">This protocol establishes a connection for one service between two
+tenants. One provider, the application, requests the service using the
 OAuth 2.0 authorization code grant. It retrieves the approved
-configuration from the other provider, the publisher. The protocol
-separates three decisions:<a href="#section-1-3" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-1-4">
-        <dt id="section-1-4.1">Operator trust</dt>
-        <dd style="margin-left: 1.5em" id="section-1-4.2">
-          <p id="section-1-4.2.1">The publisher decides whether to trust the application's operator and
-which tenants its client can represent (<a href="#client" class="auto internal xref">Section 3.1</a>). One decision can
-cover every customer. The operator can publish the client's metadata
-in a Client ID Metadata Document, so customers do not each have to
-register a client.<a href="#section-1-4.2.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-1-4.3">Tenant ownership</dt>
-        <dd style="margin-left: 1.5em" id="section-1-4.4">
-          <p id="section-1-4.4.1">Each provider independently verifies that both tenants belong to the
-same customer (<a href="#evidence" class="auto internal xref">Section 3.3</a>). It can reuse evidence of ownership for
-the services that the evidence covers.<a href="#section-1-4.4.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-1-4.5">Service authorization</dt>
-        <dd style="margin-left: 1.5em" id="section-1-4.6">
-          <p id="section-1-4.6.1">An administrator at each provider approves one service between the two
-tenants (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>). SSO and user provisioning are approved
-separately, even when the same person sets up both.<a href="#section-1-4.6.1" class="pilcrow">¶</a></p>
-</dd>
-      <dd class="break"></dd>
-</dl>
-<p id="section-1-5">Each provider records its side of the connection and can disable it
-independently (<a href="#lifecycle" class="auto internal xref">Section 5</a>).<a href="#section-1-5" class="pilcrow">¶</a></p>
-<p id="section-1-6">How operators establish trust and how providers obtain evidence of
-ownership are outside the scope of this document. The providers need not
-share a customer identifier or use the same source of evidence. Some customers
-cannot use the protocol until better evidence exists. For example, setup
-stops if a provider has no evidence of ownership, no independent
-directory to consult, and no customer contact other than the
-administrator who is setting up the service.<a href="#section-1-6" class="pilcrow">¶</a></p>
+configuration from the other provider, the publisher. Each provider
+records its side of the connection and can disable it independently
+(<a href="#lifecycle" class="auto internal xref">Section 5</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-5">Different administrators can control SSO and user provisioning. Even
+when the same person sets up both services, each requires separate
+approval. A provider can reuse evidence of common ownership for the
+purposes it covers (<a href="#evidence" class="auto internal xref">Section 3.3</a>).<a href="#section-1-5" class="pilcrow">¶</a></p>
 <div id="scope">
 <section id="section-1.1">
         <h3 id="name-scope">
@@ -1892,50 +1857,17 @@ publisher and supplies it (<a href="#linked-setup" class="auto internal xref">Ap
 independently. Disabling provisioning leaves SSO in place.<a href="#section-2.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="before-request">
-<section id="section-2.2">
-        <h3 id="name-prerequisites">
-<a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-prerequisites" class="section-name selfRef">Prerequisites</a>
-        </h3>
-<p id="section-2.2-1">The following have to be in place before the application sends its
-request:<a href="#section-2.2-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-2.2-2.1">
-            <p id="section-2.2-2.1.1">The application's client is registered with the publisher or described
-by a Client ID Metadata Document that the publisher accepts. The
-publisher has independently verified that the application's operator
-permits the client to represent the application tenant (<a href="#client" class="auto internal xref">Section 3.1</a>).<a href="#section-2.2-2.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.2-2.2">
-            <p id="section-2.2-2.2.1">The application has verified the publisher's issuer identifier, for
-example in an application catalog, and the publisher's metadata lists
-the features that the service needs (<a href="#discovery" class="auto internal xref">Section 3.2</a>).<a href="#section-2.2-2.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.2-2.3">
-            <p id="section-2.2-2.3.1">The application has authenticated the requester, verified that one
-customer owns both tenants, and obtained an administrator's approval
-(<a href="#evidence" class="auto internal xref">Section 3.3</a>, <a href="#approval" class="auto internal xref">Section 3.4</a>).<a href="#section-2.2-2.3.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.2-2.4">
-            <p id="section-2.2-2.4.1">For a new SSO connection, the tenants have no other SSO configuration
-(<a href="#sso-configurations" class="auto internal xref">Section 8.1</a>).<a href="#section-2.2-2.4.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-2.2-3">The publisher makes its own checks and obtains its own approval before
-it commits. If either provider lacks ownership evidence, some services
-let it rely on a confirmation that covers only these two tenants, for
-example from a customer contact (<a href="#contact" class="auto internal xref">Section 3.3.2</a>).<a href="#section-2.2-3" class="pilcrow">¶</a></p>
-</section>
-</div>
 <div id="setup-flow">
-<section id="section-2.3">
+<section id="section-2.2">
         <h3 id="name-setup-flow">
-<a href="#section-2.3" class="section-number selfRef">2.3. </a><a href="#name-setup-flow" class="section-name selfRef">Setup Flow</a>
+<a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-setup-flow" class="section-name selfRef">Setup Flow</a>
         </h3>
-<p id="section-2.3-1"><a href="#fig-flow" class="auto internal xref">Figure 1</a> shows setup with an immediate token response.<a href="#section-2.3-1" class="pilcrow">¶</a></p>
+<p id="section-2.2-1"><a href="#fig-flow" class="auto internal xref">Figure 1</a> shows setup with an immediate token response. Before step
+(A), the application verifies tenant correspondence (<a href="#evidence" class="auto internal xref">Section 3.3</a>) and
+obtains local approval (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>).<a href="#section-2.2-1" class="pilcrow">¶</a></p>
 <span id="name-tenant-connection-authoriza"></span><div id="fig-flow">
 <figure id="figure-1">
-          <div class="alignLeft art-ascii-art art-text artwork" id="section-2.3-2.1">
+          <div class="alignLeft art-ascii-art art-text artwork" id="section-2.2-2.1">
 <pre>
 +-------------+                                    +-------------+
 |             |                                    |             |
@@ -1961,58 +1893,58 @@ example from a customer contact (<a href="#contact" class="auto internal xref">S
 <a href="#name-tenant-connection-authoriza" class="selfRef">Tenant Connection Authorization Flow</a>
           </figcaption></figure>
 </div>
-<span class="break"></span><dl class="olPercent" id="section-2.3-3">
+<span class="break"></span><dl class="olPercent" id="section-2.2-3">
 <dt>(A)</dt>
-<dd id="section-2.3-3.1">
-            <p id="section-2.3-3.1.1">The client sends a pushed authorization request (PAR) to the
+<dd id="section-2.2-3.1">
+            <p id="section-2.2-3.1.1">The client sends a pushed authorization request (PAR) to the
 publisher. It uses Rich Authorization Requests (RAR) to identify the
 service and both tenants (<a href="#details" class="auto internal xref">Section 4.1</a>). The publisher returns a
-<code>request_uri</code>.<a href="#section-2.3-3.1.1" class="pilcrow">¶</a></p>
+<code>request_uri</code>.<a href="#section-2.2-3.1.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt>(B)</dt>
-<dd id="section-2.3-3.2">
-            <p id="section-2.3-3.2.1">The client redirects the browser to the publisher with that
-reference. The publisher verifies the tenants and obtains approval.<a href="#section-2.3-3.2.1" class="pilcrow">¶</a></p>
+<dd id="section-2.2-3.2">
+            <p id="section-2.2-3.2.1">The client redirects the browser to the publisher with that
+reference. The publisher verifies the tenants and obtains approval.<a href="#section-2.2-3.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt>(C)</dt>
-<dd id="section-2.3-3.3">
-            <p id="section-2.3-3.3.1">The publisher returns an authorization code through the browser.<a href="#section-2.3-3.3.1" class="pilcrow">¶</a></p>
+<dd id="section-2.2-3.3">
+            <p id="section-2.2-3.3.1">The publisher returns an authorization code through the browser.<a href="#section-2.2-3.3.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt>(D)</dt>
-<dd id="section-2.3-3.4">
-            <p id="section-2.3-3.4.1">The client redeems the code. The publisher commits the configuration
+<dd id="section-2.2-3.4">
+            <p id="section-2.2-3.4.1">The client redeems the code. The publisher commits the configuration
 and issues an access token bound to a key using Demonstrating Proof
-of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-2.3-3.4.1" class="pilcrow">¶</a></p>
+of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-2.2-3.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt>(E)</dt>
-<dd id="section-2.3-3.5">
-            <p id="section-2.3-3.5.1">The client retrieves and verifies the configuration. After any
+<dd id="section-2.2-3.5">
+            <p id="section-2.2-3.5.1">The client retrieves and verifies the configuration. After any
 required confirmation, the application commits by installing it
-(<a href="#install" class="auto internal xref">Section 4.8</a>).<a href="#section-2.3-3.5.1" class="pilcrow">¶</a></p>
+(<a href="#install" class="auto internal xref">Section 4.8</a>).<a href="#section-2.2-3.5.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-2.3-4">The two commits are independent. If the response in step (D) is lost,
+<p id="section-2.2-4">The two commits are independent. If the response in step (D) is lost,
 only the publisher knows whether it committed. <a href="#recovery" class="auto internal xref">Section 5.4</a> explains how
-the application can recover.<a href="#section-2.3-4" class="pilcrow">¶</a></p>
-<p id="section-2.3-5">Two procedures are optional for every service. The publisher can offer a
-link that starts setup at the application (<a href="#initiation" class="auto internal xref">Section 6.1</a>), and it can
-defer the token response while verification or approval is pending
-(<a href="#deferral" class="auto internal xref">Section 6.3</a>).<a href="#section-2.3-5" class="pilcrow">¶</a></p>
+the application can recover.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
+<p id="section-2.2-5">If verification and approval finish while the requester waits, an
+application can set up SSO without publisher-initiated setup
+(<a href="#initiation" class="auto internal xref">Section 6.1</a>), deferred token responses (<a href="#deferral" class="auto internal xref">Section 6.3</a>), or connection
+assertions (<a href="#access" class="auto internal xref">Section 7</a>).<a href="#section-2.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="service-comparison">
-<section id="section-2.4">
+<section id="section-2.3">
         <h3 id="name-services">
-<a href="#section-2.4" class="section-number selfRef">2.4. </a><a href="#name-services" class="section-name selfRef">Services</a>
+<a href="#section-2.3" class="section-number selfRef">2.3. </a><a href="#name-services" class="section-name selfRef">Services</a>
         </h3>
-<p id="section-2.4-1">Every request identifies the service and both tenants, and every
+<p id="section-2.3-1">Every request identifies the service and both tenants, and every
 response repeats these values with the identifiers of the two providers
-(<a href="#details" class="auto internal xref">Section 4.1</a>, <a href="#config-response" class="auto internal xref">Section 4.7.2</a>). The services differ as follows:<a href="#section-2.4-1" class="pilcrow">¶</a></p>
+(<a href="#details" class="auto internal xref">Section 4.1</a>, <a href="#config-response" class="auto internal xref">Section 4.7.2</a>). The services differ as follows:<a href="#section-2.3-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
           <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -2055,45 +1987,16 @@ response repeats these values with the identifiers of the two providers
             </tr>
           </tbody>
         </table>
-<p id="section-2.4-3">"Workload" is registration of a workload identity provider. "First
+<p id="section-2.3-3">"Workload" is registration of a workload identity provider. "First
 contact" shows whether a provider without ownership evidence can rely on
 a confirmation that covers only the two tenants (<a href="#contact" class="auto internal xref">Section 3.3.2</a>).
 "Updates" shows whether a later setup can change the configuration of an
-active connection (<a href="#update" class="auto internal xref">Section 5.2</a>).<a href="#section-2.4-3" class="pilcrow">¶</a></p>
-<p id="section-2.4-4">Two features each apply to one service. User provisioning requires
+active connection (<a href="#update" class="auto internal xref">Section 5.2</a>).<a href="#section-2.3-3" class="pilcrow">¶</a></p>
+<p id="section-2.3-4">Two features each apply to one service. User provisioning requires
 connection assertions, with which the application obtains access tokens
 after setup (<a href="#access" class="auto internal xref">Section 7</a>). OpenID Connect permits the application to
 install the returned configuration without an administrator's
-confirmation, under the conditions in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-2.4-4" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="smallest">
-<section id="section-2.5">
-        <h3 id="name-smallest-implementation">
-<a href="#section-2.5" class="section-number selfRef">2.5. </a><a href="#name-smallest-implementation" class="section-name selfRef">Smallest Implementation</a>
-        </h3>
-<p id="section-2.5-1">A pair of providers can start with SSO using OpenID Connect. If both
-have ownership evidence and the requester can approve the service at
-each, the steps in <a href="#fig-flow" class="auto internal xref">Figure 1</a> are the only setup steps they need:<a href="#section-2.5-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-2.5-2.1">
-            <p id="section-2.5-2.1.1">The configuration response has five members, and the application
-compares each with its own transaction (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>).<a href="#section-2.5-2.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.5-2.2">
-            <p id="section-2.5-2.2.1">The application can install the configuration without an
-administrator's confirmation if its earlier approval is still valid
-and the access token has not expired (<a href="#install" class="auto internal xref">Section 4.8</a>).<a href="#section-2.5-2.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.5-2.3">
-            <p id="section-2.5-2.3.1">At each sign-in, the ID Token identifies both tenants
-(<a href="#oidc-processing" class="auto internal xref">Section 8.2.2</a>).<a href="#section-2.5-2.3.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-2.5-3">These providers do not need publisher-initiated setup, deferred token
-responses, or connection assertions. The requirements for connection
-management (<a href="#lifecycle" class="auto internal xref">Section 5</a>), user attributes, and existing accounts
-(<a href="#sso" class="auto internal xref">Section 8</a>) still apply.<a href="#section-2.5-3" class="pilcrow">¶</a></p>
+confirmation, under the conditions in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-2.3-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>

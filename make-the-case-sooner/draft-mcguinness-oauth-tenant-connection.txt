@@ -90,10 +90,8 @@ Table of Contents
      1.4.  Issues for Discussion
    2.  Protocol Overview
      2.1.  Connecting Acme to Payroll
-     2.2.  Prerequisites
-     2.3.  Setup Flow
-     2.4.  Services
-     2.5.  Smallest Implementation
+     2.2.  Setup Flow
+     2.3.  Services
    3.  Setup Requirements
      3.1.  Client Registration
      3.2.  Authorization Server Metadata
@@ -214,54 +212,35 @@ Table of Contents
 
 1.  Introduction
 
-   Suppose a payroll service lets each customer set up single sign-on
-   (SSO) with an identity provider.  An attacker with a tenant at the
-   same identity provider sends one customer's administrator a link that
-   names the attacker's tenant.  The attacker can approve the connection
-   at that tenant.  If the administrator approves it at the payroll
-   service, the attacker's users can sign in to that customer's payroll.
-   An administrator who works for several customers can also select the
-   wrong tenant by mistake, even with valid credentials at both
-   providers.
+   Consider an organization that wants employees to sign in to a payroll
+   service with their work accounts.  To set up single sign-on (SSO), an
+   administrator connects the organization's tenant at its identity
+   provider to its tenant at the payroll service.
 
-   OAuth client registration does not prevent this.  An application
-   provider can serve thousands of customers through a single OAuth
-   client.  Registering that client establishes how the application
-   authenticates and where it receives authorization responses.  It does
-   not establish which customer owns a particular tenant or which
-   services that customer has authorized.
+   Administrators typically exchange identifiers, metadata, and keys
+   manually or through product-specific integrations.  Even an
+   administrator with valid credentials at both providers can select the
+   wrong tenant, or be tricked into connecting one that an attacker
+   controls.  Users of that tenant could then sign in to the
+   organization's payroll service.
 
-   This document defines a protocol for connecting two tenants for one
-   service.  One provider, the application, requests the service using
+   An application can serve many customers through one OAuth 2.0 client.
+   Registering that client leaves two questions open for each customer.
+   Do the selected tenants belong to the same customer?  Has the
+   customer authorized this service between them?  Each provider answers
+   both questions independently.
+
+   This protocol establishes a connection for one service between two
+   tenants.  One provider, the application, requests the service using
    the OAuth 2.0 authorization code grant.  It retrieves the approved
-   configuration from the other provider, the publisher.  The protocol
-   separates three decisions:
+   configuration from the other provider, the publisher.  Each provider
+   records its side of the connection and can disable it independently
+   (Section 5).
 
-   Operator trust  The publisher decides whether to trust the
-      application's operator and which tenants its client can represent
-      (Section 3.1).  One decision can cover every customer.  The
-      operator can publish the client's metadata in a Client ID Metadata
-      Document, so customers do not each have to register a client.
-
-   Tenant ownership  Each provider independently verifies that both
-      tenants belong to the same customer (Section 3.3).  It can reuse
-      evidence of ownership for the services that the evidence covers.
-
-   Service authorization  An administrator at each provider approves one
-      service between the two tenants (Section 3.4.2).  SSO and user
-      provisioning are approved separately, even when the same person
-      sets up both.
-
-   Each provider records its side of the connection and can disable it
-   independently (Section 5).
-
-   How operators establish trust and how providers obtain evidence of
-   ownership are outside the scope of this document.  The providers need
-   not share a customer identifier or use the same source of evidence.
-   Some customers cannot use the protocol until better evidence exists.
-   For example, setup stops if a provider has no evidence of ownership,
-   no independent directory to consult, and no customer contact other
-   than the administrator who is setting up the service.
+   Different administrators can control SSO and user provisioning.  Even
+   when the same person sets up both services, each requires separate
+   approval.  A provider can reuse evidence of common ownership for the
+   purposes it covers (Section 3.3).
 
 1.1.  Scope
 
@@ -420,36 +399,11 @@ Table of Contents
    services run independently.  Disabling provisioning leaves SSO in
    place.
 
-2.2.  Prerequisites
+2.2.  Setup Flow
 
-   The following have to be in place before the application sends its
-   request:
-
-   *  The application's client is registered with the publisher or
-      described by a Client ID Metadata Document that the publisher
-      accepts.  The publisher has independently verified that the
-      application's operator permits the client to represent the
-      application tenant (Section 3.1).
-
-   *  The application has verified the publisher's issuer identifier,
-      for example in an application catalog, and the publisher's
-      metadata lists the features that the service needs (Section 3.2).
-
-   *  The application has authenticated the requester, verified that one
-      customer owns both tenants, and obtained an administrator's
-      approval (Section 3.3, Section 3.4).
-
-   *  For a new SSO connection, the tenants have no other SSO
-      configuration (Section 8.1).
-
-   The publisher makes its own checks and obtains its own approval
-   before it commits.  If either provider lacks ownership evidence, some
-   services let it rely on a confirmation that covers only these two
-   tenants, for example from a customer contact (Section 3.3.2).
-
-2.3.  Setup Flow
-
-   Figure 1 shows setup with an immediate token response.
+   Figure 1 shows setup with an immediate token response.  Before step
+   (A), the application verifies tenant correspondence (Section 3.3) and
+   obtains local approval (Section 3.4.2).
 
    +-------------+                                    +-------------+
    |             |                                    |             |
@@ -495,12 +449,12 @@ Table of Contents
    lost, only the publisher knows whether it committed.  Section 5.4
    explains how the application can recover.
 
-   Two procedures are optional for every service.  The publisher can
-   offer a link that starts setup at the application (Section 6.1), and
-   it can defer the token response while verification or approval is
-   pending (Section 6.3).
+   If verification and approval finish while the requester waits, an
+   application can set up SSO without publisher-initiated setup
+   (Section 6.1), deferred token responses (Section 6.3), or connection
+   assertions (Section 7).
 
-2.4.  Services
+2.3.  Services
 
    Every request identifies the service and both tenants, and every
    response repeats these values with the identifiers of the two
@@ -542,27 +496,6 @@ Table of Contents
    tokens after setup (Section 7).  OpenID Connect permits the
    application to install the returned configuration without an
    administrator's confirmation, under the conditions in Section 4.8.
-
-2.5.  Smallest Implementation
-
-   A pair of providers can start with SSO using OpenID Connect.  If both
-   have ownership evidence and the requester can approve the service at
-   each, the steps in Figure 1 are the only setup steps they need:
-
-   *  The configuration response has five members, and the application
-      compares each with its own transaction (Section 4.7.2).
-
-   *  The application can install the configuration without an
-      administrator's confirmation if its earlier approval is still
-      valid and the access token has not expired (Section 4.8).
-
-   *  At each sign-in, the ID Token identifies both tenants
-      (Section 8.2.2).
-
-   These providers do not need publisher-initiated setup, deferred token
-   responses, or connection assertions.  The requirements for connection
-   management (Section 5), user attributes, and existing accounts
-   (Section 8) still apply.
 
 3.  Setup Requirements
 
