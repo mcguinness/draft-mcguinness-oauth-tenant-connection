@@ -1638,21 +1638,28 @@ purposes it covers (<a href="#evidence" class="auto internal xref">Section 3.3</
 covers SSO (<a href="#sso" class="auto internal xref">Section 8</a>), user provisioning (<a href="#scim" class="auto internal xref">Section 9</a>), and registration of
 workload identity providers (<a href="#workload" class="auto internal xref">Section 10</a>). <a href="#profiles" class="auto internal xref">Section 11</a> describes how
 to define other services.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
-<p id="section-1.1-2">The following are outside the scope of this document:<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+<p id="section-1.1-2">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> also automates setup of SSO and user provisioning
+and requires administrator confirmation at both providers. One handshake
+can configure several services within a federation relationship. FastFed
+does not require the providers to verify that both tenants belong to the
+same customer. This protocol requires each provider to do so, and gives
+each service its own approval and lifecycle. It also supports other
+services, such as registration of workload identity providers.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+<p id="section-1.1-3">The following are outside the scope of this document:<a href="#section-1.1-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-1.1-3.1">
-            <p id="section-1.1-3.1.1">Discovering a peer provider from an email address or domain.<a href="#section-1.1-3.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-1.1-4.1">
+            <p id="section-1.1-4.1.1">Discovering a peer provider from an email address or domain.<a href="#section-1.1-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.1-3.2">
-            <p id="section-1.1-3.2.1">Establishing trust between provider operators. Trust between operators
-does not establish who owns their tenants.<a href="#section-1.1-3.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-1.1-4.2">
+            <p id="section-1.1-4.2.1">Establishing trust between provider operators. Trust between operators
+does not establish who owns their tenants.<a href="#section-1.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.1-3.3">
-            <p id="section-1.1-3.3.1">Connecting tenants that belong to different customers.<a href="#section-1.1-3.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-1.1-4.3">
+            <p id="section-1.1-4.3.1">Connecting tenants that belong to different customers.<a href="#section-1.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.1-3.4">
-            <p id="section-1.1-3.4.1">Migrating existing SSO configurations or preserving account continuity
-across independently established SSO configurations.<a href="#section-1.1-3.4.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-1.1-4.4">
+            <p id="section-1.1-4.4.1">Migrating existing SSO configurations or preserving account continuity
+across independently established SSO configurations.<a href="#section-1.1-4.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -1849,6 +1856,11 @@ required confirmation, the application commits by installing it
 <p id="section-2.2-4">The two commits are independent. If the response in step (D) is lost,
 only the publisher knows whether it committed. <a href="#recovery" class="auto internal xref">Section 5.4</a> explains how
 the application can recover.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
+<p id="section-2.2-5">If verification and approval finish while the requester waits, an
+application can set up SSO without publisher-initiated setup
+(<a href="#initiation" class="auto internal xref">Section 6.1</a>), deferred token responses (<a href="#deferral" class="auto internal xref">Section 6.3</a>), or connection
+assertions (<a href="#access" class="auto internal xref">Section 7</a>). User provisioning requires connection
+assertions.<a href="#section-2.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3944,9 +3956,15 @@ string members:<a href="#section-8.2.1-1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
-<p id="section-8.2.1-3">Payroll's decoded <code>authorization_details</code> parameter includes its entity
-identifier and metadata URL for <code>P42</code>.<a href="#section-8.2.1-3" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-8.2.1-4">
+<p id="section-8.2.1-3">The service provider's metadata <span class="bcp14">SHOULD</span> list the user attributes that the
+application needs in <code>RequestedAttribute</code> elements and use <code>isRequired</code>
+to mark those that it cannot work without (Section 2.4.4.2 of
+<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). The publisher can use this information to configure
+them during setup. Their release still requires permission
+(<a href="#sso-attributes" class="auto internal xref">Section 8.4</a>).<a href="#section-8.2.1-3" class="pilcrow">¶</a></p>
+<p id="section-8.2.1-4">Payroll's decoded <code>authorization_details</code> parameter includes its entity
+identifier and metadata URL for <code>P42</code>.<a href="#section-8.2.1-4" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-8.2.1-5">
 <pre>
 [
   {
@@ -3957,7 +3975,7 @@ identifier and metadata URL for <code>P42</code>.<a href="#section-8.2.1-3" clas
     "sp_metadata_uri": "https://payroll.example/md/P42"
   }
 ]
-</pre><a href="#section-8.2.1-4" class="pilcrow">¶</a>
+</pre><a href="#section-8.2.1-5" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -4356,11 +4374,9 @@ issuer.<a href="#section-8.3.2-8" class="pilcrow">¶</a></p>
 <a href="#section-8.4" class="section-number selfRef">8.4. </a><a href="#name-user-attributes" class="section-name selfRef">User Attributes</a>
         </h3>
 <p id="section-8.4-1">An application usually needs attributes of the users who sign in, such
-as an email address. For SAML, the service provider's metadata <span class="bcp14">SHOULD</span>
-list the attributes in <code>RequestedAttribute</code> elements and use
-<code>isRequired</code> to mark those that the application cannot work without
-(Section 2.4.4.2 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span>). The publisher can use this
-information to configure them during setup.<a href="#section-8.4-1" class="pilcrow">¶</a></p>
+as an email address. Providers configure attribute names and mappings
+separately. Successful setup does not establish that they are
+compatible.<a href="#section-8.4-1" class="pilcrow">¶</a></p>
 <p id="section-8.4-2">The publisher <span class="bcp14">MUST NOT</span> release a user attribute through an SSO
 configuration unless an administrator at the publisher has permitted its
 release for that configuration, for example when approving the service.
@@ -4368,8 +4384,6 @@ This rule covers SAML assertions, ID Tokens, and UserInfo responses.<a href="#se
 <p id="section-8.4-3">Permission is specific to each SSO configuration, even when several
 share metadata or a client registration. A change to metadata or
 registration <span class="bcp14">MUST NOT</span> expand the set of attributes released.<a href="#section-8.4-3" class="pilcrow">¶</a></p>
-<p id="section-8.4-4">Providers configure attribute names and mappings separately. Successful
-setup does not establish that they are compatible.<a href="#section-8.4-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="accounts">
@@ -5656,6 +5670,10 @@ McGuinness, public@karlmcguinness.com<a href="#section-14.4-2.12.1" class="pilcr
 <a href="#section-15.2" class="section-number selfRef">15.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
         </h3>
 <dl class="references">
+<dt id="FASTFED">[FASTFED]</dt>
+        <dd>
+<span class="refAuthor">McAdams, D.</span>, <span class="refTitle">"FastFed Core 1.0 - draft 03"</span>, <time datetime="2020-10-07" class="refDate">7 October 2020</time>, <span>&lt;<a href="https://openid.net/specs/fastfed-core-1_0.html">https://openid.net/specs/fastfed-core-1_0.html</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="I-D.ietf-oauth-identity-assertion-authz-grant">[I-D.ietf-oauth-identity-assertion-authz-grant]</dt>
         <dd>
 <span class="refAuthor">Parecki, A.</span>, <span class="refAuthor">McGuinness, K.</span>, and <span class="refAuthor">B. Campbell</span>, <span class="refTitle">"Identity Assertion JWT Authorization Grant"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-oauth-identity-assertion-authz-grant-06</span>, <time datetime="2026-10-30" class="refDate">30 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06">https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06</a>&gt;</span>. </dd>
@@ -5715,8 +5733,8 @@ contact for its own tenant. Neither contact is the administrator.<a href="#appen
 <code>A17</code> at <code>https://login.example</code> belongs to Acme. Payroll explains that
 it can reuse the answer for other services. The contact checks directly
 with the identity provider outside the initiating browser. If the check
-fails, Payroll stops without asking for approval or sending the pushed
-authorization request.<a href="#appendix-A.2-2" class="pilcrow">¶</a></p>
+fails, Payroll stops. If it succeeds, Payroll obtains approval for SSO
+and sends the pushed authorization request.<a href="#appendix-A.2-2" class="pilcrow">¶</a></p>
 <p id="appendix-A.2-3">The identity provider likewise asks its contact for <code>A17</code> whether <code>P42</code>
 at Payroll belongs to Acme, and explains the same terms of reuse. If
 verification fails, it returns <code>access_denied</code> and commits no

@@ -233,6 +233,15 @@ Table of Contents
    registration of workload identity providers (Section 10).  Section 11
    describes how to define other services.
 
+   FastFed [FASTFED] also automates setup of SSO and user provisioning
+   and requires administrator confirmation at both providers.  One
+   handshake can configure several services within a federation
+   relationship.  FastFed does not require the providers to verify that
+   both tenants belong to the same customer.  This protocol requires
+   each provider to do so, and gives each service its own approval and
+   lifecycle.  It also supports other services, such as registration of
+   workload identity providers.
+
    The following are outside the scope of this document:
 
    *  Discovering a peer provider from an email address or domain.
@@ -374,6 +383,12 @@ Table of Contents
    The two commits are independent.  If the response in step (D) is
    lost, only the publisher knows whether it committed.  Section 5.4
    explains how the application can recover.
+
+   If verification and approval finish while the requester waits, an
+   application can set up SSO without publisher-initiated setup
+   (Section 6.1), deferred token responses (Section 6.3), or connection
+   assertions (Section 7).  User provisioning requires connection
+   assertions.
 
 3.  Setup Requirements
 
@@ -1953,6 +1968,13 @@ Table of Contents
    sp_metadata_uri  REQUIRED.  The HTTPS URL of the service provider's
       metadata document.
 
+   The service provider's metadata SHOULD list the user attributes that
+   the application needs in RequestedAttribute elements and use
+   isRequired to mark those that it cannot work without (Section 2.4.4.2
+   of [SAML2-METADATA]).  The publisher can use this information to
+   configure them during setup.  Their release still requires permission
+   (Section 8.4).
+
    Payroll's decoded authorization_details parameter includes its entity
    identifier and metadata URL for P42.
 
@@ -2269,11 +2291,9 @@ Table of Contents
 8.4.  User Attributes
 
    An application usually needs attributes of the users who sign in,
-   such as an email address.  For SAML, the service provider's metadata
-   SHOULD list the attributes in RequestedAttribute elements and use
-   isRequired to mark those that the application cannot work without
-   (Section 2.4.4.2 of [SAML2-METADATA]).  The publisher can use this
-   information to configure them during setup.
+   such as an email address.  Providers configure attribute names and
+   mappings separately.  Successful setup does not establish that they
+   are compatible.
 
    The publisher MUST NOT release a user attribute through an SSO
    configuration unless an administrator at the publisher has permitted
@@ -2284,9 +2304,6 @@ Table of Contents
    Permission is specific to each SSO configuration, even when several
    share metadata or a client registration.  A change to metadata or
    registration MUST NOT expand the set of attributes released.
-
-   Providers configure attribute names and mappings separately.
-   Successful setup does not establish that they are compatible.
 
 8.5.  Existing Accounts
 
@@ -3327,6 +3344,9 @@ Table of Contents
 
 15.2.  Informative References
 
+   [FASTFED]  McAdams, D., "FastFed Core 1.0 - draft 03", 7 October
+              2020, <https://openid.net/specs/fastfed-core-1_0.html>.
+
    [I-D.ietf-oauth-identity-assertion-authz-grant]
               Parecki, A., McGuinness, K., and B. Campbell, "Identity
               Assertion JWT Authorization Grant", Work in Progress,
@@ -3381,8 +3401,8 @@ A.2.  First Contact
    A17 at https://login.example belongs to Acme.  Payroll explains that
    it can reuse the answer for other services.  The contact checks
    directly with the identity provider outside the initiating browser.
-   If the check fails, Payroll stops without asking for approval or
-   sending the pushed authorization request.
+   If the check fails, Payroll stops.  If it succeeds, Payroll obtains
+   approval for SSO and sends the pushed authorization request.
 
    The identity provider likewise asks its contact for A17 whether P42
    at Payroll belongs to Acme, and explains the same terms of reuse.  If
