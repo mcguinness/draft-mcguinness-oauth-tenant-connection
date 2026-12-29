@@ -1481,7 +1481,7 @@ class ConnectionAssertions(unittest.TestCase):
             return "invalid_grant"
         self.seen.add((claims["iss"], claims["jti"]))
         valid_at = self.ENDPOINT if resource == detail["type"] else resource
-        return valid_at, CLIENT, detail["type"], proof
+        return valid_at, claims["iss"], detail["type"], proof
 
     def test_application_can_call(self):
         self.assertEqual(self.issue(self.app),
@@ -1602,7 +1602,12 @@ class ConnectionAssertions(unittest.TestCase):
         self.connections.append(other)
         self.assertEqual(self.issue(dict(self.app, resource=detail["type"])),
                          "invalid_grant")
-        self.assertEqual(self.issue(self.app)[2], self.detail["type"])
+        # Each client gets a token for itself and its own connection.
+        for client, service in ((CLIENT, self.detail["type"]),
+                                (other["client"], detail["type"])):
+            with self.subTest(client=client):
+                result = self.issue(dict(self.app, iss=client, resource=service))
+                self.assertEqual(result[1:3], (client, service))
 
     @staticmethod
     def accept_details(expected, returned, *, completing):
