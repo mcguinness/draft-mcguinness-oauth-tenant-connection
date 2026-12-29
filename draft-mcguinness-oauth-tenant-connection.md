@@ -272,15 +272,37 @@ Payroll retrieves and verifies the configuration, then installs it after
 any required confirmation.
 
 If Acme also wants its identity provider to provision users at Payroll,
-the roles reverse. The identity provider now requests the configuration
-for provisioning, and Payroll supplies it ({{linked-setup}}). The two
-services run independently. Disabling provisioning leaves SSO in place.
+the roles reverse. The identity provider becomes the application and
+requests the configuration for provisioning. Payroll becomes the
+publisher and supplies it ({{linked-setup}}). The two services run
+independently. Disabling provisioning leaves SSO in place.
+
+## Prerequisites {#before-request}
+
+The following have to be in place before the application sends its
+request:
+
+* The application's client is registered with the publisher or described
+  by a Client ID Metadata Document that the publisher accepts. The
+  publisher has independently verified that the application's operator
+  permits the client to represent the application tenant ({{client}}).
+* The application has verified the publisher's issuer identifier, for
+  example in an application catalog, and the publisher's metadata lists
+  the features that the service needs ({{discovery}}).
+* The application has authenticated the requester, verified that one
+  customer owns both tenants, and obtained an administrator's approval
+  ({{evidence}}, {{approval}}).
+* For a new SSO connection, the tenants have no other SSO configuration
+  ({{sso-configurations}}).
+
+The publisher makes its own checks and obtains its own approval before
+it commits. If either provider lacks ownership evidence, some services
+let it rely on a confirmation that covers only these two tenants, for
+example from a customer contact ({{contact}}).
 
 ## Setup Flow {#setup-flow}
 
-{{fig-flow}} shows setup with an immediate token response. Before step
-(A), the application verifies tenant correspondence ({{evidence}}) and
-obtains local approval ({{admin-approval}}).
+{{fig-flow}} shows setup with an immediate token response.
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -323,11 +345,54 @@ The two commits are independent. If the response in step (D) is lost,
 only the publisher knows whether it committed. {{recovery}} explains how
 the application can recover.
 
-If verification and approval finish while the requester waits, an
-application can set up SSO without publisher-initiated setup
-({{initiation}}), deferred token responses ({{deferral}}), or connection
-assertions ({{access}}). User provisioning requires connection
-assertions.
+Two procedures are optional for every service. The publisher can offer a
+link that starts setup at the application ({{initiation}}), and it can
+defer the token response while verification or approval is pending
+({{deferral}}).
+
+## Services {#service-comparison}
+
+Every request identifies the service and both tenants, and every
+response repeats these values with the identifiers of the two providers
+({{details}}, {{config-response}}). The services differ as follows:
+
+| Service | Request adds | Response adds | First contact | Updates |
+| --- | --- | --- | --- | --- |
+| OpenID Connect | Nothing | Nothing | Yes | No |
+| SAML 2.0 | Entity identifier, metadata URL | Entity identifier, metadata URL, assertion consumer service locations | Yes | Yes |
+| User provisioning | Nothing | SCIM base URI | Yes | Yes |
+| Workload | Authorization server issuer | Workload issuer | No | No |
+
+"Workload" is registration of a workload identity provider. "First
+contact" shows whether a provider without ownership evidence can rely on
+a confirmation that covers only the two tenants ({{contact}}).
+"Updates" shows whether a later setup can change the configuration of an
+active connection ({{update}}).
+
+Two features each apply to one service. User provisioning requires
+connection assertions, with which the application obtains access tokens
+after setup ({{access}}). OpenID Connect permits the application to
+install the returned configuration without an administrator's
+confirmation, under the conditions in {{install}}.
+
+## Smallest Implementation {#smallest}
+
+A pair of providers can start with SSO using OpenID Connect. If both
+have ownership evidence and the requester can approve the service at
+each, the steps in {{fig-flow}} are the only setup steps they need:
+
+* The configuration response has five members, and the application
+  compares each with its own transaction ({{config-response}}).
+* The application can install the configuration without an
+  administrator's confirmation if its earlier approval is still valid
+  and the access token has not expired ({{install}}).
+* At each sign-in, the ID Token identifies both tenants
+  ({{oidc-processing}}).
+
+These providers do not need publisher-initiated setup, deferred token
+responses, or connection assertions. The requirements for connection
+management ({{lifecycle}}), user attributes, and existing accounts
+({{sso}}) still apply.
 
 # Setup Requirements {#prerequisites}
 
