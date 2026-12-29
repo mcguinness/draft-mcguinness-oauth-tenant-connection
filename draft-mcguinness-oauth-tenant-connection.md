@@ -1372,10 +1372,11 @@ obtains approval before PAR. The publisher obtains it before issuing the
 authorization code or while the token response is deferred
 ({{deferral}}).
 
-The provider MUST actively authenticate the approving administrator for
-this decision and MUST identify the requester to that administrator. For
-approval granted before setup starts, the provider instead identifies
-who can use the approval.
+If another administrator approves the service, the provider MUST
+actively authenticate that administrator for the approval and MUST
+identify the requester to that administrator. For approval granted
+before setup starts, the provider instead identifies who can use the
+approval.
 
 ## Deferred Token Response {#deferral}
 
