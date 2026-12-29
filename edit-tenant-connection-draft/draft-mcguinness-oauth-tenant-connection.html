@@ -1654,7 +1654,7 @@ covers SSO (<a href="#sso" class="auto internal xref">Section 8</a>), user provi
 workload identity providers (<a href="#workload" class="auto internal xref">Section 10</a>). <a href="#profiles" class="auto internal xref">Section 11</a> describes how
 to define other services. <a href="#fastfed-comparison" class="auto internal xref">Appendix B</a> compares this approach
 with FastFed.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
-<p id="section-1.1-2">The following are outside the scope of this document.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+<p id="section-1.1-2">The following are outside the scope of this document:<a href="#section-1.1-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-1.1-3.1">
             <p id="section-1.1-3.1.1">Discovering a peer provider from an email address or domain.<a href="#section-1.1-3.1.1" class="pilcrow">¶</a></p>
@@ -1696,7 +1696,7 @@ appear in all capitals, as shown here.<a href="#section-1.2-1" class="pilcrow">�
 identifier", "refresh token", "resource server", and "token endpoint"
 defined in <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span> and "authorization details type" defined in
 <span><a href="https://rfc-editor.org/rfc/rfc9396#section-2" class="relref">Section 2</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>.<a href="#section-1.3-1" class="pilcrow">¶</a></p>
-<p id="section-1.3-2">This document defines the following terms.<a href="#section-1.3-2" class="pilcrow">¶</a></p>
+<p id="section-1.3-2">This document defines the following terms:<a href="#section-1.3-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-1.3-3">
           <dt id="section-1.3-3.1">Application</dt>
           <dd style="margin-left: 1.5em" id="section-1.3-3.2">
@@ -1913,7 +1913,7 @@ the client to specific services (<span><a href="https://rfc-editor.org/rfc/rfc93
 <p id="section-3.2-1">After authenticating at the application, the requester can suggest an
 issuer identifier and enter the publisher's tenant identifier. The
 client treats both values as untrusted input. Before retrieving
-metadata, it <span class="bcp14">MUST</span> verify the following facts.<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+metadata, it <span class="bcp14">MUST</span> verify the following facts:<a href="#section-3.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.2-2.1">
             <p id="section-3.2-2.1.1">The exact issuer identifier, including any path, matches trusted
@@ -1935,7 +1935,7 @@ the client <span class="bcp14">MUST</span> try the procedure in Section 4 of <sp
 the same issuer identifier.<a href="#section-3.2-4" class="pilcrow">¶</a></p>
 <p id="section-3.2-5">Throughout the transaction, the client <span class="bcp14">MUST</span> use a single metadata
 document and only the endpoints it lists. This document defines one new
-authorization server metadata parameter.<a href="#section-3.2-5" class="pilcrow">¶</a></p>
+authorization server metadata parameter:<a href="#section-3.2-5" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3.2-6">
           <dt id="section-3.2-6.1"><code>tenant_configuration_endpoint</code></dt>
           <dd style="margin-left: 1.5em" id="section-3.2-6.2">
@@ -2058,7 +2058,7 @@ confirmation because it lacks ownership evidence for the peer tenant
 service profile permits it. It <span class="bcp14">MUST NOT</span> rely on a confirmation made for
 another service unless the profile also permits that reuse.<a href="#section-3.3.2-1" class="pilcrow">¶</a></p>
 <p id="section-3.3.2-2">At first contact, the provider <span class="bcp14">MUST</span> verify the peer tenant through one
-of the following sources.<a href="#section-3.3.2-2" class="pilcrow">¶</a></p>
+of the following sources:<a href="#section-3.3.2-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.3.2-3.1">
               <p id="section-3.3.2-3.1.1">A trusted directory that is independent of the peer.<a href="#section-3.3.2-3.1.1" class="pilcrow">¶</a></p>
@@ -2119,7 +2119,7 @@ the applicable event, for example by checking the <code>auth_time</code> claim
           </h4>
 <p id="section-3.4.2-1">Each provider <span class="bcp14">MUST</span> verify the administrator's authority to configure the
 service and obtain approval. It <span class="bcp14">MUST</span> show the administrator all of the
-following information.<a href="#section-3.4.2-1" class="pilcrow">¶</a></p>
+following information:<a href="#section-3.4.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.4.2-2.1">
               <p id="section-3.4.2-2.1.1">The signed-in account, both providers, and both tenants.<a href="#section-3.4.2-2.1.1" class="pilcrow">¶</a></p>
@@ -2134,7 +2134,7 @@ affects.<a href="#section-3.4.2-2.2.1" class="pilcrow">¶</a></p>
           </ul>
 <p id="section-3.4.2-3">The provider <span class="bcp14">MUST</span> bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier, and all other
-approved terms. The scope of approval depends on the provider's role.<a href="#section-3.4.2-3" class="pilcrow">¶</a></p>
+approved terms. The scope of approval depends on the provider's role:<a href="#section-3.4.2-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.4.2-4.1">
               <p id="section-3.4.2-4.1.1">At the application, approval covers the values known before the pushed
@@ -2244,7 +2244,7 @@ not count toward <code>Content-Length</code>.<a href="#section-4-2" class="pilcr
 <code>authorization_details</code> (<span><a href="https://rfc-editor.org/rfc/rfc9396#section-2" class="relref">Section 2</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The value <span class="bcp14">MUST</span> be a
 JSON array containing exactly one object. The object includes the
 following three members, each a nonempty string, plus any members
-defined for the service.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
+defined for the service:<a href="#section-4.1-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.1-2">
           <dt id="section-4.1-2.1"><code>type</code></dt>
           <dd style="margin-left: 1.5em" id="section-4.1-2.2">
@@ -2276,7 +2276,7 @@ fails any of them.<a href="#section-4.1-5" class="pilcrow">¶</a></p>
 <p id="section-4.1-6">Clients and servers <span class="bcp14">MUST</span> reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>).
-The same comparison rules apply to both objects.<a href="#section-4.1-6" class="pilcrow">¶</a></p>
+The same comparison rules apply to both objects:<a href="#section-4.1-6" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.1-7.1">
             <p id="section-4.1-7.1.1">Compare strings, including URIs, exactly (<span><a href="https://rfc-editor.org/rfc/rfc3986#section-6.2.1" class="relref">Section 6.2.1</a> of [<a href="#RFC3986" class="cite xref">RFC3986</a>]</span>).<a href="#section-4.1-7.1.1" class="pilcrow">¶</a></p>
@@ -2309,7 +2309,7 @@ the identity provider and <code>P42</code> at Payroll.<a href="#section-4.1-8" c
 <a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-pushed-authorization-reques" class="section-name selfRef">Pushed Authorization Request</a>
         </h3>
 <p id="section-4.2-1">After local approval, the client <span class="bcp14">MUST</span> send a pushed authorization
-request (<span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>). The following parameters are <span class="bcp14">REQUIRED</span>.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
+request (<span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>). The following parameters are <span class="bcp14">REQUIRED</span>:<a href="#section-4.2-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-2">
           <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
 <thead>
@@ -2433,7 +2433,7 @@ response_type=code
           <h4 id="name-pushed-authorization-error-">
 <a href="#section-4.2.3" class="section-number selfRef">4.2.3. </a><a href="#name-pushed-authorization-error-" class="section-name selfRef">Pushed Authorization Error Response</a>
           </h4>
-<p id="section-4.2.3-1">The authorization server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc9126#section-2.3" class="relref">Section 2.3</a> of [<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>. This protocol uses the following error codes.<a href="#section-4.2.3-1" class="pilcrow">¶</a></p>
+<p id="section-4.2.3-1">The authorization server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc9126#section-2.3" class="relref">Section 2.3</a> of [<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>. This protocol uses the following error codes:<a href="#section-4.2.3-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.2.3-2">
             <dt id="section-4.2.3-2.1"><code>invalid_client</code></dt>
             <dd style="margin-left: 1.5em" id="section-4.2.3-2.2">
@@ -2479,7 +2479,7 @@ that contain an authorization details type defined by this document or
 by a profile of it. For these requests, it <span class="bcp14">MUST</span> reject any attempt to
 override the pushed values.<a href="#section-4.3-2" class="pilcrow">¶</a></p>
 <p id="section-4.3-3">Before issuing an authorization code, the authorization server <span class="bcp14">MUST</span> do
-the following.<a href="#section-4.3-3" class="pilcrow">¶</a></p>
+the following:<a href="#section-4.3-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.3-4.1">
             <p id="section-4.3-4.1.1">Authenticate the requester and verify that the requester is permitted
@@ -2505,7 +2505,7 @@ and <span class="bcp14">MUST NOT</span> change any configuration before the code
           <h4 id="name-authorization-errors">
 <a href="#section-4.3.1" class="section-number selfRef">4.3.1. </a><a href="#name-authorization-errors" class="section-name selfRef">Authorization Errors</a>
           </h4>
-<p id="section-4.3.1-1">The authorization server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc6749#section-4.1.2.1" class="relref">Section 4.1.2.1</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>. This protocol uses the following error codes.<a href="#section-4.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-4.3.1-1">The authorization server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc6749#section-4.1.2.1" class="relref">Section 4.1.2.1</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>. This protocol uses the following error codes:<a href="#section-4.3.1-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.3.1-2">
             <dt id="section-4.3.1-2.1"><code>invalid_request</code></dt>
             <dd style="margin-left: 1.5em" id="section-4.3.1-2.2">
@@ -2515,7 +2515,7 @@ pushed parameter.<a href="#section-4.3.1-2.2.1" class="pilcrow">¶</a></p>
             <dd class="break"></dd>
 <dt id="section-4.3.1-2.3"><code>access_denied</code></dt>
             <dd style="margin-left: 1.5em" id="section-4.3.1-2.4">
-              <p id="section-4.3.1-2.4.1">One of the following conditions applies.<a href="#section-4.3.1-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-4.3.1-2.4.1">One of the following conditions applies:<a href="#section-4.3.1-2.4.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.3.1-2.4.2.1">
                   <p id="section-4.3.1-2.4.2.1.1">Approval was denied, or no administrator with authority can approve
@@ -2568,7 +2568,7 @@ the PKCE <code>code_verifier</code>. If PAR included <code>completion_mode</code
 DPoP proof that uses the same key as the proof sent to the PAR endpoint.
 The authorization server <span class="bcp14">MUST</span> reject a token request that contains the
 <code>authorization_details</code> parameter.<a href="#section-4.4-2" class="pilcrow">¶</a></p>
-<p id="section-4.4-3">The authorization server processes the request in this order.<a href="#section-4.4-3" class="pilcrow">¶</a></p>
+<p id="section-4.4-3">The authorization server processes the request in this order:<a href="#section-4.4-3" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-4.4-4">
 <li id="section-4.4-4.1">
             <p id="section-4.4-4.1.1">It <span class="bcp14">MUST</span> validate the DPoP proof, including its key, and any nonce
@@ -2598,7 +2598,7 @@ unusable even if a later check or the commit fails.<a href="#section-4.4-6" clas
 <a href="#section-4.5" class="section-number selfRef">4.5. </a><a href="#name-token-response" class="section-name selfRef">Token Response</a>
         </h3>
 <p id="section-4.5-1">A successful token response is defined in <span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.1" class="relref">Section 5.1</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span> and
-<span><a href="https://rfc-editor.org/rfc/rfc9396#section-7" class="relref">Section 7</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>. It contains the following parameters.<a href="#section-4.5-1" class="pilcrow">¶</a></p>
+<span><a href="https://rfc-editor.org/rfc/rfc9396#section-7" class="relref">Section 7</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>. It contains the following parameters:<a href="#section-4.5-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.5-2">
           <dt id="section-4.5-2.1"><code>access_token</code></dt>
           <dd style="margin-left: 1.5em" id="section-4.5-2.2">
@@ -2660,7 +2660,7 @@ Pragma: no-cache
         <h3 id="name-token-error-response">
 <a href="#section-4.6" class="section-number selfRef">4.6. </a><a href="#name-token-error-response" class="section-name selfRef">Token Error Response</a>
         </h3>
-<p id="section-4.6-1">The authorization server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>. This protocol uses the following error codes.<a href="#section-4.6-1" class="pilcrow">¶</a></p>
+<p id="section-4.6-1">The authorization server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>. This protocol uses the following error codes:<a href="#section-4.6-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.6-2">
           <dt id="section-4.6-2.1"><code>invalid_client</code></dt>
           <dd style="margin-left: 1.5em" id="section-4.6-2.2">
@@ -2743,7 +2743,7 @@ publisher's configuration.<a href="#section-4.7.1-4" class="pilcrow">¶</a></p>
 <p id="section-4.7.2-1">A successful response has HTTP status code 200, the media type
 <code>application/json</code>, and the <code>Cache-Control: no-store</code> header field. The
 content is a JSON object encoded in UTF-8 that contains the following
-string members and any additional members defined for the service.<a href="#section-4.7.2-1" class="pilcrow">¶</a></p>
+string members and any additional members defined for the service:<a href="#section-4.7.2-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.7.2-2">
             <dt id="section-4.7.2-2.1"><code>type</code></dt>
             <dd style="margin-left: 1.5em" id="section-4.7.2-2.2">
@@ -2801,7 +2801,7 @@ Cache-Control: no-store
 <a href="#section-4.7.3" class="section-number selfRef">4.7.3. </a><a href="#name-configuration-error-respons" class="section-name selfRef">Configuration Error Response</a>
           </h4>
 <p id="section-4.7.3-1">The resource server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc9449#section-7.1" class="relref">Section 7.1</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>. This protocol uses the following HTTP status codes and error
-codes.<a href="#section-4.7.3-1" class="pilcrow">¶</a></p>
+codes:<a href="#section-4.7.3-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.7.3-2">
             <dt id="section-4.7.3-2.1">400 <code>invalid_request</code>
 </dt>
@@ -2847,7 +2847,7 @@ not contain supported authentication information
         </h3>
 <p id="section-4.8-1">The application commits by installing the verified configuration. It <span class="bcp14">MAY</span>
 install without administrator confirmation only when all three
-conditions hold.<a href="#section-4.8-1" class="pilcrow">¶</a></p>
+conditions hold:<a href="#section-4.8-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.8-2.1">
             <p id="section-4.8-2.1.1">The service permits installation without confirmation (<a href="#profiles" class="auto internal xref">Section 11</a>).<a href="#section-4.8-2.1.1" class="pilcrow">¶</a></p>
@@ -3029,7 +3029,7 @@ earlier configuration and can request the update again.<a href="#section-5.2.2-1
 <a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-competing-setups" class="section-name selfRef">Competing Setups</a>
         </h3>
 <p id="section-5.3-1">The application runs competing setups, including updates, one at a time.
-Two setups compete if they are for one of the following.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+Two setups compete if they are for one of the following:<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.3-2.1">
             <p id="section-5.3-2.1.1">The same service between the same two tenants.<a href="#section-5.3-2.1.1" class="pilcrow">¶</a></p>
@@ -3046,7 +3046,7 @@ identifier, the same publisher tenant, and the same client identifier
 <p id="section-5.3-3">The application <span class="bcp14">MUST NOT</span> send a pushed authorization request while a
 competing setup is pending. After tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>) and
 local approval, immediately before sending the request, it <span class="bcp14">MUST</span> perform
-three actions atomically.<a href="#section-5.3-3" class="pilcrow">¶</a></p>
+three actions atomically:<a href="#section-5.3-3" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-5.3-4">
 <li id="section-5.3-4.1">
             <p id="section-5.3-4.1.1">Check that no competing setup is pending.<a href="#section-5.3-4.1.1" class="pilcrow">¶</a></p>
@@ -3142,7 +3142,7 @@ peer.<a href="#section-5.4-4" class="pilcrow">¶</a></p>
 <p id="section-5.5-1">After setup, a refresh <span class="bcp14">MAY</span> rotate verified keys. Authorization server
 or OpenID Provider metadata <span class="bcp14">MAY</span> change <code>jwks_uri</code> and endpoints if
 retrieved for the same issuer, with an exact <code>issuer</code> match and the
-checks for the relevant role.<a href="#section-5.5-1" class="pilcrow">¶</a></p>
+checks for the relevant role:<a href="#section-5.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.5-2.1">
             <p id="section-5.5-2.1.1">Publisher (<a href="#discovery" class="auto internal xref">Section 3.2</a>).<a href="#section-5.5-2.1.1" class="pilcrow">¶</a></p>
@@ -3178,7 +3178,7 @@ them requires no new authorization.<a href="#section-5.5-5" class="pilcrow">¶</
         </h3>
 <p id="section-5.6-1">Each provider <span class="bcp14">MUST</span> allow a service record to be reviewed, disabled, and
 removed locally. When a provider disables or removes a service record,
-it <span class="bcp14">MUST</span> do the following.<a href="#section-5.6-1" class="pilcrow">¶</a></p>
+it <span class="bcp14">MUST</span> do the following:<a href="#section-5.6-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.6-2.1">
             <p id="section-5.6-2.1.1">Cancel any unfinished setup of that service for those tenants, and
@@ -3239,7 +3239,7 @@ new setup. If the commit fails, the record remains disabled.<a href="#section-5.
 <p id="section-6.1-1">A publisher can offer a link to start setup at the application, for
 example from an application catalog. Support is <span class="bcp14">OPTIONAL</span>.<a href="#section-6.1-1" class="pilcrow">¶</a></p>
 <p id="section-6.1-2">An application supporting this procedure registers the following
-client metadata.<a href="#section-6.1-2" class="pilcrow">¶</a></p>
+client metadata:<a href="#section-6.1-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-6.1-3">
           <dt id="section-6.1-3.1"><code>initiate_tenant_connection_uri</code></dt>
           <dd style="margin-left: 1.5em" id="section-6.1-3.2">
@@ -3261,7 +3261,7 @@ the <code>initiate_tenant_connection_uri</code> and <code>initiate_login_uri</co
           </h4>
 <p id="section-6.1.1-1">When the requester chooses to connect, the publisher redirects the
 browser to the registered URL with an HTTP GET. It uses
-<code>application/x-www-form-urlencoded</code> for these query parameters.<a href="#section-6.1.1-1" class="pilcrow">¶</a></p>
+<code>application/x-www-form-urlencoded</code> for these query parameters:<a href="#section-6.1.1-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-6.1.1-2">
             <dt id="section-6.1.1-2.1"><code>iss</code></dt>
             <dd style="margin-left: 1.5em" id="section-6.1.1-2.2">
@@ -3297,10 +3297,10 @@ Host: payroll.example
 </div>
 <p id="section-6.1.1-5">Anyone can construct an initiation request. Its parameters are untrusted
 input and establish neither tenant correspondence nor publisher
-approval. The application processes the request in this order.<a href="#section-6.1.1-5" class="pilcrow">¶</a></p>
+approval. The application processes the request in this order:<a href="#section-6.1.1-5" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-6.1.1-6">
 <li id="section-6.1.1-6.1">
-              <p id="section-6.1.1-6.1.1">The application validates the parameters.<a href="#section-6.1.1-6.1.1" class="pilcrow">¶</a></p>
+              <p id="section-6.1.1-6.1.1">The application validates the parameters:<a href="#section-6.1.1-6.1.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6.1.1-6.1.2.1">
                   <p id="section-6.1.1-6.1.2.1.1">It <span class="bcp14">MUST</span> treat a parameter without a value as omitted
@@ -3356,10 +3356,11 @@ authority or local policy requires separate approval. The application
 obtains approval before PAR. The publisher obtains it before issuing the
 authorization code or while the token response is deferred
 (<a href="#deferral" class="auto internal xref">Section 6.3</a>).<a href="#section-6.2-1" class="pilcrow">¶</a></p>
-<p id="section-6.2-2">The provider <span class="bcp14">MUST</span> actively authenticate the approving administrator for
-this decision and <span class="bcp14">MUST</span> identify the requester to that administrator. For
-approval granted before setup starts, the provider instead identifies
-who can use the approval.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
+<p id="section-6.2-2">If another administrator approves the service, the provider <span class="bcp14">MUST</span>
+actively authenticate that administrator for the approval and <span class="bcp14">MUST</span>
+identify the requester to that administrator. For approval granted
+before setup starts, the provider instead identifies who can use the
+approval.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="deferral">
@@ -3516,7 +3517,7 @@ parameter <span class="bcp14">MUST</span> identify an asymmetric digital signatu
 (<a href="#client-auth" class="auto internal xref">Section 4.2.1</a>). A publisher that accepts connection assertions <span class="bcp14">MUST</span>
 accept the algorithm that the client used for client authentication
 during setup, unless the client's registration no longer permits it.<a href="#section-7.2-1" class="pilcrow">¶</a></p>
-<p id="section-7.2-2">The JWT contains the following claims.<a href="#section-7.2-2" class="pilcrow">¶</a></p>
+<p id="section-7.2-2">The JWT contains the following claims:<a href="#section-7.2-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.2-3">
           <dt id="section-7.2-3.1"><code>iss</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.2-3.2">
@@ -3667,7 +3668,7 @@ the top-level <code>tenant</code> claim and in <code>aud_tenant</code> inside
 <a href="#section-7.3" class="section-number selfRef">7.3. </a><a href="#name-token-request-2" class="section-name selfRef">Token Request</a>
         </h3>
 <p id="section-7.3-1">The application sends a token request with a DPoP proof for the key
-identified in the <code>cnf</code> claim and with the following parameters.<a href="#section-7.3-1" class="pilcrow">¶</a></p>
+identified in the <code>cnf</code> claim and with the following parameters:<a href="#section-7.3-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.3-2">
           <dt id="section-7.3-2.1"><code>grant_type</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.3-2.2">
@@ -3718,7 +3719,7 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
         </h3>
 <p id="section-7.4-1">The authorization server <span class="bcp14">MUST</span> perform the checks in
 <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-jwt-grant-pop-00#section-3.2" class="relref">Section 3.2</a> of [<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>. It <span class="bcp14">MUST</span> also
-complete the following checks before issuing an access token.<a href="#section-7.4-1" class="pilcrow">¶</a></p>
+complete the following checks before issuing an access token:<a href="#section-7.4-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-7.4-2">
 <li id="section-7.4-2.1">
             <p id="section-7.4-2.1.1">The <code>typ</code> value is correct, and exactly one active connection matches
@@ -3732,7 +3733,7 @@ client bound to that connection (<a href="#client" class="auto internal xref">Se
 used.<a href="#section-7.4-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-7.4-2.3">
-            <p id="section-7.4-2.3.1">The claims meet the following conditions.<a href="#section-7.4-2.3.1" class="pilcrow">¶</a></p>
+            <p id="section-7.4-2.3.1">The claims meet the following conditions:<a href="#section-7.4-2.3.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.4-2.3.2.1">
                 <p id="section-7.4-2.3.2.1.1">The <code>sub</code> claim equals the <code>tenant</code> claim and differs from the
@@ -3793,7 +3794,7 @@ server <span class="bcp14">MUST</span> bind the access token to the DPoP key ide
 <a href="#section-7.6" class="section-number selfRef">7.6. </a><a href="#name-token-error-response-2" class="section-name selfRef">Token Error Response</a>
         </h3>
 <p id="section-7.6-1">The authorization server reports errors as defined in <span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span> and <span>[<a href="#I-D.mcguinness-oauth-jwt-grant-pop" class="cite xref">I-D.mcguinness-oauth-jwt-grant-pop</a>]</span>. This protocol uses
-the following error codes.<a href="#section-7.6-1" class="pilcrow">¶</a></p>
+the following error codes:<a href="#section-7.6-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.6-2">
           <dt id="section-7.6-2.1"><code>invalid_request</code></dt>
           <dd style="margin-left: 1.5em" id="section-7.6-2.2">
@@ -3890,7 +3891,7 @@ itself prevent setup.<a href="#section-8.1-3" class="pilcrow">¶</a></p>
 <p id="section-8.1.1-1">Application tenants <span class="bcp14">MAY</span> share a SAML service provider entity identifier,
 metadata, ACS locations, or an OAuth client identifier (<a href="#client" class="auto internal xref">Section 3.1</a>).
 Each validated assertion or ID Token <span class="bcp14">MUST</span> still select exactly one SSO
-configuration, and therefore one tenant at each provider.<a href="#section-8.1.1-1" class="pilcrow">¶</a></p>
+configuration, and therefore one tenant at each provider:<a href="#section-8.1.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.1.1-2.1">
               <p id="section-8.1.1-2.1.1">Each provider <span class="bcp14">MUST</span> reject a configuration that would let one assertion
@@ -3949,7 +3950,7 @@ installs it.<a href="#section-8.2.1-2.4.1" class="pilcrow">¶</a></p>
 <a href="#section-8.2.2" class="section-number selfRef">8.2.2. </a><a href="#name-authorization-details-2" class="section-name selfRef">Authorization Details</a>
           </h4>
 <p id="section-8.2.2-1">The authorization details object contains the following additional
-string members.<a href="#section-8.2.2-1" class="pilcrow">¶</a></p>
+string members:<a href="#section-8.2.2-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-8.2.2-2">
             <dt id="section-8.2.2-2.1"><code>sp_entity_id</code></dt>
             <dd style="margin-left: 1.5em" id="section-8.2.2-2.2">
@@ -3985,7 +3986,7 @@ identifier and metadata URL for <code>P42</code>.<a href="#section-8.2.2-3" clas
 <a href="#section-8.2.3" class="section-number selfRef">8.2.3. </a><a href="#name-configuration-response-2" class="section-name selfRef">Configuration Response</a>
           </h4>
 <p id="section-8.2.3-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>) contains the following
-additional members.<a href="#section-8.2.3-1" class="pilcrow">¶</a></p>
+additional members:<a href="#section-8.2.3-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-8.2.3-2">
             <dt id="section-8.2.3-2.1"><code>idp_entity_id</code></dt>
             <dd style="margin-left: 1.5em" id="section-8.2.3-2.2">
@@ -4059,7 +4060,7 @@ verified mapping.<a href="#section-8.2.4-2" class="pilcrow">¶</a></p>
 <p id="section-8.2.5-1">An identity provider needs current service provider metadata to know
 where it can send assertions (<a href="#acs" class="auto internal xref">Section 8.2.6</a>). While the connection is active,
 the following requirements apply to every identity provider and to any
-service provider that uses keys from the peer's metadata.<a href="#section-8.2.5-1" class="pilcrow">¶</a></p>
+service provider that uses keys from the peer's metadata:<a href="#section-8.2.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.5-2.1">
               <p id="section-8.2.5-2.1.1">The provider <span class="bcp14">MUST</span> attempt to retrieve metadata from the approved URL
@@ -4101,7 +4102,7 @@ operator information. If no location qualifies, setup fails because of
 insufficient evidence (<a href="#evidence" class="auto internal xref">Section 3.3</a>).<a href="#section-8.2.6-1" class="pilcrow">¶</a></p>
 <p id="section-8.2.6-2">Metadata is tenant-specific if its URL serves only the requested
 application tenant. The identity provider can establish this in either
-of two ways.<a href="#section-8.2.6-2" class="pilcrow">¶</a></p>
+of two ways:<a href="#section-8.2.6-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.6-3.1">
               <p id="section-8.2.6-3.1.1">Use trusted operator information, such as documentation of a separate
@@ -4120,7 +4121,7 @@ cannot establish which tenant an ACS location serves.<a href="#section-8.2.6-4" 
 application <span class="bcp14">MUST</span> reject the response unless its metadata lists each
 location in <code>acs_locations</code> with the HTTP POST binding and the location
 serves the requested application tenant.<a href="#section-8.2.6-5" class="pilcrow">¶</a></p>
-<p id="section-8.2.6-6">The following requirements apply to assertions for this connection.<a href="#section-8.2.6-6" class="pilcrow">¶</a></p>
+<p id="section-8.2.6-6">The following requirements apply to assertions for this connection:<a href="#section-8.2.6-6" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.6-7.1">
               <p id="section-8.2.6-7.1.1">The application <span class="bcp14">MUST</span> request and accept assertions only at the
@@ -4155,7 +4156,7 @@ active.<a href="#section-8.2.6-7.3.1" class="pilcrow">¶</a></p>
 <span>[<a href="#SAML2-PROFILES" class="cite xref">SAML2-PROFILES</a>]</span>), including the correction to its signature rules in
 E26 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-ERRATA</a>]</span>. The application <span class="bcp14">MUST</span> validate the assertion as
 defined in that profile and in <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>. Three values together
-select the SSO configuration (<a href="#sso-selection" class="auto internal xref">Section 8.1.1</a>).<a href="#section-8.2.7-1" class="pilcrow">¶</a></p>
+select the SSO configuration (<a href="#sso-selection" class="auto internal xref">Section 8.1.1</a>):<a href="#section-8.2.7-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.7-2.1">
               <p id="section-8.2.7-2.1.1">The issuer.<a href="#section-8.2.7-2.1.1" class="pilcrow">¶</a></p>
@@ -4190,7 +4191,7 @@ configuration if it uses the same issuer, service provider entity
 identifier, and ACS location.<a href="#section-8.2.8-1" class="pilcrow">¶</a></p>
 <p id="section-8.2.8-2">The identity provider <span class="bcp14">MUST NOT</span> reuse that combination in a
 configuration for a different publisher tenant or application tenant
-unless it has verified one of the following conditions.<a href="#section-8.2.8-2" class="pilcrow">¶</a></p>
+unless it has verified one of the following conditions:<a href="#section-8.2.8-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2.8-3.1">
               <p id="section-8.2.8-3.1.1">The application would reject the assertions of the new configuration
@@ -4267,7 +4268,7 @@ permits installation without confirmation under the conditions in
           </h4>
 <p id="section-8.3.3-1">Each sign-in uses the authorization code flow with PKCE and client
 authentication. The publisher <span class="bcp14">MUST NOT</span> issue an authorization code for
-sign-in unless it has verified the following.<a href="#section-8.3.3-1" class="pilcrow">¶</a></p>
+sign-in unless it has verified the following:<a href="#section-8.3.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.3.3-2.1">
               <p id="section-8.3.3-2.1.1">An active SSO configuration that uses OpenID Connect exists for its
@@ -4282,7 +4283,7 @@ matches a redirect URI in the trusted client registration.<a href="#section-8.3.
 Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
 <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> and <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>.<a href="#section-8.3.3-3" class="pilcrow">¶</a></p>
-<p id="section-8.3.3-4">Each ID Token issued for sign-in <span class="bcp14">MUST</span> contain the following claims.<a href="#section-8.3.3-4" class="pilcrow">¶</a></p>
+<p id="section-8.3.3-4">Each ID Token issued for sign-in <span class="bcp14">MUST</span> contain the following claims:<a href="#section-8.3.3-4" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-8.3.3-5">
             <dt id="section-8.3.3-5.1"><code>tenant</code></dt>
             <dd style="margin-left: 1.5em" id="section-8.3.3-5.2">
@@ -4364,7 +4365,7 @@ issuer.<a href="#section-8.3.3-7" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-8.4-1">An application usually needs attributes of the users who sign in, such
 as an email address. The publisher can use the following information to
-configure them during setup.<a href="#section-8.4-1" class="pilcrow">¶</a></p>
+configure them during setup:<a href="#section-8.4-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.4-2.1">
             <p id="section-8.4-2.1.1">For SAML, the service provider's metadata <span class="bcp14">SHOULD</span> list the attributes
@@ -4446,7 +4447,7 @@ the other service.<a href="#section-8.6-2" class="pilcrow">¶</a></p>
           </h4>
 <p id="section-8.6.1-1">A provider <span class="bcp14">MAY</span> allow a local administrator to re-enable a disabled SSO
 configuration that was established as described in this section. The
-provider <span class="bcp14">MUST</span> first do the following.<a href="#section-8.6.1-1" class="pilcrow">¶</a></p>
+provider <span class="bcp14">MUST</span> first do the following:<a href="#section-8.6.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.6.1-2.1">
               <p id="section-8.6.1-2.1.1">Actively authenticate the administrator, verify the administrator's
@@ -4570,7 +4571,7 @@ because Payroll is the publisher.<a href="#section-9.2-1" class="pilcrow">¶</a>
 <a href="#section-9.3" class="section-number selfRef">9.3. </a><a href="#name-administrator-authority" class="section-name selfRef">Administrator Authority</a>
         </h3>
 <p id="section-9.3-1">In addition to the requirements in <a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>, each provider
-<span class="bcp14">MUST</span> verify the following.<a href="#section-9.3-1" class="pilcrow">¶</a></p>
+<span class="bcp14">MUST</span> verify the following:<a href="#section-9.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.3-2.1">
             <p id="section-9.3-2.1.1">At the publisher, the administrator has authority to manage the users
@@ -4589,7 +4590,7 @@ users and groups of <code>aud_tenant</code> to the publisher.<a href="#section-9
 <a href="#section-9.4" class="section-number selfRef">9.4. </a><a href="#name-configuration-response-3" class="section-name selfRef">Configuration Response</a>
         </h3>
 <p id="section-9.4-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>) contains the following
-additional member.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
+additional member:<a href="#section-9.4-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-9.4-2">
           <dt id="section-9.4-2.1"><code>scim_base_uri</code></dt>
           <dd style="margin-left: 1.5em" id="section-9.4-2.2">
@@ -4655,7 +4656,7 @@ another token with a new assertion and repeat the request.<a href="#section-9.5.
           <h4 id="name-authorizing-scim-operations">
 <a href="#section-9.5.2" class="section-number selfRef">9.5.2. </a><a href="#name-authorizing-scim-operations" class="section-name selfRef">Authorizing SCIM Operations</a>
           </h4>
-<p id="section-9.5.2-1">For each SCIM request, the publisher <span class="bcp14">MUST</span> apply the following checks.<a href="#section-9.5.2-1" class="pilcrow">¶</a></p>
+<p id="section-9.5.2-1">For each SCIM request, the publisher <span class="bcp14">MUST</span> apply the following checks:<a href="#section-9.5.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.5.2-2.1">
               <p id="section-9.5.2-2.1.1">Verify the access token and its DPoP proof (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="relref">Section 7</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).
@@ -4676,7 +4677,7 @@ a separately defined service.<a href="#section-9.5.2-2.3.1" class="pilcrow">¶</
               <p id="section-9.5.2-2.4.1">Reject the following changes, unless an administrator with authority
 over the affected accounts and groups has explicitly permitted them
 for this connection. Approval of the service alone does not permit
-them.<a href="#section-9.5.2-2.4.1" class="pilcrow">¶</a></p>
+them:<a href="#section-9.5.2-2.4.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.5.2-2.4.2.1">
                   <p id="section-9.5.2-2.4.2.1.1">Creating, changing, or deleting an account or group that is
@@ -4717,7 +4718,7 @@ publisher's service record is active, even if the application removes
 the connection and sets it up again.<a href="#section-9.6-1" class="pilcrow">¶</a></p>
 <p id="section-9.6-2">After disabling or removing its record, the publisher <span class="bcp14">MUST NOT</span> treat
 earlier accounts or groups as provisioned through a new connection
-unless both conditions hold.<a href="#section-9.6-2" class="pilcrow">¶</a></p>
+unless both conditions hold:<a href="#section-9.6-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.6-3.1">
             <p id="section-9.6-3.1.1">Both qualified tenant identifiers match those of the earlier
@@ -4748,7 +4749,7 @@ publisher for provisioning and the application for SSO.<a href="#section-9.6.1-1
 <p id="section-9.6.1-2">An assignment can cover all accounts provisioned through a connection,
 for example by specifying that their <code>externalId</code> attribute contains the
 subject identifier used for SSO. The following requirements apply to an
-assignment that uses a SCIM attribute.<a href="#section-9.6.1-2" class="pilcrow">¶</a></p>
+assignment that uses a SCIM attribute:<a href="#section-9.6.1-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.6.1-3.1">
               <p id="section-9.6.1-3.1.1">The assignment <span class="bcp14">MUST</span> identify both the provisioning connection and the
@@ -4839,7 +4840,7 @@ verifies both tenants and applies its own authorization policy.<a href="#section
 <a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-authorization-details-4" class="section-name selfRef">Authorization Details</a>
         </h3>
 <p id="section-10.2-1">The service type is <code>urn:ietf:params:oauth:tenant-connection:workload</code>.
-The authorization details object includes one additional string member.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
+The authorization details object includes one additional string member:<a href="#section-10.2-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-10.2-2">
           <dt id="section-10.2-2.1"><code>authorization_server</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.2-2.2">
@@ -4876,7 +4877,7 @@ ownership evidence. Each provider <span class="bcp14">MUST</span> verify that it
 authorized to establish workload trust between these two tenants.<a href="#section-10.3-1" class="pilcrow">¶</a></p>
 <p id="section-10.3-2">As part of tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>), the publisher <span class="bcp14">MUST</span> verify
 that the application designated the <code>authorization_server</code> value for
-<code>aud_tenant</code>.<a href="#section-10.3-2" class="pilcrow">¶</a></p>
+<code>aud_tenant</code>:<a href="#section-10.3-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.3-3.1">
             <p id="section-10.3-3.1.1">The authenticated pushed authorization request is sufficient if the
@@ -4902,7 +4903,7 @@ authorization request nor the origin establishes this assignment.<a href="#secti
 <a href="#section-10.4" class="section-number selfRef">10.4. </a><a href="#name-configuration-response-4" class="section-name selfRef">Configuration Response</a>
         </h3>
 <p id="section-10.4-1">The configuration response (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>) contains the following
-additional member.<a href="#section-10.4-1" class="pilcrow">¶</a></p>
+additional member:<a href="#section-10.4-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-10.4-2">
           <dt id="section-10.4-2.1"><code>workload_issuer</code></dt>
           <dd style="margin-left: 1.5em" id="section-10.4-2.2">
@@ -4945,7 +4946,7 @@ discovery. The metadata <span class="bcp14">MUST</span> contain an <code>issuer<
 <a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-installation-2" class="section-name selfRef">Installation</a>
         </h3>
 <p id="section-10.5-1">The application <span class="bcp14">MUST</span> bind the configuration to the requested
-authorization server. Each registration binds a source to a target.<a href="#section-10.5-1" class="pilcrow">¶</a></p>
+authorization server. Each registration binds a source to a target:<a href="#section-10.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.5-2.1">
             <p id="section-10.5-2.1.1">The source consists of the verified workload issuer, the <code>jwks_uri</code>
@@ -4972,7 +4973,7 @@ described in <a href="#metadata-refresh" class="auto internal xref">Section 5.5<
           </h4>
 <p id="section-10.6.1-1">The workload identity provider <span class="bcp14">MUST</span> include the following signed
 claims in every grant for the registration, even if the issuer or the
-recipient serves only one tenant.<a href="#section-10.6.1-1" class="pilcrow">¶</a></p>
+recipient serves only one tenant:<a href="#section-10.6.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.6.1-2.1">
               <p id="section-10.6.1-2.1.1"><code>iss</code> identifies the workload issuer.<a href="#section-10.6.1-2.1.1" class="pilcrow">¶</a></p>
@@ -5085,7 +5086,7 @@ being reused or replaced.<a href="#section-10.7-3" class="pilcrow">¶</a></p>
 <a href="#section-11" class="section-number selfRef">11. </a><a href="#name-defining-additional-service" class="section-name selfRef">Defining Additional Services</a>
       </h2>
 <p id="section-11-1">A service profile describes how to set up, use, and manage a connection
-for that service. It specifies the following details.<a href="#section-11-1" class="pilcrow">¶</a></p>
+for that service. It specifies the following details:<a href="#section-11-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-11-2.1">
           <p id="section-11-2.1.1">The roles of the two providers, a distinct authorization details type,
@@ -5250,7 +5251,7 @@ it.<a href="#section-12.4-5" class="pilcrow">¶</a></p>
 <p id="section-12.5-1">Providers retrieve metadata and keys from URLs that the peer supplies.
 Both providers <span class="bcp14">MUST</span> use HTTPS and verify the certificate and host. For
 each back-channel request, including a refresh, the provider does the
-following.<a href="#section-12.5-1" class="pilcrow">¶</a></p>
+following:<a href="#section-12.5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.5-2.1">
             <p id="section-12.5-2.1.1">It checks the actual destination address after DNS resolution and
@@ -5337,7 +5338,7 @@ in addition to approval.<a href="#section-12.9-2" class="pilcrow">¶</a></p>
 on the publisher to ensure that <code>tenant</code> identifies the same tenant
 there (<a href="#workload-response" class="auto internal xref">Section 10.4</a>). If it does not, workloads of another
 customer could obtain access.<a href="#section-12.9-3" class="pilcrow">¶</a></p>
-<p id="section-12.9-4">The following rules keep workload trust separate from other uses.<a href="#section-12.9-4" class="pilcrow">¶</a></p>
+<p id="section-12.9-4">The following rules keep workload trust separate from other uses:<a href="#section-12.9-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.9-5.1">
             <p id="section-12.9-5.1.1">The application's authorization server verifies the grant signature
@@ -5379,7 +5380,7 @@ identifier or issuer identifier can still reveal the tenant.<a href="#section-13
 publisher's tenant to the application before setup begins. The publisher
 can omit <code>tenant</code> from the initiation URL, but <code>iss</code> alone identifies
 the tenant when the issuer serves only that tenant. The following rules
-limit disclosure.<a href="#section-13-3" class="pilcrow">¶</a></p>
+limit disclosure:<a href="#section-13-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-13-4.1">
           <p id="section-13-4.1.1">The publisher <span class="bcp14">MUST</span> send this request only when the requester chooses
