@@ -146,31 +146,55 @@ identity providers. Other specifications can define additional services.
 
 # Introduction
 
-Consider an organization that wants employees to sign in to a payroll
-service with their work accounts. To set up single sign-on (SSO), an
-administrator connects the organization's tenant at its identity
-provider to its tenant at the payroll service.
+Suppose a payroll service lets each customer set up single sign-on (SSO)
+with an identity provider. An attacker with a tenant at the same identity
+provider sends one customer's administrator a link that names the
+attacker's tenant. The attacker can approve the connection at that
+tenant. If the administrator approves it at the payroll service, the
+attacker's users can sign in to that customer's payroll. An
+administrator who works for several customers can also select the wrong
+tenant by mistake, even with valid credentials at both providers.
 
-Administrators typically exchange identifiers, metadata, and keys
-manually or through product-specific integrations. Even an administrator
-with valid credentials at both providers can select the wrong tenant.
+OAuth client registration does not prevent this. An application provider
+can serve thousands of customers through a single OAuth client.
+Registering that client establishes how the application authenticates
+and where it receives authorization responses. It does not establish
+which customer owns a particular tenant or which services that customer
+has authorized.
 
-Registering an application as an OAuth 2.0 client leaves two questions
-open. Do the selected tenants belong to the same customer? Has the
-customer authorized this service between them? Each provider answers
-both questions independently.
-
-This protocol establishes a connection for one service between two
-tenants. One provider, the application, requests the service using the
+This document defines a protocol for connecting two tenants for one
+service. One provider, the application, requests the service using the
 OAuth 2.0 authorization code grant. It retrieves the approved
-configuration from the other provider, the publisher. Each provider
-records its side of the connection and can disable it independently
-({{lifecycle}}).
+configuration from the other provider, the publisher. The protocol
+separates three decisions:
 
-Different administrators can control SSO and user provisioning. Even
-when the same person sets up both services, each requires separate
-approval. A provider can reuse evidence of common ownership for the
-purposes it covers ({{evidence}}).
+Operator trust
+: The publisher decides whether to trust the application's operator and
+  which tenants its client can represent ({{client}}). One decision can
+  cover every customer. The operator can publish the client's metadata
+  in a Client ID Metadata Document, so customers do not each have to
+  register a client.
+
+Tenant ownership
+: Each provider independently verifies that both tenants belong to the
+  same customer ({{evidence}}). It can reuse evidence of ownership for
+  the services that the evidence covers.
+
+Service authorization
+: An administrator at each provider approves one service between the two
+  tenants ({{admin-approval}}). SSO and user provisioning are approved
+  separately, even when the same person sets up both.
+
+Each provider records its side of the connection and can disable it
+independently ({{lifecycle}}).
+
+How operators establish trust and how providers obtain evidence of
+ownership are outside the scope of this document. The providers need not
+share a customer identifier or use the same source of evidence. Some customers
+cannot use the protocol until better evidence exists. For example, setup
+stops if a provider has no evidence of ownership, no independent
+directory to consult, and no customer contact other than the
+administrator who is setting up the service.
 
 ## Scope {#scope}
 
