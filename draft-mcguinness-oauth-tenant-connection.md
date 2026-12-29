@@ -747,15 +747,18 @@ RFC9126}}. This protocol uses the following error codes:
 : Client authentication failed.
 
 `invalid_dpop_proof`
-: The DPoP proof is invalid.
+: The DPoP proof is missing or invalid. A `dpop_jkt` parameter alone
+  does not satisfy the proof requirement ({{client-auth}}).
 
 `invalid_authorization_details`
 : The authorization details are invalid, the type is not supported, or
   the client does not have permission for the tenant or type.
 
 `invalid_request`
-: The `S256` code challenge method is missing, or the `scope` or
-  `resource` parameter is present.
+: The `S256` code challenge method is missing, the `scope` or
+  `resource` parameter is present, or a supplied `dpop_jkt` value
+  differs from the thumbprint of the key in a valid DPoP proof
+  ({{Section 10.1 of RFC9449}}).
 
 If the authorization server returns the `use_dpop_nonce` error code
 ({{Section 8 of RFC9449}}), the client can retry the request with the
@@ -907,8 +910,8 @@ RFC6749}}. This protocol uses the following error codes:
 : Client authentication failed.
 
 `invalid_dpop_proof`
-: The DPoP proof is invalid, or its key differs from the key used at the
-  PAR endpoint.
+: The DPoP proof is missing or invalid, or the proof uses a different
+  key from the one used at the PAR endpoint.
 
 `invalid_request`
 : The `authorization_details` parameter is present, or the
@@ -1447,7 +1450,12 @@ changes no configuration.
 
 The error codes in {{Section 6.6 of
 I-D.ietf-oauth-deferred-token-response}} apply to polling requests.
+The following rules apply to this protocol:
 
+* The authorization server returns `invalid_dpop_proof` if the DPoP
+  proof is missing or invalid, or if the proof uses a different key
+  from the one bound to the deferral code. For a nonce challenge, it
+  returns `use_dpop_nonce` ({{Section 8 of RFC9449}}).
 * The authorization server returns the `access_denied` error code if
   approval is denied, or if tenant verification or a later check fails.
   It MUST NOT reveal which check failed.
@@ -1700,12 +1708,16 @@ the following error codes:
   parameter or client authentication.
 
 `invalid_dpop_proof`
-: The DPoP proof is invalid.
+: The request includes a DPoP proof that fails validation
+  ({{Section 4.3 of RFC9449}}).
 
 `invalid_grant`
 : The assertion is invalid or was already used, no active connection
-  matches it, or the client no longer has permission. The restriction on
-  the `invalid_grant` error code in {{token-error}} also applies here.
+  matches it, or the client no longer has permission. This error also
+  applies if the DPoP proof is missing or the key in a valid proof does
+  not match the `jkt` thumbprint in the assertion's `cnf` claim
+  ({{Section 3.2 of I-D.mcguinness-oauth-jwt-grant-pop}}). The
+  restriction on disclosure in {{token-error}} also applies here.
 
 `invalid_target`
 : The assertion is valid, but the `resource` parameter does not match

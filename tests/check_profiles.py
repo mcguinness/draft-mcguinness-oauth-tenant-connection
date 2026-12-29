@@ -1111,6 +1111,7 @@ class DeferredTokenResponse(unittest.TestCase):
         deferral = self.defer()
         self.resolve(deferral)
         self.assertEqual(self.publisher.poll(deferral, client="other"), "invalid_grant")
+        self.assertEqual(self.publisher.poll(deferral, key=None), "invalid_dpop_proof")
         self.assertEqual(self.publisher.poll(deferral, key="k2"), "invalid_dpop_proof")
         self.assertEqual(self.publisher.committed, [])
 
@@ -1126,8 +1127,10 @@ class CodeConsumption(unittest.TestCase):
     """Token endpoint order for a setup code."""
 
     @staticmethod
-    def redeem(code, *, nonce=True, grant=True, recheck=True, commit=True):
+    def redeem(code, *, proof="par-key", nonce=True, grant=True, recheck=True, commit=True):
         # Validate the proof and any nonce, then the grant, before consuming the code.
+        if proof != "par-key":
+            return "invalid_dpop_proof"
         if not nonce:
             return "use_dpop_nonce"
         if code["consumed"] or not grant:
@@ -1141,6 +1144,24 @@ class CodeConsumption(unittest.TestCase):
         code = {"consumed": False}
         self.assertEqual(self.redeem(code, nonce=False), "use_dpop_nonce")
         self.assertEqual(self.redeem(code), "token")
+
+    def test_missing_or_mismatched_proof_precedes_code_consumption(self):
+        code = {"consumed": False}
+        for proof in (None, "other-key"):
+            self.assertEqual(self.redeem(code, proof=proof), "invalid_dpop_proof")
+            self.assertFalse(code["consumed"])
+
+    def test_missing_proof_error_depends_on_the_grant(self):
+        # Check the definitions in the draft, not just the modeled responses.
+        for anchor, expected in (("par-error", "invalid_dpop_proof"),
+                                 ("token-error", "invalid_dpop_proof"),
+                                 ("assertion-error", "invalid_grant")):
+            with self.subTest(section=anchor):
+                definitions = re.findall(r"^`(\w+)`\n: (.*?)(?=\n\n)",
+                                         section(anchor), re.M | re.S)
+                errors = [code for code, body in definitions
+                          if "DPoP proof is missing" in " ".join(body.split())]
+                self.assertEqual(errors, [expected])
 
     def test_failed_recheck_or_commit_consumes_code(self):
         for failure, error in (("recheck", "invalid_grant"), ("commit", "HTTP 5xx")):
@@ -1307,7 +1328,7 @@ class ConnectionAssertions(unittest.TestCase):
                     aud=aud, aud_tenant=aud_tenant, resource=aud + "/tenant-configuration",
                     iat=1000, exp=1300, jti="1", jkt="caller-key")
 
-    def issue(self, claims, *, key="client-key", proof="caller-key",
+    def issue(self, claims, *, key="client-key", proof="caller-key", valid_proof=True,
               typ="oauth-tenant-connection+jwt", resource=None):
         """Return the token's restrictions, or the error code.
 
@@ -1321,6 +1342,8 @@ class ConnectionAssertions(unittest.TestCase):
         if len(values) != 1 or values[0] == "":
             return "invalid_request"
         resource, = values
+        if proof is not None and not valid_proof:
+            return "invalid_dpop_proof"
         # The signed details select the connection.
         matches = [item for item in self.connections
                    if claims["authorization_details"] == [item["detail"]]]
@@ -1455,6 +1478,8 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertEqual(self.issue(used), "invalid_grant")
 
     def test_replay_and_failed_requests(self):
+        self.assertEqual(self.issue(self.app, proof=None), "invalid_grant")
+        self.assertEqual(self.issue(self.app, valid_proof=False), "invalid_dpop_proof")
         self.assertEqual(self.issue(self.app, proof="thief-key"),
                          "invalid_grant")
         self.assertNotIsInstance(self.issue(self.app), str)
