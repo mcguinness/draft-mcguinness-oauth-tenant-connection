@@ -58,8 +58,9 @@ class DraftRequirements(unittest.TestCase):
                       "connection", text)
         self.assertIn("inconsistent if the `type`, `tenant`, or `aud_tenant` member does "
                       "not match the connection", text)
-        self.assertIn("Other members can differ if the application did not install an "
-                      "update", text)
+        self.assertIn("Other members can differ if the publisher updated or "
+                      "re-established the connection and the application still has an "
+                      "earlier configuration", text)
         self.assertIn("When completing installation as described in {{recovery}}, the "
                       "application MUST verify that the entire array matches the "
                       "approved setup transaction.", text)

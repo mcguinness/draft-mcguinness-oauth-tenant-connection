@@ -1688,7 +1688,8 @@ The token response has the parameters and restrictions defined in
   the publisher recorded for the connection. The response is
   inconsistent if the `type`, `tenant`, or `aud_tenant` member does not
   match the connection for which the application requested the token.
-  Other members can differ if the application did not install an update
+  Other members can differ if the publisher updated or re-established
+  the connection and the application still has an earlier configuration
   ({{access-read}}). When completing installation as described in
   {{recovery}}, the application MUST verify that the entire array
   matches the approved setup transaction.
