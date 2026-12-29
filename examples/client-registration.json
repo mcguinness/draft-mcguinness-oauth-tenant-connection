@@ -1,13 +1,15 @@
 {
-  "client_id": "https://payroll.example/clients/P42",
+  "client_id": "https://payroll.example/oauth/client",
+  "client_name": "Payroll",
   "redirect_uris": [
     "https://payroll.example/connection/callback",
     "https://payroll.example/signin/callback"
   ],
+  "jwks_uri": "https://payroll.example/oauth/jwks",
   "initiate_login_uri": "https://payroll.example/signin/start",
   "initiate_tenant_connection_uri": "https://payroll.example/connection/start",
   "scope": "openid email",
-  "token_endpoint_auth_method": "private_key_jwt",
+  "token_endpoint_auth_methods_supported": ["private_key_jwt"],
   "token_endpoint_auth_signing_alg": "ES256",
   "authorization_details_types": [
     "urn:ietf:params:oauth:tenant-connection:saml",

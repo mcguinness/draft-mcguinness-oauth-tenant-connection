@@ -334,21 +334,60 @@ exactly one verified application origin and each origin with exactly one
 application operator. It MUST reject a client that can act for multiple
 operators.
 
-If the client identifier is the URL of a Client ID Metadata Document
-({{I-D.ietf-oauth-client-id-metadata-document}}), the authorization
-server MUST verify the origin before retrieving the document. It MUST
-reject the document if the redirect URIs or `jwks_uri` have another
-origin.
+The RECOMMENDED client identifier is the URL of a Client ID Metadata
+Document ({{I-D.ietf-oauth-client-id-metadata-document}}). Authorization
+servers SHOULD support these documents. An application can then use the
+same client identifier at every publisher without registering separately
+with each. One identifier can also serve all its tenants, except in the
+case described in {{oidc-processing}}. The URL needs to be stable,
+because a change of client requires a new connection ({{records}}).
+
+The following requirements apply when the authorization server retrieves
+a Client ID Metadata Document:
+
+* The application origin is the origin of the client identifier. The
+  authorization server MUST verify this origin and its operator before
+  retrieving the document.
+* The authorization server MUST reject the document if the redirect URIs
+  or `jwks_uri` have another origin.
+* The document MUST list `private_key_jwt` as a client authentication
+  method. Otherwise, the authorization server treats the client as
+  public (Section 5 of
+  {{I-D.ietf-oauth-client-id-metadata-document}}).
+
+A document that meets these requirements serves as the trusted
+registration. For example, Payroll publishes this document at the URL in
+`client_id` and uses it for every customer.
+
+~~~ json
+{
+  "client_id": "https://payroll.example/oauth/client",
+  "client_name": "Payroll",
+  "redirect_uris": [
+    "https://payroll.example/connection/callback",
+    "https://payroll.example/signin/callback"
+  ],
+  "jwks_uri": "https://payroll.example/oauth/jwks",
+  "token_endpoint_auth_methods_supported": ["private_key_jwt"],
+  "initiate_tenant_connection_uri":
+    "https://payroll.example/connection/start"
+}
+~~~
+
+An authorization server can also register a client in advance, with or
+without such a document.
 
 A client can serve several tenants at one application origin. The
 authorization server MUST verify that the operator permits the client to
 represent the requested tenant. The operator can name the tenant or
-grant permission for all tenants it assigns.
+grant permission for all tenants it assigns. Permission for all tenants
+is given once for a client identifier and also covers customers that the
+operator adds later.
 
 The authorization server obtains this permission through a channel it
 authenticates independently of the client, for example during partner
-onboarding. Neither a tenant identifier in `client_id` nor a client
-metadata document alone grants permission. Registration can also limit
+onboarding. Neither a tenant identifier in `client_id` nor a Client ID
+Metadata Document alone grants permission. Registration can also limit
 the client to specific services ({{Section 10 of RFC9396}}).
 
 ## Authorization Server Metadata {#discovery}
@@ -395,6 +434,11 @@ abort setup.
 * The `S256` code challenge method.
 * `private_key_jwt` client authentication and DPoP, each with a
   signature algorithm that the client supports.
+
+If the publisher has not registered the client in advance, the client
+MUST NOT send a pushed authorization request unless the metadata also
+contains `client_id_metadata_document_supported` with the value `true`
+(Section 8 of {{I-D.ietf-oauth-client-id-metadata-document}}).
 
 Support for connection assertions ({{access}}) is needed only for
 services that use them, such as user provisioning ({{scim-access}}).
@@ -719,10 +763,10 @@ POST /par HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_PAR_PROOF
-Content-Length: 548
+Content-Length: 549
 
 response_type=code
-  &client_id=https%3A%2F%2Fpayroll.example%2Fclients%2FP42
+  &client_id=https%3A%2F%2Fpayroll.example%2Foauth%2Fclient
   &redirect_uri=https%3A%2F%2Fpayroll.example%2Fconnection%2Fcallback
   &state=V6NTWidm5pLCo0NG77hyJA
   &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
@@ -741,7 +785,10 @@ The authorization server reports errors as defined in {{Section 2.3 of
 RFC9126}}. This protocol uses the following error codes:
 
 `invalid_client`
-: Client authentication failed.
+: Client authentication failed, or the Client ID Metadata Document is
+  not acceptable. If a temporary failure prevents its retrieval, the
+  authorization server responds with HTTP status code 503 instead
+  (Section 6.1 of {{I-D.ietf-oauth-client-id-metadata-document}}).
 
 `invalid_dpop_proof`
 : The DPoP proof is missing or invalid. A `dpop_jkt` parameter alone
@@ -2086,8 +2133,9 @@ the check of `aud_tenant` prevents sign-in to `P42` with a token
 issued for `P99`.
 
 For a given issuer and publisher tenant, each application tenant
-therefore needs a distinct client identifier. A different redirect URI
-alone is insufficient. The table shows successive setup requests at one
+therefore needs a distinct client identifier. An application that uses
+Client ID Metadata Documents publishes another document for each one. A
+different redirect URI alone is insufficient. The table shows successive setup requests at one
 issuer.
 
 | Publisher tenant | Application tenant | Client | Allowed |

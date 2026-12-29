@@ -30,6 +30,25 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("MUST apply the requirements in {{sso-disable}}",
                       " ".join(section("profiles").split()))
 
+    def test_client_id_metadata_document_rules(self):
+        text = " ".join(section("client").split())
+        self.assertIn("The RECOMMENDED client identifier is the URL of a Client ID "
+                      "Metadata Document", text)
+        self.assertIn("Authorization servers SHOULD support these documents.", text)
+        self.assertIn("The application origin is the origin of the client identifier. The "
+                      "authorization server MUST verify this origin and its operator "
+                      "before retrieving the document.", text)
+        self.assertIn("MUST reject the document if the redirect URIs or `jwks_uri` have "
+                      "another origin", text)
+        self.assertIn("The document MUST list `private_key_jwt`", text)
+        self.assertIn("Permission for all tenants is given once for a client identifier",
+                      text)
+        self.assertIn("nor a Client ID Metadata Document alone grants permission", text)
+        self.assertIn("If the publisher has not registered the client in advance, the "
+                      "client MUST NOT send a pushed authorization request unless the "
+                      "metadata also contains `client_id_metadata_document_supported` with "
+                      "the value `true`", " ".join(section("discovery").split()))
+
     def test_disabled_workload_registration_stops_issuance(self):
         text = " ".join(section("workload-disable").split())
         self.assertIn("The publisher MUST stop issuing grants for a registration "
@@ -2583,6 +2602,59 @@ class MetadataRoles(unittest.TestCase):
                 without = {k: v for k, v in publisher.items() if k != name}
                 self.assertFalse(self.can_receive_assertions(without))
                 self.assertTrue(self.valid("publisher", publisher["issuer"], without))
+
+
+class ClientIdMetadata(unittest.TestCase):
+    """Decide whether the publisher accepts a client that it did not register."""
+
+    @staticmethod
+    def accept(client_id, tenant, *, document, operators, permissions):
+        """Permissions name one tenant, or "*" for all that the operator assigns."""
+        origin = "{0.scheme}://{0.netloc}".format(urlsplit(client_id))
+        if origin not in operators:  # Checked before the document is retrieved.
+            return False
+        fetched = document()
+        uris = (*fetched["redirect_uris"], fetched["jwks_uri"])
+        return (fetched["client_id"] == client_id
+                and all(uri.startswith(origin + "/") for uri in uris)
+                and "private_key_jwt" in fetched["token_endpoint_auth_methods_supported"]
+                and bool({tenant, "*"} & permissions.get(client_id, set())))
+
+    def setUp(self):
+        self.document = fixture("client-registration.json")
+        self.state = dict(document=lambda: self.document,
+                          operators={"https://payroll.example": "Payroll"},
+                          permissions={CLIENT: {"*"}})
+
+    def test_one_permission_covers_every_customer(self):
+        for tenant in ("P42", "P99", "added-later"):
+            with self.subTest(tenant=tenant):
+                self.assertTrue(self.accept(CLIENT, tenant, **self.state))
+        self.state["permissions"] = {CLIENT: {"P42"}}
+        self.assertTrue(self.accept(CLIENT, "P42", **self.state))
+        self.assertFalse(self.accept(CLIENT, "P99", **self.state))
+
+    def test_document_alone_grants_nothing(self):
+        self.state["permissions"] = {}
+        self.assertFalse(self.accept(CLIENT, "P42", **self.state))
+
+    def test_permission_is_for_the_exact_client_identifier(self):
+        other = CLIENT + "/other"
+        self.document = dict(self.document, client_id=other)
+        self.assertFalse(self.accept(other, "P42", **self.state))
+
+    def test_unknown_origin_is_never_retrieved(self):
+        self.state["document"] = lambda: self.fail("The document was retrieved.")
+        self.assertFalse(self.accept("https://evil.example/client", "P42", **self.state))
+
+    def test_unacceptable_documents(self):
+        for change in ({"client_id": "https://payroll.example/other"},
+                       {"jwks_uri": "https://keys.example/jwks"},
+                       {"redirect_uris": ["https://evil.example/callback"]},
+                       {"token_endpoint_auth_methods_supported": ["none"]}):
+            with self.subTest(change=change):
+                self.document = dict(fixture("client-registration.json"), **change)
+                self.assertFalse(self.accept(CLIENT, "P42", **self.state))
 
 
 class IssuerAssignment(unittest.TestCase):
