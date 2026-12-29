@@ -97,6 +97,12 @@ class DraftRequirements(unittest.TestCase):
                       "that {{discovery}} requires for them.",
                       " ".join(section("profiles").split()))
 
+    def test_assertion_request_can_be_repeated_after_a_failure(self):
+        self.assertIn("After such a response, or if the response is lost, the application "
+                      "can send a new assertion with a new `jti` value. The restrictions "
+                      "on retries in {{recovery}} apply only to setup requests.",
+                      " ".join(section("assertion-error").split()))
+
     def test_workload_grants_use_only_the_registered_key_source(self):
         text = " ".join(section("workload-validation").split())
         self.assertIn("MUST verify the signature using only keys obtained from the "
@@ -1495,6 +1501,11 @@ class ConnectionAssertions(unittest.TestCase):
     def test_application_can_call(self):
         self.assertEqual(self.issue(self.app),
                          (self.ENDPOINT, CLIENT, self.detail["type"], "caller-key"))
+
+    def test_lost_response_is_recovered_with_a_new_assertion(self):
+        self.assertNotIsInstance(self.issue(self.app), str)  # The response is lost.
+        self.assertEqual(self.issue(self.app), "invalid_grant")
+        self.assertNotIsInstance(self.issue(dict(self.app, jti="2")), str)
 
     def test_each_changed_claim_is_rejected(self):
         for change in ({"iss": self.issuer}, {"sub": "P99"}, {"tenant": "A17"},
