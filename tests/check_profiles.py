@@ -35,6 +35,11 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("The publisher MUST stop issuing grants for a registration "
                       "when it disables or removes that registration", text)
 
+    def test_workload_grants_use_only_the_registered_key_source(self):
+        text = " ".join(section("workload-validation").split())
+        self.assertIn("MUST verify the signature using only keys obtained from the "
+                      "`jwks_uri` currently registered for the workload issuer", text)
+
     def test_id_token_requires_both_tenant_claims(self):
         text = section("oidc-processing")
         self.assertIn("OpenID Provider MUST include both of the following claims "

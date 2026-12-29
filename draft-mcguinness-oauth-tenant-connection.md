@@ -2565,7 +2565,9 @@ and the following rules. Routing hints from the caller provide no
 evidence of either tenant.
 
 1. The server verifies that it is the audience of the grant and verifies
-   the signed issuer.
+   the signed issuer. It MUST verify the signature using only keys
+   obtained from the `jwks_uri` currently registered for the workload
+   issuer ({{workload-install}}).
 2. It MUST reject a grant if `tenant` is missing or does not exactly
    match the registered workload tenant.
 3. It MUST reject a grant if `aud_tenant` is missing, even if only one
