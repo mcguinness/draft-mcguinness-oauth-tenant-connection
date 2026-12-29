@@ -1645,7 +1645,6 @@ approval. A provider can reuse evidence of common ownership for the
 purposes it covers (<a href="#evidence" class="auto internal xref">Section 3.3</a>).<a href="#section-1-5" class="pilcrow">¶</a></p>
 <p id="section-1-6">This protocol specifies what each provider must verify. How providers
 obtain evidence of tenant ownership is outside its scope.<a href="#section-1-6" class="pilcrow">¶</a></p>
-<p id="section-1-7"><a href="#issues" class="auto internal xref">Appendix B</a> lists open questions for working group reviewers.<a href="#section-1-7" class="pilcrow">¶</a></p>
 <div id="scope">
 <section id="section-1.1">
         <h3 id="name-scope">
@@ -5993,58 +5992,25 @@ abandoned provisioning setup leaves SSO unchanged.<a href="#appendix-A.3-4" clas
 <a href="#appendix-B" class="section-number selfRef">Appendix B. </a><a href="#name-open-issues" class="section-name selfRef">Open Issues</a>
       </h2>
 <p id="appendix-B-1">This section is to be removed before publishing as an RFC.<a href="#appendix-B-1" class="pilcrow">¶</a></p>
-<p id="appendix-B-2">Feedback on the following questions would help direct this document. The
-reference to this appendix in the Introduction is to be removed with it.<a href="#appendix-B-2" class="pilcrow">¶</a></p>
+<p id="appendix-B-2">Feedback on the following questions would help direct this document.<a href="#appendix-B-2" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="appendix-B-3">
 <li id="appendix-B-3.1">
           <p id="appendix-B-3.1.1">Tenant verification: Can providers obtain the evidence that
-<a href="#evidence" class="auto internal xref">Section 3.3</a> requires, and can customers use first contact
-(<a href="#contact" class="auto internal xref">Section 3.3.2</a>)? Should another specification define how providers
-obtain such evidence?<a href="#appendix-B-3.1.1" class="pilcrow">¶</a></p>
+<a href="#evidence" class="auto internal xref">Section 3.3</a> requires? Should another specification define an
+interoperable way to obtain it?<a href="#appendix-B-3.1.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-B-3.2">
-          <p id="appendix-B-3.2.1">Operator trust: Is a Client ID Metadata Document, together with
-permission obtained independently from the operator, a sufficient
-basis for accepting a client (<a href="#client" class="auto internal xref">Section 3.1</a>)? For connection assertions,
-is it appropriate that the signature of the assertion replaces the
-client authentication that Section 5 of
+          <p id="appendix-B-3.2.1">Client authentication: For connection assertions, the assertion
+signature replaces the client authentication that Section 5 of
 <span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span> requires
-(<a href="#assertion-request" class="auto internal xref">Section 7.3</a>)?<a href="#appendix-B-3.2.1" class="pilcrow">¶</a></p>
+(<a href="#assertion-request" class="auto internal xref">Section 7.3</a>). Is this appropriate, and which document
+should define it?<a href="#appendix-B-3.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-B-3.3">
-          <p id="appendix-B-3.3.1">Separate services: Should each service have its own
-authorization and lifecycle, or should one authorization be able to
-cover several services?<a href="#appendix-B-3.3.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="appendix-B-3.4">
-          <p id="appendix-B-3.4.1">OpenID Connect tenants: For a given issuer and publisher tenant, each
-application tenant needs a distinct client identifier
-(<a href="#oidc-processing" class="auto internal xref">Section 8.2.2</a>). Is this acceptable?
-<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span> defines <code>aud_tenant</code>
-for the tenant of a resource authorization server. Is it also the
-right claim for the tenant of a Relying Party?<a href="#appendix-B-3.4.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="appendix-B-3.5">
-          <p id="appendix-B-3.5.1">Expired access tokens: If the setup access token expires before the
-application retrieves the configuration, the administrators repeat
-the authorization (<a href="#recovery" class="auto internal xref">Section 5.4</a>). Is this acceptable, including after
-a long wait for a deferred approval (<a href="#deferral" class="auto internal xref">Section 6.3</a>)?<a href="#appendix-B-3.5.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="appendix-B-3.6">
-          <p id="appendix-B-3.6.1">Existing SSO: Any SSO configuration between the two tenants that this
-protocol did not establish has to be removed before setup
-(<a href="#sso-configurations" class="auto internal xref">Section 8.1</a>). Should this document define a migration
-procedure?<a href="#appendix-B-3.6.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="appendix-B-3.7">
-          <p id="appendix-B-3.7.1">SAML metadata: Are the refresh and key rotation intervals in
-<a href="#saml-refresh" class="auto internal xref">Section 8.3.4</a> appropriate? Metadata without an expiration time
-remains usable for verifying signatures however long refreshes keep
-failing. Should there be a limit?<a href="#appendix-B-3.7.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="appendix-B-3.8">
-          <p id="appendix-B-3.8.1">Document structure: Should the service profiles
-(<a href="#sso" class="auto internal xref">Section 8</a>, <a href="#scim" class="auto internal xref">Section 9</a>, <a href="#workload" class="auto internal xref">Section 10</a>) become separate documents?<a href="#appendix-B-3.8.1" class="pilcrow">¶</a></p>
+          <p id="appendix-B-3.3.1">Tenant claim: <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>
+defines <code>aud_tenant</code> for the tenant of a resource authorization
+server. Is it also the right claim for the tenant of a Relying Party
+(<a href="#oidc-processing" class="auto internal xref">Section 8.2.2</a>)?<a href="#appendix-B-3.3.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 </section>

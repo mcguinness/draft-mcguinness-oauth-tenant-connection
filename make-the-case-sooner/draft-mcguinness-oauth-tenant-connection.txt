@@ -245,8 +245,6 @@ Table of Contents
    This protocol specifies what each provider must verify.  How
    providers obtain evidence of tenant ownership is outside its scope.
 
-   Appendix B lists open questions for working group reviewers.
-
 1.1.  Scope
 
    Providers implement the roles and services they need.  This document
@@ -3620,51 +3618,21 @@ Appendix B.  Open Issues
    This section is to be removed before publishing as an RFC.
 
    Feedback on the following questions would help direct this document.
-   The reference to this appendix in the Introduction is to be removed
-   with it.
 
    1.  Tenant verification: Can providers obtain the evidence that
-       Section 3.3 requires, and can customers use first contact
-       (Section 3.3.2)?  Should another specification define how
-       providers obtain such evidence?
+       Section 3.3 requires?  Should another specification define an
+       interoperable way to obtain it?
 
-   2.  Operator trust: Is a Client ID Metadata Document, together with
-       permission obtained independently from the operator, a sufficient
-       basis for accepting a client (Section 3.1)?  For connection
-       assertions, is it appropriate that the signature of the assertion
-       replaces the client authentication that Section 5 of
+   2.  Client authentication: For connection assertions, the assertion
+       signature replaces the client authentication that Section 5 of
        [I-D.ietf-oauth-client-id-metadata-document] requires
-       (Section 7.3)?
+       (Section 7.3).  Is this appropriate, and which document should
+       define it?
 
-   3.  Separate services: Should each service have its own authorization
-       and lifecycle, or should one authorization be able to cover
-       several services?
-
-   4.  OpenID Connect tenants: For a given issuer and publisher tenant,
-       each application tenant needs a distinct client identifier
-       (Section 8.2.2).  Is this acceptable?
-       [I-D.ietf-oauth-identity-assertion-authz-grant] defines
-       aud_tenant for the tenant of a resource authorization server.  Is
-       it also the right claim for the tenant of a Relying Party?
-
-   5.  Expired access tokens: If the setup access token expires before
-       the application retrieves the configuration, the administrators
-       repeat the authorization (Section 5.4).  Is this acceptable,
-       including after a long wait for a deferred approval
-       (Section 6.3)?
-
-   6.  Existing SSO: Any SSO configuration between the two tenants that
-       this protocol did not establish has to be removed before setup
-       (Section 8.1).  Should this document define a migration
-       procedure?
-
-   7.  SAML metadata: Are the refresh and key rotation intervals in
-       Section 8.3.4 appropriate?  Metadata without an expiration time
-       remains usable for verifying signatures however long refreshes
-       keep failing.  Should there be a limit?
-
-   8.  Document structure: Should the service profiles (Section 8,
-       Section 9, Section 10) become separate documents?
+   3.  Tenant claim: [I-D.ietf-oauth-identity-assertion-authz-grant]
+       defines aud_tenant for the tenant of a resource authorization
+       server.  Is it also the right claim for the tenant of a Relying
+       Party (Section 8.2.2)?
 
 Author's Address
 
