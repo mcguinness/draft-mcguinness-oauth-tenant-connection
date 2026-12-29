@@ -138,7 +138,7 @@ other provider. Where supported, a JWT authorization grant lets the
 requesting provider obtain access tokens for the connection after setup.
 
 This document defines authorization details types for single sign-on
-using SAML 2.0 or OpenID Connect, user provisioning using the System for
+using OpenID Connect or SAML 2.0, user provisioning using the System for
 Cross-domain Identity Management (SCIM), and registration of workload
 identity providers. Other specifications can define additional services.
 
@@ -1182,8 +1182,8 @@ Any other difference
 
 | Service | Values that an update can change |
 | --- | --- |
-| SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations` |
 | OpenID Connect | None |
+| SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations` |
 | User provisioning | `scim_base_uri` |
 | Workload | None |
 
@@ -1801,7 +1801,7 @@ expired.
 # Single Sign-On {#sso}
 
 This section defines two OPTIONAL services for single sign-on (SSO), one
-using SAML 2.0 and one using OpenID Connect. The publisher acts as the
+using OpenID Connect and one using SAML 2.0. The publisher acts as the
 identity provider. Both services permit first contact, including with a
 tenant pair confirmation made for another service ({{contact}}).
 
