@@ -1899,13 +1899,20 @@ service provider that uses keys from the peer's metadata:
   the metadata. An XML signature on it is OPTIONAL.
 * The provider SHOULD also attempt a refresh when it cannot verify a
   signature and MUST limit the frequency of these attempts.
-* The provider MUST stop using keys that the new metadata omits.
+* After a successful refresh, the provider MUST stop using keys that
+  the newly validated metadata omits.
 
-If retrieval fails, the provider can use the earlier metadata to verify
-signatures and send assertions to registered ACS locations until that
-metadata expires. It MUST NOT encrypt with a key from metadata that it
-retrieved more than 48 hours earlier and MUST NOT omit encryption for
-this reason.
+If the retrieved metadata fails validation, the provider MUST discard
+it. Neither a retrieval failure nor a validation failure changes the
+retrieval time or expiration of the last successfully validated
+metadata.
+
+After either failure, the provider can use the last validated metadata
+to verify signatures and send assertions to registered ACS locations
+until that metadata expires. It MUST NOT encrypt with a key from
+metadata that it retrieved more than 48 hours earlier and MUST NOT
+omit encryption for this reason. Without valid metadata, the provider
+MUST stop operations that depend on it until a refresh succeeds.
 
 A provider MUST publish a new signing key at least 48 hours before using
 it, and MUST be able to decrypt with an encryption key for at least 72
@@ -2056,23 +2063,32 @@ Issuer Identifier for the OpenID Provider for this connection. The
 client validates discovery metadata and ID Tokens as defined in
 {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
 
-Each ID Token issued for sign-in MUST contain the following claims:
+For sign-in through this service, the OpenID Provider MUST include
+both of the following claims in the ID Token, even if either provider
+serves only one tenant:
 
 `tenant`
 : The approved `tenant` value, as a stable identifier of a specific
   tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
 
 `aud_tenant`
-: The approved `aud_tenant` value, as a string. As in a connection
-  assertion ({{assertion-tenants}}), the claim identifies the
-  recipient's tenant, which here is the application's tenant.
+: The application tenant identifier from the approved SSO
+  configuration, as a string. In this ID Token, the recipient is the
+  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
+  let the user or the Authentication Request override this value.
 
 The issuer identifier, client identifier, and publisher tenant together
 select the SSO configuration ({{sso-selection}}). The client MUST
-reject the ID Token if either tenant claim is missing or differs from
-the selected configuration. The `aud_tenant` claim lets the client
-detect a disagreement about the application tenant. It plays no part in
-selecting the configuration.
+reject the ID Token unless both tenant claims are strings that exactly
+match the corresponding identifiers in that configuration. It MUST NOT
+use `aud_tenant` to select a configuration or as a substitute for
+validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
+
+For example, the publisher might replace a configuration for `P42`
+with one for `P99` while the application still has the one for `P42`.
+If the issuer, client identifier, and publisher tenant are unchanged,
+the check of `aud_tenant` prevents sign-in to `P42` with a token
+issued for `P99`.
 
 For a given issuer and publisher tenant, each application tenant
 therefore needs a distinct client identifier. A different redirect URI
@@ -2138,12 +2154,19 @@ Account creation and privileges require independent policy.
 
 ## Disabling Single Sign-On {#sso-disable}
 
-When a provider disables or removes an SSO configuration, new sign-ins
-that use it stop locally. The provider MUST cancel unfinished setup of
-SSO between the same two tenants and apply any prohibition on new setup
-({{restoration}}) to all methods of SSO between them, including SSO
-configurations established by profiles. Existing sessions and
-credentials remain subject to their own revocation rules.
+Each provider MUST refuse sign-in through a configuration that is
+disabled or removed locally. This applies even if sign-in began while
+the configuration was active. The publisher MUST check that its
+configuration is active before issuing a SAML assertion, a sign-in
+authorization code, or an ID Token. The application MUST check that
+its selected configuration is active before accepting the assertion
+or ID Token to complete sign-in. Existing sessions and credentials
+remain subject to their own revocation rules.
+
+When a provider disables or removes an SSO configuration, it MUST
+cancel unfinished setup of SSO between the same two tenants and apply
+any prohibition on new setup ({{restoration}}) to all methods of SSO
+between them, including SSO configurations established by profiles.
 
 Because a disabled SSO configuration still exists
 ({{sso-configurations}}), it prevents setup of both services defined in

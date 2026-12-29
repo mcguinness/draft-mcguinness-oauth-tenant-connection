@@ -1986,6 +1986,17 @@ class ReenableSso(unittest.TestCase):
         self.assertEqual(self.sign_in("alice"), "account-7")
         self.assertEqual(self.config["tokens"], set())
 
+    def test_local_disablement_while_sign_in_is_in_progress(self):
+        # The peer has already issued a valid assertion or ID Token.
+        self.assertIn("MUST refuse sign-in", " ".join(section("sso-disable").split()))
+        for state in ("disabled", "removed"):
+            with self.subTest(state=state):
+                self.config["state"] = "active"
+                subject = "alice"
+                self.assertIn(subject, self.config["bindings"])
+                self.config["state"] = state
+                self.assertIsNone(self.sign_in(subject, peer_active=True))
+
     def test_each_failed_check_leaves_it_disabled(self):
         self.disable()
         for check in self.CHECKS:
@@ -2380,6 +2391,28 @@ class SamlKeyRotation(unittest.TestCase):
         # The metadata was retrieved just before the new key was added at 0.
         second_attempt = 2 * self.refresh
         self.assertLessEqual(second_attempt, self.publish)
+
+    def test_invalid_refresh_cannot_replace_keys_or_extend_lifetime(self):
+        _, config = examples(SAML)
+        entity = config["idp_entity_id"]
+        cached = dict(entity=entity, key="old", retrieved=0, expires=60)
+        fresh = dict(entity=entity, key="new", retrieved=self.refresh, expires=120)
+
+        def usable_key(result, now, *, encrypt=False):
+            # Model a retrieval failure or a document for the wrong entity.
+            current = result if result and result["entity"] == entity else cached
+            if now >= current["expires"]:
+                return None
+            if encrypt and now - current["retrieved"] > self.max_age:
+                return None
+            return current["key"]
+
+        for result in (None, dict(fresh, entity="https://login.example/saml/A66")):
+            with self.subTest(result=result):
+                self.assertEqual(usable_key(result, 49), "old")
+                self.assertIsNone(usable_key(result, 49, encrypt=True))
+                self.assertIsNone(usable_key(result, 60))
+        self.assertEqual(usable_key(fresh, 60, encrypt=True), "new")
 
 
 class UserProvisioning(unittest.TestCase):
@@ -2969,6 +3002,8 @@ class SharedSignInValues(unittest.TestCase):
         if client not in ([audience] if isinstance(audience, str) else audience):
             return None
         # The aud_tenant claim is compared with the configuration. It selects nothing.
+        if not all(isinstance(token.get(name), str) for name in ("tenant", "aud_tenant")):
+            return None
         selected = configs.get((token.get("iss"), client, token.get("tenant")))
         if selected is None or token.get("aud_tenant") != selected:
             return None
@@ -2990,6 +3025,11 @@ class SharedSignInValues(unittest.TestCase):
         # Only the publisher removed P42. It then configured P99 with the same client.
         self.assertIsNone(self.id_token_tenant(
             application, "payroll", dict(token, aud_tenant="P99")))
+        for name in ("tenant", "aud_tenant"):
+            for value in ([token[name]], token[name].lower(), None):
+                with self.subTest(claim=name, value=value):
+                    changed = dict(token, **{name: value})
+                    self.assertIsNone(self.id_token_tenant(application, "payroll", changed))
         for claim in token:
             with self.subTest(missing=claim):
                 self.assertIsNone(self.id_token_tenant(
