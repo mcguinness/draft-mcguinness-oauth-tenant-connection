@@ -2,7 +2,7 @@
 
 
 
-Network Working Group                                      K. McGuinness
+Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
 Intended status: Standards Track                        29 December 2026
 Expires: 2 July 2027
@@ -25,14 +25,26 @@ Abstract
    setup.
 
    This document defines authorization details types for single sign-on
-   using SAML 2.0 or OpenID Connect, user provisioning using the System
+   using OpenID Connect or SAML 2.0, user provisioning using the System
    for Cross-domain Identity Management (SCIM), and registration of
    workload identity providers.  Other specifications can define
    additional services.
 
-Discussion Venues
+About This Document
 
    This note is to be removed before publishing as an RFC.
+
+   The latest revision of this draft can be found at
+   https://mcguinness.github.io/draft-mcguinness-oauth-tenant-
+   connection/draft-mcguinness-oauth-tenant-connection.html.  Status
+   information for this document may be found at
+   https://datatracker.ietf.org/doc/draft-mcguinness-oauth-tenant-
+   connection/.
+
+   Discussion of this document takes place on the Web Authorization
+   Protocol Working Group mailing list (mailto:oauth@ietf.org), which is
+   archived at https://mailarchive.ietf.org/arch/browse/oauth/.
+   Subscribe at https://www.ietf.org/mailman/listinfo/oauth/.
 
    Source for this draft and an issue tracker can be found at
    https://github.com/mcguinness/draft-mcguinness-oauth-tenant-
@@ -78,6 +90,7 @@ Table of Contents
    2.  Protocol Overview
      2.1.  Connecting Acme to Payroll
      2.2.  Setup Flow
+     2.3.  Services
    3.  Setup Requirements
      3.1.  Client Registration
      3.2.  Authorization Server Metadata
@@ -135,17 +148,17 @@ Table of Contents
    8.  Single Sign-On
      8.1.  Existing SSO Configurations
        8.1.1.  Selecting a Single Configuration
-     8.2.  SAML 2.0
-       8.2.1.  Authorization Details
-       8.2.2.  Configuration Response
-       8.2.3.  Metadata Validation
-       8.2.4.  Metadata Refresh and Key Rotation
-       8.2.5.  Assertion Consumer Service Locations
-       8.2.6.  Assertion Processing
-       8.2.7.  Reuse After Removal
-     8.3.  OpenID Connect
-       8.3.1.  Setup
-       8.3.2.  Authentication Request and ID Token Processing
+     8.2.  OpenID Connect
+       8.2.1.  Setup
+       8.2.2.  Authentication Request and ID Token Processing
+     8.3.  SAML 2.0
+       8.3.1.  Authorization Details
+       8.3.2.  Configuration Response
+       8.3.3.  Metadata Validation
+       8.3.4.  Metadata Refresh and Key Rotation
+       8.3.5.  Assertion Consumer Service Locations
+       8.3.6.  Assertion Processing
+       8.3.7.  Reuse After Removal
      8.4.  User Attributes
      8.5.  Existing Accounts
      8.6.  Disabling Single Sign-On
@@ -194,6 +207,7 @@ Table of Contents
      A.1.  Reusing Ownership Evidence
      A.2.  First Contact
      A.3.  SSO Followed by User Provisioning
+   Appendix B.  Open Issues
    Author's Address
 
 1.  Introduction
@@ -206,12 +220,15 @@ Table of Contents
    Administrators typically exchange identifiers, metadata, and keys
    manually or through product-specific integrations.  Even an
    administrator with valid credentials at both providers can select the
-   wrong tenant.
+   wrong tenant, or be tricked into connecting one that an attacker
+   controls.  Users of that tenant could then sign in to the
+   organization's payroll service.
 
-   Registering an application as an OAuth 2.0 client leaves two
-   questions open.  Do the selected tenants belong to the same customer?
-   Has the customer authorized this service between them?  Each provider
-   answers both questions independently.
+   An application can serve many customers through one OAuth 2.0 client.
+   Registering that client leaves two questions open for each customer.
+   Do the selected tenants belong to the same customer?  Has the
+   customer authorized this service between them?  Each provider answers
+   both questions independently.
 
    This protocol establishes a connection for one service between two
    tenants.  One provider, the application, requests the service using
@@ -224,6 +241,9 @@ Table of Contents
    when the same person sets up both services, each requires separate
    approval.  A provider can reuse evidence of common ownership for the
    purposes it covers (Section 3.3).
+
+   This protocol specifies what each provider must verify.  How
+   providers obtain evidence of tenant ownership is outside its scope.
 
 1.1.  Scope
 
@@ -328,10 +348,11 @@ Table of Contents
    then installs it after any required confirmation.
 
    If Acme also wants its identity provider to provision users at
-   Payroll, the roles reverse.  The identity provider now requests the
-   configuration for provisioning, and Payroll supplies it
-   (Appendix A.3).  The two services run independently.  Disabling
-   provisioning leaves SSO in place.
+   Payroll, the roles reverse.  The identity provider becomes the
+   application and requests the configuration for provisioning.  Payroll
+   becomes the publisher and supplies it (Appendix A.3).  The two
+   services run independently.  Disabling provisioning leaves SSO in
+   place.
 
 2.2.  Setup Flow
 
@@ -386,8 +407,51 @@ Table of Contents
    If verification and approval finish while the requester waits, an
    application can set up SSO without publisher-initiated setup
    (Section 6.1), deferred token responses (Section 6.3), or connection
-   assertions (Section 7).  User provisioning requires connection
-   assertions.
+   assertions (Section 7).
+
+2.3.  Services
+
+   The authorization details object identifies the service and both
+   tenants (Section 4.1).  The configuration response repeats these
+   values and identifies the two providers (Section 4.7.2).  The
+   following table shows what each service adds to them and how the
+   services differ.
+
+   +==============+===============+===============+=========+=========+
+   | Service      | Request adds  | Response adds | First   | Updates |
+   |              |               |               | contact |         |
+   +==============+===============+===============+=========+=========+
+   | OpenID       | Nothing       | Nothing       | Yes     | No      |
+   | Connect      |               |               |         |         |
+   +--------------+---------------+---------------+---------+---------+
+   | SAML 2.0     | Entity        | Entity        | Yes     | Yes     |
+   |              | identifier,   | identifier,   |         |         |
+   |              | metadata URL  | metadata URL, |         |         |
+   |              |               | assertion     |         |         |
+   |              |               | consumer      |         |         |
+   |              |               | service       |         |         |
+   |              |               | locations     |         |         |
+   +--------------+---------------+---------------+---------+---------+
+   | User         | Nothing       | SCIM base URI | Yes     | Yes     |
+   | provisioning |               |               |         |         |
+   +--------------+---------------+---------------+---------+---------+
+   | Workload     | Authorization | Workload      | No      | No      |
+   |              | server issuer | issuer        |         |         |
+   +--------------+---------------+---------------+---------+---------+
+
+                                 Table 1
+
+   "Workload" is registration of a workload identity provider.  "First
+   contact" shows whether a provider without ownership evidence can rely
+   on a confirmation that covers only the two tenants (Section 3.3.2).
+   "Updates" shows whether a later setup can change the configuration of
+   an active connection (Section 5.2).
+
+   Two features each apply to one service.  User provisioning requires
+   connection assertions, with which the application obtains access
+   tokens after setup (Section 7).  OpenID Connect permits the
+   application to install the returned configuration without an
+   administrator's confirmation, under the conditions in Section 4.8.
 
 3.  Setup Requirements
 
@@ -408,7 +472,7 @@ Table of Contents
    Authorization servers SHOULD support these documents.  An application
    can then use the same client identifier at every publisher without
    registering separately with each.  One identifier can also serve all
-   its tenants, except in the case described in Section 8.3.2.  The URL
+   its tenants, except in the case described in Section 8.2.2.  The URL
    needs to be stable, because a change of client requires a new
    connection (Section 5.1).
 
@@ -540,15 +604,41 @@ Table of Contents
    evidence is outside the scope of this document.
 
    Ownership evidence  Shows which customer owns a tenant, independently
-      of any particular setup.  Examples are onboarding records,
-      ownership verified when establishing a federation, and an
-      authoritative directory independent of the peer.  Identifying the
-      operator alone is insufficient.  This evidence can be reused for
-      the services and purposes that it covers while it remains valid
-      (Appendix A.1).
+      of any particular setup.  Identifying the operator alone is
+      insufficient.  This evidence can be reused for the services and
+      purposes that it covers while it remains valid (Appendix A.1).
 
    Tenant pair confirmation  Shows that two specific tenants belong to
       the same customer (Section 3.3.1).
+
+   The following table shows what some common sources establish.
+
+   +===================================+==============================+
+   | Source                            | What it establishes          |
+   +===================================+==============================+
+   | Onboarding or federation record,  | Ownership of the tenants it  |
+   | if ownership itself was verified  | covers                       |
+   +-----------------------------------+------------------------------+
+   | Directory that is independent of  | Ownership of the tenants it  |
+   | the peer and authoritative for    | covers                       |
+   | tenant ownership                  |                              |
+   +-----------------------------------+------------------------------+
+   | Directory that is independent of  | One tenant pair, if the      |
+   | the peer but not authoritative    | directory itself linked both |
+   | for tenant ownership              | tenants to the same customer |
+   +-----------------------------------+------------------------------+
+   | Previously verified customer      | The tenant pair that the     |
+   | contact who neither requests,     | contact checked              |
+   | approves, nor confirms this setup |                              |
+   +-----------------------------------+------------------------------+
+   | Administrator's approval of the   | Nothing                      |
+   | service                           |                              |
+   +-----------------------------------+------------------------------+
+   | Existing connection for another   | Nothing                      |
+   | service                           |                              |
+   +-----------------------------------+------------------------------+
+
+                                 Table 2
 
    Client permission, consent, browser or client input, earlier
    approvals or their results, and service records MUST NOT substitute
@@ -725,7 +815,7 @@ Table of Contents
     | unchanged (Section 3.4.2).  |                   |               |
     +-----------------------------+-------------------+---------------+
 
-                                  Table 1
+                                  Table 3
 
    For existing configurations, see the SSO rules in Section 8.1.
    Section 5.1 and Section 5.2 describe the checks on service records
@@ -751,7 +841,7 @@ Table of Contents
    [RFC9700].
 
    The examples follow Payroll as it sets up SSO using OpenID Connect
-   (Section 8.3).  Assertions, proofs, and access tokens are
+   (Section 8.2).  Assertions, proofs, and access tokens are
    abbreviated.  Line breaks and indentation in form bodies are for
    display only and do not count toward Content-Length.
 
@@ -833,7 +923,7 @@ Table of Contents
         |                       | Section 4.1                    |
         +-----------------------+--------------------------------+
 
-                                 Table 2
+                                 Table 4
 
    completion_mode is OPTIONAL.  Use deferred to accept a deferred token
    response (Section 6.3.1).
@@ -1144,7 +1234,7 @@ Table of Contents
    the specification that defines the service.
 
    For OpenID Connect, the identity provider returns just the five
-   common members (Section 8.3.1).
+   common members (Section 8.2.1).
 
    HTTP/1.1 200 OK
    Content-Type: application/json
@@ -1281,10 +1371,10 @@ Table of Contents
    +================+==================================================+
    | Service        | Values that an update can change                 |
    +================+==================================================+
-   | SAML 2.0       | sp_metadata_uri, idp_metadata_uri, acs_locations |
+   | OpenID Connect | None                                             |
    +----------------+--------------------------------------------------+
-   | OpenID         | None                                             |
-   | Connect        |                                                  |
+   | SAML 2.0       | sp_metadata_uri,                                 |
+   |                | idp_metadata_uri, acs_locations                  |
    +----------------+--------------------------------------------------+
    | User           | scim_base_uri                                    |
    | provisioning   |                                                  |
@@ -1292,7 +1382,7 @@ Table of Contents
    | Workload       | None                                             |
    +----------------+--------------------------------------------------+
 
-                                  Table 3
+                                  Table 5
 
    A provider MUST NOT reuse or update a record that it did not
    establish using this protocol, adopt unrelated configuration, or
@@ -1395,7 +1485,7 @@ Table of Contents
    | approved             | (Section 5.2).                             |
    +----------------------+--------------------------------------------+
 
-                                  Table 4
+                                  Table 6
 
    Error responses do not always identify the failed check.  A provider
    SHOULD explain a setup failure to its own administrators who have
@@ -1411,7 +1501,7 @@ Table of Contents
 
    *  Publisher (Section 3.2).
 
-   *  OpenID Provider (Section 8.3.2).
+   *  OpenID Provider (Section 8.2.2).
 
    *  Workload issuer (exact issuer match and jwks_uri only).
 
@@ -1420,7 +1510,7 @@ Table of Contents
    A SAML identity provider MAY change its SSO service locations
    (Section 2.4.3 of [SAML2-METADATA]) through metadata retrieved from
    the approved idp_metadata_uri and validated for the approved
-   idp_entity_id and tenant (Section 8.2.3).
+   idp_entity_id and tenant (Section 8.3.3).
 
    A changed value outside the peer's origin still requires independent
    verification.  For a workload identity provider, this is the origin
@@ -1428,7 +1518,7 @@ Table of Contents
 
    Without a new authorization, a refresh MUST NOT change any other
    endpoint in the service record, including the registered ACS
-   locations (Section 8.2.4), or any identifier or tenant assignment.
+   locations (Section 8.3.4), or any identifier or tenant assignment.
    It MUST NOT expand the approved resources or operations.  The client
    registration governs redirect URIs (Section 3.1), and a change to
    them requires no new authorization.
@@ -1761,12 +1851,12 @@ Table of Contents
     +---------------------------------+---------------+---------------+
     | Configuration response          | Publisher's   | Application's |
     +---------------------------------+---------------+---------------+
-    | ID Token (Section 8.3.2)        | Publisher's   | Application's |
+    | ID Token (Section 8.2.2)        | Publisher's   | Application's |
     +---------------------------------+---------------+---------------+
     | Workload grant (Section 10.5.1) | Publisher's   | Application's |
     +---------------------------------+---------------+---------------+
 
-                                  Table 5
+                                  Table 7
 
    For example, Acme's identity provider signs the following assertion
    to provision users at Payroll.  For this service, the identity
@@ -1943,7 +2033,7 @@ Table of Contents
 8.  Single Sign-On
 
    This section defines two OPTIONAL services for single sign-on (SSO),
-   one using SAML 2.0 and one using OpenID Connect.  The publisher acts
+   one using OpenID Connect and one using SAML 2.0.  The publisher acts
    as the identity provider.  Both services permit first contact,
    including with a tenant pair confirmation made for another service
    (Section 3.3.2).
@@ -1987,263 +2077,7 @@ Table of Contents
       tenant, it MUST reject an assertion or ID Token that selects an
       SSO configuration of another application tenant.
 
-8.2.  SAML 2.0
-
-   The service type is urn:ietf:params:oauth:tenant-connection:saml.
-   The application acts as the SAML service provider and the publisher
-   as the SAML identity provider.
-
-   During setup, the providers exchange entity identifiers and metadata
-   URLs.  The identity provider also returns the ACS locations that it
-   selected from the service provider's metadata (Section 8.2.5).  In
-   the examples below, Payroll's operator has confirmed that each
-   metadata URL serves one tenant.
-
-8.2.1.  Authorization Details
-
-   The authorization details object contains the following additional
-   string members:
-
-   sp_entity_id  REQUIRED.  The entity identifier of the service
-      provider.
-
-   sp_metadata_uri  REQUIRED.  The HTTPS URL of the service provider's
-      metadata document.
-
-   The service provider's metadata SHOULD list the user attributes that
-   the application needs in RequestedAttribute elements and use
-   isRequired to mark those that it cannot work without (Section 2.4.4.2
-   of [SAML2-METADATA]).  The publisher can use this information to
-   configure them during setup.  Their release still requires permission
-   (Section 8.4).
-
-   Payroll's decoded authorization_details parameter includes its entity
-   identifier and metadata URL for P42.
-
-   [
-     {
-       "type": "urn:ietf:params:oauth:tenant-connection:saml",
-       "tenant": "A17",
-       "aud_tenant": "P42",
-       "sp_entity_id": "https://payroll.example/sp/P42",
-       "sp_metadata_uri": "https://payroll.example/md/P42"
-     }
-   ]
-
-8.2.2.  Configuration Response
-
-   The configuration response (Section 4.7.2) contains the following
-   additional members:
-
-   idp_entity_id  REQUIRED.  A string containing the entity identifier
-      of the identity provider.  If the identity provider sets up SSO
-      again between the same tenants, it SHOULD reuse the earlier
-      identifier if that still identifies the same identity provider and
-      tenant.  Otherwise, the application might have to remove its
-      connection.  Existing accounts then have to be linked again
-      (Section 8.5).
-
-   idp_metadata_uri  REQUIRED.  A string containing the HTTPS URL of the
-      identity provider's metadata document.
-
-   acs_locations  REQUIRED.  A nonempty array of distinct strings, each
-      of which is the exact HTTPS URL of an ACS location.  The array
-      MUST contain every location that the identity provider registered
-      for this connection and no others.  The order has no meaning, but
-      the identity provider MUST NOT change it while the set of
-      locations is unchanged, because arrays are compared in order
-      (Section 4.1).
-
-   In this response, the identity provider registers one ACS location
-   for P42.
-
-   {
-     "type": "urn:ietf:params:oauth:tenant-connection:saml",
-     "application": "https://payroll.example",
-     "aud_tenant": "P42",
-     "issuer": "https://login.example",
-     "tenant": "A17",
-     "idp_entity_id": "https://login.example/saml/A17",
-     "idp_metadata_uri": "https://login.example/md/A17",
-     "acs_locations": ["https://payroll.example/acs/P42"]
-   }
-
-8.2.3.  Metadata Validation
-
-   The publisher validates the service provider's metadata when it
-   verifies tenant correspondence (Section 3.3).  The application
-   validates the identity provider's metadata when it validates the
-   configuration response.  Each provider MUST verify the peer's
-   metadata, select exactly the named entity and role
-   ([SAML2-METADATA]), and verify the keys, identifiers, and endpoints
-   for the operator and tenant (Section 12.1).
-
-   The service provider's origin is the application origin, and the
-   identity provider's origin is the origin of the authorization
-   server's issuer identifier.  An entity identifier that is not an
-   HTTPS URL at the peer's origin requires an independently trusted
-   federation record or a verified mapping.
-
-   A SAML certificate MUST NOT be used to verify OAuth tokens.
-
-8.2.4.  Metadata Refresh and Key Rotation
-
-   An identity provider needs current service provider metadata to know
-   where it can send assertions (Section 8.2.5).  While the connection
-   is active, the following requirements apply to every identity
-   provider and to any service provider that uses keys from the peer's
-   metadata:
-
-   *  The provider MUST attempt to retrieve metadata from the approved
-      URL at least every 24 hours, or sooner if the metadata expires
-      (Section 4.3.1 of [SAML2-METADATA]).  HTTPS authenticates the
-      metadata.  An XML signature on it is OPTIONAL.
-
-   *  The provider SHOULD also attempt a refresh when it cannot verify a
-      signature and MUST limit the frequency of these attempts.
-
-   *  After a successful refresh, the provider MUST stop using keys that
-      the newly validated metadata omits.
-
-   Each provider MUST validate the retrieved metadata as described in
-   Section 8.2.3.  Section 5.5 limits which changes the provider can
-   apply to the connection.  During a refresh, the following rules
-   govern endpoint validation:
-
-   *  A change to the ACS locations listed in service provider metadata
-      does not by itself invalidate the document.  The identity provider
-      applies Section 8.2.5 to the latest validated list.  It MUST NOT
-      register a new ACS location through a refresh.  Adding one to the
-      connection requires an update (Section 5.2).
-
-   *  If a changed SSO service location is outside the identity
-      provider's origin and the application cannot independently verify
-      it, the application MUST ignore that location.  This alone does
-      not invalidate the document.  The application can use the other
-      verified locations and keys in the new metadata.  If it lists no
-      verified SSO service location, the application MUST NOT send an
-      authentication request until a verified location is available.
-
-   If the retrieved metadata fails validation, the provider MUST discard
-   it.  Neither a retrieval failure nor a validation failure changes the
-   retrieval time or expiration of the last successfully validated
-   metadata.
-
-   After either failure, the provider can use the last validated
-   metadata to verify signatures and send assertions to registered ACS
-   locations until that metadata expires.  It MUST NOT encrypt with a
-   key from metadata that it retrieved more than 48 hours earlier and
-   MUST NOT omit encryption for this reason.  Without valid metadata,
-   the provider MUST stop operations that depend on it until a refresh
-   succeeds.
-
-   A provider MUST publish a new signing key at least 48 hours before
-   using it, and MUST be able to decrypt with an encryption key for at
-   least 72 hours after removing it from its metadata.  Neither
-   requirement applies if the earlier key is compromised.
-
-8.2.5.  Assertion Consumer Service Locations
-
-   This service uses only the HTTP POST binding (Section 3.5 of
-   [SAML2-BINDINGS]) for assertions.  The identity provider MUST
-   register only exact HTTPS ACS locations that the service provider's
-   metadata lists with this binding.  It MUST attribute each location to
-   the requested application tenant using tenant-specific metadata or
-   trusted operator information.  If no location qualifies, setup fails
-   because of insufficient evidence (Section 3.3).
-
-   Metadata is tenant-specific if its URL serves only the requested
-   application tenant.  The identity provider can establish this in
-   either of two ways:
-
-   *  Use trusted operator information, such as documentation of a
-      separate URL for each tenant.
-
-   *  Include the URL in the check that provides a tenant pair
-      confirmation (Section 3.3.1).
-
-   A confirmation that omitted the URL is insufficient.  Neither the
-   URL's presence in the request nor a tenant identifier in the URL
-   establishes that the metadata is tenant-specific.  A listing in
-   shared metadata alone cannot establish which tenant an ACS location
-   serves.
-
-   The registered locations can be a subset of those in the metadata.
-   The application MUST reject the response unless its metadata lists
-   each location in acs_locations with the HTTP POST binding and the
-   location serves the requested application tenant.
-
-   The following requirements apply to assertions for this connection:
-
-   *  The application MUST request and accept assertions only at the
-      returned locations and only with the HTTP POST binding.  If an
-      authentication request contains an index, the metadata entry with
-      that index MUST have this binding.
-
-   *  The identity provider MUST send assertions only to a registered
-      location and only with the HTTP POST binding.  If the
-      authentication request or the default in the metadata
-      (Section 3.4.1 of [SAML2-CORE]) selects another location or
-      binding, the identity provider does not send an assertion.
-
-   *  The identity provider MUST NOT send an assertion to a registered
-      location that the latest validated metadata of the service
-      provider does not list with this binding.  If no registered
-      location is listed, it sends no assertions for the connection
-      until one is listed again or an update (Section 5.2) registers
-      another.  The connection remains active.
-
-8.2.6.  Assertion Processing
-
-   Sign-in uses the Web Browser SSO profile (Section 4.1 of
-   [SAML2-PROFILES]), including the correction to its signature rules in
-   E26 of [SAML2-ERRATA].  The application MUST validate the assertion
-   as defined in that profile and in [SAML2-CORE].  Three values
-   together select the SSO configuration (Section 8.1.1):
-
-   *  The issuer.
-
-   *  The service provider audience.
-
-   *  The receiving location that matches the validated recipient.
-
-   An issuer that serves two application tenants therefore needs a
-   distinct audience or receiving location for each.  The metadata URL
-   does not select an SSO configuration.
-
-   The identity provider MUST ensure that only the publisher tenant
-   authorized for an SSO configuration can cause it to issue assertions
-   that the application would accept for that configuration.  This
-   applies even to configurations established outside this protocol.  If
-   tenants that share an issuer and signing key cannot be isolated in
-   this way, each tenant needs a distinct issuer, signing key, or other
-   independently verified routing value.
-
-8.2.7.  Reuse After Removal
-
-   The application can retain an SSO configuration that the identity
-   provider removed (Section 12.6).  A new assertion could select that
-   configuration if it uses the same issuer, service provider entity
-   identifier, and ACS location.
-
-   The identity provider MUST NOT reuse that combination in a
-   configuration for a different publisher tenant or application tenant
-   unless it has verified one of the following conditions:
-
-   *  The application would reject the assertions of the new
-      configuration for the removed one, for example because they are
-      signed with a key that is not in the metadata for the removed
-      configuration.  This MUST remain true when either configuration's
-      keys are rotated.
-
-   *  The application no longer has the removed configuration.  The
-      passage of time alone does not establish this.
-
-   This rule also applies to an ACS location that an update removes.  To
-   apply it, the identity provider only needs to retain the two tenants,
-   these three values, and any restriction on signing keys.
-
-8.3.  OpenID Connect
+8.2.  OpenID Connect
 
    The service type is urn:ietf:params:oauth:tenant-connection:oidc.
    The authenticated client acts as the OpenID Connect Relying Party and
@@ -2252,7 +2086,7 @@ Table of Contents
    The requests and responses in Section 4 show Payroll setting up this
    service with Acme's identity provider.
 
-8.3.1.  Setup
+8.2.1.  Setup
 
    The authorization details object and the configuration response
    contain only the members defined in Section 4.1 and Section 4.7.2.
@@ -2265,7 +2099,7 @@ Table of Contents
    permits installation without confirmation under the conditions in
    Section 4.8.
 
-8.3.2.  Authentication Request and ID Token Processing
+8.2.2.  Authentication Request and ID Token Processing
 
    Each sign-in uses the authorization code flow with PKCE and client
    authentication.  The publisher MUST NOT issue an authorization code
@@ -2329,7 +2163,269 @@ Table of Contents
      | A17       | P99         | payroll-P99 | Yes                   |
      +-----------+-------------+-------------+-----------------------+
 
-                                  Table 6
+                                  Table 8
+
+8.3.  SAML 2.0
+
+   The service type is urn:ietf:params:oauth:tenant-connection:saml.
+   The application acts as the SAML service provider and the publisher
+   as the SAML identity provider.
+
+   During setup, the providers exchange entity identifiers and metadata
+   URLs.  The identity provider also returns the ACS locations that it
+   selected from the service provider's metadata (Section 8.3.5).  In
+   the examples below, Payroll's operator has confirmed that each
+   metadata URL serves one tenant.
+
+8.3.1.  Authorization Details
+
+   The authorization details object contains the following additional
+   string members:
+
+   sp_entity_id  REQUIRED.  The entity identifier of the service
+      provider.
+
+   sp_metadata_uri  REQUIRED.  The HTTPS URL of the service provider's
+      metadata document.
+
+   The service provider's metadata SHOULD list the user attributes that
+   the application needs in RequestedAttribute elements and use
+   isRequired to mark those that it cannot work without (Section 2.4.4.2
+   of [SAML2-METADATA]).  The publisher can use this information to
+   configure them during setup.  Their release still requires permission
+   (Section 8.4).
+
+   Payroll's decoded authorization_details parameter includes its entity
+   identifier and metadata URL for P42.
+
+   [
+     {
+       "type": "urn:ietf:params:oauth:tenant-connection:saml",
+       "tenant": "A17",
+       "aud_tenant": "P42",
+       "sp_entity_id": "https://payroll.example/sp/P42",
+       "sp_metadata_uri": "https://payroll.example/md/P42"
+     }
+   ]
+
+8.3.2.  Configuration Response
+
+   The configuration response (Section 4.7.2) contains the following
+   additional members:
+
+   idp_entity_id  REQUIRED.  A string containing the entity identifier
+      of the identity provider.  If the identity provider sets up SSO
+      again between the same tenants, it SHOULD reuse the earlier
+      identifier if that still identifies the same identity provider and
+      tenant.  Otherwise, the application might have to remove its
+      connection.  Existing accounts then have to be linked again
+      (Section 8.5).
+
+   idp_metadata_uri  REQUIRED.  A string containing the HTTPS URL of the
+      identity provider's metadata document.
+
+   acs_locations  REQUIRED.  A nonempty array of distinct strings, each
+      of which is the exact HTTPS URL of an ACS location.  The array
+      MUST contain every location that the identity provider registered
+      for this connection and no others.  The order has no meaning, but
+      the identity provider MUST NOT change it while the set of
+      locations is unchanged, because arrays are compared in order
+      (Section 4.1).
+
+   In this response, the identity provider registers one ACS location
+   for P42.
+
+   {
+     "type": "urn:ietf:params:oauth:tenant-connection:saml",
+     "application": "https://payroll.example",
+     "aud_tenant": "P42",
+     "issuer": "https://login.example",
+     "tenant": "A17",
+     "idp_entity_id": "https://login.example/saml/A17",
+     "idp_metadata_uri": "https://login.example/md/A17",
+     "acs_locations": ["https://payroll.example/acs/P42"]
+   }
+
+8.3.3.  Metadata Validation
+
+   The publisher validates the service provider's metadata when it
+   verifies tenant correspondence (Section 3.3).  The application
+   validates the identity provider's metadata when it validates the
+   configuration response.  Each provider MUST verify the peer's
+   metadata, select exactly the named entity and role
+   ([SAML2-METADATA]), and verify the keys, identifiers, and endpoints
+   for the operator and tenant (Section 12.1).
+
+   The service provider's origin is the application origin, and the
+   identity provider's origin is the origin of the authorization
+   server's issuer identifier.  An entity identifier that is not an
+   HTTPS URL at the peer's origin requires an independently trusted
+   federation record or a verified mapping.
+
+   A SAML certificate MUST NOT be used to verify OAuth tokens.
+
+8.3.4.  Metadata Refresh and Key Rotation
+
+   An identity provider needs current service provider metadata to know
+   where it can send assertions (Section 8.3.5).  While the connection
+   is active, the following requirements apply to every identity
+   provider and to any service provider that uses keys from the peer's
+   metadata:
+
+   *  The provider MUST attempt to retrieve metadata from the approved
+      URL at least every 24 hours, or sooner if the metadata expires
+      (Section 4.3.1 of [SAML2-METADATA]).  HTTPS authenticates the
+      metadata.  An XML signature on it is OPTIONAL.
+
+   *  The provider SHOULD also attempt a refresh when it cannot verify a
+      signature and MUST limit the frequency of these attempts.
+
+   *  After a successful refresh, the provider MUST stop using keys that
+      the newly validated metadata omits.
+
+   Each provider MUST validate the retrieved metadata as described in
+   Section 8.3.3.  Section 5.5 limits which changes the provider can
+   apply to the connection.  During a refresh, the following rules
+   govern endpoint validation:
+
+   *  A change to the ACS locations listed in service provider metadata
+      does not by itself invalidate the document.  The identity provider
+      applies Section 8.3.5 to the latest validated list.  It MUST NOT
+      register a new ACS location through a refresh.  Adding one to the
+      connection requires an update (Section 5.2).
+
+   *  If a changed SSO service location is outside the identity
+      provider's origin and the application cannot independently verify
+      it, the application MUST ignore that location.  This alone does
+      not invalidate the document.  The application can use the other
+      verified locations and keys in the new metadata.  If it lists no
+      verified SSO service location, the application MUST NOT send an
+      authentication request until a verified location is available.
+
+   If the retrieved metadata fails validation, the provider MUST discard
+   it.  Neither a retrieval failure nor a validation failure changes the
+   retrieval time or expiration of the last successfully validated
+   metadata.
+
+   After either failure, the provider can use the last validated
+   metadata to verify signatures and send assertions to registered ACS
+   locations until that metadata expires, subject to the limit on
+   encryption keys below.  Without valid metadata, the provider MUST
+   stop operations that depend on it until a refresh succeeds.
+
+   The following limits apply to key rotation:
+
+   *  A provider MUST publish a new signing key at least 48 hours before
+      using it, unless the earlier key is compromised.
+
+   *  A provider MUST NOT encrypt with a key from metadata that it
+      retrieved more than 48 hours earlier and MUST NOT omit encryption
+      for this reason.
+
+   *  A provider MUST be able to decrypt with an encryption key for at
+      least 72 hours after removing it from its metadata, unless that
+      key is compromised.
+
+8.3.5.  Assertion Consumer Service Locations
+
+   This service uses only the HTTP POST binding (Section 3.5 of
+   [SAML2-BINDINGS]) for assertions.  The identity provider MUST
+   register only exact HTTPS ACS locations that the service provider's
+   metadata lists with this binding.  It MUST attribute each location to
+   the requested application tenant using tenant-specific metadata or
+   trusted operator information.  If no location qualifies, setup fails
+   because of insufficient evidence (Section 3.3).
+
+   Metadata is tenant-specific if its URL serves only the requested
+   application tenant.  The identity provider can establish this in
+   either of two ways:
+
+   *  Use trusted operator information, such as documentation of a
+      separate URL for each tenant.
+
+   *  Include the URL in the check that provides a tenant pair
+      confirmation (Section 3.3.1).
+
+   A confirmation that omitted the URL is insufficient.  Neither the
+   URL's presence in the request nor a tenant identifier in the URL
+   establishes that the metadata is tenant-specific.  A listing in
+   shared metadata alone cannot establish which tenant an ACS location
+   serves.
+
+   The registered locations can be a subset of those in the metadata.
+   The application MUST reject the response unless its metadata lists
+   each location in acs_locations with the HTTP POST binding and the
+   location serves the requested application tenant.
+
+   The following requirements apply to assertions for this connection:
+
+   *  The application MUST request and accept assertions only at the
+      returned locations and only with the HTTP POST binding.  If an
+      authentication request contains an index, the metadata entry with
+      that index MUST have this binding.
+
+   *  The identity provider MUST send assertions only to a registered
+      location and only with the HTTP POST binding.  If the
+      authentication request or the default in the metadata
+      (Section 3.4.1 of [SAML2-CORE]) selects another location or
+      binding, the identity provider does not send an assertion.
+
+   *  The identity provider MUST NOT send an assertion to a registered
+      location that the latest validated metadata of the service
+      provider does not list with this binding.  If no registered
+      location is listed, it sends no assertions for the connection
+      until one is listed again or an update (Section 5.2) registers
+      another.  The connection remains active.
+
+8.3.6.  Assertion Processing
+
+   Sign-in uses the Web Browser SSO profile (Section 4.1 of
+   [SAML2-PROFILES]), including the correction to its signature rules in
+   E26 of [SAML2-ERRATA].  The application MUST validate the assertion
+   as defined in that profile and in [SAML2-CORE].  Three values
+   together select the SSO configuration (Section 8.1.1):
+
+   *  The issuer.
+
+   *  The service provider audience.
+
+   *  The receiving location that matches the validated recipient.
+
+   An issuer that serves two application tenants therefore needs a
+   distinct audience or receiving location for each.  The metadata URL
+   does not select an SSO configuration.
+
+   The identity provider MUST ensure that only the publisher tenant
+   authorized for an SSO configuration can cause it to issue assertions
+   that the application would accept for that configuration.  This
+   applies even to configurations established outside this protocol.  If
+   tenants that share an issuer and signing key cannot be isolated in
+   this way, each tenant needs a distinct issuer, signing key, or other
+   independently verified routing value.
+
+8.3.7.  Reuse After Removal
+
+   The application can retain an SSO configuration that the identity
+   provider removed (Section 12.6).  A new assertion could select that
+   configuration if it uses the same issuer, service provider entity
+   identifier, and ACS location.
+
+   The identity provider MUST NOT reuse that combination in a
+   configuration for a different publisher tenant or application tenant
+   unless it has verified one of the following conditions:
+
+   *  The application would reject the assertions of the new
+      configuration for the removed one, for example because they are
+      signed with a key that is not in the metadata for the removed
+      configuration.  This MUST remain true when either configuration's
+      keys are rotated.
+
+   *  The application no longer has the removed configuration.  The
+      passage of time alone does not establish this.
+
+   This rule also applies to an ACS location that an update removes.  To
+   apply it, the identity provider only needs to retain the two tenants,
+   these three values, and any restriction on signing keys.
 
 8.4.  User Attributes
 
@@ -2436,7 +2532,7 @@ Table of Contents
      |                   | provider (A17) |                         |
      +-------------------+----------------+-------------------------+
 
-                                 Table 7
+                                 Table 9
 
    The two connections are independent.  Appendix A.3 shows how an
    administrator can set up both in one browser session.
@@ -2874,13 +2970,11 @@ Table of Contents
    Otherwise, it could accept an assertion that was signed for one
    service as an assertion for another.
 
-   A resource identifier does not have to be the URL at which the
-   resource is accessed.  If a service can share a URL with another
-   service, such as a SCIM base URI, its profile MUST define a different
-   resource identifier and specify how the application obtains and
-   validates both the identifier and the URL.  The publisher then uses
-   the access token, not the URL, to determine which resource a request
-   can access.
+   If a service can share a URL with another service, such as a SCIM
+   base URI, its profile MUST define a different resource identifier and
+   specify how the application obtains and validates both the identifier
+   and the URL.  The publisher then uses the access token, not the URL,
+   to determine which resource a request can access.
 
    A profile that requires the publisher to accept connection assertions
    MUST also require its metadata to include the values that Section 3.2
@@ -3139,7 +3233,7 @@ Table of Contents
    provider that still relies on a customer contact's answer needs the
    information specified in Section 3.3.2.  A provider can also need
    records to enforce a local prohibition (Section 5.7) or to prevent
-   unsafe reuse of SAML identifiers and locations (Section 8.2.7).
+   unsafe reuse of SAML identifiers and locations (Section 8.3.7).
 
    After setup, user provisioning (Section 9) transfers personal data.
    The application SHOULD send only the users, groups, and attributes
@@ -3158,13 +3252,13 @@ Table of Contents
    *  Common Name: Tenant Connection Authorization for SAML Single Sign-
       On
    *  Change Controller: IETF
-   *  Specification Document(s): Section 8.2 of this document
+   *  Specification Document(s): Section 8.3 of this document
 
    *  URN: urn:ietf:params:oauth:tenant-connection:oidc
    *  Common Name: Tenant Connection Authorization for OpenID Connect
       Single Sign-On
    *  Change Controller: IETF
-   *  Specification Document(s): Section 8.3 of this document
+   *  Specification Document(s): Section 8.2 of this document
 
    *  URN: urn:ietf:params:oauth:tenant-connection:scim
    *  Common Name: Tenant Connection Authorization for User Provisioning
@@ -3518,6 +3612,27 @@ A.3.  SSO Followed by User Provisioning
 
    SSO remains available while provisioning awaits approval.  A failed
    or abandoned provisioning setup leaves SSO unchanged.
+
+Appendix B.  Open Issues
+
+   This section is to be removed before publishing as an RFC.
+
+   Feedback on the following questions would help direct this document.
+
+   1.  Tenant verification: Can providers obtain the evidence that
+       Section 3.3 requires?  Should another specification define an
+       interoperable way to obtain it?
+
+   2.  Client authentication: For connection assertions, the assertion
+       signature replaces the client authentication that Section 5 of
+       [I-D.ietf-oauth-client-id-metadata-document] requires
+       (Section 7.3).  Is this appropriate, and which document should
+       define it?
+
+   3.  Tenant claim: [I-D.ietf-oauth-identity-assertion-authz-grant]
+       defines aud_tenant for the tenant of a resource authorization
+       server.  Is it also the right claim for the tenant of a Relying
+       Party (Section 8.2.2)?
 
 Author's Address
 
