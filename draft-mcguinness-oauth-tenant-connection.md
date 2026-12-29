@@ -2634,10 +2634,7 @@ configuration response has no additional members ({{config-response}}).
 Without explicit permission, the application obtains confirmation as
 described in {{install}}.
 
-A profile MAY require an existing service. The profile then specifies
-how to identify the service record, when to check it, and the effect of
-its disablement, removal, or replacement. Neither such a dependency nor
-control of a service record establishes tenant correspondence
+Control of a service record does not establish tenant correspondence
 ({{evidence}}). Acceptance of an issuer, key, or configuration for one
 service does not authorize another service.
 
