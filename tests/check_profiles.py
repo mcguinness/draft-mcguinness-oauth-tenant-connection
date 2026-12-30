@@ -2549,6 +2549,19 @@ class SamlMetadataDuringSetup(unittest.TestCase):
         self.assertTrue(self.check_at_commit(started=10, committed=34, changed=20))
 
 
+class DeferralRegistration(unittest.TestCase):
+    """Accepting deferral is enough to poll."""
+
+    def test_rules(self):
+        text = " ".join(section('deferral-request').split())
+        for rule in (
+                'A client that includes `completion_mode` does not need to register the grant type used for polling',
+                'The server MUST NOT reject a poll because the client registration omits that grant type.',
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 

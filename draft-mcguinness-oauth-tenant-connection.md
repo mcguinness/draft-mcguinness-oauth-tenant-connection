@@ -1541,6 +1541,11 @@ the server MAY issue a code while verification or approval is pending.
 Otherwise it MUST complete both before issuing a code. It MUST NOT
 issue a code if a check has failed.
 
+A client that includes `completion_mode` does not need to register the
+grant type used for polling ({{Section 6.5 of
+I-D.ietf-oauth-deferred-token-response}}). The server MUST NOT reject a
+poll because the client registration omits that grant type.
+
 The server validates and consumes the code at redemption
 ({{token-request}}). If either decision is still pending, it returns a
 deferred response ({{Section 6.4 of
