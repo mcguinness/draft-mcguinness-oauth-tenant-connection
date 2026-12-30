@@ -2479,6 +2479,10 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("initiation-request",
+         "The requester MUST enter the publisher tenant or select one that the application "
+         "already associates with the application tenant. The application MUST NOT fill in or "
+         "suggest the `tenant` value from the request, and MUST stop if the two values differ."),
         ("discovery",
          "it MUST verify from trusted operator information, such as an application catalog, "
          "that the exact issuer identifier, including any path, belongs to a known operator"),

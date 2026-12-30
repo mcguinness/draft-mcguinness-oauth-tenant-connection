@@ -1486,7 +1486,8 @@ browser to the registered URL with an HTTP GET. It uses
 `tenant`
 : OPTIONAL. The publisher's identifier for its tenant. The publisher
   MUST NOT send the identifier of a tenant other than the one in which
-  the requester is signed in.
+  the requester is signed in. The application uses this value only to
+  detect a mismatch.
 
 `type`
 : OPTIONAL. The authorization details type of the requested service
@@ -1523,9 +1524,12 @@ approval. The application processes the request in this order:
    value to retrieve metadata or redirect the browser before the
    verification in step 4 succeeds.
 
-3. The requester selects the application tenant and provides the
-   publisher tenant or the service if the request omits it. The
-   application MUST NOT take the application tenant, client identifier,
+3. The requester selects the application tenant and provides the service
+   if the request omits it. The requester MUST enter the publisher
+   tenant or select one that the application already associates with the
+   application tenant. The application MUST NOT fill in or suggest the
+   `tenant` value from the request, and MUST stop if the two values
+   differ. It MUST NOT take the application tenant, client identifier,
    or redirect URI from the request. It MUST NOT select a different
    service in place of a `type` value that it does not support.
 
@@ -2895,8 +2899,10 @@ later metadata refresh can make.
 An attacker can send an application user a setup initiation request
 ({{initiation-request}}) naming the attacker's tenant at the publisher.
 If SSO setup succeeded, users of that tenant could sign in to the
-victim's application tenant. The application's independent check of
-tenant correspondence prevents this.
+victim's application tenant. The application therefore does not take
+the publisher's tenant from the request, and the administrator approves
+its exact identifier. These measures do not help if the attacker
+persuades the victim to enter that identifier ({{tenant-substitution}}).
 
 The application MUST NOT let an initiation request change an existing
 connection, a pending transaction, or a session, except by
