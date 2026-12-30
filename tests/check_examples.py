@@ -34,6 +34,7 @@ def section(anchor):
 
 SAML = section("saml")
 SCIM = section("scim")
+CLIENT_ACCESS = section("client-access")
 WORKLOAD = section("workload")
 ACCESS = section("access")
 SETUP = section("authorization")
@@ -87,6 +88,8 @@ class Examples(unittest.TestCase):
         cls.saml, cls.sign_in = examples(SAML)
         cls.oidc, cls.oidc_result = oidc_examples()
         cls.scim, cls.scim_result = examples(SCIM)
+        cls.api, = examples(CLIENT_ACCESS)
+        cls.api_token, = messages(CLIENT_ACCESS)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
         cls.registration = fixture("client-registration.json")
@@ -156,14 +159,14 @@ class Examples(unittest.TestCase):
     def test_oauth_uri_registrations(self):
         proposed = re.findall(r"^\* URN: `([^`]+)`$", DRAFT, re.M)
         self.assertCountEqual(proposed, [item["type"] for item in
-                                         self.saml + self.oidc + self.scim + self.wag])
+                                         self.saml + self.oidc + self.scim + self.api + self.wag])
 
     def test_discovery(self):
         m = self.metadata
         self.assertEqual(m["issuer"], DIRECTORY)
         self.assertEqual(m["response_types_supported"], ["code"])
         self.assertCountEqual(m["authorization_details_types_supported"],
-                              [self.saml[0]["type"], self.oidc[0]["type"]])
+                              [self.saml[0]["type"], self.oidc[0]["type"], self.api[0]["type"]])
         self.assertIs(m["authorization_response_iss_parameter_supported"], True)
         self.assertIn("private_key_jwt", m["token_endpoint_auth_methods_supported"])
         self.assertIn("S256", m["code_challenge_methods_supported"])
@@ -285,6 +288,24 @@ class Examples(unittest.TestCase):
         self.assertEqual(json.loads(request["authorization_details"],
                                     object_pairs_hook=unique), self.scim)
         self.assertEqual(request["resource"], self.scim_result["scim_base_uri"])
+
+    def test_client_access_request(self):
+        (detail,), (start, fields, request) = self.api, self.api_token
+        common = {"type": TYPE_PREFIX + "client-access", "tenant": "AcmeStaff",
+                  "aud_tenant": "AcmeProd"}
+        self.assertEqual(detail, dict(common, locations=["https://api.login.example"],
+                                      scope="directory.read"))
+        self.assertEqual(start, "POST /token HTTP/1.1")
+        self.assertEqual(f"https://{fields['Host']}/token", self.metadata["token_endpoint"])
+        self.assertEqual(json.loads(request["authorization_details"],
+                                    object_pairs_hook=unique), [common])
+        self.assertIn(request["resource"], detail["locations"])
+        self.assertEqual({k: v for k, v in request.items()
+                          if k not in ("authorization_details", "resource")},
+                         {k: v for k, v in self.later[2].items()
+                          if k not in ("authorization_details", "resource")})
+        self.assertLessEqual(set(detail["scope"].split()),
+                             set(self.registration["scope"].split()))
 
     def test_client_registers_both_grants(self):
         self.assertEqual(self.registration["grant_types"],

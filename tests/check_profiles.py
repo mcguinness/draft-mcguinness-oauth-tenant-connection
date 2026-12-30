@@ -5,7 +5,7 @@ import unittest
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from check_examples import (CLIENT, DRAFT, PROVISIONER, SAML, SCIM, TYPE_PREFIX, WORKLOAD,
+from check_examples import (CLIENT, CLIENT_ACCESS, DRAFT, PROVISIONER, SAML, SCIM, TYPE_PREFIX, WORKLOAD,
                             examples, fixture, oidc_examples, section)
 
 OIDC = section("oidc")
@@ -23,7 +23,7 @@ class DraftRequirements(unittest.TestCase):
         rows = [[cell.strip().lower() for cell in line.strip("|").split("|")]
                 for line in section("service-comparison").splitlines()
                 if line.startswith("| ")]
-        roles = {service: pair for service, *pair in rows[2:6]}
+        roles = {service: pair for service, *pair in rows[2:7]}
         self.assertEqual(rows[0], ["service", "application", "publisher"])
         for name, anchor, sentence in (
                 ("openid connect", "oidc", "client acts as the openid connect {} and the "
@@ -61,7 +61,8 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("Authorization servers SHOULD support these documents.", text)
         self.assertIn("The application origin is the origin of the client identifier. The "
                       "authorization server MUST verify this origin and its operator "
-                      "before retrieving the document.", text)
+                      "before retrieving the document, except as described in "
+                      "{{client-access-permission}}.", text)
         self.assertIn("MUST reject the document if the redirect URIs or `jwks_uri` have "
                       "another origin", text)
         self.assertIn("apply whenever the authorization server uses a Client ID Metadata "
@@ -422,7 +423,8 @@ class EvidenceReuse(unittest.TestCase):
         column = rows[start].index("Ownership evidence")
         self.assertEqual({row[0].split(" (")[0]: row[column] for row in rows[start + 2:]},
                          {"OpenID Connect": "Optional", "SAML 2.0": "Optional",
-                          "User provisioning": "Optional", "Workload": "Required"})
+                          "User provisioning": "Optional", "Client access": "Optional",
+                      "Workload": "Required"})
 
     def test_approval_at_both_providers_completes_sso_and_provisioning(self):
         # One administrator, no ownership evidence at either provider.
@@ -1411,6 +1413,83 @@ class Completion(unittest.TestCase):
                 with self.assertRaises(PermissionError):  # The approval expired.
                     self.commit(details, expected, read, confirm, expired=True,
                                 local_checks=False)
+
+
+class ClientAccess(unittest.TestCase):
+    """The administrators approve exact resources and scopes for one tenant pair."""
+
+    CONFIG = "https://login.example/tenant-configuration"
+    SCIM_BASE = "https://login.example/scim/v2/AcmeStaff"
+    API = "https://api.login.example"
+
+    def setUp(self):
+        (self.detail,), = examples(CLIENT_ACCESS)
+        # Everything the publisher offers through some service.
+        self.offered = {self.API: {"directory.read", "directory.write"}}
+
+    def valid(self, detail):
+        """Decide whether the publisher accepts the authorization details."""
+        locations, scope = detail.get("locations"), detail.get("scope")
+        if set(detail) != {"type", "tenant", "aud_tenant", "locations", "scope"}:
+            return False
+        if not isinstance(locations, list) or not locations or not isinstance(scope, str):
+            return False
+        scopes = scope.split(" ")
+        if len(set(locations)) != len(locations) or len(set(scopes)) != len(scopes):
+            return False
+        return all(uri in self.offered and uri not in (self.CONFIG, self.SCIM_BASE)
+                   and set(scopes) <= self.offered[uri] for uri in locations)
+
+    def test_details(self):
+        self.assertTrue(self.valid(self.detail))
+        self.offered |= {self.CONFIG: {"directory.read"}, self.SCIM_BASE: {"directory.read"}}
+        for change in ({"locations": []}, {"locations": self.API},
+                       {"locations": [self.API, self.API]}, {"scope": ""},
+                       {"scope": ["directory.read"]}, {"scope": "directory.read directory.read"},
+                       {"scope": "directory.read admin"}, {"locations": [self.CONFIG]},
+                       {"locations": [self.API, self.SCIM_BASE]}, {"actions": ["read"]}):
+            with self.subTest(change=change):
+                self.assertFalse(self.valid(dict(self.detail, **change)))
+        for name in ("locations", "scope"):
+            with self.subTest(missing=name):
+                self.assertFalse(self.valid({k: v for k, v in self.detail.items() if k != name}))
+
+    def test_token_request_names_the_connection_but_not_its_terms(self):
+        requests = AccessTokenRequests()
+        requests.connections = [dict(
+            detail=self.detail, active=True, client=CLIENT, resources=self.detail["locations"],
+            scopes=tuple(self.detail["scope"].split()))]
+        requests.permitted = {(CLIENT, "AcmeProd", self.detail["type"])}
+        common = {name: self.detail[name] for name in ("type", "tenant", "aud_tenant")}
+        self.assertEqual(requests.issue(common, self.API, client=CLIENT)["scopes"],
+                         ("directory.read",))
+        self.assertEqual(requests.issue(common, self.API, client=CLIENT,
+                                        scope="directory.write"), "invalid_scope")
+        self.assertEqual(requests.issue(self.detail, self.API, client=CLIENT),
+                         "invalid_authorization_details")
+        # Birch is another customer of the same application.
+        self.assertEqual(requests.issue(dict(common, aud_tenant="BirchProd"), self.API,
+                                        client=CLIENT), "invalid_authorization_details")
+        self.assertIn("token request under {{access}} contains only the three common "
+                      "members", " ".join(section("comparison").split()))
+
+    def test_administrator_sees_who_and_what(self):
+        text = " ".join(section("client-access-approval").split())
+        self.assertIn("The complete client identifier, and whether the publisher has "
+                      "independently verified who operates the client. If it has not, it "
+                      "MUST mark the client's name and logo as unverified.", text)
+        self.assertIn("Each requested resource, and what each scope permits.", text)
+        self.assertIn("MUST NOT commit with fewer or additional resources or scopes.", text)
+
+    def test_commit_without_confirmation(self):
+        self.assertIn("The configuration response has no additional members, and the "
+                      "application MAY commit without confirmation ({{completion}}).",
+                      " ".join(section("client-access-details").split()))
+        self.assertIn("(here, only OpenID Connect, {{oidc-setup}}, and client access, "
+                      "{{client-access-details}})", " ".join(section("completion").split()))
+        self.assertIn("| Client access ({{client-access}}) | Optional | Conditional |",
+                      section("service-comparison"))
+        self.assertIn("| Client access | `locations`, `scope` | None |", section("details"))
 
 
 class AccessTokenRequests(unittest.TestCase):
@@ -2953,6 +3032,38 @@ class ClientIdMetadata(unittest.TestCase):
         self.state["permissions"] = {CLIENT: {"P42"}}
         self.assertTrue(self.accept(CLIENT, "P42", **self.state))
         self.assertFalse(self.accept(CLIENT, "P99", **self.state))
+
+    @classmethod
+    def accept_for_client_access(cls, client_id, *, document, blocked=(), shared=()):
+        """The origin is enough unless the publisher blocks it or knows it is shared."""
+        origin = "{0.scheme}://{0.netloc}".format(urlsplit(client_id))
+        if origin in blocked or client_id in blocked or origin in shared:
+            return False
+        return cls.accept(client_id, "any", document=document, operators={origin},
+                          permissions={client_id: {"*"}})
+
+    def test_client_access_needs_no_permission_in_advance(self):
+        state = dict(document=lambda: self.document)
+        self.assertTrue(self.accept_for_client_access(CLIENT, **state))
+        origin = "https://payroll.example"
+        for change in (dict(blocked={origin}), dict(blocked={CLIENT}), dict(shared={origin})):
+            with self.subTest(change=change):
+                self.assertFalse(self.accept_for_client_access(CLIENT, **state, **change))
+        # Every other requirement for the document still applies.
+        self.document = dict(self.document, jwks_uri="https://keys.example/jwks")
+        self.assertFalse(self.accept_for_client_access(CLIENT, **state))
+        # The exception does not reach the other services.
+        self.document = fixture("client-registration.json")
+        self.assertFalse(self.accept(CLIENT, "P42", document=lambda: self.document,
+                                     operators=set(), permissions={}))
+        text = " ".join(section("client-access-permission").split())
+        self.assertIn("For this service only, a client that the authorization server "
+                      "authenticates using its Client ID Metadata Document", text)
+        self.assertIn("MUST be able to block a client identifier or an origin. When it "
+                      "blocks a client, it MUST disable the client's connections for this "
+                      "service", text)
+        self.assertIn("MUST NOT rely on this section for an origin where it knows that "
+                      "parties other than the operator can publish documents", text)
 
     def test_document_alone_grants_nothing(self):
         self.state["permissions"] = {}

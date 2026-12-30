@@ -23,7 +23,8 @@
   "authorization_response_iss_parameter_supported": true,
   "authorization_details_types_supported": [
     "urn:ietf:params:oauth:tenant-connection:saml",
-    "urn:ietf:params:oauth:tenant-connection:oidc"
+    "urn:ietf:params:oauth:tenant-connection:oidc",
+    "urn:ietf:params:oauth:tenant-connection:client-access"
   ],
   "tenant_configuration_endpoint": "https://login.example/tenant-configuration"
 }

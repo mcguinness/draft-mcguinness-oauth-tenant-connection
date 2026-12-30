@@ -138,7 +138,8 @@ in each token request.
 
 This document defines services for single sign-on with OpenID Connect
 or SAML 2.0, user provisioning with the System for Cross-domain Identity
-Management (SCIM), and registration of a workload identity provider.
+Management (SCIM), client access to APIs without a user, and
+registration of a workload identity provider.
 
 --- middle
 
@@ -165,9 +166,9 @@ the OAuth 2.0 authorization code grant {{RFC6749}} to request a service
 from the other provider, the publisher. The application identifies the
 service and both tenants using Rich Authorization Requests {{RFC9396}}.
 It uses the resulting access token to retrieve the approved
-configuration from the publisher. For user provisioning, it then
-obtains access tokens using the client credentials grant and names both
-tenants in each request ({{access}}).
+configuration from the publisher. For user provisioning and client
+access, it then obtains access tokens using the client credentials grant
+and names both tenants in each request ({{access}}).
 
 A connection covers one service. An administrator at each provider
 approves the service for the specified pair of tenants. SSO and user
@@ -175,9 +176,10 @@ provisioning require separate approvals even when the same person
 configures both. Each provider can disable a connection independently
 ({{lifecycle}}).
 
-The protocol assumes that the publisher already has permission from
-the application operator for the client to represent the application
-tenant ({{client}}). The application must already know the publisher's
+Except for client access ({{client-access-permission}}), the protocol
+assumes that the publisher already has permission from the application
+operator for the client to represent the application tenant
+({{client}}). The application must already know the publisher's
 operator and be able to verify the publisher's issuer identifier
 ({{discovery}}).
 
@@ -190,7 +192,8 @@ identity provider always requires it ({{ownership}}).
 
 This document defines authorization details types for SSO using OpenID
 Connect or SAML 2.0 ({{sso}}), user provisioning using the System for
-Cross-domain Identity Management (SCIM) ({{scim}}), and registration
+Cross-domain Identity Management (SCIM) ({{scim}}), client access to
+protected resources without a user ({{client-access}}), and registration
 of workload identity providers ({{workload}}). Providers implement the
 roles and services they need. {{profiles}} describes how to define
 additional services.
@@ -298,6 +301,7 @@ Disabling provisioning leaves SSO in place.
 | OpenID Connect | Relying Party | OpenID Provider |
 | SAML 2.0 | Service provider | Identity provider |
 | User provisioning | SCIM client | SCIM service provider |
+| Client access | OAuth client | Operates the authorization server and the protected resources |
 | Workload | Operates the authorization server that accepts workload grants | Operates the workload identity provider |
 {: #roles title="Provider Roles by Service"}
 
@@ -311,6 +315,7 @@ administrator's acceptance of the returned configuration ({{completion}}).
 | OpenID Connect ({{oidc}}) | Optional | Conditional |
 | SAML 2.0 ({{saml}}) | Optional | Required |
 | User provisioning ({{scim}}) | Optional | Required |
+| Client access ({{client-access}}) | Optional | Conditional |
 | Workload ({{workload}}) | Required | Required |
 {: #service-rules title="Setup Requirements by Service"}
 
@@ -391,6 +396,7 @@ services ({{Section 10 of RFC9396}}).
 The server obtains permission independently of the client through an
 authenticated channel such as partner onboarding. Neither a tenant name
 in `client_id` nor a Client ID Metadata Document alone grants permission.
+{{client-access-permission}} defines an exception for client access.
 
 ### Client ID Metadata Documents {#client-document}
 
@@ -408,7 +414,8 @@ in advance:
 
 * The application origin is the origin of the client identifier. The
   authorization server MUST verify this origin and its operator before
-  retrieving the document.
+  retrieving the document, except as described in
+  {{client-access-permission}}.
 * The authorization server MUST reject the document if the redirect URIs
   or `jwks_uri` have another origin.
 * The document MUST list `private_key_jwt` in
@@ -709,6 +716,7 @@ request and response contain.
 | OpenID Connect | None | None |
 | SAML 2.0 | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri`, `acs_location` |
 | User provisioning | None | `scim_base_uri` |
+| Client access | `locations`, `scope` | None |
 | Workload | `authorization_server` | `workload_issuer` |
 {: #service-fields title="Service-Specific Request and Response Members"}
 
@@ -720,7 +728,8 @@ reassign them. A tenant identifier is an opaque string to the peer. The
 
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
-details object and the configuration response ({{config-response}}).
+details object and the configuration response ({{config-response}}). A token
+request under {{access}} contains only the three common members.
 Both objects use the same comparison rules.
 
 * Compare strings, including URIs, exactly ({{Section 6.2.1 of
@@ -954,7 +963,7 @@ REQUIRED strings and any service-specific members ({{service-fields}}).
 
 The client MUST match all five values to the original transaction
 ({{comparison}}) and validate the complete response for the service.
-OpenID Connect adds no members.
+OpenID Connect and client access add no members.
 
 ~~~ http-message
 HTTP/1.1 200 OK
@@ -975,7 +984,8 @@ Cache-Control: no-store
 The application MAY commit without administrator confirmation only
 when all three conditions hold at the time of the commit.
 
-* The service permits it (only OpenID Connect here, {{oidc-setup}}).
+* The service permits it (here, only OpenID Connect, {{oidc-setup}}, and
+  client access, {{client-access-details}}).
 * The original approval is valid.
 * The setup token has not expired according to `expires_in`.
 
@@ -1459,9 +1469,10 @@ connection is the arrangement. No further administrator interaction is
 required.
 
 Each service specifies the resources and operations it authorizes
-({{profiles}}). Of the services in this document, only user provisioning
-gives access to protected resources ({{scim-token}}). Support for the
-grant alone does not imply support for this use.
+({{profiles}}). In this document, user provisioning ({{scim-token}}) and
+client access ({{client-access-token}}) give access to protected
+resources. Support for the grant alone does not imply support for this
+use.
 
 ## Selecting the Connection {#access-scope}
 
@@ -2131,6 +2142,144 @@ Disabling or removing provisioning leaves SSO, accounts, groups and
 sessions unchanged ({{disable}}). Restoration requires fresh setup
 ({{restoration}}).
 
+# Client Access {#client-access}
+
+Acme wants Payroll to read its employee directory at Login without a
+signed-in user. The application acts as the OAuth client. The publisher
+operates the authorization server and the protected resources.
+
+OAuth leaves open how a client is authorized to use the client
+credentials grant ({{Section 4.4 of RFC6749}}). This OPTIONAL service
+authorizes a client to use that grant for one pair of tenants, with the
+resources and scopes that the administrators approved.
+
+## Authorization Details {#client-access-details}
+
+The service type is
+`urn:ietf:params:oauth:tenant-connection:client-access`. The request
+adds two REQUIRED members.
+
+`locations`
+: Nonempty array of distinct strings ({{Section 2.2 of RFC9396}}). Each
+  is the absolute URI, without a fragment component, of a protected
+  resource that the client will use as `resource` ({{RFC8707}}).
+
+`scope`
+: Nonempty string of distinct scopes ({{Section 3.3 of RFC6749}}). The
+  scopes apply to every resource in `locations`. The same scopes in
+  another order are a different value ({{comparison}}).
+
+Payroll requests read access to the directory of `AcmeStaff`.
+
+~~~ json
+[
+  {
+    "type":
+      "urn:ietf:params:oauth:tenant-connection:client-access",
+    "tenant": "AcmeStaff",
+    "aud_tenant": "AcmeProd",
+    "locations": ["https://api.login.example"],
+    "scope": "directory.read"
+  }
+]
+~~~
+
+The publisher MUST reject a request that names a resource or scope it
+does not offer for this service. It MUST NOT offer the tenant
+configuration endpoint or a SCIM base URI used for user provisioning
+({{scim-response}}).
+
+An application that does not divide its customers into tenants still
+supplies an identifier that it controls, such as an account identifier.
+An application that serves only one customer can use a fixed value.
+
+The configuration response has no additional members, and the application
+MAY commit without confirmation ({{completion}}).
+
+## Client Permission {#client-access-permission}
+
+For this service only, a client that the authorization server
+authenticates using its Client ID Metadata Document
+({{client-document}}) has permission to represent every tenant that its
+origin assigns. The origin itself identifies the operator. No earlier
+relationship between the operators is needed, and the server can
+retrieve the document without first verifying who the operator is
+({{ssrf}}).
+
+This is sufficient because a client that names a tenant falsely gains no
+access beyond what the publisher's administrator approves for that
+client. It does not let the client sign in users or act for another
+client.
+
+A publisher can still require registration or permission in advance. It
+MUST be able to block a client identifier or an origin. When it blocks a
+client, it MUST disable the client's connections for this service
+({{disable}}). It MUST NOT rely on this section for an origin where it
+knows that parties other than the operator can publish documents.
+
+## Administrator Authority {#client-access-approval}
+
+In addition to {{admin-approval}}, each provider MUST verify its
+administrator's authority for the relevant action.
+
+* **Application.** Let the application use the requested access on
+  behalf of `aud_tenant`.
+* **Publisher.** Give an external application the requested access to
+  `tenant`.
+
+Before approval, the publisher MUST also show its administrator all of
+the following.
+
+* The complete client identifier, and whether the publisher has
+  independently verified who operates the client. If it has not, it MUST
+  mark the client's name and logo as unverified.
+* Each requested resource, and what each scope permits.
+* That access continues without a signed-in user until the connection is
+  disabled or removed.
+
+The administrator approves or denies the request as a whole. The
+publisher MUST NOT commit with fewer or additional resources or scopes.
+Changing them requires removal and new setup ({{update}}).
+
+## Obtaining and Using Access Tokens {#client-access-token}
+
+The publisher MUST support the client credentials grant as described in
+{{access}} and advertise it ({{capabilities}}). The application MUST NOT
+use the grant for this service before it commits the configuration.
+
+Payroll requests a token for the directory of `AcmeStaff`. It omits
+`scope` because it needs all the approved scopes.
+
+~~~ http-message
+POST /token HTTP/1.1
+Host: login.example
+Content-Type: application/x-www-form-urlencoded
+DPoP: EXAMPLE_ACCESS_PROOF
+Content-Length: 385
+
+grant_type=client_credentials
+  &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
+  %3Aclient-assertion-type%3Ajwt-bearer
+  &client_assertion=EXAMPLE_ACCESS_ASSERTION
+  &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
+  %3Aoauth%3Atenant-connection%3Aclient-access%22%2C%22tenant%22%3A
+  %22AcmeStaff%22%2C%22aud_tenant%22%3A%22AcmeProd%22%7D%5D
+  &resource=https%3A%2F%2Fapi.login.example
+~~~
+
+For each request to a protected resource, the publisher MUST perform
+three checks.
+
+1. **Token.** Verify the access token and DPoP proof ({{Section 7 of
+   RFC9449}}). The publisher MUST NOT accept the access token as a
+   bearer token.
+2. **Tenant.** Restrict access to the connection's `tenant`, regardless
+   of the request URI or content.
+3. **Scope.** Permit only operations that the granted scopes allow.
+
+The token represents the application, not a user. It is not evidence that
+a user is present or has consented.
+
 # Workload Identity Provider Registration {#workload}
 
 Acme wants workloads in `AcmeBuilds` at its build platform to request
@@ -2357,6 +2506,9 @@ The client can have permission for all tenants of its operator. The
 publisher's administrator might therefore be the only one who can notice
 a wrong application tenant.
 
+With client access, the publisher might have no earlier relationship
+with the application's operator ({{client-access-security}}).
+
 A provider that needs more assurance can require ownership evidence for
 any service ({{ownership}}).
 
@@ -2479,6 +2631,24 @@ survive removal. In addition to {{scim-permissions}}, publishers SHOULD
 limit operations and attributes to those needed. Disabling provisioning
 can leave departed users' accounts active.
 
+## Deceptive Client Access Requests {#client-access-security}
+
+Anyone who can publish a Client ID Metadata Document can ask an
+administrator to approve client access. Authentication shows only that
+the same client made each request. An attacker can choose a familiar
+name or logo and send the administrator a link that starts setup. Once
+approved, the attacker keeps access without further interaction.
+
+The administrator therefore needs the client identifier, not only the
+name, to decide ({{client-access-approval}}). A publisher SHOULD let
+each customer limit which clients its administrators can approve, and
+SHOULD limit setup requests from clients whose operator it has not
+verified. {{disable}} requires each provider to let administrators
+review and disable connections.
+
+The approved scopes limit what a compromised client can do.
+Applications SHOULD request only the scopes they need.
+
 ## Workload Trust {#workload-security}
 
 Ownership evidence ({{workload-verification}}) addresses registration
@@ -2550,6 +2720,12 @@ provisional.
 * Common Name: Tenant Connection Authorization for User Provisioning
 * Change Controller: IETF
 * Specification Document(s): {{scim}} of this document
+
+{: spacing="compact"}
+* URN: `urn:ietf:params:oauth:tenant-connection:client-access`
+* Common Name: Tenant Connection Authorization for Client Access
+* Change Controller: IETF
+* Specification Document(s): {{client-access}} of this document
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:workload`
@@ -2642,3 +2818,9 @@ abandoned provisioning setup leaves SSO unchanged.
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party
    ({{oidc-processing}})?
+4. Client access needs no permission from the application's operator in
+   advance ({{client-access-permission}}). Is this appropriate, and
+   should it apply to other services?
+5. Changing the resources or scopes of client access requires removal and
+   new setup ({{client-access-approval}}). Should an administrator be
+   able to approve additional scopes for an active connection?

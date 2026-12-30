@@ -8,12 +8,13 @@
   "jwks_uri": "https://payroll.example/oauth/jwks",
   "initiate_login_uri": "https://payroll.example/signin/start",
   "initiate_tenant_connection_uri": "https://payroll.example/connection/start",
-  "scope": "openid email",
+  "scope": "openid email directory.read",
   "grant_types": ["authorization_code", "client_credentials"],
   "token_endpoint_auth_methods_supported": ["private_key_jwt"],
   "token_endpoint_auth_signing_alg": "ES256",
   "authorization_details_types": [
     "urn:ietf:params:oauth:tenant-connection:saml",
-    "urn:ietf:params:oauth:tenant-connection:oidc"
+    "urn:ietf:params:oauth:tenant-connection:oidc",
+    "urn:ietf:params:oauth:tenant-connection:client-access"
   ]
 }
