@@ -2359,6 +2359,13 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("tenant-substitution",
+         "The administrator might therefore be the only one who can notice a wrong "
+         "application tenant."),
+        ("tenant-substitution",
+         "Approval at both providers does not show that the same customer owns both tenants"),
+        ("tenant-substitution",
+         "The following measures limit this risk but do not remove it:"),
         ("evidence",
          "Each provider MUST obtain its own administrator's approval of the service for the "
          "exact values of both qualified tenant identifiers"),

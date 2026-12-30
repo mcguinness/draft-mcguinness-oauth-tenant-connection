@@ -2828,12 +2828,35 @@ section describes additional considerations for tenant connections.
 
 ## Tenant Substitution {#tenant-substitution}
 
-An administrator at a managed service provider can have valid
-credentials for several unrelated customers at both providers.
-Independent tenant verification ({{evidence}}) helps detect a request
-that pairs one customer's tenant with another's. The permission check at
-the PAR endpoint ({{client-auth}}) also prevents a client from acting
-for a tenant it lacks permission to represent.
+Approval at both providers does not show that the same customer owns
+both tenants ({{evidence}}). An attacker who controls a tenant at one
+provider can approve the service there and persuade an administrator at
+the other provider to approve the same pair. An administrator at a
+managed service provider can have valid credentials for several
+unrelated customers and pair one customer's tenant with another's. With
+SSO, users of the wrong tenant could then sign in to the application.
+With user provisioning, the wrong tenant at the application could create
+and change user accounts, and the wrong tenant at the publisher would
+receive the customer's user data.
+
+The following measures limit this risk but do not remove it:
+
+* Each provider shows its administrator the exact identifiers of both
+  tenants and whether it has verified their ownership
+  ({{admin-approval}}).
+* For publisher-initiated setup, the application does not take the
+  publisher's tenant from the request ({{initiation-request}}).
+* The publisher verifies that the requester selected the requested
+  tenant ({{authorization-endpoint}}) and that the client has permission
+  to represent the application's tenant ({{client-auth}}).
+
+These measures protect the publisher's administrator less. The
+application supplies its own tenant identifier, and the client can have
+permission for all of its operator's tenants. The administrator might
+therefore be the only one who can notice a wrong application tenant.
+
+A provider that needs to detect such a pair can require ownership
+evidence for any service ({{ownership}}).
 
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
@@ -2846,12 +2869,15 @@ later metadata refresh can make.
 ## Browser and Token Security {#browser}
 
 An attacker can send an application user a setup initiation request
-({{initiation-request}}) naming the attacker's tenant at the publisher.
+({{initiation-request}}) naming the attacker's tenant at the publisher,
+or an issuer at which the attacker has a tenant.
 If SSO setup succeeded, users of that tenant could sign in to the
 victim's application tenant. The application therefore does not take
-the publisher's tenant from the request, and the administrator approves
-its exact identifier. These measures do not help if the attacker
-persuades the victim to enter that identifier ({{tenant-substitution}}).
+the publisher's tenant from the request, accepts only the issuer of a
+known operator ({{discovery}}), and shows the administrator both
+identifiers for approval. These measures do not help if the attacker
+persuades the victim to enter the attacker's tenant
+({{tenant-substitution}}).
 
 The application MUST NOT let an initiation request change an existing
 connection, a pending transaction, or a session, except by
@@ -2922,9 +2948,9 @@ An attacker who obtains a signing key can use every connection that
 relies on the key until the publisher stops trusting it. Connection
 assertions cannot create or change a connection ({{assertion-scope}}).
 However, if the key also authenticates the client, the attacker can
-request a connection that the application did not approve. Only the
-publisher's tenant verification and administrator approval then prevent
-it.
+request a connection that the application's administrator did not
+approve. Only approval by the publisher's administrator, and any
+ownership evidence that the publisher requires, can then prevent it.
 
 ## Server-Side Request Forgery {#ssrf}
 
@@ -2991,11 +3017,12 @@ has left, and the user's account remains active.
 ## Workload Trust {#workload-security}
 
 {{Section 10 of I-D.carleton-workload-authz-grant}} describes the risk
-of a registration created by the wrong organization. Independent tenant
-verification ({{workload-verification}}) addresses that risk.
+of a registration created by the wrong organization. The ownership
+evidence that this service requires ({{workload-verification}})
+addresses that risk.
 
 Two tenants of one customer are not necessarily the intended pair
-({{evidence}}). Workload trust lets the application's authorization
+({{ownership}}). Workload trust lets the application's authorization
 server accept grants from agents in the workload tenant without user
 interaction, subject to its authorization policy. Connecting the wrong
 pair can therefore expose resources without any user noticing. For this
