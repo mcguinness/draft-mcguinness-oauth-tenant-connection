@@ -1504,15 +1504,16 @@ actively authenticate that administrator for the approval and MUST
 identify the requester to that administrator.
 
 An administrator can also approve a service before setup starts. The
-provider then identifies to the administrator who can use the approval,
-instead of the requester. The approval applies to the first setup that
-one of these people requests with exactly the values that it covers
-({{admin-approval}}). The provider binds the approval to that setup when
-it would otherwise ask for approval.
+provider MUST then identify to the administrator who can use the
+approval, instead of the requester.
 
-The provider MUST NOT use the approval for any other setup, even if the
-first one fails. A setup with different values needs its own approval
-and does not use up the earlier one.
+When a setup reaches the point where the provider would ask for
+approval, the provider MUST bind the advance approval to that setup if
+the approval is not yet bound, the requester is permitted to use it, and
+all values that it covers match ({{admin-approval}}). Once bound, the
+approval MUST NOT be used for another setup, even if the first one fails
+or is abandoned. A setup with different values needs its own approval
+and does not use up the advance approval.
 
 ## Deferred Token Response {#deferral}
 
