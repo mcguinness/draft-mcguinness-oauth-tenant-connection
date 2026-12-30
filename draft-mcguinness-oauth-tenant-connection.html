@@ -1289,7 +1289,7 @@ identity providers. Other specifications can define additional services.<a href=
                 </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.8">
-                <p id="section-toc.1-1.4.2.8.1"><a href="#section-4.8" class="auto internal xref">4.8</a>.  <a href="#name-installation" class="internal xref">Installation</a></p>
+                <p id="section-toc.1-1.4.2.8.1"><a href="#section-4.8" class="auto internal xref">4.8</a>.  <a href="#name-completing-setup" class="internal xref">Completing Setup</a></p>
 </li>
             </ul>
 </li>
@@ -1508,7 +1508,7 @@ identity providers. Other specifications can define additional services.<a href=
                 <p id="section-toc.1-1.10.2.3.1"><a href="#section-10.3" class="auto internal xref">10.3</a>.  <a href="#name-configuration-response-4" class="internal xref">Configuration Response</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.4">
-                <p id="section-toc.1-1.10.2.4.1"><a href="#section-10.4" class="auto internal xref">10.4</a>.  <a href="#name-installation-2" class="internal xref">Installation</a></p>
+                <p id="section-toc.1-1.10.2.4.1"><a href="#section-10.4" class="auto internal xref">10.4</a>.  <a href="#name-registration-binding" class="internal xref">Registration Binding</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.5">
                 <p id="section-toc.1-1.10.2.5.1"><a href="#section-10.5" class="auto internal xref">10.5</a>.  <a href="#name-workload-authorization-gran" class="internal xref">Workload Authorization Grants</a></p>
@@ -1813,7 +1813,7 @@ application and the identity provider is the publisher.<a href="#section-2.1-1" 
 obtains an administrator's approval for SSO. It then requests SSO from
 the identity provider. The identity provider independently verifies
 ownership and obtains approval before it commits the configuration.
-Payroll retrieves and verifies the configuration, then installs it after
+Payroll retrieves and verifies the configuration, then commits it after
 any required confirmation.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
 <p id="section-2.1-3">If Acme also wants its identity provider to provision users at Payroll,
 the roles reverse. The identity provider becomes the application and
@@ -1888,8 +1888,8 @@ of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</s
 <dt>(E)</dt>
 <dd id="section-2.2-3.5">
             <p id="section-2.2-3.5.1">The client retrieves and verifies the configuration. After any
-required confirmation, the application commits by installing it
-(<a href="#install" class="auto internal xref">Section 4.8</a>).<a href="#section-2.2-3.5.1" class="pilcrow">¶</a></p>
+required confirmation, the application commits the configuration
+(<a href="#completion" class="auto internal xref">Section 4.8</a>).<a href="#section-2.2-3.5.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1961,8 +1961,8 @@ active connection (<a href="#update" class="auto internal xref">Section 5.2</a>)
 <p id="section-2.3-4">Two features each apply to one service. User provisioning requires
 connection assertions, with which the application obtains access tokens
 after setup (<a href="#access" class="auto internal xref">Section 7</a>). OpenID Connect permits the application to
-install the returned configuration without an administrator's
-confirmation, under the conditions in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-2.3-4" class="pilcrow">¶</a></p>
+commit the returned configuration without an administrator's
+confirmation, under the conditions in <a href="#completion" class="auto internal xref">Section 4.8</a>.<a href="#section-2.3-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2327,7 +2327,7 @@ approved terms. The scope of approval depends on the provider's role:<a href="#s
 <li class="normal" id="section-3.4.2-4.1">
               <p id="section-3.4.2-4.1.1">At the application, approval covers the values known before the pushed
 authorization request. Any required confirmation covers the returned
-configuration (<a href="#install" class="auto internal xref">Section 4.8</a>).<a href="#section-3.4.2-4.1.1" class="pilcrow">¶</a></p>
+configuration (<a href="#completion" class="auto internal xref">Section 4.8</a>).<a href="#section-3.4.2-4.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-3.4.2-4.2">
               <p id="section-3.4.2-4.2.1">At the publisher, approval covers the complete configuration it will
@@ -2354,7 +2354,7 @@ provider <span class="bcp14">MUST</span> perform the checks at the times shown b
 any checks the service adds.<a href="#section-3.5-1" class="pilcrow">¶</a></p>
 <p id="section-3.5-2">For the application, "before every step" means before sending the pushed
 authorization request, redeeming the code, sending each polling request,
-and installing the configuration.<a href="#section-3.5-2" class="pilcrow">¶</a></p>
+and committing the configuration.<a href="#section-3.5-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-3">
           <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
 <thead>
@@ -2387,7 +2387,7 @@ and installing the configuration.<a href="#section-3.5-2" class="pilcrow">¶</a>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Every covered value in referenced metadata is unchanged (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>).</td>
-              <td class="text-left" rowspan="1" colspan="1">At installation</td>
+              <td class="text-left" rowspan="1" colspan="1">At commit</td>
               <td class="text-left" rowspan="1" colspan="1">At commit</td>
             </tr>
           </tbody>
@@ -3039,17 +3039,18 @@ not contain supported authentication information
 </div>
 </section>
 </div>
-<div id="install">
+<div id="completion">
 <section id="section-4.8">
-        <h3 id="name-installation">
-<a href="#section-4.8" class="section-number selfRef">4.8. </a><a href="#name-installation" class="section-name selfRef">Installation</a>
+        <h3 id="name-completing-setup">
+<a href="#section-4.8" class="section-number selfRef">4.8. </a><a href="#name-completing-setup" class="section-name selfRef">Completing Setup</a>
         </h3>
-<p id="section-4.8-1">The application commits by installing the verified configuration. It <span class="bcp14">MAY</span>
-install without administrator confirmation only when all three
+<p id="section-4.8-1">The application completes setup by committing the verified configuration.
+It <span class="bcp14">MAY</span> commit without administrator confirmation only when all three
 conditions hold:<a href="#section-4.8-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.8-2.1">
-            <p id="section-4.8-2.1.1">The service permits installation without confirmation (<a href="#profiles" class="auto internal xref">Section 11</a>).<a href="#section-4.8-2.1.1" class="pilcrow">¶</a></p>
+            <p id="section-4.8-2.1.1">The service permits the application to commit without confirmation
+(<a href="#profiles" class="auto internal xref">Section 11</a>).<a href="#section-4.8-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.8-2.2">
             <p id="section-4.8-2.2.1">The approval obtained before PAR is still valid.<a href="#section-4.8-2.2.1" class="pilcrow">¶</a></p>
@@ -3060,8 +3061,8 @@ conditions hold:<a href="#section-4.8-1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-4.8-3">Otherwise, an administrator <span class="bcp14">MUST</span> confirm the request and the verified
-configuration before installation. Confirmation cannot replace an
-expired or revoked approval. The following rules govern confirmation:<a href="#section-4.8-3" class="pilcrow">¶</a></p>
+configuration before the application commits. Confirmation cannot replace
+an expired or revoked approval. The following rules govern confirmation:<a href="#section-4.8-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.8-4.1">
             <p id="section-4.8-4.1.1">The administrator who confirms can differ from the one who approved
@@ -3078,10 +3079,10 @@ not need to repeat the configuration request.<a href="#section-4.8-4.3.1" class=
 </li>
         </ul>
 <p id="section-4.8-5">With or without confirmation, the application <span class="bcp14">MUST</span> perform the checks in
-<a href="#rechecks" class="auto internal xref">Section 3.5</a> before installation. It <span class="bcp14">MUST</span> commit atomically and <span class="bcp14">MUST</span>
+<a href="#rechecks" class="auto internal xref">Section 3.5</a> and then commit the configuration atomically. It <span class="bcp14">MUST</span>
 discard a canceled transaction. The publisher can disable or remove the
-connection before installation without the application's knowledge
-(<a href="#state" class="auto internal xref">Section 12.6</a>).<a href="#section-4.8-5" class="pilcrow">¶</a></p>
+connection before the application commits, without the application's
+knowledge (<a href="#state" class="auto internal xref">Section 12.6</a>).<a href="#section-4.8-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3098,7 +3099,8 @@ connection before installation without the application's knowledge
         </h3>
 <p id="section-5.1-1">Each provider stores its side of a connection in a local service record.
 The publisher commits at successful code redemption or on a successful
-poll. The application commits at installation.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+poll. The application commits after it verifies the configuration and
+obtains any required confirmation (<a href="#completion" class="auto internal xref">Section 4.8</a>).<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <p id="section-5.1-2">The service record determines whether the connection is active or
 disabled at that provider. It also identifies the source of any keys the
 provider uses to verify the peer.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
@@ -3138,7 +3140,7 @@ provider proceeds.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
 verified identifiers and endpoints, including those from referenced
 metadata, match the record. After approval, the provider <span class="bcp14">MUST</span> reuse
 the record. The publisher returns the configuration that it committed,
-even if the application never installed it.<a href="#section-5.2-4.2.1" class="pilcrow">¶</a></p>
+even if the application never committed it.<a href="#section-5.2-4.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.2-4.3">Update</dt>
@@ -3214,9 +3216,9 @@ earlier values. There are two exceptions.<a href="#section-5.2.1-1" class="pilcr
 <a href="#section-5.2.2" class="section-number selfRef">5.2.2. </a><a href="#name-service-continuity-during-a" class="section-name selfRef">Service Continuity During an Update</a>
           </h4>
 <p id="section-5.2.2-1">The publisher commits first, which can interrupt the service until the
-application installs the update. For SAML, adding a new assertion
+application commits the update. For SAML, adding a new assertion
 consumer service (ACS) location before removing the old one limits the
-interruption. An application that does not install the update keeps its
+interruption. An application that does not commit the update keeps its
 earlier configuration and can request the update again.<a href="#section-5.2.2-1" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -3263,10 +3265,10 @@ approval, subject to the exceptions in <a href="#record-changes" class="auto int
           <h4 id="name-pending-setups-and-commit-d">
 <a href="#section-5.3.1" class="section-number selfRef">5.3.1. </a><a href="#name-pending-setups-and-commit-d" class="section-name selfRef">Pending Setups and Commit Deadlines</a>
           </h4>
-<p id="section-5.3.1-1">A setup remains pending until installation. If the application discards
-it, the setup remains pending until the publisher can no longer commit
-it. The application <span class="bcp14">MUST NOT</span> install the configuration of a discarded
-setup.<a href="#section-5.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-1">A setup remains pending until the application commits. If the
+application discards it, the setup remains pending until the publisher
+can no longer commit it. The application <span class="bcp14">MUST NOT</span> commit the
+configuration of a discarded setup.<a href="#section-5.3.1-1" class="pilcrow">¶</a></p>
 <p id="section-5.3.1-2">If the publisher defers the token response, it <span class="bcp14">MUST NOT</span> commit after the
 deferral code expires. Otherwise, it <span class="bcp14">MUST NOT</span> commit more than 600
 seconds after issuing the authorization code.<a href="#section-5.3.1-2" class="pilcrow">¶</a></p>
@@ -3319,7 +3321,7 @@ response is pending (<a href="#polling" class="auto internal xref">Section 6.3.2
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Confirmation refused or an approved value changed</td>
-              <td class="text-left" rowspan="1" colspan="1">Do not install. If the publisher has already committed, different terms require an update or removal there (<a href="#update" class="auto internal xref">Section 5.2</a>).</td>
+              <td class="text-left" rowspan="1" colspan="1">Do not commit. If the publisher has already committed, different terms require an update or removal there (<a href="#update" class="auto internal xref">Section 5.2</a>).</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Identical retry approved</td>
@@ -4181,8 +4183,8 @@ redirect URIs for sign-in are those in the trusted client registration
 <p id="section-8.2.1-2">Before sending the pushed authorization request, the application <span class="bcp14">MUST</span>
 obtain explicit administrator approval (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>) of the exact
 issuer identifier, client identifier, and both tenants. This service
-permits installation without confirmation under the conditions in
-<a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-8.2.1-2" class="pilcrow">¶</a></p>
+permits the application to commit without confirmation under the
+conditions in <a href="#completion" class="auto internal xref">Section 4.8</a>.<a href="#section-8.2.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="oidc-processing">
@@ -4409,10 +4411,10 @@ identifiers, and endpoints for the operator and tenant
 <p id="section-8.3.3-2">For every setup, including a retry or an update, each provider <span class="bcp14">MUST</span>
 retrieve the peer's metadata again. The publisher does so after it
 receives the pushed authorization request, and the application after it
-receives the configuration response. For the checks at commit and
-installation (<a href="#rechecks" class="auto internal xref">Section 3.5</a>), each provider <span class="bcp14">MUST</span> use the latest validated
-metadata. If that metadata has expired or is more than 24 hours old, the
-provider <span class="bcp14">MUST</span> first retrieve and validate it again.<a href="#section-8.3.3-2" class="pilcrow">¶</a></p>
+receives the configuration response. For the checks at commit
+(<a href="#rechecks" class="auto internal xref">Section 3.5</a>), each provider <span class="bcp14">MUST</span> use the latest validated metadata.
+If that metadata has expired or is more than 24 hours old, the provider
+<span class="bcp14">MUST</span> first retrieve and validate it again.<a href="#section-8.3.3-2" class="pilcrow">¶</a></p>
 <p id="section-8.3.3-3">The service provider's origin is the application origin, and the
 identity provider's origin is the origin of the authorization server's
 issuer identifier. An entity identifier that is not an HTTPS URL at the
@@ -4774,7 +4776,7 @@ Payroll, the providers switch roles from those they filled for SSO.<a href="#sec
       </table>
 <p id="section-9-4">The two connections are independent. <a href="#linked-setup" class="auto internal xref">Appendix A.3</a> shows how an
 administrator can set up both in one browser session.<a href="#section-9-4" class="pilcrow">¶</a></p>
-<p id="section-9-5">After installing the configuration, the application uses connection
+<p id="section-9-5">After committing the configuration, the application uses connection
 assertions to obtain access tokens for the SCIM service provider
 (<a href="#scim-access" class="auto internal xref">Section 9.4</a>).<a href="#section-9-5" class="pilcrow">¶</a></p>
 <div id="scim-details">
@@ -4872,7 +4874,7 @@ connection.<a href="#section-9.3-6" class="pilcrow">¶</a></p>
 access. Its metadata <span class="bcp14">MUST</span> include the values that <a href="#discovery" class="auto internal xref">Section 3.2</a> requires
 for connection assertions. Before PAR, the application <span class="bcp14">MUST</span> check for
 these values. If any are missing, it <span class="bcp14">MUST</span> abort setup. The application
-<span class="bcp14">MUST NOT</span> send a SCIM request before installing the configuration.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
+<span class="bcp14">MUST NOT</span> send a SCIM request before it commits the configuration.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
 <div id="scim-token">
 <section id="section-9.4.1">
           <h4 id="name-obtaining-a-scim-access-tok">
@@ -5152,10 +5154,10 @@ discovery. The metadata <span class="bcp14">MUST</span> contain an <code>issuer<
 <a href="#discovery" class="auto internal xref">Section 3.2</a> apply.<a href="#section-10.3-7" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="workload-install">
+<div id="workload-binding">
 <section id="section-10.4">
-        <h3 id="name-installation-2">
-<a href="#section-10.4" class="section-number selfRef">10.4. </a><a href="#name-installation-2" class="section-name selfRef">Installation</a>
+        <h3 id="name-registration-binding">
+<a href="#section-10.4" class="section-number selfRef">10.4. </a><a href="#name-registration-binding" class="section-name selfRef">Registration Binding</a>
         </h3>
 <p id="section-10.4-1">The application <span class="bcp14">MUST</span> bind the configuration to the requested
 authorization server. Each registration binds a source to a target:<a href="#section-10.4-1" class="pilcrow">¶</a></p>
@@ -5237,7 +5239,7 @@ evidence of either tenant.<a href="#section-10.5.2-1" class="pilcrow">¶</a></p>
               <p id="section-10.5.2-2.1.1">The server verifies that it is the audience of the grant and verifies
 the signed issuer. It <span class="bcp14">MUST</span> verify the signature using only keys
 obtained from the <code>jwks_uri</code> currently registered for the workload
-issuer (<a href="#workload-install" class="auto internal xref">Section 10.4</a>) and still current (<a href="#key-refresh" class="auto internal xref">Section 5.5.1</a>).<a href="#section-10.5.2-2.1.1" class="pilcrow">¶</a></p>
+issuer (<a href="#workload-binding" class="auto internal xref">Section 10.4</a>) and still current (<a href="#key-refresh" class="auto internal xref">Section 5.5.1</a>).<a href="#section-10.5.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-10.5.2-2.2">
               <p id="section-10.5.2-2.2.1">It <span class="bcp14">MUST</span> reject a grant if <code>tenant</code> is missing or does not exactly
@@ -5352,10 +5354,10 @@ requires for them.<a href="#section-11-6" class="pilcrow">¶</a></p>
 <p id="section-11-7">A profile that establishes SSO <span class="bcp14">MUST</span> specify how existing SSO
 configurations are handled and <span class="bcp14">MUST</span> apply the requirements in
 <a href="#sso-disable" class="auto internal xref">Section 8.6</a>.<a href="#section-11-7" class="pilcrow">¶</a></p>
-<p id="section-11-8">A profile <span class="bcp14">MAY</span> permit installation without confirmation only if the
-configuration response has no additional members (<a href="#config-response" class="auto internal xref">Section 4.7.2</a>).
-Without explicit permission, the application obtains confirmation as
-described in <a href="#install" class="auto internal xref">Section 4.8</a>.<a href="#section-11-8" class="pilcrow">¶</a></p>
+<p id="section-11-8">A profile <span class="bcp14">MAY</span> permit the application to commit without confirmation only
+if the configuration response has no additional members
+(<a href="#config-response" class="auto internal xref">Section 4.7.2</a>). Without explicit permission, the application
+obtains confirmation as described in <a href="#completion" class="auto internal xref">Section 4.8</a>.<a href="#section-11-8" class="pilcrow">¶</a></p>
 <p id="section-11-9">Control of a service record does not establish tenant correspondence
 (<a href="#evidence" class="auto internal xref">Section 3.3</a>). Acceptance of an issuer, key, or configuration for one
 service does not authorize another service.<a href="#section-11-9" class="pilcrow">¶</a></p>
@@ -5507,11 +5509,10 @@ target URI (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7" class="
         <h3 id="name-independent-provider-state">
 <a href="#section-12.6" class="section-number selfRef">12.6. </a><a href="#name-independent-provider-state" class="section-name selfRef">Independent Provider State</a>
         </h3>
-<p id="section-12.6-1">The publisher cannot tell whether the application installed the
-configuration it committed. It can retain a configuration the
-application never installed. The application can also install a
-configuration the publisher withdrew while confirmation was pending
-(<a href="#install" class="auto internal xref">Section 4.8</a>).<a href="#section-12.6-1" class="pilcrow">¶</a></p>
+<p id="section-12.6-1">The publisher cannot tell whether the application also committed the
+configuration. It can retain a configuration that the application never
+committed. The application can also commit a configuration that the
+publisher withdrew while confirmation was pending (<a href="#completion" class="auto internal xref">Section 4.8</a>).<a href="#section-12.6-1" class="pilcrow">¶</a></p>
 <p id="section-12.6-2">Neither provider receives notice when the other disables or removes a
 connection. Successful setup therefore gives no assurance that the
 connection remains active at the peer. When revocation at both providers
@@ -6043,7 +6044,7 @@ service has its own setup, and the providers switch roles for
 provisioning (<a href="#scim" class="auto internal xref">Section 9</a>).<a href="#appendix-A.3-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="appendix-A.3-2">
 <li id="appendix-A.3-2.1">
-            <p id="appendix-A.3-2.1.1">After installing the SSO configuration, Payroll offers to receive
+            <p id="appendix-A.3-2.1.1">After committing the SSO configuration, Payroll offers to receive
 users from the identity provider. The administrator accepts.<a href="#appendix-A.3-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="appendix-A.3-2.2">
@@ -6081,7 +6082,7 @@ approval.<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
           <li id="appendix-A.3-2.6">
             <p id="appendix-A.3-2.6.1">The identity provider retrieves the configuration in
 <a href="#scim-response" class="auto internal xref">Section 9.3</a>. The administrator confirms it, and the identity
-provider installs it.<a href="#appendix-A.3-2.6.1" class="pilcrow">¶</a></p>
+provider commits it.<a href="#appendix-A.3-2.6.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
 <p id="appendix-A.3-3">If the requester lacks authority to approve provisioning at either
