@@ -11,6 +11,9 @@
     "client_credentials",
     "urn:ietf:params:oauth:grant-type:jwt-bearer"
   ],
+  "authorization_grant_profiles_supported": [
+    "urn:ietf:params:oauth:grant-profile:tenant-connection"
+  ],
   "deferred_token_response_supported": true,
   "revocation_endpoint": "https://login.example/revoke",
   "revocation_endpoint_token_type_values_supported": [

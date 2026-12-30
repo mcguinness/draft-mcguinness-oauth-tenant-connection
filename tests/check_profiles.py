@@ -88,15 +88,14 @@ class DraftRequirements(unittest.TestCase):
 
     def test_client_registers_the_grant_for_access(self):
         self.assertIn("`grant_types` in its registration MUST include "
-                      "`authorization_code` and each grant type that it will use to obtain "
-                      "access",
+                      "`authorization_code` and at least one of the following.",
                       " ".join(section("client-document").split()))
         self.assertIn("`grant_types_supported` MUST also include `client_credentials`. "
                       "The client MUST check for this value before PAR and abort setup if "
                       "it is missing.", " ".join(section("capabilities").split()))
         self.assertIn("MUST reject a pushed request for such a service if the "
-                      "registration omits `authorization_code` or lists no access grant type "
-                      "that the server supports", " ".join(section("client-document").split()))
+                      "registration omits `authorization_code` or allows neither way of "
+                      "obtaining access that the server supports", " ".join(section("client-document").split()))
         self.assertIn("The publisher MUST NOT grant access based on a connection if "
                       "neither the request nor its connection assertion contains "
                       "`authorization_details`.",
@@ -1591,6 +1590,16 @@ class AccessTokenRequests(unittest.TestCase):
         self.assertEqual(self.issue(self.detail, self.base, client=other),
                          "invalid_authorization_details")
 
+    def test_applications_can_use_the_same_tenant_name(self):
+        # Tenant names are assigned by each application, so they can coincide.
+        other = "https://other.example/client"
+        self.connections.append(dict(self.connection, client=other))
+        self.permitted.add((other, "AcmeStaff", self.detail["type"]))
+        for client in (PROVISIONER, other):
+            with self.subTest(client=client):
+                self.assertEqual(self.issue(self.detail, self.base, client=client)["client"],
+                                 client)
+
     def test_type_selects_the_service_at_a_shared_resource(self):
         other = dict(self.detail, type=self.OTHER)
         self.connections.append(dict(self.connection, detail=other,
@@ -1755,10 +1764,19 @@ class ConnectionAssertions(unittest.TestCase):
                 self.assertEqual(self.issue(claims, key="other-key"), "invalid_grant")
 
     def test_support_follows_metadata(self):
-        self.assertIn("If a publisher offers a service that gives access to protected "
-                      "resources and its `grant_types_supported` includes "
-                      "`urn:ietf:params:oauth:grant-type:jwt-bearer`, it MUST accept them.",
-                      " ".join(section("access-assertion").split()))
+        jwt = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+        profile = "urn:ietf:params:oauth:grant-profile:tenant-connection"
+
+        def supported(metadata):
+            return (jwt in metadata.get("grant_types_supported", ())
+                    and profile in metadata.get("authorization_grant_profiles_supported", ()))
+        metadata = fixture("authorization-server-metadata.json")
+        self.assertTrue(supported(metadata))
+        # A server that accepts only workload grants lists the grant type alone.
+        self.assertFalse(supported({k: v for k, v in metadata.items()
+                                    if k != "authorization_grant_profiles_supported"}))
+        self.assertIn("An application MUST NOT send a connection assertion unless both "
+                      "values are present.", " ".join(section("assertion-support").split()))
         self.assertIn("Publishers of these services MUST support it.",
                       " ".join(section("access").split()))
 
@@ -1766,10 +1784,18 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertIn("MUST NOT accept a connection assertion as client authentication or as "
                       "a user or workload grant, or any other JWT as a connection assertion.",
                       " ".join(section("access-security").split()))
+        text = " ".join(section("assertion-processing").split())
+        self.assertIn("The `iss` and `sub` values are equal and differ from the client "
+                      "identifier.", text)
+        self.assertIn("MUST determine the kind from `typ` before it applies the rules in "
+                      "this section", text)
 
     @staticmethod
     def may_set_up(registered, supported):
-        """Decide at PAR whether the client can obtain access after setup."""
+        """Decide at PAR whether the client can obtain access after setup.
+
+        Here the JWT grant type stands for both values that show support.
+        """
         access = {"client_credentials", "urn:ietf:params:oauth:grant-type:jwt-bearer"}
         return "authorization_code" in registered and bool(access & registered & supported)
 
@@ -2829,8 +2855,18 @@ class ReviewedRequirements(unittest.TestCase):
          "`invalid_client` for client authentication or `invalid_grant` for a connection "
          "assertion or workload grant."),
         ("access-processing",
-         "It is bound to the authenticated client ({{connection-state}}) or, for a "
-         "connection assertion, to a client whose application origin is `iss`."),
+         "Consider only connections bound to the authenticated client "
+         "({{connection-state}}) or, for a connection assertion, to clients whose "
+         "application origin is `iss`. Exactly one of them is active"),
+        ("access-processing",
+         "The client's registration allows the grant that the request uses"),
+        ("assertion-processing",
+         "A valid proof for another key results in `invalid_grant`."),
+        ("access-assertion",
+         "The authorization server MUST NOT require separate client authentication."),
+        ("access-assertion",
+         "MUST accept the algorithm that the client used for client authentication during "
+         "setup, unless the client's registration no longer permits it."),
         ("assertion-processing",
          "The server MUST NOT use any other key source, even if it knows `iss` as the "
          "issuer identifier of an authorization server."),

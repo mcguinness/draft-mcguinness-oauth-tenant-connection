@@ -56,6 +56,7 @@ normative:
   I-D.ietf-oauth-client-id-metadata-document:
   I-D.carleton-workload-authz-grant:
   I-D.ietf-oauth-deferred-token-response:
+  I-D.ietf-oauth-identity-assertion-authz-grant:
   OIDC-ENTERPRISE:
     title: "OpenID Connect Enterprise Extensions 1.0 - draft 01"
     target: "https://openid.net/specs/openid-connect-enterprise-extensions-1_0.html"
@@ -117,7 +118,6 @@ informative:
   RFC6750:
   RFC6755:
   RFC6838:
-  I-D.ietf-oauth-identity-assertion-authz-grant:
   FASTFED:
     title: "FastFed Core 1.0 - draft 03"
     target: "https://openid.net/specs/fastfed-core-1_0.html"
@@ -427,13 +427,18 @@ in advance:
 
 If the client uses a service that gives access to protected resources
 ({{access}}), `grant_types` in its registration MUST include
-`authorization_code` and each grant type that it will use to obtain
-access: `client_credentials`,
-`urn:ietf:params:oauth:grant-type:jwt-bearer`, or both. If the member is
-omitted, only `authorization_code` applies ({{Section 2 of RFC7591}}).
-The authorization server MUST reject a pushed request for such a service
-if the registration omits `authorization_code` or lists no access grant
-type that the server supports ({{par-error}}).
+`authorization_code` and at least one of the following.
+
+* `client_credentials`, to use that grant.
+* `urn:ietf:params:oauth:grant-type:jwt-bearer`, to use connection
+  assertions. The registration MUST then also list the grant profile in
+  {{assertion-support}}.
+
+If `grant_types` is omitted, only `authorization_code` applies
+({{Section 2 of RFC7591}}). The authorization server MUST reject a
+pushed request for such a service if the registration omits
+`authorization_code` or allows neither way of obtaining access that the
+server supports ({{par-error}}).
 
 A document that meets these requirements serves as the trusted
 registration. For example, Payroll publishes this document at the URL in
@@ -517,8 +522,8 @@ If the service gives access to protected resources ({{access}}),
 `grant_types_supported` MUST also include `client_credentials`. The
 client MUST check for this value before PAR and abort setup if it is
 missing. Support for connection assertions is optional
-({{access-assertion}}). A client that uses only connection assertions
-MUST also abort setup if the metadata does not list their grant type.
+({{assertion-support}}). A client that uses only connection assertions
+MUST also abort setup if the metadata does not show support for them.
 
 ## Verifying the Tenant Pair {#evidence}
 
@@ -1570,10 +1575,15 @@ exchanges it for an access token using the JWT authorization grant
 by the origin recorded in the connection and signs the tenants and the
 resource.
 
-Support for connection assertions is OPTIONAL for both providers. If a
-publisher offers a service that gives access to protected resources and
-its `grant_types_supported` includes
-`urn:ietf:params:oauth:grant-type:jwt-bearer`, it MUST accept them.
+The signature takes the place of client authentication. This is a
+departure from Section 5 of
+{{I-D.ietf-oauth-client-id-metadata-document}}, which requires client
+authentication from a client that supports `private_key_jwt`. The
+signature gives the same proof, because the publisher verifies it with
+the keys in the registration of the client that set up the connection.
+If the client's metadata document is rejected, the result is therefore
+`invalid_grant`, not `invalid_client` ({{key-refresh}}). The
+authorization server MUST NOT require separate client authentication.
 
 The request contains two REQUIRED parameters: `grant_type`, set to
 `urn:ietf:params:oauth:grant-type:jwt-bearer`, and `assertion`. It MUST
@@ -1583,8 +1593,13 @@ MUST NOT include `authorization_details`, `resource`, `scope`,
 
 The `typ` JOSE header parameter MUST be set to
 `oauth-tenant-connection+jwt`, and the `alg` JOSE header parameter MUST
-identify an asymmetric digital signature algorithm ({{client-auth}}).
-The assertion contains the following claims ({{RFC7519}}).
+identify an asymmetric digital signature algorithm ({{client-auth}}). A
+publisher that accepts connection assertions MUST accept the algorithm
+that the client used for client authentication during setup, unless the
+client's registration no longer permits it.
+
+The assertion contains the following claims ({{RFC7519}}). {{Section 3.1
+of I-D.ietf-oauth-identity-assertion-authz-grant}} defines `resource`.
 
 | Claim | Value |
 | --- | --- |
@@ -1640,10 +1655,14 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer
 ### Validating a Connection Assertion {#assertion-processing}
 
 The authorization server MUST apply {{Section 3 of RFC7523}}, as updated
-by {{Section 4 of RFC10070}}, and verify all of the following.
+by {{Section 4 of RFC10070}}. Because the same grant type serves other
+kinds of assertions, the server MUST determine the kind from `typ`
+before it applies the rules in this section. It MUST verify all of the
+following.
 
-1. **Format.** The `typ` value and all claims meet the requirements in
-   {{access-assertion}}. The sole audience is this server's issuer
+1. **Format.** Every required claim is present, and each claim has the
+   type and syntax in {{access-assertion}}. The `iss` and `sub` values
+   are equal and differ from the client identifier. The sole audience is this server's issuer
    identifier.
 2. **Signature.** The signature is valid under the current keys
    ({{key-refresh}}) from the registration of the client bound to the
@@ -1652,9 +1671,10 @@ by {{Section 4 of RFC10070}}, and verify all of the following.
    key source, even if it knows `iss` as the issuer identifier of an
    authorization server.
 3. **Lifetime.** `iat` is not in the future, and `exp` has not passed,
-   allowing for clock skew. The lifetime is at most 300 seconds,
-   regardless of skew.
-4. **Proof.** The DPoP proof is valid, and its key matches `cnf`.
+   allowing for clock skew. Regardless of skew, `iat` is earlier than
+   `exp`, and the lifetime is at most 300 seconds.
+4. **Proof.** The DPoP proof is valid, and its key matches `cnf`. A
+   valid proof for another key results in `invalid_grant`.
 5. **Replay.** The `jti` value has not already been accepted from this
    `iss`, including in a concurrent request.
 
@@ -1662,6 +1682,25 @@ The authorization server MUST NOT accept a `jti` value from the same
 `iss` again until the assertion that contained it has expired, allowing
 for clock skew. A failed request, including one that results in a nonce
 challenge, does not consume the `jti` value.
+
+### Advertising Support {#assertion-support}
+
+Support for connection assertions is OPTIONAL for both providers. The
+`jwt-bearer` grant type also serves other kinds of assertions, such as
+workload grants ({{workload}}), so listing it does not show support for
+connection assertions. A publisher that accepts them MUST list both of
+the following in its metadata.
+
+* `urn:ietf:params:oauth:grant-type:jwt-bearer` in
+  `grant_types_supported`.
+* `urn:ietf:params:oauth:grant-profile:tenant-connection` in
+  `authorization_grant_profiles_supported` ({{Section 7.2 of
+  I-D.ietf-oauth-identity-assertion-authz-grant}}).
+
+An application MUST NOT send a connection assertion unless both values
+are present. The same two values in client metadata show that the client
+uses connection assertions ({{Section 8 of
+I-D.ietf-oauth-identity-assertion-authz-grant}}).
 
 ## Checking the Connection {#access-processing}
 
@@ -1671,15 +1710,18 @@ authenticate the client and validate the DPoP proof
 ({{assertion-processing}}). It MUST also verify all of the following,
 using the values in the request parameters or the assertion.
 
-1. **Connection.** Exactly one active connection has the requested
-   `type`, `tenant` and `aud_tenant` values ({{comparison}}). It is
-   bound to the authenticated client ({{connection-state}}) or, for a
-   connection assertion, to a client whose application origin is `iss`.
-2. **Permission.** The client still has permission for its tenant and
+1. **Connection.** Consider only connections bound to the authenticated
+   client ({{connection-state}}) or, for a connection assertion, to
+   clients whose application origin is `iss`. Exactly one of them is
+   active and has the requested `type`, `tenant` and `aud_tenant` values
+   ({{comparison}}).
+2. **Grant.** The client's registration allows the grant that the
+   request uses ({{client-document}}).
+3. **Permission.** The client still has permission for its tenant and
    the service ({{client}}).
-3. **Resource.** The connection authorizes the requested `resource`.
+4. **Resource.** The connection authorizes the requested `resource`.
    The values are compared exactly ({{Section 6.2.1 of RFC3986}}).
-4. **Scope.** The connection authorizes every requested scope. If the
+5. **Scope.** The connection authorizes every requested scope. If the
    request omits `scope`, the token has all the approved scopes.
 
 ## Token Response {#access-response}
@@ -1708,7 +1750,8 @@ client authentication and proof errors in {{par-error}}.
   assertion contains a prohibited parameter.
 
 `unauthorized_client`
-: The client's registration does not permit the grant type.
+: The client's registration does not allow the grant
+  ({{client-document}}).
 
 `invalid_authorization_details`
 : For client credentials, the value is invalid, no active connection
@@ -1722,8 +1765,9 @@ client authentication and proof errors in {{par-error}}.
   `invalid_dpop_proof` instead ({{par-error}}).
 
 `invalid_target`
-: The `resource` parameter is missing or repeated, or the matching
-  connection does not authorize the resource ({{Section 2 of RFC8707}}).
+: For client credentials, the `resource` parameter is missing or
+  repeated. For either grant, the matching connection does not authorize
+  the resource ({{Section 2 of RFC8707}}).
 
 `invalid_scope`
 : The matching connection does not authorize a requested scope, or the
@@ -1733,6 +1777,10 @@ For `invalid_authorization_details` and `invalid_grant`, the server MUST
 NOT disclose which of the conditions applies. It reports an unauthorized
 grant type, resource or scope only after it has authenticated the client
 or verified the assertion and matched an active connection.
+
+If the server cannot currently retrieve the keys for a connection
+assertion, it responds with HTTP status code 503 ({{key-refresh}}). That
+response can show that a connection exists between the named tenants.
 
 If the authorization server is unable to complete a check because of a
 server failure, it responds with an HTTP 5xx status code. After such a
@@ -2745,7 +2793,12 @@ different kinds of JWTs ({{Section 3.12 of RFC8725}}). It MUST NOT
 accept a connection assertion as client authentication or as a user or
 workload grant, or any other JWT as a connection assertion. This matters
 because other JWTs can have the same `iss` value or use the same grant
-type.
+type. In particular, a client identifier equal to the application origin
+would give client assertions and connection assertions the same `iss`
+and `sub` values. {{assertion-processing}} therefore excludes such
+clients. The URL of
+a Client ID Metadata Document always differs, because it has a path
+(Section 3 of {{I-D.ietf-oauth-client-id-metadata-document}}).
 
 A compromised client key exposes every connection relying on it until
 the key is withdrawn. An attacker can also request new connections
@@ -2875,8 +2928,8 @@ other sources ({{scim-operations}}).
 ## OAuth URI Registration
 
 IANA is requested to register the following URNs in the "OAuth URI"
-registry established by {{RFC6755}}. Each URN identifies an
-authorization details type. Until IANA registers them, the values are
+registry established by {{RFC6755}}. Each URN in the first group
+identifies an authorization details type. Until IANA registers them, the values are
 provisional.
 
 {: spacing="compact"}
@@ -2910,6 +2963,15 @@ provisional.
   Provider Registration
 * Change Controller: IETF
 * Specification Document(s): {{workload}} of this document
+
+The following URN identifies an authorization grant profile.
+
+{: spacing="compact"}
+* URN: `urn:ietf:params:oauth:grant-profile:tenant-connection`
+* Common Name: Connection Assertion Profile of the JWT Authorization
+  Grant
+* Change Controller: IETF
+* Specification Document(s): {{assertion-support}} of this document
 
 ## OAuth Authorization Server Metadata Registration
 
@@ -3016,8 +3078,10 @@ abandoned provisioning setup leaves SSO unchanged.
 1. Should SSO and user provisioning require ownership evidence
    ({{ownership}}) in addition to approval at both providers?
 2. Publishers must support client credentials for access after setup,
-   and connection assertions are optional ({{access}}). Are both needed,
-   and should support for connection assertions have its own metadata?
+   and connection assertions are optional ({{access}}). Are both needed?
+   Is it appropriate to accept a connection assertion without the client
+   authentication that Section 5 of
+   {{I-D.ietf-oauth-client-id-metadata-document}} requires?
 3. {{I-D.ietf-oauth-identity-assertion-authz-grant}}
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party

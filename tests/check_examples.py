@@ -38,6 +38,7 @@ API_ACCESS = section("api-access")
 WORKLOAD = section("workload")
 ACCESS = section("access")
 SETUP = section("authorization")
+GRANT_PROFILE = "urn:ietf:params:oauth:grant-profile:tenant-connection"
 JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 INITIATION = section("initiation")
 
@@ -160,6 +161,7 @@ class Examples(unittest.TestCase):
 
     def test_oauth_uri_registrations(self):
         proposed = re.findall(r"^\* URN: `([^`]+)`$", DRAFT, re.M)
+        self.assertEqual(proposed.pop(), GRANT_PROFILE)
         self.assertCountEqual(proposed, [item["type"] for item in
                                          self.saml + self.oidc + self.scim + self.api + self.wag])
 
@@ -176,6 +178,7 @@ class Examples(unittest.TestCase):
         self.assertTrue(m["dpop_signing_alg_values_supported"])
         self.assertCountEqual(m["grant_types_supported"], [
             "authorization_code", "client_credentials", JWT_BEARER, "urn:ietf:params:oauth:grant-type:deferred"])
+        self.assertEqual(m["authorization_grant_profiles_supported"], [GRANT_PROFILE])
         self.assertIs(m["deferred_token_response_supported"], True)
         self.assertEqual(m["revocation_endpoint_token_type_values_supported"],
                          ["urn:ietf:params:oauth:token-type:deferral-code"])
