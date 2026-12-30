@@ -124,7 +124,7 @@ class Examples(unittest.TestCase):
             (self.wag, self.workload, "workload", BUILD, "AcmeBuilds",
              {"authorization_server"}, {"workload_issuer"}),
             (self.saml, self.sign_in, "saml", DIRECTORY, "AcmeStaff",
-             {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri", "acs_locations"}),
+             {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri", "acs_location"}),
             (self.oidc, self.oidc_result, "oidc", DIRECTORY, "AcmeStaff",
              set(), set()),
         ]:
@@ -315,7 +315,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.saml[0]["sp_metadata_uri"], app + "/md/AcmeProd")
         self.assertEqual(self.sign_in["idp_entity_id"], issuer + "/saml/AcmeStaff")
         self.assertEqual(self.sign_in["idp_metadata_uri"], issuer + "/md/AcmeStaff")
-        self.assertEqual(self.sign_in["acs_locations"], [app + "/acs/AcmeProd"])
+        self.assertEqual(self.sign_in["acs_location"], app + "/acs/AcmeProd")
         self.assertEqual(self.oidc_result["issuer"], issuer)
         for callback in self.registration["redirect_uris"]:
             self.assertEqual(urlsplit(callback).netloc, urlsplit(app).netloc)
