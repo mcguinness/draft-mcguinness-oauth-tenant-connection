@@ -1490,13 +1490,16 @@ Management (SCIM), and registration of a workload identity provider.<a href="#se
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
 <p id="section-1-1">An organization can have a separate administrative domain, or tenant,
-at each of several service providers. To enable services such as single
+at each of several online services. To enable services such as single
 sign-on (SSO) and user provisioning, the providers need to identify the
 organization's tenants and agree on the configuration of each service.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">Administrators typically exchange identifiers, metadata, and keys
-manually or through product-specific integrations. Each provider is
-configured separately. An error at either provider can give users of
-one tenant access to another customer's resources.<a href="#section-1-2" class="pilcrow">¶</a></p>
+manually or through product-specific integrations. Replacing shared
+secrets with federated credentials does not remove this step, because
+administrators often still copy issuers, endpoints, and client
+identifiers. Each provider is configured separately. An error at either
+provider can give users of one tenant access to another customer's
+resources.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <p id="section-1-3">An application can serve many customers through a single OAuth 2.0
 client. Registration of the client does not establish which tenants
 are to be connected or which services the customer has authorized
@@ -1507,7 +1510,8 @@ the OAuth 2.0 authorization code grant <span>[<a href="#RFC6749" class="cite xre
 from the other provider, the publisher. The application identifies the
 service and both tenants using Rich Authorization Requests <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>.
 It uses the resulting access token to retrieve the approved
-configuration from the publisher.<a href="#section-1-4" class="pilcrow">¶</a></p>
+configuration from the publisher. For user provisioning, it then uses
+signed connection assertions to obtain access tokens (<a href="#access" class="auto internal xref">Section 10</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
 <p id="section-1-5">A connection covers one service. An administrator at each provider
 approves the service for the specified pair of tenants. SSO and user
 provisioning require separate approvals even when the same person
@@ -1532,7 +1536,8 @@ additional services.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
 and requires administrator confirmation at both providers. A single
 FastFed handshake can configure several services within a federation
 relationship. This protocol gives each service its own approval and
-lifecycle.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+lifecycle. The same exchange also covers other services, such as
+registration of a workload identity provider.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
 <p id="section-1.1-3">The following are outside the scope of this document.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-1.1-4.1">
@@ -1748,7 +1753,6 @@ OpenID Connect (<a href="#oidc" class="auto internal xref">Section 8.2</a>) or S
 to establish which grants the application can accept.<a href="#section-2.3-5.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-2.3-6"><a href="#profiles" class="auto internal xref">Section 12</a> describes how to define other services.<a href="#section-2.3-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="requirements-notation">
@@ -1808,26 +1812,33 @@ identifier and <code>tenant</code>.<a href="#section-2.5-2.10.1" class="pilcrow"
             <p id="section-2.5-2.12.1">A trust relationship for one approved service between two tenants.<a href="#section-2.5-2.12.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.13">Trusted operator information</dt>
+<dt id="section-2.5-2.13">Setup</dt>
           <dd style="margin-left: 1.5em" id="section-2.5-2.14">
-            <p id="section-2.5-2.14.1">Information about an operator or its tenant assignments from an
+            <p id="section-2.5-2.14.1">One attempt to establish or update a connection, also called a
+transaction. It ends when the application commits or abandons it.
+Another attempt is a new setup and needs its own approval.<a href="#section-2.5-2.14.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-2.5-2.15">Trusted operator information</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.16">
+            <p id="section-2.5-2.16.1">Information about an operator or its tenant assignments from an
 authenticated source. The source is independent of the browser and of
 the messages exchanged during setup. It can cover one tenant or all
 tenants. A provider can reuse it within its scope while it remains
-valid.<a href="#section-2.5-2.14.1" class="pilcrow">¶</a></p>
+valid.<a href="#section-2.5-2.16.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.15">Per-tenant issuer</dt>
-          <dd style="margin-left: 1.5em" id="section-2.5-2.16">
-            <p id="section-2.5-2.16.1">An issuer identifier that its operator assigned to one tenant. An
-issuer is treated as a per-tenant issuer unless trusted operator
-information shows that it serves several tenants.<a href="#section-2.5-2.16.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-2.5-2.17">Ownership evidence</dt>
+<dt id="section-2.5-2.17">Per-tenant issuer</dt>
           <dd style="margin-left: 1.5em" id="section-2.5-2.18">
-            <p id="section-2.5-2.18.1">Evidence of which customer owns a tenant, independent of any
-particular setup. Identifying the operator alone is insufficient.<a href="#section-2.5-2.18.1" class="pilcrow">¶</a></p>
+            <p id="section-2.5-2.18.1">An issuer identifier that its operator assigned to one tenant. An
+issuer is treated as a per-tenant issuer unless trusted operator
+information shows that it serves several tenants.<a href="#section-2.5-2.18.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-2.5-2.19">Ownership evidence</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.20">
+            <p id="section-2.5-2.20.1">Evidence of which customer owns a tenant, independent of any
+particular setup. Identifying the operator alone is insufficient.<a href="#section-2.5-2.20.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1897,9 +1908,9 @@ retrieving the document.<a href="#section-3.1.1-4.1.1" class="pilcrow">¶</a></p
 or <code>jwks_uri</code> have another origin.<a href="#section-3.1.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-3.1.1-4.3">
-              <p id="section-3.1.1-4.3.1">The document <span class="bcp14">MUST</span> list <code>private_key_jwt</code> as a supported client
-authentication method. The authorization server <span class="bcp14">MUST</span> reject a document
-that does not meet this requirement.<a href="#section-3.1.1-4.3.1" class="pilcrow">¶</a></p>
+              <p id="section-3.1.1-4.3.1">The document <span class="bcp14">MUST</span> list <code>private_key_jwt</code> in
+<code>token_endpoint_auth_methods_supported</code>. The authorization server <span class="bcp14">MUST</span>
+reject a document that does not meet this requirement.<a href="#section-3.1.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 <p id="section-3.1.1-5">A document that meets these requirements serves as the trusted
@@ -1947,9 +1958,9 @@ issuer identifier to the requested tenant (<a href="#authorization-endpoint" cla
 <a href="#section-3.2.1" class="section-number selfRef">3.2.1. </a><a href="#name-retrieving-metadata" class="section-name selfRef">Retrieving Metadata</a>
           </h4>
 <p id="section-3.2.1-1">The client <span class="bcp14">MUST</span> obtain and validate metadata as defined in <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>.
-If and only if an OpenID Provider responds with HTTP status code 404,
-the client <span class="bcp14">MUST</span> try the procedure in Section 4 of <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> for
-the same issuer identifier.<a href="#section-3.2.1-1" class="pilcrow">¶</a></p>
+If and only if the server responds with HTTP status code 404, the client
+<span class="bcp14">MUST</span> try the procedure in Section 4 of <span>[<a href="#OIDC-DISCOVERY" class="cite xref">OIDC-DISCOVERY</a>]</span> for the same
+issuer identifier. This applies to every service.<a href="#section-3.2.1-1" class="pilcrow">¶</a></p>
 <p id="section-3.2.1-2">Throughout the transaction, the client <span class="bcp14">MUST</span> use a single metadata
 document and only the endpoints it lists. This document adds one
 authorization server metadata parameter.<a href="#section-3.2.1-2" class="pilcrow">¶</a></p>
@@ -2020,7 +2031,7 @@ service for the exact values of both qualified tenant identifiers
 <p id="section-3.3-2">Each provider relies on the peer's operator to verify the peer tenant's
 administrator. The application verifies the publisher's issuer
 (<a href="#discovery" class="auto internal xref">Section 3.2</a>). The publisher checks the client's permission for
-<code>aud_tenant</code> (<a href="#client" class="auto internal xref">Section 3.1</a>) and the requester's selection of <code>tenant</code>
+<code>aud_tenant</code> (<a href="#client" class="auto internal xref">Section 3.1</a>) and that <code>tenant</code> is the requester's tenant
 (<a href="#authorization-endpoint" class="auto internal xref">Section 4.3</a>).<a href="#section-3.3-2" class="pilcrow">¶</a></p>
 <p id="section-3.3-3">Even if ownership evidence (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>) is not required, a provider
 <span class="bcp14">MUST</span> stop setup if an independently verified source shows that different
@@ -2220,9 +2231,10 @@ and committing the configuration.<a href="#section-3.6-2" class="pilcrow">¶</a>
 </div>
 <p id="section-3.6-4">When rechecking ownership evidence, verify that it remains valid for
 both qualified tenant identifiers. For conflicts, check existing SSO
-configurations (<a href="#sso-configurations" class="auto internal xref">Section 8.1</a>), connections and client
-bindings (<a href="#connection-state" class="auto internal xref">Section 7.1</a>, <a href="#update" class="auto internal xref">Section 7.2</a>), changes since approval
-(<a href="#changes-after-approval" class="auto internal xref">Section 7.2.1</a>), and local prohibitions (<a href="#restoration" class="auto internal xref">Section 7.6</a>).<a href="#section-3.6-4" class="pilcrow">¶</a></p>
+configurations (<a href="#sso-configurations" class="auto internal xref">Section 8.1</a>, <a href="#sso-selection" class="auto internal xref">Section 8.1.1</a>), connections
+and client bindings (<a href="#connection-state" class="auto internal xref">Section 7.1</a>, <a href="#update" class="auto internal xref">Section 7.2</a>), changes since
+approval (<a href="#changes-after-approval" class="auto internal xref">Section 7.2.1</a>), and local prohibitions
+(<a href="#restoration" class="auto internal xref">Section 7.6</a>).<a href="#section-3.6-4" class="pilcrow">¶</a></p>
 <p id="section-3.6-5">When a provider commits, every check required at commit <span class="bcp14">MUST</span> succeed.
 This also applies when another setup commits or a connection changes at
 the same time. The approved changes <span class="bcp14">MUST</span> take effect together. If a
@@ -2527,9 +2539,10 @@ steps.<a href="#section-4.3-3" class="pilcrow">¶</a></p>
 to request the service (<a href="#requester-auth" class="auto internal xref">Section 3.4.1</a>).<a href="#section-4.3-4.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.3-4.2">
-            <p id="section-4.3-4.2.1">Verify that the tenant the requester selected matches the requested
-<code>tenant</code> and, for a per-tenant issuer, that the issuer identifier is
-assigned to that tenant.<a href="#section-4.3-4.2.1" class="pilcrow">¶</a></p>
+            <p id="section-4.3-4.2.1">Determine the publisher tenant from the requester's account or, if the
+account has access to several tenants, from the requester's selection.
+Verify that this tenant matches the requested <code>tenant</code> and, for a
+per-tenant issuer, that the issuer identifier is assigned to it.<a href="#section-4.3-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.3-4.3">
             <p id="section-4.3-4.3.1">Complete tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>) and obtain administrator
@@ -2806,7 +2819,7 @@ knowledge (<a href="#state" class="auto internal xref">Section 13.6</a>).<a href
         </h3>
 <p id="section-5.1-1">The client <span class="bcp14">MUST NOT</span> replay an authorization code or automatically retry
 a denied request. A failed authorization or token request requires a new
-transaction, except after a nonce challenge or while a deferred token
+setup, except as shown in <a href="#retry-actions" class="auto internal xref">Table 6</a> or while a deferred token
 response is pending (<a href="#polling" class="auto internal xref">Section 6.2.2</a>).<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <span id="name-recovery-during-setup"></span><div id="retry-actions">
 <table class="center" id="table-6">
@@ -2826,8 +2839,16 @@ response is pending (<a href="#polling" class="auto internal xref">Section 6.2.2
               <td class="text-left" rowspan="1" colspan="1">Retry with a fresh proof for the same key and, where required, a fresh client assertion.</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Token response lost, including on a poll</td>
-              <td class="text-left" rowspan="1" colspan="1">Abandon the setup. When another setup can begin (<a href="#commit-deadlines" class="auto internal xref">Section 7.3.1</a>), start a new authorization with the same details.</td>
+              <td class="text-left" rowspan="1" colspan="1">PAR response lost, or PAR returned an HTTP 5xx status code</td>
+              <td class="text-left" rowspan="1" colspan="1">Repeat the request in the same setup with a new DPoP proof and a new client assertion.</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Response to code redemption lost, or redemption returned an HTTP 5xx status code</td>
+              <td class="text-left" rowspan="1" colspan="1">The publisher might have committed. Abandon the setup. When another setup can begin (<a href="#commit-deadlines" class="auto internal xref">Section 7.3.1</a>), start a new authorization with the same details.</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Poll response lost, or a poll returned an HTTP 5xx status code</td>
+              <td class="text-left" rowspan="1" colspan="1">Poll again with the same deferral code. If the server returns <code>invalid_grant</code>, the publisher might have committed. Abandon the setup and start a new authorization with the same details (<a href="#commit-deadlines" class="auto internal xref">Section 7.3.1</a>).</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Configuration GET interrupted</td>
@@ -2924,7 +2945,7 @@ the service.<a href="#section-5.3-2.4.2.1.1" class="pilcrow">¶</a></p>
                 <p id="section-5.3-2.4.2.2.1">The requester is not permitted to request the service.<a href="#section-5.3-2.4.2.2.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-5.3-2.4.2.3">
-                <p id="section-5.3-2.4.2.3.1">The selected tenant does not match the request.<a href="#section-5.3-2.4.2.3.1" class="pilcrow">¶</a></p>
+                <p id="section-5.3-2.4.2.3.1">The requester's tenant does not match the request.<a href="#section-5.3-2.4.2.3.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-5.3-2.4.2.4">
                 <p id="section-5.3-2.4.2.4.1">Tenant verification failed (<a href="#evidence" class="auto internal xref">Section 3.3</a>).<a href="#section-5.3-2.4.2.4.1" class="pilcrow">¶</a></p>
@@ -3208,7 +3229,9 @@ Cache-Control: no-store
 authentication as described in <a href="#client-auth" class="auto internal xref">Section 4.2.1</a> and a DPoP proof for the
 same key.<a href="#section-6.2.2-1" class="pilcrow">¶</a></p>
 <p id="section-6.2.2-2">If a check at the application fails (<a href="#rechecks" class="auto internal xref">Section 3.6</a>), the client <span class="bcp14">MUST</span> stop
-polling and <span class="bcp14">SHOULD</span> cancel the request as described in <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8" class="relref">Section 8</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>.<a href="#section-6.2.2-2" class="pilcrow">¶</a></p>
+polling and <span class="bcp14">SHOULD</span> cancel the request as described in <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8" class="relref">Section 8</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>. The cancellation request
+requires the same client authentication as a poll and a DPoP proof for
+the same key (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>).<a href="#section-6.2.2-2" class="pilcrow">¶</a></p>
 <p id="section-6.2.2-3">The authorization server <span class="bcp14">MUST NOT</span> commit when the administrator approves
 the service. It commits only while processing a polling request that it
 receives after tenant verification and approval are complete. It <span class="bcp14">MUST</span>
@@ -3403,8 +3426,9 @@ pushed authorization request. Two exceptions apply.<a href="#section-7.2.1-1" cl
         <h3 id="name-handling-competing-setups">
 <a href="#section-7.3" class="section-number selfRef">7.3. </a><a href="#name-handling-competing-setups" class="section-name selfRef">Handling Competing Setups</a>
         </h3>
-<p id="section-7.3-1">The application runs competing setups, including updates, one at a time.
-Two setups compete if they involve any of the following.<a href="#section-7.3-1" class="pilcrow">¶</a></p>
+<p id="section-7.3-1">The application limits how far competing setups, including updates, can
+proceed at the same time. Two setups compete if they involve any of the
+following.<a href="#section-7.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.3-2.1">
             <p id="section-7.3-2.1.1">The same service between the same two tenants.<a href="#section-7.3-2.1.1" class="pilcrow">¶</a></p>
@@ -3418,22 +3442,30 @@ identifier, the same publisher tenant, and the same client identifier
 (OpenID Connect) or service provider entity identifier (SAML).<a href="#section-7.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-7.3-3">The application <span class="bcp14">MUST NOT</span> send a pushed authorization request while a
-competing setup is pending. This applies even if several requesters
-start setup at the same time.<a href="#section-7.3-3" class="pilcrow">¶</a></p>
+<p id="section-7.3-3">In the first two cases, the application <span class="bcp14">MUST NOT</span> send a pushed
+authorization request while a competing setup is pending.<a href="#section-7.3-3" class="pilcrow">¶</a></p>
+<p id="section-7.3-4">In the third case, the application can send pushed authorization requests
+in parallel, so that an administrator of one customer cannot block
+another customer's setup by naming its publisher tenant. The application
+<span class="bcp14">MUST NOT</span> redeem an authorization code while a competing setup for which
+it has sent a token request is pending. If it cannot redeem the code
+within 600 seconds of receiving it, it <span class="bcp14">MUST</span> abandon the setup.<a href="#section-7.3-4" class="pilcrow">¶</a></p>
+<p id="section-7.3-5">These rules apply even if several requesters start setup at the same
+time.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
 <div id="commit-deadlines">
 <section id="section-7.3.1">
           <h4 id="name-when-another-setup-can-begi">
 <a href="#section-7.3.1" class="section-number selfRef">7.3.1. </a><a href="#name-when-another-setup-can-begi" class="section-name selfRef">When Another Setup Can Begin</a>
           </h4>
-<p id="section-7.3.1-1">A setup is pending from the time the application sends the pushed
-authorization request until the application commits or abandons the
-setup. The application abandons a setup when it ends the setup without
+<p id="section-7.3.1-1">For these rules, a setup is pending from the time the application sends
+the pushed authorization request until the application commits it or, if
+the application abandons it, until the publisher can no longer commit
+it.<a href="#section-7.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-7.3.1-2">The application abandons a setup when it ends the setup without
 committing, for example because a check fails or the setup is canceled
-(<a href="#disable" class="auto internal xref">Section 7.5</a>).<a href="#section-7.3.1-1" class="pilcrow">¶</a></p>
-<p id="section-7.3.1-2">The application <span class="bcp14">MUST NOT</span> commit the configuration of an abandoned setup.
-It also <span class="bcp14">MUST NOT</span> send a pushed authorization request for a competing
-setup while the publisher could still commit the abandoned setup.<a href="#section-7.3.1-2" class="pilcrow">¶</a></p>
+(<a href="#disable" class="auto internal xref">Section 7.5</a>). The application <span class="bcp14">MUST NOT</span> commit the configuration of an
+abandoned setup. It <span class="bcp14">MUST</span> limit how long it waits for an authorization
+code before it abandons the setup.<a href="#section-7.3.1-2" class="pilcrow">¶</a></p>
 <p id="section-7.3.1-3">The publisher's deadline depends on the response.<a href="#section-7.3.1-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.3.1-4.1">
@@ -3451,7 +3483,9 @@ setup for the corresponding period. It measures that period from receipt
 of the authorization code or deferral code. Canceling the deferral code
 ends the wait if the authorization server metadata indicates support for
 cancellation
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8.4" class="relref">Section 8.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>).<a href="#section-7.3.1-5" class="pilcrow">¶</a></p>
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8.4" class="relref">Section 8.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>). An
+<code>invalid_grant</code> response to a poll also ends the wait, because the
+publisher has already committed or can no longer commit.<a href="#section-7.3.1-5" class="pilcrow">¶</a></p>
 <p id="section-7.3.1-6">If the response to the initial token request is lost, 600 seconds are
 sufficient even if the publisher deferred the response, because it
 commits a deferred setup only while processing a poll (<a href="#polling" class="auto internal xref">Section 6.2.2</a>).<a href="#section-7.3.1-6" class="pilcrow">¶</a></p>
@@ -3585,9 +3619,12 @@ effect for all other setups until the provider commits. Only then does
 the decision lift the prohibition.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
 <p id="section-7.6-4">Restoration does not resume canceled work. It requires a new setup,
 unless the service permits a provider to re-enable a disabled connection
-(<a href="#sso-enable" class="auto internal xref">Section 8.6.1</a>). Unless the service requires prior removal, the
-provider <span class="bcp14">MUST</span> replace the disabled connection when it commits the new
-setup. If the commit fails, the connection remains disabled.<a href="#section-7.6-4" class="pilcrow">¶</a></p>
+(<a href="#sso-enable" class="auto internal xref">Section 8.6.1</a>).<a href="#section-7.6-4" class="pilcrow">¶</a></p>
+<p id="section-7.6-5">A change of client requires removal of the disabled connection first
+(<a href="#connection-state" class="auto internal xref">Section 7.1</a>). A service can require removal in other cases.
+Otherwise, the provider <span class="bcp14">MUST</span> replace the disabled connection when it
+commits the new setup. If the commit fails, the connection remains
+disabled.<a href="#section-7.6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -5174,7 +5211,7 @@ evidence of either tenant.<a href="#section-11.5.2-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-11.5.2-2">
 <li id="section-11.5.2-2.1">
               <p id="section-11.5.2-2.1.1"><strong>Issuer and audience.</strong> The server verifies the signed issuer and
-checks that it is the audience. It <span class="bcp14">MUST</span> verify the signature using
+checks that the <code>aud</code> claim identifies the server itself. It <span class="bcp14">MUST</span> verify the signature using
 only keys obtained from the <code>jwks_uri</code> currently registered for the
 workload issuer (<a href="#workload-binding" class="auto internal xref">Section 11.4</a>) and still current
 (<a href="#key-refresh" class="auto internal xref">Section 7.4.1</a>).<a href="#section-11.5.2-2.1.1" class="pilcrow">¶</a></p>
@@ -5334,7 +5371,7 @@ tenants and whether it has verified their ownership
 initiation request (<a href="#initiation-request" class="auto internal xref">Section 6.1.1</a>).<a href="#section-13.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-13.1-3.3">
-            <p id="section-13.1-3.3.1">The publisher verifies the tenant that the requester selected
+            <p id="section-13.1-3.3.1">The publisher verifies the requester's tenant
 (<a href="#authorization-endpoint" class="auto internal xref">Section 4.3</a>) and the client's permission
 (<a href="#client-auth" class="auto internal xref">Section 4.2.1</a>).<a href="#section-13.1-3.3.1" class="pilcrow">¶</a></p>
 </li>
@@ -6047,6 +6084,12 @@ should define it?<a href="#appendix-B-2.2.1" class="pilcrow">¶</a></p>
 defines <code>aud_tenant</code> for the tenant of a resource authorization
 server. Is it also the right claim for the tenant of a Relying Party
 (<a href="#oidc-processing" class="auto internal xref">Section 8.2.2</a>)?<a href="#appendix-B-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-B-2.4">
+          <p id="appendix-B-2.4.1">User provisioning requires connection assertions (<a href="#scim-access" class="auto internal xref">Section 9.4</a>).
+Should it also allow grants that publishers already accept for SCIM,
+and how would the publisher then limit the access token to one
+connection?<a href="#appendix-B-2.4.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 </section>
