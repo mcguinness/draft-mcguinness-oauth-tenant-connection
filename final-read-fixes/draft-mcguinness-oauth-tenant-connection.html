@@ -1710,8 +1710,8 @@ defined in <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span> and "
 <span class="break"></span><dl class="dlParallel" id="section-1.3-3">
           <dt id="section-1.3-3.1">Provider</dt>
           <dd style="margin-left: 1.5em" id="section-1.3-3.2">
-            <p id="section-1.3-3.2.1">An online service in which each customer has its own tenants. In a
-setup, one provider is the application and the other is the publisher.<a href="#section-1.3-3.2.1" class="pilcrow">¶</a></p>
+            <p id="section-1.3-3.2.1">An online service in which customers have tenants. It acts as the
+application or the publisher.<a href="#section-1.3-3.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-1.3-3.3">Operator</dt>
@@ -1721,10 +1721,9 @@ setup, one provider is the application and the other is the publisher.<a href="#
           <dd class="break"></dd>
 <dt id="section-1.3-3.5">Trusted operator information</dt>
           <dd style="margin-left: 1.5em" id="section-1.3-3.6">
-            <p id="section-1.3-3.6.1">Information about an operator that a provider obtained from an
-authenticated source, such as the issuer identifiers and URLs that the
-operator assigned to its tenants. The source is independent of the
-browser and of the requests and responses exchanged during setup.<a href="#section-1.3-3.6.1" class="pilcrow">¶</a></p>
+            <p id="section-1.3-3.6.1">Information about an operator, such as the issuer identifiers that it
+assigned to its tenants, from an authenticated source. The source is
+independent of the browser and of the messages exchanged during setup.<a href="#section-1.3-3.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-1.3-3.7">Application</dt>
@@ -2087,9 +2086,8 @@ contain user information, a query component, or a fragment component.<a href="#s
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-3.2-7">Other endpoints and the <code>jwks_uri</code> value can have a different origin from
-the issuer identifier. Because the metadata comes from the verified
-issuer, the client needs no other evidence for these values.<a href="#section-3.2-7" class="pilcrow">¶</a></p>
+<p id="section-3.2-7">Other endpoints and the <code>jwks_uri</code> value can have a different origin. The
+metadata of the verified issuer is sufficient evidence for them.<a href="#section-3.2-7" class="pilcrow">¶</a></p>
 <p id="section-3.2-8">The metadata <span class="bcp14">MUST</span> contain <code>authorization_endpoint</code>, <code>token_endpoint</code>,
 <code>pushed_authorization_request_endpoint</code>, and a
 <code>tenant_configuration_endpoint</code> that meets these requirements. It <span class="bcp14">MUST</span>
@@ -3273,11 +3271,9 @@ period. It measures that period from receipt of the authorization code
 or deferral code. Canceling the deferral code ends the wait if the
 authorization server metadata indicates support for cancellation
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8.4" class="relref">Section 8.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>).<a href="#section-5.3.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.3.1-4">If the response to the token request is lost, the application might not
-know whether the publisher deferred it. The 600 seconds from receipt of
-the authorization code are then sufficient, because the publisher
-commits a deferred setup only while processing a poll, which requires
-the deferral code (<a href="#polling" class="auto internal xref">Section 6.3.2</a>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-4">If the response to the token request is lost, 600 seconds are sufficient
+even if the publisher deferred the response, because it commits a
+deferred setup only while processing a poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3360,8 +3356,7 @@ checks for the relevant role:<a href="#section-5.5-1" class="pilcrow">¶</a></p>
 approved <code>idp_metadata_uri</code> and validated for the approved
 <code>idp_entity_id</code> and tenant (<a href="#saml-validation" class="auto internal xref">Section 8.3.3</a>).<a href="#section-5.5-3" class="pilcrow">¶</a></p>
 <p id="section-5.5-4">A changed SAML value outside the peer's origin still requires independent
-verification. A changed value in the metadata of a verified issuer does
-not (<a href="#discovery" class="auto internal xref">Section 3.2</a>).<a href="#section-5.5-4" class="pilcrow">¶</a></p>
+verification.<a href="#section-5.5-4" class="pilcrow">¶</a></p>
 <p id="section-5.5-5">Without a new authorization, a refresh <span class="bcp14">MUST NOT</span> change any other
 endpoint in the service record, including the registered ACS locations
 (<a href="#saml-refresh" class="auto internal xref">Section 8.3.4</a>), or any identifier or tenant assignment. It <span class="bcp14">MUST NOT</span>
@@ -3373,57 +3368,38 @@ authorization.<a href="#section-5.5-5" class="pilcrow">¶</a></p>
           <h4 id="name-withdrawn-client-and-worklo">
 <a href="#section-5.5.1" class="section-number selfRef">5.5.1. </a><a href="#name-withdrawn-client-and-worklo" class="section-name selfRef">Withdrawn Client and Workload Keys</a>
           </h4>
-<p id="section-5.5.1-1">A provider can retrieve the keys of a client or a workload issuer from
-the peer, either in a metadata document or from a <code>jwks_uri</code>. The
-following requirements apply whenever the provider uses keys obtained in
-this way, including during setup. They apply separately to each metadata
-document and key set that the provider retrieves:<a href="#section-5.5.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.5.1-1">The following requirements apply whenever a provider uses keys of a
+client or a workload issuer that it retrieved from the peer. They apply
+separately to each metadata document and key set. <a href="#saml-refresh" class="auto internal xref">Section 8.3.4</a>
+covers SAML metadata.<a href="#section-5.5.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.5.1-2.1">
-              <p id="section-5.5.1-2.1.1">Before using a copy that it retrieved more than 24 hours earlier, the
-provider <span class="bcp14">MUST</span> attempt to retrieve a new one. After a failed attempt,
-it can use the earlier copy while it waits to try again.<a href="#section-5.5.1-2.1.1" class="pilcrow">¶</a></p>
+              <p id="section-5.5.1-2.1.1">If a copy is more than 24 hours old, the provider <span class="bcp14">MUST</span> attempt to
+retrieve a new one before using it. If the attempt fails or returns an
+invalid key set, the provider can continue to use the earlier copy,
+but <span class="bcp14">MUST NOT</span> use it once it is more than 7 days old.<a href="#section-5.5.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-5.5.1-2.2">
-              <p id="section-5.5.1-2.2.1">The provider <span class="bcp14">MUST NOT</span> use a copy more than 7 days after retrieving it.
-A failed attempt, including one that returns an invalid key set, does
-not extend this period.<a href="#section-5.5.1-2.2.1" class="pilcrow">¶</a></p>
+              <p id="section-5.5.1-2.2.1">After a successful retrieval, the provider <span class="bcp14">MUST</span> stop using keys that
+the new copy omits or that came from an earlier <code>jwks_uri</code> value.<a href="#section-5.5.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-5.5.1-2.3">
-              <p id="section-5.5.1-2.3.1">After a successful retrieval, the provider <span class="bcp14">MUST</span> stop using keys that
-the new copy omits. If a new document contains a different <code>jwks_uri</code>
-value, the provider <span class="bcp14">MUST</span> stop using keys from the earlier location.<a href="#section-5.5.1-2.3.1" class="pilcrow">¶</a></p>
+              <p id="section-5.5.1-2.3.1">If the provider rejects a retrieved metadata document, it <span class="bcp14">MUST</span> also
+stop using the earlier copy and its keys.<a href="#section-5.5.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-5.5.1-2.4">
-              <p id="section-5.5.1-2.4.1">If the provider retrieves a metadata document that it does not accept,
-it <span class="bcp14">MUST</span> stop using the earlier copy and the keys obtained through it.<a href="#section-5.5.1-2.4.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-5.5.1-2.5">
-              <p id="section-5.5.1-2.5.1">When it cannot verify a signature, the provider <span class="bcp14">SHOULD</span> also attempt to
-retrieve the keys again.<a href="#section-5.5.1-2.5.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-5.5.1-2.6">
-              <p id="section-5.5.1-2.6.1">The provider <span class="bcp14">MUST</span> limit the frequency of attempts that follow a failed
-attempt or a signature that it cannot verify.<a href="#section-5.5.1-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-5.5.1-2.4.1">The provider <span class="bcp14">SHOULD</span> also attempt a retrieval when it cannot verify a
+signature. It <span class="bcp14">MUST</span> limit the frequency of repeated attempts.<a href="#section-5.5.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-5.5.1-3">If a copy that the provider needs is no longer usable, the provider <span class="bcp14">MUST NOT</span> accept a signature that depends on it until a retrieval succeeds. An
-authorization server that rejects a request for this reason responds as
-follows:<a href="#section-5.5.1-3" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-5.5.1-4.1">
-              <p id="section-5.5.1-4.1.1">If it did not accept the metadata document, it returns <code>invalid_client</code>
-for a client and <code>invalid_grant</code> for a workload grant.<a href="#section-5.5.1-4.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-5.5.1-4.2">
-              <p id="section-5.5.1-4.2.1">Otherwise, it responds with HTTP status code 503.<a href="#section-5.5.1-4.2.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
-<p id="section-5.5.1-5">The 7-day limit applies even if every failure is temporary. In this
-respect, it is stricter than Section 6.1 of
+<p id="section-5.5.1-3">If an authorization server has no usable copy, it responds with HTTP
+status code 503. If it rejected the metadata document, it instead
+returns <code>invalid_client</code> for a client or <code>invalid_grant</code> for a workload
+grant.<a href="#section-5.5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.5.1-4">The 7-day limit is stricter than Section 6.1 of
 <span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>, which advises
-authorization servers not to discard cached metadata after such
-failures. <a href="#saml-refresh" class="auto internal xref">Section 8.3.4</a> defines the requirements for SAML metadata.<a href="#section-5.5.1-5" class="pilcrow">¶</a></p>
+authorization servers not to discard cached metadata after a temporary
+failure.<a href="#section-5.5.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3454,13 +3430,10 @@ or to access protected resources.<a href="#section-5.6-2.3.1" class="pilcrow">¶
 records and grants of unrelated services are not affected.<a href="#section-5.6-3" class="pilcrow">¶</a></p>
 <p id="section-5.6-4">A provider <span class="bcp14">MUST</span> disable its service record if it learns from an
 independently verified source that the two tenants no longer belong to
-the same customer. The publisher <span class="bcp14">MUST</span> also disable its record if it
-learns that the operator withdrew the client's permission for the tenant
-or service (<a href="#client" class="auto internal xref">Section 3.1</a>). This document does not require providers to
-monitor for these changes. Evidence that expires or can no longer be
-reused does not by itself require disablement. As with any disablement,
-a new setup requires an administrator to lift the prohibition described
-in <a href="#restoration" class="auto internal xref">Section 5.7</a>.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
+the same customer. The publisher <span class="bcp14">MUST</span> also do so if it learns that the
+operator withdrew the client's permission for the tenant or service
+(<a href="#client" class="auto internal xref">Section 3.1</a>). Providers need not monitor for these changes, and expired
+evidence alone does not require disablement.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
 <p id="section-5.6-5">The publisher <span class="bcp14">MUST</span> also invalidate the access tokens that it issued for
 a connection when the approved terms change. In all other cases, the
 configuration returned for a grant does not change during the lifetime
@@ -3651,9 +3624,8 @@ both parties. The authorization server advertises support with the
 the server <span class="bcp14">MAY</span> issue a code while verification or approval is pending.
 Otherwise it <span class="bcp14">MUST</span> complete both before issuing a code. It <span class="bcp14">MUST NOT</span>
 issue a code if a check has failed.<a href="#section-6.3.1-1" class="pilcrow">¶</a></p>
-<p id="section-6.3.1-2">A client that includes <code>completion_mode</code> does not need to register the
-grant type used for polling (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.5" class="relref">Section 6.5</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>). The server <span class="bcp14">MUST NOT</span> reject a
-poll because the client registration omits that grant type.<a href="#section-6.3.1-2" class="pilcrow">¶</a></p>
+<p id="section-6.3.1-2">The server <span class="bcp14">MUST NOT</span> reject a poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>) because the client
+registration omits the grant type used for polling.<a href="#section-6.3.1-2" class="pilcrow">¶</a></p>
 <p id="section-6.3.1-3">The server validates and consumes the code at redemption
 (<a href="#token-request" class="auto internal xref">Section 4.4</a>). If either decision is still pending, it returns a
 deferred response (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.4" class="relref">Section 6.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>) and <span class="bcp14">MUST</span> bind the deferral
@@ -3993,9 +3965,9 @@ gives access only to resources that the specification for the service
 allows (<a href="#profiles" class="auto internal xref">Section 11</a>).<a href="#section-7.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-7.4-2.2">
-            <p id="section-7.4-2.2.1">The signature is valid under the keys from the registration of the
-client bound to that connection (<a href="#client" class="auto internal xref">Section 3.1</a>). No other key source is
-used. <a href="#key-refresh" class="auto internal xref">Section 5.5.1</a> limits how long retrieved keys can be used.<a href="#section-7.4-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-7.4-2.2.1">The signature is valid under the current keys (<a href="#key-refresh" class="auto internal xref">Section 5.5.1</a>) from
+the registration of the client bound to that connection (<a href="#client" class="auto internal xref">Section 3.1</a>).
+No other key source is used.<a href="#section-7.4-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-7.4-2.3">
             <p id="section-7.4-2.3.1">The claims meet the following conditions:<a href="#section-7.4-2.3.1" class="pilcrow">¶</a></p>
@@ -4430,22 +4402,19 @@ the named entity and role (<span>[<a href="#SAML2-METADATA" class="cite xref">SA
 identifiers, and endpoints for the operator and tenant
 (<a href="#tenant-substitution" class="auto internal xref">Section 12.1</a>).<a href="#section-8.3.3-1" class="pilcrow">¶</a></p>
 <p id="section-8.3.3-2">For every setup, including a retry or an update, each provider <span class="bcp14">MUST</span>
-retrieve the peer's metadata again, even if it has an earlier copy that
-has not expired. The publisher does so after it receives the pushed
-authorization request, and the application after it receives the
-configuration response. The checks at commit and installation
-(<a href="#rechecks" class="auto internal xref">Section 3.5</a>) use the latest validated copy. If the provider retrieved
-that copy more than 24 hours earlier, it <span class="bcp14">MUST</span> retrieve the metadata
-again before the check.<a href="#section-8.3.3-2" class="pilcrow">¶</a></p>
+retrieve the peer's metadata again. The publisher does so after it
+receives the pushed authorization request, and the application after it
+receives the configuration response. If that copy is more than 24 hours
+old at commit or installation, the provider <span class="bcp14">MUST</span> retrieve the metadata
+again before the checks in <a href="#rechecks" class="auto internal xref">Section 3.5</a>.<a href="#section-8.3.3-2" class="pilcrow">¶</a></p>
 <p id="section-8.3.3-3">The service provider's origin is the application origin, and the
 identity provider's origin is the origin of the authorization server's
 issuer identifier. An entity identifier that is not an HTTPS URL at the
 peer's origin requires an independently trusted federation record or a
 verified mapping.<a href="#section-8.3.3-3" class="pilcrow">¶</a></p>
-<p id="section-8.3.3-4">Each provider <span class="bcp14">MUST</span> serve its metadata at the exact URL that it gives the
-peer, without a redirect, because the peer does not follow redirects
-(<a href="#ssrf" class="auto internal xref">Section 12.5</a>). Section 4.3.2 of <span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span> otherwise permits
-redirects.<a href="#section-8.3.3-4" class="pilcrow">¶</a></p>
+<p id="section-8.3.3-4">Each provider <span class="bcp14">MUST</span> serve its metadata without a redirect, because the
+peer does not follow redirects (<a href="#ssrf" class="auto internal xref">Section 12.5</a>). Section 4.3.2 of
+<span>[<a href="#SAML2-METADATA" class="cite xref">SAML2-METADATA</a>]</span> otherwise permits them.<a href="#section-8.3.3-4" class="pilcrow">¶</a></p>
 <p id="section-8.3.3-5">A SAML certificate <span class="bcp14">MUST NOT</span> be used to verify OAuth tokens.<a href="#section-8.3.3-5" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -4519,9 +4488,7 @@ when it expires (E94 of <span>[<a href="#SAML2-ERRATA" class="cite xref">SAML2-E
 using it, unless the earlier key is compromised.<a href="#section-8.3.4-9.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-8.3.4-9.2">
-              <p id="section-8.3.4-9.2.1">A provider <span class="bcp14">MUST NOT</span> sign with a key that its current metadata omits.
-The earlier key therefore stays in the metadata until the provider
-stops signing with it.<a href="#section-8.3.4-9.2.1" class="pilcrow">¶</a></p>
+              <p id="section-8.3.4-9.2.1">A provider <span class="bcp14">MUST NOT</span> sign with a key that its current metadata omits.<a href="#section-8.3.4-9.2.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-8.3.4-9.3">
               <p id="section-8.3.4-9.3.1">A provider <span class="bcp14">MUST NOT</span> encrypt with a key from metadata that it retrieved
@@ -4843,9 +4810,9 @@ and groups of <code>tenant</code>.<a href="#section-9.2-2.1.1" class="pilcrow">�
 users and groups of <code>aud_tenant</code> to the publisher.<a href="#section-9.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-9.2-3">Before approval, the publisher <span class="bcp14">MUST</span> tell its administrator whether the
-application will be able to read users and groups that were not
-provisioned through this connection (<a href="#scim-operations" class="auto internal xref">Section 9.4.2</a>).<a href="#section-9.2-3" class="pilcrow">¶</a></p>
+<p id="section-9.2-3">The publisher <span class="bcp14">MUST</span> also tell its administrator whether the application
+will be able to read users and groups from other sources
+(<a href="#scim-operations" class="auto internal xref">Section 9.4.2</a>).<a href="#section-9.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="scim-response">
@@ -4962,9 +4929,8 @@ changes to attributes, such as <code>roles</code> and <code>entitlements</code>,
 memberships, including nested and dynamically calculated ones
 (<span><a href="https://rfc-editor.org/rfc/rfc7643#section-4.1.2" class="relref">Section 4.1.2</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>). It can further restrict the operations
 and attributes that it permits.<a href="#section-9.4.2-3" class="pilcrow">¶</a></p>
-<p id="section-9.4.2-4">The restrictions on accounts and groups from other sources apply to
-changes. Unless the publisher also restricts reads, the application can
-read all users and groups of the tenant.<a href="#section-9.4.2-4" class="pilcrow">¶</a></p>
+<p id="section-9.4.2-4">Unless the publisher restricts reads, the application can read all users
+and groups of the tenant, including those from other sources.<a href="#section-9.4.2-4" class="pilcrow">¶</a></p>
 <p id="section-9.4.2-5">If a change is not permitted for this connection, the publisher <span class="bcp14">MUST</span>
 respond to that operation with HTTP status code 403 and a SCIM error
 response (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.12" class="relref">Section 3.12</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>). The application <span class="bcp14">SHOULD</span> report
@@ -5176,8 +5142,8 @@ workload metadata, that the same operator runs both issuers.<a href="#section-10
 <p id="section-10.3-7">The application retrieves the metadata of the workload issuer using the
 procedure in <a href="#discovery" class="auto internal xref">Section 3.2</a>, including the fallback to OpenID Connect
 discovery. The metadata <span class="bcp14">MUST</span> contain an <code>issuer</code> exactly matching
-<code>workload_issuer</code> and a <code>jwks_uri</code>, which can have a different origin. No
-other metadata checks from <a href="#discovery" class="auto internal xref">Section 3.2</a> apply.<a href="#section-10.3-7" class="pilcrow">¶</a></p>
+<code>workload_issuer</code> and a <code>jwks_uri</code>. No other metadata checks from
+<a href="#discovery" class="auto internal xref">Section 3.2</a> apply.<a href="#section-10.3-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-install">
@@ -5230,9 +5196,9 @@ recipient serves only one tenant:<a href="#section-10.5.1-1" class="pilcrow">¶<
 a <code>tenant</code> claim in any grant that the issuer signs for that
 authorization server <span class="bcp14">MUST</span> identify the tenant for which the grant is
 signed. The issuer <span class="bcp14">MUST NOT</span> let a workload or tenant choose the value.
-These two requirements continue to apply after the publisher disables or
-removes the registration, because the application might still accept
-grants under its own registration (<a href="#state" class="auto internal xref">Section 12.6</a>).<a href="#section-10.5.1-3" class="pilcrow">¶</a></p>
+Both requirements continue after the publisher disables or removes the
+registration, because the application might still accept grants
+(<a href="#state" class="auto internal xref">Section 12.6</a>).<a href="#section-10.5.1-3" class="pilcrow">¶</a></p>
 <p id="section-10.5.1-4">These requirements are stricter than
 <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>, so that the
 application does not have to establish how many tenants an issuer
@@ -5265,8 +5231,7 @@ evidence of either tenant.<a href="#section-10.5.2-1" class="pilcrow">¶</a></p>
               <p id="section-10.5.2-2.1.1">The server verifies that it is the audience of the grant and verifies
 the signed issuer. It <span class="bcp14">MUST</span> verify the signature using only keys
 obtained from the <code>jwks_uri</code> currently registered for the workload
-issuer (<a href="#workload-install" class="auto internal xref">Section 10.4</a>). <a href="#key-refresh" class="auto internal xref">Section 5.5.1</a> limits how long it can
-use them.<a href="#section-10.5.2-2.1.1" class="pilcrow">¶</a></p>
+issuer (<a href="#workload-install" class="auto internal xref">Section 10.4</a>) and still current (<a href="#key-refresh" class="auto internal xref">Section 5.5.1</a>).<a href="#section-10.5.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-10.5.2-2.2">
               <p id="section-10.5.2-2.2.1">It <span class="bcp14">MUST</span> reject a grant if <code>tenant</code> is missing or does not exactly
@@ -5280,15 +5245,13 @@ independently.<a href="#section-10.5.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-10.5.2-2.4">
               <p id="section-10.5.2-2.4.1">It <span class="bcp14">MUST</span> find exactly one active registration for the source and
-target. A missing, conflicting, or ambiguous match fails this rule.<a href="#section-10.5.2-2.4.1" class="pilcrow">¶</a></p>
+target.<a href="#section-10.5.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
 <p id="section-10.5.2-3">If a grant fails any of these rules, the server <span class="bcp14">MUST</span> return the
-<code>invalid_grant</code> error code. This includes a grant whose <code>aud_tenant</code>
-value does not match the tenant of the requested resource. If the server
-cannot complete a check because of a server failure, it responds with an
-HTTP 5xx status code instead. <a href="#key-refresh" class="auto internal xref">Section 5.5.1</a> describes the response
-when the keys are unavailable.<a href="#section-10.5.2-3" class="pilcrow">¶</a></p>
+<code>invalid_grant</code> error code, even if the failure concerns the requested
+resource. If a server failure prevents a check, it responds with an HTTP
+5xx status code instead. <a href="#key-refresh" class="auto internal xref">Section 5.5.1</a> covers unavailable keys.<a href="#section-10.5.2-3" class="pilcrow">¶</a></p>
 <p id="section-10.5.2-4">The server evaluates permissions only in the selected application
 tenant. It <span class="bcp14">MUST NOT</span> retry a failed grant against another tenant's
 registration.<a href="#section-10.5.2-4" class="pilcrow">¶</a></p>
@@ -5420,11 +5383,10 @@ service still needs its own approvals.<a href="#section-12.1-2" class="pilcrow">
 <p id="section-12.1-3">A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider <span class="bcp14">MUST</span> verify
 operator assignments, including independent verification of values
-outside the peer's origin. The one exception is the metadata that a
-verified issuer publishes about itself (<a href="#discovery" class="auto internal xref">Section 3.2</a>). Its operator,
-not a tenant, controls the endpoints and the <code>jwks_uri</code> value there, so
-they need no such verification. <a href="#metadata-refresh" class="auto internal xref">Section 5.5</a> limits
-the changes that a later metadata refresh can make.<a href="#section-12.1-3" class="pilcrow">¶</a></p>
+outside the peer's origin. The one exception is the metadata of a
+verified issuer (<a href="#discovery" class="auto internal xref">Section 3.2</a>), which its operator controls.
+<a href="#metadata-refresh" class="auto internal xref">Section 5.5</a> limits the changes that a later metadata refresh
+can make.<a href="#section-12.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="browser">
@@ -5652,9 +5614,8 @@ to enforce a local prohibition (<a href="#restoration" class="auto internal xref
 reuse of SAML identifiers and locations (<a href="#saml-reuse" class="auto internal xref">Section 8.3.7</a>).<a href="#section-13-6" class="pilcrow">¶</a></p>
 <p id="section-13-7">After setup, user provisioning (<a href="#scim" class="auto internal xref">Section 9</a>) transfers personal data. The
 application <span class="bcp14">SHOULD</span> send only the users, groups, and attributes the
-publisher needs. The application can also read personal data of users
-from other sources, unless the publisher restricts this
-(<a href="#scim-operations" class="auto internal xref">Section 9.4.2</a>).<a href="#section-13-7" class="pilcrow">¶</a></p>
+publisher needs. The application might also be able to read data about
+users from other sources (<a href="#scim-operations" class="auto internal xref">Section 9.4.2</a>).<a href="#section-13-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="iana-considerations">
