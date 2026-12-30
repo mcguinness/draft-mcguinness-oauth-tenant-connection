@@ -121,18 +121,18 @@ class Examples(unittest.TestCase):
 
     def test_one_service_and_one_configuration(self):
         for details, result, service, issuer, tenant, request_keys, result_keys in [
-            (self.wag, self.workload, "workload", BUILD, "Builds",
+            (self.wag, self.workload, "workload", BUILD, "AcmeBuilds",
              {"authorization_server"}, {"workload_issuer"}),
-            (self.saml, self.sign_in, "saml", DIRECTORY, "Staff",
+            (self.saml, self.sign_in, "saml", DIRECTORY, "AcmeStaff",
              {"sp_entity_id", "sp_metadata_uri"}, {"idp_entity_id", "idp_metadata_uri", "acs_locations"}),
-            (self.oidc, self.oidc_result, "oidc", DIRECTORY, "Staff",
+            (self.oidc, self.oidc_result, "oidc", DIRECTORY, "AcmeStaff",
              set(), set()),
         ]:
             with self.subTest(service=service):
                 self.assertIsInstance(details, list)
                 detail, = details
                 self.assertEqual(detail["type"], TYPE_PREFIX + service)
-                self.assertEqual(detail["aud_tenant"], "Production")
+                self.assertEqual(detail["aud_tenant"], "AcmeProd")
                 self.assertEqual(detail["tenant"], tenant)
                 self.assertEqual(set(detail), {"type", "tenant", "aud_tenant"} | request_keys)
                 identity = {"type": detail["type"], "application": "https://payroll.example", "issuer": issuer,
@@ -311,11 +311,11 @@ class Examples(unittest.TestCase):
         app, issuer = self.sign_in["application"], self.sign_in["issuer"]
         self.assertEqual(issuer, self.metadata["issuer"])
         self.assertEqual(urlsplit(CLIENT).netloc, urlsplit(app).netloc)
-        self.assertEqual(self.saml[0]["sp_entity_id"], app + "/sp/Production")
-        self.assertEqual(self.saml[0]["sp_metadata_uri"], app + "/md/Production")
-        self.assertEqual(self.sign_in["idp_entity_id"], issuer + "/saml/Staff")
-        self.assertEqual(self.sign_in["idp_metadata_uri"], issuer + "/md/Staff")
-        self.assertEqual(self.sign_in["acs_locations"], [app + "/acs/Production"])
+        self.assertEqual(self.saml[0]["sp_entity_id"], app + "/sp/AcmeProd")
+        self.assertEqual(self.saml[0]["sp_metadata_uri"], app + "/md/AcmeProd")
+        self.assertEqual(self.sign_in["idp_entity_id"], issuer + "/saml/AcmeStaff")
+        self.assertEqual(self.sign_in["idp_metadata_uri"], issuer + "/md/AcmeStaff")
+        self.assertEqual(self.sign_in["acs_locations"], [app + "/acs/AcmeProd"])
         self.assertEqual(self.oidc_result["issuer"], issuer)
         for callback in self.registration["redirect_uris"]:
             self.assertEqual(urlsplit(callback).netloc, urlsplit(app).netloc)

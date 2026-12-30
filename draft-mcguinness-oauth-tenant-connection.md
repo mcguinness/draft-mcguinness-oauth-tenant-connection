@@ -217,16 +217,14 @@ advance ({{separate-approval}}).
 
 ## Connecting Acme to Payroll {#overview-example}
 
-Acme is a customer of two companies, Login and Payroll. It owns the
-`Staff` tenant at Login and the `Production` tenant at Payroll. Acme
-wants employees to sign in to Payroll with their accounts at Login.
+Acme wants employees to sign in to its production tenant at Payroll
+using their accounts at Login, its identity provider (IdP). Login and
+Payroll are separate companies. Acme is a customer of both.
 
 * **Payroll is the application.** It uses a confidential OAuth client
-  to request SSO for `Production` and retrieve the approved
-  configuration.
-* **Login is the publisher.** It is Acme's identity provider (IdP).
-  It operates the authorization server for `Staff` and the protected
-  endpoint that returns the configuration.
+  to request SSO for `AcmeProd` and retrieve the approved configuration.
+* **Login is the publisher.** It operates the authorization server for
+  `AcmeStaff` and the protected endpoint that returns the configuration.
 
 The examples use descriptive tenant identifiers for readability.
 Providers treat these identifiers as opaque strings ({{comparison}}).
@@ -240,11 +238,11 @@ configuration effective.
 
 ~~~ ascii-art
 Payroll                                                  Login (IdP)
-Application (Production)                           Publisher (Staff)
+Application (AcmeProd)                         Publisher (AcmeStaff)
     |                                                      |
     | Verify publisher and obtain local approval           |
     |                                                      |
-    |-- Push SSO request for Staff and Production -------->|
+    |-- Push SSO request for AcmeStaff and AcmeProd ------>|
     |<---------------------------------------- request_uri |
     |                                                      |
     |-- Send browser with request_uri -------------------->|
@@ -252,12 +250,12 @@ Application (Production)                           Publisher (Staff)
     |<--------------- Authorization code (through browser) |
     |                                                      |
     |-- Redeem code -------------------------------------->|
-    |                                 Commit SSO for Staff |
+    |                            Commit SSO for AcmeStaff  |
     |<--------------------------------------- Access token |
     |                                                      |
     |-- Retrieve configuration with access token --------->|
     |<-------------------------------------- Configuration |
-    | Verify configuration and commit for Production       |
+    | Verify configuration and commit for AcmeProd         |
 ~~~
 {: #fig-flow title="Setting Up Single Sign-On for Acme"}
 
@@ -640,8 +638,8 @@ the first one fails or is abandoned. A setup with different values
 needs its own approval and does not use up the advance approval.
 
 For example, a Payroll administrator approves SSO in advance between
-`Staff` at Login and `Production` at Payroll. A request to connect
-`Contractors` at Login to `Production` leaves that approval available.
+`AcmeStaff` at Login and `AcmeProd` at Payroll. A request to connect
+`AcmeStaff` to Payroll's `AcmeSandbox` leaves that approval available.
 Once Payroll binds the approval to a matching setup, a new setup needs
 fresh approval even if the original setup failed.
 
@@ -712,14 +710,14 @@ three common members is a nonempty string.
 : REQUIRED. The application's identifier for its tenant.
 
 Payroll's decoded `authorization_details` parameter identifies
-`Staff` at Login and `Production` at Payroll.
+`AcmeStaff` at Login and `AcmeProd` at Payroll.
 
 ~~~ json
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-    "tenant": "Staff",
-    "aud_tenant": "Production"
+    "tenant": "AcmeStaff",
+    "aud_tenant": "AcmeProd"
   }
 ]
 ~~~
@@ -820,7 +818,7 @@ POST /par HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_PAR_PROOF
-Content-Length: 558
+Content-Length: 560
 
 response_type=code
   &client_id=https%3A%2F%2Fpayroll.example%2Foauth%2Fclient
@@ -832,8 +830,8 @@ response_type=code
   %3Aclient-assertion-type%3Ajwt-bearer
   &client_assertion=EXAMPLE_PAR_ASSERTION
   &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A%22Staff
-  %22%2C%22aud_tenant%22%3A%22Production%22%7D%5D
+  %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A
+  %22AcmeStaff%22%2C%22aud_tenant%22%3A%22AcmeProd%22%7D%5D
 ~~~
 
 ## Obtaining an Authorization Code {#authorization-endpoint}
@@ -945,8 +943,8 @@ Pragma: no-cache
   "authorization_details": [
     {
       "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-      "tenant": "Staff",
-      "aud_tenant": "Production"
+      "tenant": "AcmeStaff",
+      "aud_tenant": "AcmeProd"
     }
   ]
 }
@@ -1019,9 +1017,9 @@ Cache-Control: no-store
 {
   "type": "urn:ietf:params:oauth:tenant-connection:oidc",
   "application": "https://payroll.example",
-  "aud_tenant": "Production",
+  "aud_tenant": "AcmeProd",
   "issuer": "https://login.example",
-  "tenant": "Staff"
+  "tenant": "AcmeStaff"
 }
 ~~~
 
@@ -1227,12 +1225,12 @@ parameters as `application/x-www-form-urlencoded`.
 : OPTIONAL. The authorization details type of the requested service
   ({{details}}).
 
-Login asks Payroll to connect `Staff` for SAML SSO.
+Login asks Payroll to connect `AcmeStaff` for SAML SSO.
 Line breaks are for display only.
 
 ~~~ http-message
 GET /connection/start?iss=https%3A%2F%2Flogin.example
-  &tenant=Staff
+  &tenant=AcmeStaff
   &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Asaml
   HTTP/1.1
 Host: payroll.example
@@ -1702,10 +1700,10 @@ match the corresponding identifiers in that configuration. It MUST NOT
 use `aud_tenant` to select a configuration or as a substitute for
 validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
 
-Suppose Login switches SSO for `Staff` from Payroll's `Production`
-tenant to its `Sandbox` tenant. Payroll still expects `Production`.
-Even though the issuer, client, and publisher tenant match, Payroll
-rejects an ID Token with `aud_tenant` set to `Sandbox`.
+Suppose Login switches SSO for `AcmeStaff` from `AcmeProd` to
+`AcmeSandbox` while Payroll still expects `AcmeProd`. Even if the
+issuer, client, and publisher tenant match, Payroll rejects an ID
+Token with `aud_tenant` set to `AcmeSandbox`.
 
 #### When Tenants Need Separate Clients {#oidc-clients}
 
@@ -1714,34 +1712,33 @@ a distinct client identifier. A different redirect URI alone is
 insufficient. An application using Client ID Metadata Documents
 publishes one document per client identifier.
 
-Acme and Birch both use Login (`https://login.example`) and Payroll.
-Birch connects its `BirchStaff` tenant at Login to its `BirchPay`
-tenant at Payroll. Acme also uses a second IdP, Gatehouse
-(`https://gatehouse.example`), and a second Payroll tenant, `Sandbox`.
-Login and Gatehouse each assign the identifier `Staff` to a different
-tenant owned by Acme.
+Acme and Birch each have one tenant at Login (`https://login.example`)
+and two at Payroll, a production tenant and a sandbox. Acme also
+uses Gatehouse (`https://gatehouse.example`) as a second IdP for
+developers signing in to its sandbox.
 
-The table shows successive setup requests. Each pair belongs to one
-customer. Both clients can represent all three Payroll tenants.
-Client 1 is `https://payroll.example/oauth/client`, and client 2 is
-`https://payroll.example/oauth/client-2`.
+The table shows successive SSO setup requests. Payroll uses two
+clients. Client 1 is `https://payroll.example/oauth/client`, and
+client 2 is `https://payroll.example/oauth/client-2`. Both can
+represent all four Payroll tenants.
 
 | IdP | IdP tenant | Payroll tenant | Client | Allowed |
 | --- | --- | --- | --- | --- |
-| Login | Staff | Production | 1 | Yes |
-| Login | BirchStaff | BirchPay | 1 | Yes |
-| Login | Staff | Sandbox | 1 | No |
-| Login | Staff | Sandbox | 2 | Yes |
-| Gatehouse | Staff | Sandbox | 1 | Yes |
-{: #oidc-sharing title="Sharing a Payroll Client Across Customers and Issuers"}
+| Login | AcmeStaff | AcmeProd | 1 | Yes |
+| Login | BirchStaff | BirchProd | 1 | Yes |
+| Login | AcmeStaff | AcmeSandbox | 1 | No |
+| Login | AcmeStaff | AcmeSandbox | 2 | Yes |
+| Login | BirchStaff | BirchSandbox | 2 | Yes |
+| Gatehouse | AcmeDev | AcmeSandbox | 1 | Yes |
+{: #oidc-sharing title="SSO for Production and Sandbox Tenants"}
 
-* **Different customers.** Acme and Birch can share client 1 because
-  Login distinguishes their tenants.
-* **Same issuer and tenant.** At Login, `Staff` and client 1 already
-  select `Production`. Connecting `Staff` to `Sandbox` at the same
-  issuer requires a different client, here client 2.
-* **Different issuers.** Payroll can use client 1 for `Staff` at
-  Gatehouse because the issuer distinguishes it from `Staff` at Login.
+* **Two customers.** Acme and Birch can share client 1 for production
+  because Login distinguishes their tenants.
+* **Two environments.** At Login, `AcmeStaff` and client 1 already
+  select `AcmeProd`. Payroll needs a different client for
+  `AcmeSandbox`. Both customers can use client 2 for their sandboxes.
+* **Two identity providers.** Payroll can reuse client 1 at Gatehouse.
+  The connection from `AcmeDev` permits sign-in only to `AcmeSandbox`.
 
 ## SAML 2.0 {#saml}
 
@@ -1765,16 +1762,16 @@ SAML adds two strings to the authorization details ({{details}}).
 `sp_metadata_uri`
 : REQUIRED. The HTTPS URL of the service provider's metadata document.
 
-Payroll requests SSO for `Production`.
+Payroll requests SSO for `AcmeProd`.
 
 ~~~ json
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:saml",
-    "tenant": "Staff",
-    "aud_tenant": "Production",
-    "sp_entity_id": "https://payroll.example/sp/Production",
-    "sp_metadata_uri": "https://payroll.example/md/Production"
+    "tenant": "AcmeStaff",
+    "aud_tenant": "AcmeProd",
+    "sp_entity_id": "https://payroll.example/sp/AcmeProd",
+    "sp_metadata_uri": "https://payroll.example/md/AcmeProd"
   }
 ]
 ~~~
@@ -1804,18 +1801,18 @@ SAML adds three members to the response ({{config-response}}).
   NOT change it while the set of locations is unchanged, because arrays
   are compared in order ({{comparison}}).
 
-In this response, Login registers one ACS location for `Production`.
+In this response, Login registers one ACS location for `AcmeProd`.
 
 ~~~ json
 {
   "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
-  "aud_tenant": "Production",
+  "aud_tenant": "AcmeProd",
   "issuer": "https://login.example",
-  "tenant": "Staff",
-  "idp_entity_id": "https://login.example/saml/Staff",
-  "idp_metadata_uri": "https://login.example/md/Staff",
-  "acs_locations": ["https://payroll.example/acs/Production"]
+  "tenant": "AcmeStaff",
+  "idp_entity_id": "https://login.example/saml/AcmeStaff",
+  "idp_metadata_uri": "https://login.example/md/AcmeStaff",
+  "acs_locations": ["https://payroll.example/acs/AcmeProd"]
 }
 ~~~
 
@@ -2092,8 +2089,8 @@ switch roles from those they filled for SSO.
 
 | Service | Application | Publisher |
 | --- | --- | --- |
-| SSO | Payroll (`Production`) | Login (`Staff`) |
-| User provisioning | Login (`Staff`) | Payroll (`Production`) |
+| SSO | Payroll (`AcmeProd`) | Login (`AcmeStaff`) |
+| User provisioning | Login (`AcmeStaff`) | Payroll (`AcmeProd`) |
 {: #acme-roles title="Provider Roles for Acme"}
 
 {{linked-setup}} shows both setups in one browser session. After
@@ -2104,14 +2101,14 @@ obtain SCIM access tokens.
 
 The service type is `urn:ietf:params:oauth:tenant-connection:scim`. The
 request uses only the common members ({{details}}). Payroll is now
-the publisher, so `tenant` is `Production`.
+the publisher, so `tenant` is `AcmeProd`.
 
 ~~~ json
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:scim",
-    "tenant": "Production",
-    "aud_tenant": "Staff"
+    "tenant": "AcmeProd",
+    "aud_tenant": "AcmeStaff"
   }
 ]
 ~~~
@@ -2141,17 +2138,17 @@ SCIM adds one member to the response ({{config-response}}).
   `tenant_configuration_endpoint` value of the publisher
   ({{discovery}}).
 
-Payroll returns a base URI for `Production` on a different origin from
+Payroll returns a base URI for `AcmeProd` on a different origin from
 its authorization server.
 
 ~~~ json
 {
   "type": "urn:ietf:params:oauth:tenant-connection:scim",
   "application": "https://login.example",
-  "aud_tenant": "Staff",
+  "aud_tenant": "AcmeStaff",
   "issuer": "https://as.payroll.example",
-  "tenant": "Production",
-  "scim_base_uri": "https://payroll.example/scim/v2/Production"
+  "tenant": "AcmeProd",
+  "scim_base_uri": "https://payroll.example/scim/v2/AcmeProd"
 }
 ~~~
 
@@ -2385,18 +2382,18 @@ therefore **swap places** between the setup request and the assertion.
 | Workload grant ({{workload-claims}}) | Publisher's | Application's |
 {: #claim-direction title="Tenant Identifiers by Message"}
 
-For provisioning, Login signs the assertion for `Staff` and sends it
-to Payroll for `Production`. The `resource` claim is the SCIM base URI
+For provisioning, Login signs the assertion for `AcmeStaff` and sends it
+to Payroll for `AcmeProd`. The `resource` claim is the SCIM base URI
 from {{scim-response}}.
 
 ~~~ json
 {
   "iss": "https://login.example/oauth/client",
-  "sub": "Staff",
-  "tenant": "Staff",
+  "sub": "AcmeStaff",
+  "tenant": "AcmeStaff",
   "aud": "https://as.payroll.example",
-  "aud_tenant": "Production",
-  "resource": "https://payroll.example/scim/v2/Production",
+  "aud_tenant": "AcmeProd",
+  "resource": "https://payroll.example/scim/v2/AcmeProd",
   "iat": 1798000000,
   "exp": 1798000300,
   "jti": "b7c1f0a2e95d4c38",
@@ -2446,11 +2443,11 @@ POST /token HTTP/1.1
 Host: as.payroll.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_ASSERTION_PROOF
-Content-Length: 164
+Content-Length: 162
 
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &assertion=EXAMPLE_CONNECTION_ASSERTION
-  &resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FProduction
+  &resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FAcmeProd
 ~~~
 
 ## Validating the Assertion {#assertion-processing}
@@ -2556,8 +2553,8 @@ expired.
 
 # Workload Identity Provider Registration {#workload}
 
-Acme wants workloads in its `Builds` tenant at the build platform to
-request access to its `Production` tenant at Payroll. Payroll is the
+Acme wants workloads in its `AcmeBuilds` tenant at the build platform to
+request access to its `AcmeProd` tenant at Payroll. Payroll is the
 application and the build platform is the publisher. The application
 registers the publisher's workload identity provider at its own
 authorization server.
@@ -2580,15 +2577,15 @@ The request adds one string to the common members ({{details}}).
 
 In this example, the build platform has verified through trusted
 operator information that Payroll designated this server for
-`Production`.
+`AcmeProd`.
 
 ~~~ json
 [
   {
     "type":
       "urn:ietf:params:oauth:tenant-connection:workload",
-    "tenant": "Builds",
-    "aud_tenant": "Production",
+    "tenant": "AcmeBuilds",
+    "aud_tenant": "AcmeProd",
     "authorization_server": "https://as.payroll.example"
   }
 ]
@@ -2632,9 +2629,9 @@ workload grants.
 {
   "type": "urn:ietf:params:oauth:tenant-connection:workload",
   "application": "https://payroll.example",
-  "aud_tenant": "Production",
+  "aud_tenant": "AcmeProd",
   "issuer": "https://build.example",
-  "tenant": "Builds",
+  "tenant": "AcmeBuilds",
   "workload_issuer": "https://workloads.build.example"
 }
 ~~~
@@ -2706,9 +2703,9 @@ The example omits the other claims.
 ~~~ json
 {
   "iss": "https://workloads.build.example",
-  "tenant": "Builds",
+  "tenant": "AcmeBuilds",
   "aud": "https://as.payroll.example",
-  "aud_tenant": "Production"
+  "aud_tenant": "AcmeProd"
 }
 ~~~
 
@@ -2733,8 +2730,9 @@ evidence of either tenant.
 4. **Registration.** The server MUST find exactly one active
    registration for the source and target.
 
-The grant above names `Production`. Payroll rejects it for a resource
-in `Sandbox` even if `Builds` also has a registration for `Sandbox`.
+The grant above names `AcmeProd`. Payroll rejects it for a resource
+in `AcmeSandbox` even if `AcmeBuilds` also has a registration for
+that sandbox.
 
 If a grant fails any of these rules, the server MUST return the
 `invalid_grant` error code, even if the failure concerns the requested
@@ -3159,8 +3157,8 @@ assertion without the `application/` prefix.
 ## Reusing Ownership Evidence {#ownership-example}
 
 Both providers require ownership evidence in this example. When Acme
-subscribes, Payroll verifies that Acme owns `Production` and Login
-verifies that Acme owns `Staff`. Each provider independently checks
+subscribes, Payroll verifies that Acme owns `AcmeProd` and Login
+verifies that Acme owns `AcmeStaff`. Each provider independently checks
 both assignments in an authoritative directory that covers both SSO
 and provisioning. The directory distinguishes Payroll's application
 origin from its authorization server issuer.
@@ -3185,18 +3183,18 @@ provisioning ({{scim}}).
 
    ~~~ http-message
    GET /connection/start?iss=https%3A%2F%2Fas.payroll.example
-     &tenant=Production
+     &tenant=AcmeProd
      &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Ascim
      HTTP/1.1
    Host: login.example
    ~~~
 
 3. Login now acts as the application. It actively authenticates the
-   administrator, who selects `Staff` and Payroll and enters
-   `Production`. Login can offer `Production` for selection if it
-   already associates that tenant with `Staff` from SSO. The SSO
+   administrator, who selects `AcmeStaff` and Payroll and enters
+   `AcmeProd`. Login can offer `AcmeProd` for selection if it
+   already associates that tenant with `AcmeStaff` from SSO. The SSO
    connection uses Payroll's application origin, so Login first
-   verifies from trusted operator information that `Production` at
+   verifies from trusted operator information that `AcmeProd` at
    `https://as.payroll.example` is the same tenant ({{evidence}}).
 4. Login verifies Payroll's issuer identifier.
 5. The administrator approves provisioning. Login pushes the request
