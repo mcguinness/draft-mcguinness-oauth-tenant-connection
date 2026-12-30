@@ -412,8 +412,8 @@ case described in {{oidc-processing}}. The URL needs to be stable,
 because a change of client requires a new connection
 ({{connection-state}}).
 
-The following requirements apply whenever the authorization server uses a
-Client ID Metadata Document, including for a client that it registered
+The following requirements apply whenever the authorization server uses
+a Client ID Metadata Document, including for a client that it registered
 in advance:
 
 * The application origin is the origin of the client identifier. The
@@ -490,8 +490,8 @@ authorization server metadata parameter:
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
 
-Other endpoints and the `jwks_uri` value can have a different origin. The
-metadata of the verified issuer is sufficient evidence for them. The
+Other endpoints and the `jwks_uri` value can have a different origin.
+The metadata of the verified issuer is sufficient evidence for them. The
 issuer's operator MUST control the endpoints and key sources published
 in its metadata.
 
@@ -540,10 +540,10 @@ not by itself show this.
 
 A provider can know a tenant by a different identifier when the
 providers reverse roles ({{linked-setup}}). Before relying on ownership
-evidence or a connection that uses a different identifier, the provider MUST
-verify from trusted operator information that both identifiers designate
-the same tenant. A common operator or matching tenant identifier alone
-is insufficient.
+evidence or a connection that uses a different identifier, the provider
+MUST verify from trusted operator information that both identifiers
+designate the same tenant. A common operator or matching tenant
+identifier alone is insufficient.
 
 ### Ownership Evidence {#ownership}
 
@@ -566,8 +566,8 @@ respect the scope and validity of each source. Within those limits, it
 can reuse the evidence for other services ({{ownership-example}}).
 
 Client permission, consent, browser or client input, approvals or their
-results, existing connections, and a person's confirmation of a particular
-tenant pair MUST NOT be used as ownership evidence.
+results, existing connections, and a person's confirmation of a
+particular tenant pair MUST NOT be used as ownership evidence.
 
 This protocol does not tell a provider whether its peer verified
 ownership.
@@ -656,14 +656,13 @@ remains valid and still covers the same qualified tenant identifiers.
 
 When a provider commits, every check required at commit MUST succeed.
 This also applies when another setup commits or a connection changes at
-the same time. The approved changes MUST take effect together. If a check
-fails, the provider MUST stop setup. If a check or a change fails, it
-MUST NOT apply any of the proposed changes. This does not prevent
+the same time. The approved changes MUST take effect together. If a
+check fails, the provider MUST stop setup. If a check or a change fails,
+it MUST NOT apply any of the proposed changes. This does not prevent
 disablement required by {{disable}}. If a check fails after PAR, the
-publisher returns `access_denied` at the
-authorization endpoint ({{authorization-errors}}) or on a poll
-({{polling}}). At code redemption, it returns `invalid_grant`
-({{token-error}}).
+publisher returns `access_denied` at the authorization endpoint
+({{authorization-errors}}) or on a poll ({{polling}}). At code
+redemption, it returns `invalid_grant` ({{token-error}}).
 
 # Establishing a Connection {#authorization}
 
@@ -1110,9 +1109,9 @@ not contain supported authentication information
 
 ## Completing Setup {#completion}
 
-The application completes setup by committing the verified configuration.
-It MAY commit without administrator confirmation only when all three
-conditions hold at the time of the commit:
+The application completes setup by committing the verified
+configuration. It MAY commit without administrator confirmation only
+when all three conditions hold at the time of the commit:
 
 * The service permits the application to commit without confirmation
   ({{profiles}}).
@@ -1121,8 +1120,9 @@ conditions hold at the time of the commit:
   `expires_in` value.
 
 Otherwise, an administrator MUST confirm the request and the verified
-configuration before the application commits. Confirmation cannot replace
-an expired or revoked approval. The following rules govern confirmation:
+configuration before the application commits. Confirmation cannot
+replace an expired or revoked approval. The following rules govern
+confirmation:
 
 * The administrator who confirms can differ from the one who approved
   the service, but MUST have the authority to configure it.
@@ -1306,8 +1306,8 @@ A SAML identity provider MAY change its SSO service locations (Section
 approved `idp_metadata_uri` and validated for the approved
 `idp_entity_id` and tenant ({{saml-validation}}).
 
-A changed SAML value outside the peer's origin still requires independent
-verification.
+A changed SAML value outside the peer's origin still requires
+independent verification.
 
 Without a new authorization, a refresh MUST NOT change any other
 endpoint of the connection, including the registered ACS locations
@@ -1473,8 +1473,8 @@ processes the request in this order:
    request. It MUST stop if the `iss` or `tenant` value in the request
    differs from this selection. It MUST NOT take the application tenant,
    client identifier, or redirect URI from the request. It MUST NOT
-   select a different service in place of a `type` value that it does not
-   support.
+   select a different service in place of a `type` value that it does
+   not support.
 
 4. The application MUST verify the issuer identifier as described in
    {{discovery}} and complete tenant verification as described in
@@ -1621,12 +1621,11 @@ administrator authority and is not ownership evidence
 or a resulting access token to establish, change, or restore a
 connection or to lift a prohibition on setup ({{restoration}}).
 
-The publisher checks its own service records when it receives the
-assertion. If a connection is updated, or is removed and set up again,
-the publisher can therefore accept an unexpired assertion signed before
-the change. The current service record determines what the application
-can access. A service that limits access to a particular authorization
-needs an additional binding.
+The connection that is active when the publisher receives the assertion
+determines what the application can access. If a connection is updated,
+or is removed and set up again, the publisher can therefore accept an
+unexpired assertion signed before the change. A service that limits
+access to a particular authorization needs an additional binding.
 
 ## Assertion Format {#assertion}
 
@@ -1768,12 +1767,12 @@ The authorization server MUST perform the checks in
 complete the following checks before issuing an access token:
 
 1. The `typ` value is correct, and exactly one active connection matches
-   the `iss`, `tenant`, and `aud_tenant` claims and gives the application
-   access to the resource identified by the `resource` claim. Until the
-   signature is verified, these values serve only to select the
-   connection. They are compared exactly ({{details}}). A connection
-   gives access only to resources that the specification for the service
-   allows ({{profiles}}).
+   the `iss`, `tenant`, and `aud_tenant` claims and gives the
+   application access to the resource identified by the `resource`
+   claim. Until the signature is verified, these values serve only to
+   select the connection. They are compared exactly ({{details}}). A
+   connection gives access only to resources that the specification for
+   the service allows ({{profiles}}).
 2. The signature is valid under the current keys ({{key-refresh}}) from
    the registration of the client bound to that connection ({{client}}).
    No other key source is used.
@@ -1793,13 +1792,13 @@ complete the following checks before issuing an access token:
    of the connection ({{client}}).
 6. The `resource` parameter exactly matches the `resource` claim
    ({{Section 6.2.1 of RFC3986}}).
-7. The `jti` value has not already been accepted from this `iss`. The
-   check and the recording of the value are atomic.
+7. The `jti` value has not already been accepted from this `iss`,
+   including in a concurrent request.
 
-A failed request, including one that results in a nonce challenge, does
-not consume the `jti` value. The authorization server retains each
-accepted `jti` value until the assertion expires, allowing for clock
-skew.
+The authorization server MUST NOT accept a `jti` value from the same
+`iss` again until the assertion that contained it has expired, allowing
+for clock skew. A failed request, including one that results in a nonce
+challenge, does not consume the `jti` value.
 
 ## Token Response {#assertion-response}
 
@@ -1807,12 +1806,11 @@ The token response has the parameters and restrictions defined in
 {{token-response}}, with two exceptions:
 
 * The `authorization_details` parameter contains the complete array that
-  the publisher recorded for the connection. The response is
+  the publisher committed for the connection. The response is
   inconsistent if the `type`, `tenant`, or `aud_tenant` member does not
-  match the service record of the connection for which the application
-  requested the token. Other members can differ if the publisher updated
-  or re-established the connection and the application still has an
-  earlier configuration.
+  match the connection for which the application requested the token.
+  Other members can differ if the publisher updated or re-established
+  the connection and the application still has an earlier configuration.
 * The access token is valid only at the requested `resource`, for this
   client and connection.
 
@@ -1885,7 +1883,7 @@ other SSO configuration between the tenants has to be removed first,
 wherever it exists.
 
 To identify the peer tenant, each provider checks the tenant and entity
-identifiers recorded for the existing configuration. If the identifiers
+identifiers of the existing configuration. If the identifiers
 are inconclusive, the provider treats the configuration as a match
 unless an authorized local administrator explicitly decides it belongs
 to another tenant. The administrator makes that decision separately from
@@ -2140,8 +2138,8 @@ rules govern endpoint validation:
   location, the application MUST NOT send an authentication request
   until a verified location is available.
 
-If the retrieved metadata fails validation, the provider MUST discard
-it. Neither a retrieval failure nor a validation failure changes the
+A provider MUST NOT use retrieved metadata that fails validation.
+Neither a retrieval failure nor a validation failure changes the
 retrieval time or expiration of the last successfully validated
 metadata.
 
@@ -2250,9 +2248,7 @@ unless it has verified one of the following conditions:
 * The application no longer has the removed configuration. The passage
   of time alone does not establish this.
 
-This rule also applies to an ACS location that an update removes. To
-apply it, the identity provider only needs to retain the two tenants,
-these three values, and any restriction on signing keys.
+This rule also applies to an ACS location that an update removes.
 
 ## User Attributes {#sso-attributes}
 
@@ -2325,9 +2321,9 @@ provider MUST first do the following:
   with other SSO configurations.
 * At the publisher, verify that the client still has permission
   ({{client}}).
-* Verify that the recorded identifiers, endpoints, and tenant
-  assignments are unchanged, except as a metadata refresh permits
-  ({{metadata-refresh}}).
+* Verify that the identifiers, endpoints, and tenant assignments of the
+  configuration are unchanged since the last commit, except as a
+  metadata refresh permits ({{metadata-refresh}}).
 
 Re-enabling does not restore invalidated grants or access tokens, or
 change the state at the other provider.
@@ -2484,12 +2480,13 @@ operation.
 
 ## Provisioned Accounts {#scim-accounts}
 
-The publisher MUST record the connection through which each account and
-group was provisioned. They stay with that connection while the
-publisher's service record is active, even if the application removes
-the connection and sets it up again.
+The publisher MUST distinguish the accounts and groups provisioned
+through a connection from those provisioned through another connection
+or by other means. They stay with that connection while it is active at
+the publisher, even if the application removes the connection and sets
+it up again.
 
-After disabling or removing its record, the publisher MUST NOT treat
+After disabling or removing the connection, the publisher MUST NOT treat
 earlier accounts or groups as provisioned through a new connection
 unless both conditions hold:
 
@@ -2669,8 +2666,8 @@ recipient serves only one tenant:
   (Section 2.2 of {{OIDC-ENTERPRISE}}).
 * `aud_tenant` identifies the approved application tenant.
 
-Once the publisher has committed a registration that relies on an issuer,
-a `tenant` claim in any grant that the issuer signs for that
+Once the publisher has committed a registration that relies on an
+issuer, a `tenant` claim in any grant that the issuer signs for that
 authorization server MUST identify the tenant for which the grant is
 signed. The issuer MUST NOT let a workload or tenant choose the value.
 Both requirements continue after the publisher disables or removes the
@@ -2742,9 +2739,9 @@ it.
 
 The publisher MUST stop issuing grants for a registration when it
 disables or removes that registration. The application's authorization
-server MUST check the status of its local registration for every grant
-({{workload-validation}}). Disabling a registration at one provider
-does not notify the other ({{workload-security}}).
+server MUST reject every grant that does not match an active
+registration ({{workload-validation}}). Disabling a registration at one
+provider does not notify the other ({{workload-security}}).
 
 To replace a disabled registration at commit ({{restoration}}), the
 client, authorization details, issuer, and workload issuer MUST all
@@ -2753,7 +2750,7 @@ reject the replacement until the disabled registration is removed.
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration
-being reused or replaced.
+being preserved or replaced.
 
 # Defining Additional Services {#profiles}
 
@@ -3064,8 +3061,9 @@ users from other sources ({{scim-operations}}).
 ## OAuth URI Registration
 
 IANA is requested to register the following URNs in the "OAuth URI"
-registry established by {{RFC6755}}. Each URN identifies an authorization
-details type. Until IANA registers them, the values are provisional.
+registry established by {{RFC6755}}. Each URN identifies an
+authorization details type. Until IANA registers them, the values are
+provisional.
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:saml`
@@ -3186,8 +3184,8 @@ provisioning ({{scim}}).
 
 3. The identity provider now acts as the application. It actively
    authenticates the administrator, who selects `A17` and Payroll, and
-   enters `P42`. The identity provider can offer `P42` for selection
-   if it already associates it with `A17` from SSO. The SSO connection uses
+   enters `P42`. The identity provider can offer `P42` for selection if
+   it already associates it with `A17` from SSO. The SSO connection uses
    Payroll's application origin, so the identity provider first verifies
    from trusted operator information that `P42` at
    `https://as.payroll.example` is the same tenant ({{evidence}}).

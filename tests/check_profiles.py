@@ -42,8 +42,7 @@ class DraftRequirements(unittest.TestCase):
 
     def test_failed_metadata_validation_requires_discard(self):
         text = " ".join(section("saml-refresh").split())
-        self.assertIn("If the retrieved metadata fails validation, the provider MUST "
-                      "discard it.", text)
+        self.assertIn("A provider MUST NOT use retrieved metadata that fails validation.", text)
         self.assertIn("MUST NOT register a new ACS location through a refresh", text)
         self.assertIn("application MUST ignore that location", text)
 
@@ -123,13 +122,13 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("Of the services in this document, only user provisioning uses them",
                       " ".join(section("access").split()))
 
-    def test_assertion_response_uses_the_recorded_details(self):
+    def test_assertion_response_uses_the_committed_details(self):
         text = " ".join(section("assertion-response").split())
-        self.assertIn("contains the complete array that the publisher recorded for the "
+        self.assertIn("contains the complete array that the publisher committed for the "
                       "connection", text)
         self.assertIn("inconsistent if the `type`, `tenant`, or `aud_tenant` member does "
-                      "not match the service record of the connection for which the "
-                      "application requested the token", text)
+                      "not match the connection for which the application requested "
+                      "the token", text)
         self.assertIn("Other members can differ if the publisher updated or "
                       "re-established the connection and the application still has an "
                       "earlier configuration", text)
@@ -2391,6 +2390,18 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("assertion-processing",
+         "MUST NOT accept a `jti` value from the same `iss` again until the assertion that "
+         "contained it has expired, allowing for clock skew. A failed request, including one "
+         "that results in a nonce challenge, does not consume the `jti` value."),
+        ("saml-refresh",
+         "A provider MUST NOT use retrieved metadata that fails validation. Neither a "
+         "retrieval failure nor a validation failure changes the retrieval time or expiration"),
+        ("scim-accounts",
+         "MUST distinguish the accounts and groups provisioned through a connection from those "
+         "provisioned through another connection or by other means."),
+        ("workload-disable",
+         "MUST reject every grant that does not match an active registration"),
         ("token-request",
          "validate the DPoP proof, including its key, and any nonce before it consumes the "
          "authorization code. The code remains usable after a nonce challenge."),
