@@ -661,7 +661,11 @@ Each provider MUST verify the administrator's authority to configure the
 service and obtain approval. It MUST show the administrator all of the
 following information:
 
-* The signed-in account, both providers, and both tenants.
+* The signed-in account, both providers, and both qualified tenant
+  identifiers. Any name that the provider shows for the peer tenant and
+  has not verified MUST be marked as unverified.
+* Whether the provider has verified that the same customer owns both
+  tenants ({{evidence}}).
 * The requested service and the known endpoints and connections it
   affects.
 * The resources the peer can access without further approval.
@@ -2933,9 +2937,10 @@ for setup.
 
 A malicious requester or an attacker controlling a requester's account
 might count on an administrator approving a service without examining
-the request. An administrator who did not initiate setup relies on what
-the provider verifies ({{evidence}}) and displays
-({{admin-approval}}, {{separate-approval}}).
+the request. An administrator who did not initiate setup might not have
+seen the peer tenant and relies on what the provider displays
+({{admin-approval}}, {{separate-approval}}). A tenant that the attacker
+controls can have a name that looks familiar.
 
 A provider can notify administrators about a pending request. Following
 a link in a notification MUST NOT by itself approve the request.

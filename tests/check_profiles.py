@@ -2479,6 +2479,13 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("admin-approval",
+         "both providers, and both qualified tenant identifiers. Any name that the provider "
+         "shows for the peer tenant and has not verified MUST be marked as unverified."),
+        ("admin-approval",
+         "Whether the provider has verified that the same customer owns both tenants"),
+        ("separate-approval",
+         "MUST identify the requester to that administrator"),
         ("initiation-request",
          "The requester MUST enter the publisher tenant or select one that the application "
          "already associates with the application tenant. The application MUST NOT fill in or "
