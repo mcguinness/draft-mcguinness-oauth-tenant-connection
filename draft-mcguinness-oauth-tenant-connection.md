@@ -7,6 +7,8 @@ submissiontype: IETF
 number:
 date:
 v: 3
+pi:
+  tocdepth: 2
 area: "Security"
 workgroup: "Web Authorization Protocol"
 keyword:
@@ -127,234 +129,119 @@ informative:
 
 --- abstract
 
-This document defines an OAuth 2.0 protocol for authorizing a service
-between two tenants that belong to the same customer. An administrator
-at each provider approves the service for the exact pair of tenants. A
-provider can also require evidence that the same customer owns both.
+This document defines an OAuth 2.0 protocol for connecting two tenants
+of the same customer. Each connection authorizes one service for one
+pair of tenants. An administrator at each provider approves the service.
+A provider can also require independent evidence of common ownership.
 
 One provider requests the service using Rich Authorization Requests and
-retrieves the approved configuration from a protected resource at the
-other provider. Where supported, a JWT authorization grant lets the
-requesting provider obtain access tokens for the connection after setup.
-
-This document defines authorization details types for single sign-on
-using OpenID Connect or SAML 2.0, user provisioning using the System for
-Cross-domain Identity Management (SCIM), and registration of workload
-identity providers. Other specifications can define additional services.
+retrieves the approved configuration from the other. This document
+defines services for single sign-on with OpenID Connect or SAML 2.0,
+user provisioning with the System for Cross-domain Identity Management
+(SCIM), and registration of a workload identity provider. It also
+defines a JWT grant for access after setup.
 
 --- middle
 
 # Introduction
 
-Consider an organization that wants employees to sign in to a payroll
-service with their work accounts. To set up single sign-on (SSO), an
-administrator connects the organization's tenant at its identity
-provider to its tenant at the payroll service.
+Acme wants employees to sign in to Payroll with their work accounts.
+For single sign-on (SSO) to work, the providers must connect Acme's
+tenant `A17` at its identity provider to Acme's tenant `P42` at Payroll.
+A mistake at either end could let another customer's employees sign in
+to Acme's payroll system.
 
-Administrators typically exchange identifiers, metadata, and keys
-manually or through product-specific integrations. Each side is
-configured separately, and an error on one side can connect the wrong
-tenant. Users of that tenant could then sign in to the organization's
-payroll service.
+Payroll uses one OAuth client for many customers. Registering the client
+identifies Payroll, but leaves two questions open. Which tenants should
+the providers connect? Who authorized SSO between them?
 
-An application can serve many customers through one OAuth 2.0 client.
-Registering that client leaves two questions open for each customer.
-Which tenants should be connected? Has the customer authorized this
-service between them? At each provider, an authorized administrator
-answers both by approving the service for the exact pair of tenants.
-
-This protocol establishes a connection for one service between two
-tenants. One provider, the application, requests the service using the
-OAuth 2.0 authorization code grant. It retrieves the approved
-configuration from the other provider, the publisher. Each provider
-commits its side of the connection and can disable it independently
-({{lifecycle}}).
-
-Different administrators can control SSO and user provisioning. Even
-when the same person sets up both services, each requires separate
-approval.
-
-Approval at both providers does not prove that the same customer owns
-both tenants ({{tenant-substitution}}). A provider can require separate
-evidence of ownership, and registration of a workload identity provider
-always requires it ({{ownership}}).
+Administrators often copy identifiers, metadata, and keys by hand.
+This protocol lets the providers exchange configuration directly.
+An administrator at each provider approves **one service for one pair
+of tenants**. If Acme also wants its identity provider to create
+accounts at Payroll, that requires a separate connection with its own
+approvals.
 
 ## Scope {#scope}
 
-Providers implement the roles and services they need. This document
-covers SSO ({{sso}}), user provisioning ({{scim}}), and registration of
-workload identity providers ({{workload}}). {{profiles}} describes how
-to define other services.
+This protocol connects tenants of the same customer. Approval at both
+providers does not prove common ownership ({{tenant-substitution}}).
+Either provider can require ownership evidence. Workload identity
+provider registration always requires it ({{ownership}}).
 
-FastFed {{FASTFED}} also automates setup of SSO and user provisioning
-and requires administrator confirmation at both providers. One handshake
-can configure several services within a federation relationship. This
-protocol gives each service its own approval and lifecycle, and supports
-other services, such as registration of workload identity providers.
+Providers choose which roles and services to implement. As with FastFed
+{{FASTFED}}, administrators at both providers can set up SSO and user
+provisioning. FastFed can configure several services in one handshake.
+Here, each service has its own setup and lifecycle.
 
-The following are outside the scope of this document:
-
-* Discovering a peer provider from an email address or domain.
-* Establishing trust between provider operators. Trust between operators
-  does not establish who owns their tenants.
-* Connecting tenants that belong to different customers.
-* Migrating existing SSO configurations or preserving account continuity
-  across independently established SSO configurations.
-
-## Requirements Notation and Conventions
-
-{::boilerplate bcp14-tagged}
-
-## Terminology {#terminology}
-
-This document uses the terms "access token", "authorization code",
-"authorization endpoint", "authorization server", "client", "client
-identifier", "refresh token", "resource server", and "token endpoint"
-defined in {{RFC6749}} and "authorization details type" defined in
-{{Section 2 of RFC9396}}.
-
-This document defines the following terms:
-
-Provider
-: An online service in which customers have tenants. It acts as the
-  application or the publisher.
-
-Operator
-: The organization that runs a provider.
-
-Trusted operator information
-: Information about an operator, such as the issuer identifiers that it
-  assigned to its tenants, from an authenticated source. The source is
-  independent of the browser and of the messages exchanged during setup.
-  It can describe rules for all tenants or assignments of individual
-  tenants. A provider can reuse it within its scope while it remains
-  valid.
-
-Application
-: The provider that requests and retrieves the approved configuration,
-  using a confidential OAuth client.
-
-Publisher
-: The provider that authorizes the request and supplies the approved
-  configuration. It operates the authorization server used for setup and
-  the tenant configuration endpoint ({{read}}).
-
-Tenant
-: A customer's administrative domain at one provider.
-
-Ownership evidence
-: Evidence that shows which customer owns a tenant, independently of any
-  particular setup. Identifying the operator alone is insufficient.
-
-Qualified tenant identifier
-: The combination of a provider identifier and the tenant identifier
-  assigned by that provider. Different providers can assign the same
-  tenant identifier.
-
-  * For the application, the pair consists of the application origin
-    ({{client}}) and `aud_tenant`.
-  * For the publisher, the pair consists of the issuer identifier of its
-    authorization server and `tenant`.
-
-Per-tenant issuer
-: An issuer identifier that its operator assigned to one tenant. An
-  issuer is treated as a per-tenant issuer unless trusted operator
-  information shows that it serves several tenants.
-
-Requester
-: The person who carries out setup in the browser. The requester can
-  also be an administrator who approves the service ({{approval}}).
-
-Connection
-: A trust relationship for one approved service between two tenants. Two
-  tenants can have several connections.
-
-During setup, providers **verify** facts such as issuer identifiers.
-Administrators **approve** a service for a specific pair of tenants and,
-where required, **confirm** the returned configuration. Each provider
-**commits** when it makes its own configuration effective.
+This document leaves discovery of a provider from an email address or
+domain, trust between operators, and migration of existing SSO
+configurations to other mechanisms. It does not provide account
+continuity across independently established SSO configurations.
 
 # Protocol Overview {#overview}
 
-The requester starts setup in a browser at the application or, if
-supported, at the publisher ({{initiation}}). In either case, the
-application requests the configuration and the publisher supplies it.
-The service determines which provider takes each role.
-
 ## Connecting Acme to Payroll {#overview-example}
 
-Acme wants employees with accounts in tenant `A17` at its identity
-provider to sign in to tenant `P42` at Payroll. For SSO, Payroll is the
-application and the identity provider is the publisher.
+* **Payroll is the application.** It uses a confidential OAuth client
+  to request SSO for `P42` and retrieve the approved configuration.
+* **Acme's identity provider is the publisher.** It operates the
+  authorization server for `A17` and the protected endpoint that
+  returns the configuration.
 
-Payroll verifies the identity provider and obtains an administrator's
-approval for SSO with `A17`. It then requests SSO from the identity
-provider. The identity provider verifies the request and obtains its own
-administrator's approval for SSO with `P42` before it commits the
-configuration. Payroll retrieves and verifies the configuration, then
-commits it after any required confirmation.
-
-If Acme also wants its identity provider to provision users at Payroll,
-the roles reverse. The identity provider becomes the application and
-requests the configuration for provisioning. Payroll becomes the
-publisher and supplies it ({{linked-setup}}). The two services run
-independently. Disabling provisioning leaves SSO in place.
+The person who carries out setup in the browser is the **requester**.
+At each provider, the requester can approve the service if authorized
+({{approval}}). Another administrator can approve it, including in
+advance ({{separate-approval}}).
 
 ## Setup Flow {#setup-flow}
 
-{{fig-flow}} shows setup with an immediate token response. Before step
-(A), the application verifies the publisher and obtains local approval
-({{evidence}}).
+{{fig-flow}} shows setup for OpenID Connect. Payroll sends a pushed
+authorization request (PAR) to the identity provider and directs the
+browser there for approval. Each provider **commits** when it makes
+its own configuration effective.
 
 ~~~ ascii-art
-+-------------+                                    +-------------+
-|             |                                    |             |
-|             |--(A)- Pushed authorization ------->|             |
-|             |       request                      |             |
-|             |<----- request_uri -----------------|             |
-|             |                                    |             |
-|             |--(B)- Authorization request ------>|             |
-|             |       (through browser)            |             |
-| Application |<-(C)- Authorization code ----------|  Publisher  |
-|  (client)   |       (through browser)            |             |
-|             |                                    |             |
-|             |--(D)- Token request -------------->|             |
-|             |<----- Access token ----------------|             |
-|             |                                    |             |
-|             |--(E)- Configuration request ------>|             |
-|             |<----- Configuration ---------------|             |
-|             |                                    |             |
-+-------------+                                    +-------------+
+Payroll                                            Identity provider
+Application (P42)                                    Publisher (A17)
+    |                                                      |
+    | Verify publisher and obtain local approval           |
+    |                                                      |
+    |-- Push request for SSO between A17 and P42 --------->|
+    |<---------------------------------------- request_uri |
+    |                                                      |
+    |-- Send browser with request_uri -------------------->|
+    |                   Verify tenants and obtain approval |
+    |<--------------- Authorization code (through browser) |
+    |                                                      |
+    |-- Redeem code -------------------------------------->|
+    |                                 Commit SSO for A17   |
+    |<--------------------------------------- Access token |
+    |                                                      |
+    |-- Retrieve configuration with access token --------->|
+    |<-------------------------------------- Configuration |
+    | Verify configuration and commit for P42              |
 ~~~
-{: #fig-flow title="Tenant Connection Authorization Flow"}
+{: #fig-flow title="Setting Up Single Sign-On for Acme"}
 
-{: type="(%C)"}
-1. The client sends a pushed authorization request (PAR) to the
-   publisher. It uses Rich Authorization Requests (RAR) to identify the
-   service and both tenants ({{details}}). The publisher returns a
-   `request_uri`.
-2. The client redirects the browser to the publisher with that
-   reference. The publisher verifies the request and obtains approval.
-3. The publisher returns an authorization code through the browser.
-4. The client redeems the code. The publisher commits the configuration
-   and issues an access token bound to a key using Demonstrating Proof
-   of Possession (DPoP) {{RFC9449}}.
-5. The client retrieves and verifies the configuration. After any
-   required confirmation, the application commits the configuration
-   ({{completion}}).
+The access token lets Payroll read the configuration. It gives no
+access to employee accounts. In this example, Payroll can commit without
+further confirmation ({{completion}}).
 
-The two commits are independent. If the response in step (D) is lost,
-only the publisher knows whether it committed. {{recovery}} explains how
-the application can recover.
+The two commits are independent. If the token response is lost, the
+identity provider may already have committed. Payroll can recover by
+starting a new authorization with the same details ({{recovery}}).
 
-If verification and approval finish while the requester waits, an
-application can set up SSO without publisher-initiated setup
-({{initiation}}), deferred token responses ({{deferral}}), or connection
-assertions ({{access}}).
+The requester can also start at the publisher ({{initiation}}).
+The publisher can defer its token response ({{deferral}}). In either
+case, the application sends the request and the publisher commits first.
 
-## Services {#service-comparison}
+## Services and Provider Roles {#service-comparison}
 
-The following table shows what each provider does in each service.
+The service determines which provider takes each role. For user
+provisioning, Acme's identity provider requests the SCIM configuration
+from Payroll ({{linked-setup}}). The roles reverse, and disabling
+provisioning leaves SSO in place.
 
 | Service | Application | Publisher |
 | --- | --- | --- |
@@ -362,36 +249,82 @@ The following table shows what each provider does in each service.
 | SAML 2.0 | Service provider | Identity provider |
 | User provisioning | SCIM client | SCIM service provider |
 | Workload | Operates the authorization server that accepts workload grants | Operates the workload identity provider |
+{: #roles title="Provider Roles by Service"}
 
-"Workload" is registration of a workload identity provider.
+All four services use the same setup requirements ({{prerequisites}})
+and exchange ({{authorization}}).
+Either provider can require ownership evidence where the service makes
+it optional. **Confirmation** is the application administrator's review
+and acceptance of the returned configuration ({{completion}}). An
+**update** changes an active connection ({{update}}).
 
-The authorization details object identifies the service and both tenants
-({{details}}). The configuration response repeats these values and
-identifies the two providers ({{config-response}}). The next table shows
-what each service adds to them and how the services differ.
+| Service | Ownership evidence | Confirmation | Updates |
+| --- | --- | --- | --- |
+| OpenID Connect | Optional | Conditional | No |
+| SAML 2.0 | Optional | Required | Yes |
+| User provisioning | Optional | Required | Yes |
+| Workload | Required | Required | No |
+{: #service-rules title="Setup Requirements by Service"}
 
-| Service | Request adds | Response adds | Ownership evidence | Updates |
-| --- | --- | --- | --- | --- |
-| OpenID Connect | Nothing | Nothing | Optional | No |
-| SAML 2.0 | Entity identifier, metadata URL | Entity identifier, metadata URL, assertion consumer service locations | Optional | Yes |
-| User provisioning | Nothing | SCIM base URI | Optional | Yes |
-| Workload | Authorization server issuer | Workload issuer | Required | No |
+* **SSO.** Apply the shared rules in {{sso}} and the rules for
+  OpenID Connect ({{oidc}}) or SAML ({{saml}}).
+* **User provisioning.** Use SCIM ({{scim}}) with connection assertions
+  ({{access}}) to obtain access tokens after setup.
+* **Workload.** Register a workload identity provider ({{workload}})
+  to establish which grants the application can accept.
 
-"Ownership evidence" shows whether each provider needs evidence that the
-same customer owns both tenants ({{ownership}}). If it is optional, a
-provider's policy can require it.
-"Updates" shows whether a later setup can change the configuration of an
-active connection ({{update}}).
+{{profiles}} describes how to define other services.
 
-Two features each apply to one service. User provisioning requires
-connection assertions, with which the application obtains access tokens
-after setup ({{access}}). OpenID Connect permits the application to
-commit the returned configuration without an administrator's
-confirmation, under the conditions in {{completion}}.
+## Requirements Notation
+
+{::boilerplate bcp14-tagged}
+
+## Terminology {#terminology}
+
+OAuth terms follow {{RFC6749}}. "Authorization details type" follows
+{{Section 2 of RFC9396}}.
+
+Provider
+: An online service that hosts tenants. Its operator is the organization
+  that runs the service.
+
+Tenant
+: A customer's administrative domain at a provider.
+
+Qualified tenant identifier
+: A tenant identifier together with the provider identifier that gives
+  it meaning. Different providers can assign the same tenant identifier.
+  During setup, the application uses its origin ({{client}}) and
+  `aud_tenant`. The publisher uses its authorization server's issuer
+  identifier and `tenant`.
+
+Connection
+: A trust relationship for one approved service between two tenants.
+
+Trusted operator information
+: Information about an operator or its tenant assignments from an
+  authenticated source. The source is independent of the browser and of
+  the messages exchanged during setup. It can cover one tenant or all
+  tenants. A provider can reuse it within its scope while it remains
+  valid.
+
+Per-tenant issuer
+: An issuer identifier that its operator assigned to one tenant. An
+  issuer is treated as a per-tenant issuer unless trusted operator
+  information shows that it serves several tenants.
+
+Ownership evidence
+: Evidence of which customer owns a tenant, independent of any
+  particular setup. Identifying the operator alone is insufficient.
 
 # Setup Requirements {#prerequisites}
 
-## Client Registration {#client}
+The publisher verifies which tenants the client can represent. The
+application verifies which issuer and endpoints to use. Both providers
+verify the tenant pair and obtain approval. The timing of these checks
+differs by role ({{check-schedule}}).
+
+## Registering the Application {#client}
 
 The authorization server obtains the application origin, redirect URIs,
 and keys from a trusted registration. The application origin consists of
@@ -402,6 +335,24 @@ The authorization server MUST associate each client identifier with
 exactly one verified application origin and each origin with exactly one
 application operator. It MUST reject a client that can act for multiple
 operators.
+
+A client can serve several tenants at one application origin. The
+authorization server MUST verify that the operator permits the client to
+represent the requested tenant. The operator can name the tenant or
+grant permission for all tenants it assigns. Permission for all tenants
+is given once for a client identifier and also covers customers that the
+operator adds later.
+
+The authorization server obtains this permission through a channel it
+authenticates independently of the client, for example during partner
+onboarding. Neither a tenant identifier in `client_id` nor a Client ID
+Metadata Document alone grants permission. Registration can also limit
+the client to specific services ({{Section 10 of RFC9396}}).
+
+### Client ID Metadata Documents {#client-document}
+
+An authorization server can register a client in advance, with or
+without a Client ID Metadata Document.
 
 The RECOMMENDED client identifier is the URL of a Client ID Metadata
 Document ({{I-D.ietf-oauth-client-id-metadata-document}}). Authorization
@@ -444,23 +395,7 @@ registration. For example, Payroll publishes this document at the URL in
 }
 ~~~
 
-An authorization server can also register a client in advance, with or
-without such a document.
-
-A client can serve several tenants at one application origin. The
-authorization server MUST verify that the operator permits the client to
-represent the requested tenant. The operator can name the tenant or
-grant permission for all tenants it assigns. Permission for all tenants
-is given once for a client identifier and also covers customers that the
-operator adds later.
-
-The authorization server obtains this permission through a channel it
-authenticates independently of the client, for example during partner
-onboarding. Neither a tenant identifier in `client_id` nor a Client ID
-Metadata Document alone grants permission. Registration can also limit
-the client to specific services ({{Section 10 of RFC9396}}).
-
-## Authorization Server Metadata {#discovery}
+## Verifying the Publisher and Its Metadata {#discovery}
 
 After authenticating at the application, the requester can suggest an
 issuer identifier and enter the publisher's tenant identifier. The
@@ -475,14 +410,16 @@ suggested issuer cannot establish this.
 For a per-tenant issuer, the publisher verifies that it assigned the
 issuer identifier to the requested tenant ({{authorization-endpoint}}).
 
+### Retrieving Metadata {#metadata-retrieval}
+
 The client MUST obtain and validate metadata as defined in {{RFC8414}}.
 If and only if an OpenID Provider responds with HTTP status code 404,
 the client MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for
 the same issuer identifier.
 
 Throughout the transaction, the client MUST use a single metadata
-document and only the endpoints it lists. This document defines one new
-authorization server metadata parameter:
+document and only the endpoints it lists. This document adds one
+authorization server metadata parameter.
 
 `tenant_configuration_endpoint`
 : REQUIRED for the publisher's authorization server. The absolute
@@ -495,17 +432,22 @@ The metadata of the verified issuer is sufficient evidence for them. The
 issuer's operator MUST control the endpoints and key sources published
 in its metadata.
 
+### Required Endpoints and Capabilities {#capabilities}
+
 The metadata MUST contain `authorization_endpoint`, `token_endpoint`,
 `pushed_authorization_request_endpoint`, and a
-`tenant_configuration_endpoint` that meets these requirements. It MUST
-also indicate support for the following. Otherwise, the client MUST
-abort setup.
+`tenant_configuration_endpoint` that meets the requirements above.
+It MUST also advertise all of the following capabilities.
 
 * The requested authorization details type.
 * The `iss` authorization response parameter ({{RFC9207}}).
 * The `S256` code challenge method.
-* `private_key_jwt` client authentication and DPoP, each with a
-  signature algorithm that the client supports.
+* `private_key_jwt` client authentication and Demonstrating Proof of
+  Possession (DPoP) {{RFC9449}}, each with a signature algorithm that
+  the client supports.
+
+If any required endpoint or capability is missing or invalid, the client
+MUST abort setup.
 
 If the publisher has not registered the client in advance, the client
 MUST NOT send a pushed authorization request unless the metadata also
@@ -518,20 +460,17 @@ The client MUST NOT send a connection assertion unless
 `grant_types_supported` includes the `jwt-pop` grant type and
 `jwt_grant_cnf_methods_supported` includes `jkt`.
 
-## Tenant Verification {#evidence}
+## Verifying the Tenant Pair {#evidence}
 
 Each provider MUST obtain its own administrator's approval of the
 service for the exact values of both qualified tenant identifiers
 ({{admin-approval}}). The same person can approve at both providers.
 
-The application also verifies the publisher's issuer identifier
-({{discovery}}). The publisher also verifies the client's permission for
-`aud_tenant` ({{client}}) and that the requester selected `tenant`
+Each provider relies on the peer's operator to verify the peer tenant's
+administrator. The application verifies the publisher's issuer
+({{discovery}}). The publisher checks the client's permission for
+`aud_tenant` ({{client}}) and the requester's selection of `tenant`
 ({{authorization-endpoint}}).
-
-Each provider relies on the peer's operator to verify the administrator
-of the peer tenant. The two approvals show agreement on the service and
-tenants. They do not show that the same customer owns both tenants.
 
 Even if ownership evidence ({{ownership}}) is not required, a provider
 MUST stop setup if an independently verified source shows that different
@@ -558,30 +497,25 @@ administrator to approve the service, including in advance
 obtain sufficient and valid evidence, setup fails. The provider MUST NOT
 rely on the administrators' approvals instead.
 
-How providers obtain ownership evidence is outside the scope of this
-document. Possible sources are an onboarding or federation record for
-which ownership itself was verified, or a directory that is independent
-of the peer and authoritative for tenant ownership. The provider MUST
-respect the scope and validity of each source. Within those limits, it
-can reuse the evidence for other services ({{ownership-example}}).
+A provider might use a record from onboarding or federation that
+documents verified ownership, or an authoritative directory independent
+of the peer. This document leaves the choice of source to the provider.
+The provider MUST respect each source's scope and validity. Within
+those limits, it can reuse evidence across services
+({{ownership-example}}).
 
 Client permission, consent, browser or client input, approvals or their
 results, existing connections, and a person's confirmation of a
 particular tenant pair MUST NOT be used as ownership evidence.
 
-This protocol does not tell a provider whether its peer verified
-ownership.
+The protocol does not report whether the peer verified ownership.
+Common ownership alone grants no authority. Acme might own development
+and production tenants but approve SSO only for production.
 
-Common ownership alone grants no authority. For example, Acme might own
-both development and production tenants but approve SSO only for the
-production tenant.
-
-## Requester Authentication and Administrator Approval {#approval}
+## Requester Authentication and Service Approval {#approval}
 
 The requester uses one browser throughout setup and can use different
-accounts at the two providers. An administrator at each provider
-approves the service. The requester can be that administrator at one
-provider, both, or neither ({{separate-approval}}).
+accounts at the two providers.
 
 ### Authenticating the Requester {#requester-auth}
 
@@ -595,11 +529,14 @@ verify that the identity provider reauthenticated the requester after
 the applicable event, for example by checking the `auth_time` claim
 ({{OIDC-CORE}}).
 
-### Obtaining Approval {#admin-approval}
+### What the Administrator Approves {#admin-approval}
 
-Each provider MUST verify the administrator's authority to configure the
-service and obtain approval. It MUST show the administrator all of the
-following information:
+The application obtains approval before PAR. The publisher obtains it
+before issuing the authorization code or during deferral ({{deferral}}).
+
+Each provider MUST verify the administrator's authority to configure
+the service and obtain approval. It MUST show the administrator all
+of the following.
 
 * The signed-in account, both providers, and both qualified tenant
   identifiers. Any name that the provider shows for the peer tenant and
@@ -612,9 +549,7 @@ following information:
 
 The provider MUST bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier, and all other
-approved terms. {{separate-approval}} describes how an approval granted
-before setup starts is bound to a setup. The scope of approval depends
-on the provider's role:
+approved terms. The scope depends on the provider's role.
 
 * At the application, approval covers the values known before the pushed
   authorization request. Any required confirmation covers the returned
@@ -629,6 +564,31 @@ stop. Verified key rotation alone does not invalidate approval.
 
 Each provider MUST limit the approval's lifetime and allow revocation
 until it commits.
+
+## Separate and Advance Approval {#separate-approval}
+
+The requester may lack authority, or policy may require separate
+approval. Whenever another administrator approves, the provider MUST
+actively authenticate that administrator for the approval and MUST
+identify the requester to that administrator.
+
+An administrator can also approve a service before setup starts. The
+provider MUST then identify to the administrator who can use the
+approval, instead of the requester.
+
+When a setup reaches the point where the provider would ask for
+approval, the provider MUST bind the advance approval to that setup if
+the approval is not yet bound, the requester is permitted to use it, and
+all values that it covers match ({{admin-approval}}).
+
+Once bound, the approval MUST NOT be used for another setup, even if
+the first one fails or is abandoned. A setup with different values
+needs its own approval and does not use up the advance approval.
+
+For example, a Payroll administrator approves SSO for `P42` and `A17`
+in advance. A request for `P42` and `A66` leaves that approval
+available. Once Payroll binds the approval to a matching setup, a
+retry needs fresh approval even if the original setup failed.
 
 ## Checks During Setup {#rechecks}
 
@@ -647,31 +607,32 @@ and committing the configuration.
 | The client has permission for the tenant and service ({{client}}). | None | At PAR and at commit |
 | Existing configuration, any existing connection and its client, and any local prohibition permit setup. | Before every step | At authorization and at commit |
 | Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At commit | At commit |
+{: #check-schedule title="Checks at Each Provider"}
 
-For existing configurations, see the SSO rules in
-{{sso-configurations}}. {{connection-state}} and {{update}} describe the
-checks on connections and clients. {{restoration}} covers local
-prohibitions.
-
-When rechecking ownership evidence, the provider verifies that it
-remains valid and still covers the same qualified tenant identifiers.
+When rechecking ownership evidence, verify that it remains valid for
+both qualified tenant identifiers. For conflicts, check existing SSO
+configurations ({{sso-configurations}}), connections and client
+bindings ({{connection-state}}, {{update}}), changes since approval
+({{changes-after-approval}}), and local prohibitions ({{restoration}}).
 
 When a provider commits, every check required at commit MUST succeed.
 This also applies when another setup commits or a connection changes at
 the same time. The approved changes MUST take effect together. If a
 check fails, the provider MUST stop setup. If a check or a change fails,
 it MUST NOT apply any of the proposed changes. This does not prevent
-disablement required by {{disable}}. If a check fails after PAR, the
-publisher returns `access_denied` at the authorization endpoint
-({{authorization-errors}}) or on a poll ({{polling}}). At code
-redemption, it returns `invalid_grant` ({{token-error}}).
+disablement required by {{disable}}.
+
+If a check fails after PAR, the publisher returns `access_denied` at
+the authorization endpoint ({{authorization-errors}}) or on a poll
+({{polling}}). At code redemption, it returns `invalid_grant`
+({{token-error}}).
 
 # Establishing a Connection {#authorization}
 
-The application constructs the authorization request even when the
-publisher initiates setup. Its client uses the authorization code grant
-({{Section 4.1 of RFC6749}}) with the security requirements of
-{{RFC9700}}.
+The application uses the authorization code grant ({{Section 4.1 of
+RFC6749}}) with the security requirements of {{RFC9700}}. The same
+exchange applies to retries and updates ({{lifecycle}}). See
+{{setup-errors}} for error responses and recovery.
 
 The examples follow Payroll as it sets up SSO using OpenID Connect
 ({{oidc}}). Assertions, proofs, and access tokens are abbreviated.
@@ -680,11 +641,10 @@ not count toward `Content-Length`.
 
 ## Authorization Details {#details}
 
-The client identifies the service and both tenants in
-`authorization_details` ({{Section 2 of RFC9396}}). The value MUST be a
-JSON array containing exactly one object. The object includes the
-following three members, each a nonempty string, plus any members
-defined for the service:
+The client uses Rich Authorization Requests ({{Section 2 of RFC9396}})
+to identify the service and both tenants. The `authorization_details`
+value MUST be a JSON array containing exactly one object. Each of the
+three common members is a nonempty string.
 
 `type`
 : REQUIRED. The authorization details type that identifies the service.
@@ -695,6 +655,33 @@ defined for the service:
 
 `aud_tenant`
 : REQUIRED. The application's identifier for its tenant.
+
+Payroll's decoded `authorization_details` parameter identifies `A17` at
+the identity provider and `P42` at Payroll.
+
+~~~ json
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-connection:oidc",
+    "tenant": "A17",
+    "aud_tenant": "P42"
+  }
+]
+~~~
+
+The configuration response repeats these values and identifies both
+providers ({{config-response}}). Each service defines what else the
+request and response contain.
+
+| Service | Additional request members | Additional response members |
+| --- | --- | --- |
+| OpenID Connect | None | None |
+| SAML 2.0 | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri`, `acs_locations` |
+| User provisioning | None | `scim_base_uri` |
+| Workload | `authorization_server` | `workload_issuer` |
+{: #service-fields title="Service-Specific Request and Response Members"}
+
+### Identifier and Comparison Rules {#comparison}
 
 Both providers MUST control their tenant identifiers and MUST NOT
 reassign them. A tenant identifier is an opaque string to the peer. The
@@ -712,30 +699,19 @@ fails any of them.
 Clients and servers MUST reject duplicate member names, unknown members,
 missing required members, and invalid values in both the authorization
 details object and the configuration response ({{config-response}}).
-The same comparison rules apply to both objects:
+Both objects use the same comparison rules.
 
 * Compare strings, including URIs, exactly ({{Section 6.2.1 of
   RFC3986}}).
 * Compare array elements in order.
 * Ignore member order when comparing JSON objects ({{RFC8259}}).
 
-Payroll's decoded `authorization_details` parameter identifies `A17` at
-the identity provider and `P42` at Payroll.
+## Pushing the Authorization Request {#par}
 
-~~~ json
-[
-  {
-    "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-    "tenant": "A17",
-    "aud_tenant": "P42"
-  }
-]
-~~~
-
-## Pushed Authorization Request {#par}
-
-After local approval, the client MUST send a pushed authorization
-request ({{RFC9126}}). The following parameters are REQUIRED:
+After local approval and the checks in {{rechecks}}, the client MUST
+send a pushed authorization request ({{RFC9126}}). The parameters in
+the table are REQUIRED. {{client-auth}} specifies client authentication
+and proof of possession.
 
 | Parameter | Value |
 | --- | --- |
@@ -746,6 +722,7 @@ request ({{RFC9126}}). The following parameters are REQUIRED:
 | `code_challenge` | Proof Key for Code Exchange (PKCE) challenge generated for this transaction ({{RFC7636}}) |
 | `code_challenge_method` | `S256` |
 | `authorization_details` | One form parameter as in {{details}} |
+{: #par-parameters title="Required Parameters for PAR"}
 
 `completion_mode` is OPTIONAL. Use `deferred` to accept a deferred
 token response ({{deferral-request}}).
@@ -779,7 +756,7 @@ verify the client's permission for `aud_tenant` and the requested type
 ({{client}}). The publisher performs the remaining checks as
 described in {{authorization-endpoint}}.
 
-### Example Request {#par-example}
+### Pushed Request from Payroll {#par-example}
 
 Payroll sends the array in {{details}} as a single form parameter.
 
@@ -804,39 +781,7 @@ response_type=code
   %2C%22aud_tenant%22%3A%22P42%22%7D%5D
 ~~~
 
-### Pushed Authorization Error Response {#par-error}
-
-The authorization server reports errors as defined in {{Section 2.3 of
-RFC9126}}. This protocol uses the following error codes:
-
-`invalid_client`
-: Client authentication failed, or the Client ID Metadata Document is
-  not acceptable. If a temporary failure prevents retrieval of the
-  document or the client's keys and no usable copy remains
-  ({{key-refresh}}), the authorization server responds with HTTP status
-  code 503 instead (Section 6.1 of
-  {{I-D.ietf-oauth-client-id-metadata-document}}).
-
-`invalid_dpop_proof`
-: The DPoP proof is missing or invalid. A `dpop_jkt` parameter alone
-  does not satisfy the proof requirement ({{client-auth}}).
-
-`invalid_authorization_details`
-: The authorization details are invalid, the type is not supported, or
-  the client does not have permission for the tenant or type.
-
-`invalid_request`
-: The `S256` code challenge method is missing, the `scope` or
-  `resource` parameter is present, or a supplied `dpop_jkt` value
-  differs from the thumbprint of the key in a valid DPoP proof
-  ({{Section 10.1 of RFC9449}}).
-
-If the authorization server returns the `use_dpop_nonce` error code
-({{Section 8 of RFC9449}}), the client can retry the request with the
-supplied nonce, a new DPoP proof for the same key, and a new client
-assertion.
-
-## Authorization Endpoint {#authorization-endpoint}
+## Obtaining an Authorization Code {#authorization-endpoint}
 
 The client redirects the browser to the authorization endpoint with only
 the `client_id` parameter and the `request_uri` returned by the PAR
@@ -847,8 +792,8 @@ that contain an authorization details type defined by this document or
 by a profile of it. For these requests, it MUST reject any attempt to
 override the pushed values.
 
-Before issuing an authorization code, the authorization server MUST do
-the following:
+Before issuing a code, the authorization server MUST complete these
+steps.
 
 * Authenticate the requester and verify that the requester is permitted
   to request the service ({{requester-auth}}).
@@ -865,26 +810,6 @@ evidence ({{ownership}}) can remain pending.
 The authorization server MUST bind the authorization code to the request
 and MUST NOT apply the proposed changes before the code is redeemed.
 
-### Authorization Errors {#authorization-errors}
-
-The authorization server reports errors as defined in {{Section 4.1.2.1
-of RFC6749}}. This protocol uses the following error codes:
-
-`invalid_request`
-: The `request_uri` parameter is missing, or the request overrides a
-  pushed parameter.
-
-`access_denied`
-: One of the following conditions applies:
-
-  * Approval was denied, or no administrator with authority can approve
-    the service.
-  * The requester is not permitted to request the service.
-  * The selected tenant does not match the request.
-  * Tenant verification failed ({{evidence}}).
-  * A local prohibition applies ({{restoration}}).
-  * The request conflicts with existing configuration.
-
 ### Checking the Authorization Response {#authorization-response}
 
 For both successful and error responses, the client MUST verify `state`
@@ -892,25 +817,28 @@ and `iss` ({{RFC9207}}) against the initiating transaction. The client
 MUST reject a change of browser, requester, tenant, or issuer and MUST
 NOT select the token endpoint based on the response.
 
-## Token Request {#token-request}
+## Redeeming the Code {#token-request}
 
 After the checks in {{rechecks}}, the client sends a token request
 ({{Section 4.1.3 of RFC6749}}). The request MUST include `grant_type`
-set to `authorization_code`, the `code`, the original `redirect_uri` and
-the PKCE `code_verifier`. If PAR included `completion_mode`, the client
-MUST repeat that value.
+set to `authorization_code`, the `code`, the original `redirect_uri`,
+and the PKCE `code_verifier`. If PAR included `completion_mode`, the
+client MUST repeat that value.
 
-The client authenticates as described in {{client-auth}} and sends a
-DPoP proof that uses the same key as the proof sent to the PAR endpoint.
-The authorization server MUST reject a token request that contains the
-`authorization_details` parameter.
+The client authenticates as in {{client-auth}} and sends a DPoP proof
+for the same key it used at PAR. The authorization server MUST reject a
+request that contains `authorization_details`.
+
+### Publisher Commit {#code-consumption}
 
 The authorization server MUST validate the DPoP proof, including its
 key, and any nonce before it consumes the authorization code. The code
 remains usable after a nonce challenge. If the grant is valid, the
-server consumes the code. After consuming the code and before issuing a
-token, it MUST perform the checks that {{rechecks}} requires at commit
-and commit all approved changes.
+server consumes the code.
+
+After consuming the code and before issuing a token, it MUST perform
+the checks that {{rechecks}} requires at commit and commit all approved
+changes.
 
 If the server defers the token response, it performs these checks and
 commits only when it processes a qualifying poll ({{polling}}).
@@ -919,10 +847,10 @@ If any check or change fails, the server MUST NOT issue a token or apply
 any of the proposed changes. Once consumed, the code remains unusable
 even if a later check or the commit fails.
 
-## Token Response {#token-response}
+### Setup Access Token {#token-response}
 
-A successful token response is defined in {{Section 5.1 of RFC6749}} and
-{{Section 7 of RFC9396}}. It contains the following parameters:
+A successful token response ({{Section 5.1 of RFC6749}},
+{{Section 7 of RFC9396}}) contains four required parameters.
 
 `access_token`
 : REQUIRED. A DPoP-bound access token that is valid only at the tenant
@@ -947,8 +875,7 @@ Before using the access token, the client MUST compare the `token_type`
 value case-insensitively and reject an incomplete or inconsistent
 response.
 
-In the response to Payroll, the identity provider returns the original
-`authorization_details` array and a token valid for 300 seconds.
+Payroll receives a token valid for 300 seconds.
 
 ~~~ http-message
 HTTP/1.1 200 OK
@@ -970,46 +897,11 @@ Pragma: no-cache
 }
 ~~~
 
-## Token Error Response {#token-error}
+## Reading the Configuration {#read}
 
-The authorization server reports errors as defined in {{Section 5.2 of
-RFC6749}}. This protocol uses the following error codes:
-
-`invalid_client`
-: Client authentication failed, or the Client ID Metadata Document is
-  not acceptable. {{par-error}} also describes the response to a
-  temporary retrieval failure.
-
-`invalid_dpop_proof`
-: The DPoP proof is missing or invalid, or the proof uses a different
-  key from the one used at the PAR endpoint.
-
-`invalid_request`
-: The `authorization_details` parameter is present, or the
-  `completion_mode` parameter is missing although the pushed
-  authorization request contained it.
-
-`invalid_grant`
-: The authorization code is invalid, approval was denied, or a check has
-  failed. The authorization server MUST NOT reveal which
-  check failed or whether a connection exists.
-
-If the authorization server is unable to complete a check or the
-commit because of a server failure, it responds with an HTTP 5xx status
-code.
-
-If the authorization server returns the `use_dpop_nonce` error code, the
-client can retry the request as described in {{par-error}}.
-
-## Tenant Configuration Endpoint {#read}
-
-All services use this protected resource to return the configuration the
-publisher committed, even when the response contains only the common
-members in {{config-response}}.
-
-Separating the configuration request from the token request lets the
-application retry a read without repeating authorization while the
-access token is valid.
+For every service, the tenant configuration endpoint returns the
+configuration the publisher committed. The client can retry the read
+while the access token is valid ({{recovery}}).
 
 ### Configuration Request {#config-request}
 
@@ -1018,9 +910,6 @@ The client sends an HTTP GET request ({{RFC9110}}) to the URL in the
 DPoP authentication scheme and contains a new DPoP proof with the `ath`
 claim ({{Section 7 of RFC9449}}). The resource server MUST reject a
 request that uses the Bearer authentication scheme.
-
-Payroll presents the access token and a fresh proof to read the
-configuration.
 
 ~~~ http-message
 GET /tenant-configuration HTTP/1.1
@@ -1040,8 +929,8 @@ publisher's configuration.
 
 A successful response has HTTP status code 200, the media type
 `application/json`, and the `Cache-Control: no-store` header field. The
-content is a JSON object encoded in UTF-8 that contains the following
-string members and any additional members defined for the service:
+body is a UTF-8 JSON object with five common string members and any
+additional members defined for the service.
 
 `type`
 : REQUIRED. The approved authorization details type.
@@ -1081,11 +970,147 @@ Cache-Control: no-store
 }
 ~~~
 
-### Configuration Error Response {#config-error}
+## Application Confirmation and Commit {#completion}
+
+The application completes setup by committing the verified
+configuration. It MAY commit without administrator confirmation only
+when all three conditions hold at the time of the commit.
+
+* The service permits the application to commit without confirmation
+  ({{profiles}}). OpenID Connect ({{oidc-setup}}) is the only such
+  service defined here.
+* The approval obtained before PAR is still valid.
+* The original setup access token has not expired according to its
+  `expires_in` value.
+
+Otherwise, an administrator MUST confirm the request and the verified
+configuration before the application commits. Confirmation cannot
+replace an expired or revoked approval.
+
+* The administrator who confirms can differ from the one who approved
+  the service, but MUST have the authority to configure it.
+* The application MUST actively authenticate that administrator for the
+  confirmation, unless the administrator is the requester and the token
+  response was not deferred ({{deferral}}).
+* The access token can expire during confirmation. The application does
+  not need to repeat the configuration request.
+
+With or without confirmation, the application MUST perform the checks in
+{{rechecks}} when it commits the configuration. It MUST NOT commit a
+canceled setup. The publisher can disable or remove the
+connection before the application commits, without the application's
+knowledge ({{state}}).
+
+# Setup Errors and Recovery {#setup-errors}
+
+## When to Retry or Restart {#recovery}
+
+The client MUST NOT replay an authorization code or automatically retry
+a denied request. A failed authorization or token request requires a new
+transaction, except after a nonce challenge or while a deferred token
+response is pending ({{polling}}).
+
+| Event | What the application does |
+| --- | --- |
+| Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
+| Token response lost, including on a poll | Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
+| Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
+| Token expired before the configuration request succeeded | Abandon the unfinished setup and start a new authorization with the same details. |
+| Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
+| Identical retry approved | Preserve the active connection ({{update}}). |
+{: #retry-actions title="Recovery During Setup"}
+
+Error responses do not always identify the failed check. A provider
+SHOULD explain a setup failure to its own administrators who have
+authority to configure the service and withhold the reason from the
+peer.
+
+## PAR Endpoint Errors {#par-error}
+
+The PAR endpoint reports errors as defined in {{Section 2.3 of RFC9126}}.
+
+`invalid_client`
+: Client authentication failed, or the Client ID Metadata Document is
+  not acceptable. If a temporary failure prevents retrieval of the
+  document or the client's keys and no usable copy remains
+  ({{key-refresh}}), the authorization server responds with HTTP status
+  code 503 instead (Section 6.1 of
+  {{I-D.ietf-oauth-client-id-metadata-document}}).
+
+`invalid_dpop_proof`
+: The DPoP proof is missing or invalid. A `dpop_jkt` parameter alone
+  does not satisfy the proof requirement ({{client-auth}}).
+
+`invalid_authorization_details`
+: The authorization details are invalid, the type is not supported, or
+  the client does not have permission for the tenant or type.
+
+`invalid_request`
+: The `S256` code challenge method is missing, the `scope` or
+  `resource` parameter is present, or a supplied `dpop_jkt` value
+  differs from the thumbprint of the key in a valid DPoP proof
+  ({{Section 10.1 of RFC9449}}).
+
+If the authorization server returns the `use_dpop_nonce` error code
+({{Section 8 of RFC9449}}), the client can retry the request with the
+supplied nonce, a new DPoP proof for the same key, and a new client
+assertion.
+
+## Authorization Endpoint Errors {#authorization-errors}
+
+The authorization endpoint reports errors as defined in
+{{Section 4.1.2.1 of RFC6749}}.
+
+`invalid_request`
+: The `request_uri` parameter is missing, or the request overrides a
+  pushed parameter.
+
+`access_denied`
+: One of the following conditions applies:
+
+  * Approval was denied, or no administrator with authority can approve
+    the service.
+  * The requester is not permitted to request the service.
+  * The selected tenant does not match the request.
+  * Tenant verification failed ({{evidence}}).
+  * A local prohibition applies ({{restoration}}).
+  * The request conflicts with existing configuration.
+
+## Token Endpoint Errors {#token-error}
+
+At code redemption, the token endpoint reports errors as defined in
+{{Section 5.2 of RFC6749}}. For polling errors, see {{polling}}.
+
+`invalid_client`
+: Client authentication failed, or the Client ID Metadata Document is
+  not acceptable. {{par-error}} also describes the response to a
+  temporary retrieval failure.
+
+`invalid_dpop_proof`
+: The DPoP proof is missing or invalid, or the proof uses a different
+  key from the one used at the PAR endpoint.
+
+`invalid_request`
+: The `authorization_details` parameter is present, or the
+  `completion_mode` parameter is missing although the pushed
+  authorization request contained it.
+
+`invalid_grant`
+: The authorization code is invalid, approval was denied, or a check has
+  failed. The authorization server MUST NOT reveal which
+  check failed or whether a connection exists.
+
+If the authorization server is unable to complete a check or the
+commit because of a server failure, it responds with an HTTP 5xx status
+code.
+
+If the authorization server returns the `use_dpop_nonce` error code, the
+client can retry the request as described in {{par-error}}.
+
+## Configuration Endpoint Errors {#config-error}
 
 The resource server reports errors as defined in {{Section 7.1 of
-RFC9449}}. This protocol uses the following HTTP status codes and error
-codes:
+RFC9449}}.
 
 400 `invalid_request`
 : The target URI of the request contains a query component.
@@ -1109,50 +1134,197 @@ the challenge MUST NOT contain an error code, because the request did
 not contain supported authentication information
 ({{Section 3.1 of RFC6750}}).
 
-## Completing Setup {#completion}
+# Optional Setup Procedures {#optional}
 
-The application completes setup by committing the verified
-configuration. It MAY commit without administrator confirmation only
-when all three conditions hold at the time of the commit:
+## Publisher-Initiated Setup {#initiation}
 
-* The service permits the application to commit without confirmation
-  ({{profiles}}).
-* The approval obtained before PAR is still valid.
-* The original setup access token has not expired according to its
-  `expires_in` value.
+A publisher can offer a setup link in its application catalog. Support
+is OPTIONAL. To accept these requests, the application registers a
+setup URL in its client metadata.
 
-Otherwise, an administrator MUST confirm the request and the verified
-configuration before the application commits. Confirmation cannot
-replace an expired or revoked approval. The following rules govern
-confirmation:
+`initiate_tenant_connection_uri`
+: OPTIONAL. The absolute HTTPS URL for setup initiation requests. It
+  MUST have the application origin and MUST NOT contain user
+  information, a query, or a fragment. The publisher MUST obtain and
+  verify this URL from the trusted registration before use.
 
-* The administrator who confirms can differ from the one who approved
-  the service, but MUST have the authority to configure it.
-* The application MUST actively authenticate that administrator for the
-  confirmation, unless the administrator is the requester and the token
-  response was not deferred ({{deferral}}).
-* The access token can expire during confirmation. The application does
-  not need to repeat the configuration request.
+A setup initiation request can be identical to a request that initiates
+login (Section 4 of {{OIDC-CORE}}). If the application supports both,
+the `initiate_tenant_connection_uri` and `initiate_login_uri` values
+MUST be distinct URLs.
 
-With or without confirmation, the application MUST perform the checks in
-{{rechecks}} when it commits the configuration. It MUST NOT commit a
-canceled setup. The publisher can disable or remove the
-connection before the application commits, without the application's
-knowledge ({{state}}).
+### Initiation Request {#initiation-request}
+
+When the requester chooses to connect, the publisher redirects the
+browser to the registered URL with an HTTP GET. It encodes the query
+parameters as `application/x-www-form-urlencoded`.
+
+`iss`
+: REQUIRED. The issuer identifier of the publisher's authorization
+  server.
+
+`tenant`
+: OPTIONAL. The publisher's identifier for its tenant. The publisher
+  MUST NOT send the identifier of a tenant other than the one in which
+  the requester is signed in.
+
+`type`
+: OPTIONAL. The authorization details type of the requested service
+  ({{details}}).
+
+The identity provider asks Payroll to connect `A17` for SAML SSO.
+Line breaks are for display only.
+
+~~~ http-message
+GET /connection/start?iss=https%3A%2F%2Flogin.example
+  &tenant=A17
+  &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Asaml
+  HTTP/1.1
+Host: payroll.example
+~~~
+
+Anyone can construct this request. Its parameters are untrusted and
+convey no approval. The application processes it in the following order.
+
+1. **Validate the parameters.**
+
+   * It MUST treat a parameter without a value as omitted
+     ({{Section 3.1 of RFC6749}}) and MUST ignore parameters that it
+     does not recognize.
+   * It MUST reject a request that omits the `iss` parameter or contains
+     any parameter defined in this section more than once.
+
+2. **Authenticate the requester.** The application MUST actively
+   authenticate the requester after receiving the request
+   ({{requester-auth}}). It can use existing SSO. The request does
+   not affect the authentication method. The application MUST NOT use
+   `iss` to retrieve metadata or redirect the browser until the
+   verification in step 4 succeeds.
+
+3. **Select the tenants and service.** The requester selects the
+   application tenant and supplies any missing service type.
+
+   The requester MUST select the publisher and enter its tenant, or
+   select a qualified tenant identifier that the application already
+   associates with the application tenant. The application MUST NOT
+   fill in or suggest these values from the request. It MUST stop if
+   the `iss` or `tenant` value in the request differs from this
+   selection.
+
+   The application MUST NOT take the application tenant, client
+   identifier, or redirect URI from the request. It MUST NOT substitute
+   a different service for an unsupported `type`.
+
+4. **Verify the selection.** The application MUST verify the issuer
+   identifier ({{discovery}}) and complete tenant verification
+   ({{evidence}}).
+
+5. **Check approval.** The application MUST NOT send a pushed
+   authorization request until an administrator has approved the
+   service ({{admin-approval}}). The initiation request cannot change
+   the terms of an existing approval ({{separate-approval}}).
+
+Setup then continues as if the requester had started at the application.
+The publisher authenticates the requester again after it accepts the
+pushed authorization request ({{requester-auth}}).
+
+## Deferred Token Response {#deferral}
+
+The publisher can defer the token response while it obtains ownership
+evidence ({{ownership}}) or approval ({{separate-approval}}). The
+requester can leave while the client polls for the result.
+
+Support for {{I-D.ietf-oauth-deferred-token-response}} is OPTIONAL for
+both parties. The authorization server advertises support with the
+`deferred_token_response_supported` metadata parameter.
+
+### Requesting Deferral {#deferral-request}
+
+A client accepting deferral MUST include `completion_mode` set to
+`deferred` at both PAR and redemption. If PAR requested deferral,
+the server MAY issue a code while approval or the verification of
+required ownership evidence ({{ownership}}) is pending. Otherwise it
+MUST complete both before issuing a code. It MUST NOT issue a code if a
+check has failed.
+
+The server MUST NOT reject a poll ({{polling}}) because the client
+registration omits the grant type used for polling.
+
+The server validates and consumes the code at redemption
+({{token-request}}). If either decision is still pending, it returns a
+deferred response ({{Section 6.4 of
+I-D.ietf-oauth-deferred-token-response}}) and MUST bind the deferral
+code to the client and transaction DPoP key.
+
+~~~ http-message
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Cache-Control: no-store
+
+{
+  "error": "authorization_pending",
+  "deferral_code": "EXAMPLE_DEFERRAL_CODE",
+  "expires_in": 259200,
+  "interval": 300
+}
+~~~
+
+### Polling and Commit {#polling}
+
+The client polls the token endpoint as defined in {{Section 6.5 of
+I-D.ietf-oauth-deferred-token-response}}. Each poll includes client
+authentication as described in {{client-auth}} and a DPoP proof for the
+same key.
+
+If a check at the application fails ({{rechecks}}), the client MUST stop
+polling and SHOULD cancel the request as described in {{Section 8 of
+I-D.ietf-oauth-deferred-token-response}}.
+
+The authorization server MUST NOT commit when the administrator approves
+the service. It commits only while processing a polling request that it
+receives after tenant verification and approval are complete. It MUST
+then make the checks and commit as described in
+{{token-request}} before it returns the token response
+({{token-response}}).
+
+A poll that is already in progress can still result in a commit after
+the client abandons the setup ({{commit-deadlines}}).
+
+The error codes in {{Section 6.6 of
+I-D.ietf-oauth-deferred-token-response}} apply to polling requests.
+
+* The authorization server returns `invalid_dpop_proof` if the DPoP
+  proof is missing or invalid, or if the proof uses a different key
+  from the one bound to the deferral code. For a nonce challenge, it
+  returns `use_dpop_nonce` ({{Section 8 of RFC9449}}).
+* The authorization server returns the `access_denied` error code if
+  approval is denied, or if tenant verification or a later check fails.
+  It MUST NOT reveal which check failed.
+* If a server failure prevents a check or the commit, the
+  authorization server responds with an HTTP 5xx status code, and the
+  deferral code remains usable until it expires.
+
+### Approval and Session Lifetime {#approval-lifetime}
+
+The customer that owns the publisher's tenant is the resource owner. The
+administrator acts for that customer. For purposes of {{Section 11.7 of
+I-D.ietf-oauth-deferred-token-response}}, this has two consequences.
+
+* The administrator's approval is the consent that the authorization
+  server re-evaluates.
+* The customer has no session at the authorization server. The end of a
+  session of the requester or the administrator does not end the pending
+  request.
 
 # Connection Management {#lifecycle}
 
-## Connection Identity and Status {#connection-state}
+## Identifying a Connection {#connection-state}
 
 A provider identifies a connection by its `type` and both qualified
 tenant identifiers. Each provider independently determines whether the
 connection is active or disabled. A connection established after removal
 or in place of a disabled connection is a new connection, even if these
 values are the same.
-
-The publisher commits at successful code redemption or on a successful
-poll. The application commits after it verifies the configuration and
-obtains any required confirmation ({{completion}}).
 
 A provider MUST NOT have more than one active connection for each
 combination of `type` and both qualified tenant identifiers. It MUST
@@ -1168,19 +1340,17 @@ caller.
 
 ## Retries and Updates {#update}
 
-The request does not distinguish a new setup from a retry or an update.
-The publisher determines the configuration as it would for a new setup,
-for example from current service provider metadata.
+Every setup uses the same request format. The publisher determines
+the configuration as for a new setup, using current information.
 
 If the provider has no connection with the requested `type` and both
 qualified tenant identifiers, the setup is new. If the connection is
 disabled, {{restoration}} applies.
 
-If the connection is active, the differences between its configuration
-and the proposed configuration determine how the provider proceeds.
-Verified key rotation, other changes permitted by a metadata refresh
-({{metadata-refresh}}), and changes to registered redirect URIs do not
-count as differences.
+For an active connection, compare the proposed configuration with the
+current one. Verified key rotation, other changes permitted by a
+metadata refresh ({{metadata-refresh}}), and changes to registered
+redirect URIs do not count as differences.
 
 Identical retry
 : The client, the authorization details object ({{details}}), and the
@@ -1206,6 +1376,7 @@ Any other difference
 | SAML 2.0 | `sp_metadata_uri`, `idp_metadata_uri`, `acs_locations` |
 | User provisioning | `scim_base_uri` |
 | Workload | None |
+{: #update-fields title="Permitted Changes to Active Connections"}
 
 A provider MUST NOT reuse or update a configuration that it did not
 establish using this protocol, adopt unrelated configuration, or
@@ -1217,20 +1388,25 @@ consumer service (ACS) location before removing the old one limits the
 interruption. An application that does not commit the update keeps its
 earlier configuration and can request the update again.
 
+When the approved terms change, the publisher MUST invalidate the
+access tokens it issued for the connection. In all other cases,
+the configuration returned for a grant stays the same throughout the
+grant's lifetime.
+
 ### Changes After Approval {#changes-after-approval}
 
 For every setup, a provider MUST reject the commit if its connection was
 created or changed after approval, even if someone restored the earlier
 values. After such a change, the application also MUST NOT send the
-pushed authorization request. There are two exceptions:
+pushed authorization request. Two exceptions apply.
 
 * The changes are permitted metadata changes ({{metadata-refresh}}).
 * The active connection already has exactly the approved values.
 
-## Competing Setups {#competing}
+## Handling Competing Setups {#competing}
 
 The application runs competing setups, including updates, one at a time.
-Two setups compete if they are for one of the following:
+Two setups compete if they involve any of the following.
 
 * The same service between the same two tenants.
 * SSO between the same two tenants, with either SSO service.
@@ -1254,9 +1430,12 @@ The application MUST NOT commit the configuration of an abandoned setup.
 It also MUST NOT send a pushed authorization request for a competing
 setup while the publisher could still commit the abandoned setup.
 
-If the publisher defers the token response, it MUST NOT commit after the
-deferral code expires. Otherwise, it MUST NOT commit more than 600
-seconds after issuing the authorization code.
+The publisher's deadline depends on the response.
+
+* **Immediate response.** The publisher MUST NOT commit more than 600
+  seconds after issuing the authorization code.
+* **Deferred response.** The publisher MUST NOT commit after the
+  deferral code expires.
 
 If a token request or poll is outstanding or its outcome is unknown, the
 application assumes that the publisher can still commit an abandoned
@@ -1270,33 +1449,12 @@ If the response to the initial token request is lost, 600 seconds are
 sufficient even if the publisher deferred the response, because it
 commits a deferred setup only while processing a poll ({{polling}}).
 
-## Recovery {#recovery}
-
-The client MUST NOT replay an authorization code or automatically retry
-a denied request. A failed authorization or token request requires a new
-transaction, except after a nonce challenge or while a deferred token
-response is pending ({{polling}}).
-
-| Event | What the application does |
-| --- | --- |
-| Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
-| Token response lost, including on a poll | Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
-| Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
-| Token expired before the configuration request succeeded | Abandon the unfinished setup and start a new authorization with the same details. |
-| Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
-| Identical retry approved | Preserve the active connection ({{update}}). |
-
-Error responses do not always identify the failed check. A provider
-SHOULD explain a setup failure to its own administrators who have
-authority to configure the service and withhold the reason from the
-peer.
-
-## Metadata and Key Changes {#metadata-refresh}
+## Refreshing Metadata and Keys {#metadata-refresh}
 
 After setup, a refresh MAY rotate verified keys. Authorization server
 or OpenID Provider metadata MAY change `jwks_uri` and endpoints if
 retrieved for the same issuer, with an exact `issuer` match and the
-checks for the relevant role:
+applicable checks below.
 
 * Publisher ({{discovery}}).
 * OpenID Provider ({{oidc-processing}}).
@@ -1346,7 +1504,14 @@ The 7-day limit is stricter than Section 6.1 of
 authorization servers not to discard cached metadata after a temporary
 failure.
 
-## Disablement and Removal {#disable}
+## Disabling or Removing a Connection {#disable}
+
+A provider MUST disable the connection if it learns from an
+independently verified source that different customers own the two
+tenants. The publisher MUST also do so if it learns that the
+operator withdrew the client's permission for the tenant or service
+({{client}}). Providers need not monitor for these changes, and expired
+evidence alone does not require disablement.
 
 Each provider MUST allow a connection to be reviewed, disabled, and
 removed locally. When a provider disables or removes a connection, it
@@ -1362,19 +1527,7 @@ MUST do the following:
 These actions are local, and the peer is not notified ({{state}}). The
 connections and grants of unrelated services are not affected.
 
-A provider MUST disable the connection if it learns from an
-independently verified source that different customers own the two
-tenants. The publisher MUST also do so if it learns that the
-operator withdrew the client's permission for the tenant or service
-({{client}}). Providers need not monitor for these changes, and expired
-evidence alone does not require disablement.
-
-The publisher MUST also invalidate the access tokens that it issued for
-a connection when the approved terms change. In all other cases, the
-configuration returned for a grant does not change during the lifetime
-of the grant.
-
-## Restoration {#restoration}
+## Restoring Service {#restoration}
 
 Disabling a service creates a local prohibition on new setup of that
 service between the same tenants, regardless of client. Removing the
@@ -1386,9 +1539,8 @@ local administrator authorized to configure the service explicitly
 decides to lift it. The provider MAY obtain this separate decision when
 it obtains approval. Approval alone MUST NOT lift the prohibition.
 
-The decision permits only the setup for which the administrator made it.
-The prohibition remains in effect for all other setups until the
-provider commits. Only then does the decision lift the prohibition.
+The decision applies only to that setup. The prohibition remains in
+effect for all other setups until the provider commits.
 
 Restoration does not resume canceled work. It requires a new setup,
 unless the service permits a provider to re-enable a disabled connection
@@ -1396,232 +1548,687 @@ unless the service permits a provider to re-enable a disabled connection
 provider MUST replace the disabled connection when it commits the new
 setup. If the commit fails, the connection remains disabled.
 
-# Optional Setup Procedures
+# Single Sign-On {#sso}
 
-## Publisher-Initiated Setup {#initiation}
+OpenID Connect ({{oidc}}) and SAML 2.0 ({{saml}}) are OPTIONAL
+services. In both, the publisher authenticates users and the
+application signs them in to the approved tenant. Both services share
+the rules for selecting a configuration, releasing attributes, linking
+accounts, and disabling sign-in.
 
-A publisher can offer a link to start setup at the application, for
-example from an application catalog. Support is OPTIONAL.
+## Existing SSO Configurations {#sso-configurations}
 
-An application supporting this procedure registers the following
-client metadata:
+An SSO configuration connects two tenants for sign-in. This includes
+disabled configurations, regardless of protocol or how the providers
+created them. Password login does not count.
 
-`initiate_tenant_connection_uri`
-: OPTIONAL. The absolute HTTPS URL for setup initiation requests. It
-  MUST have the application origin and MUST NOT contain user
-  information, a query, or a fragment. The publisher MUST obtain and
-  verify this URL from the trusted registration before use.
+Each provider MUST reject setup if the tenants already have an SSO
+configuration. The only exceptions are identical retries and updates
+({{update}}) of an active connection established under this section.
+These exceptions apply even if only the publisher has committed. Any
+other SSO configuration between the tenants has to be removed first,
+wherever it exists.
 
-A setup initiation request can be identical to a request that initiates
-login (Section 4 of {{OIDC-CORE}}). If the application supports both,
-the `initiate_tenant_connection_uri` and `initiate_login_uri` values
-MUST be distinct URLs.
+To identify the peer tenant, each provider checks the tenant and entity
+identifiers of the existing configuration. If the identifiers
+are inconclusive, the provider treats the configuration as a match
+unless an authorized local administrator explicitly decides it belongs
+to another tenant. The administrator makes that decision separately from
+approving setup. An SSO configuration with a third tenant does not by
+itself prevent setup.
 
-### Initiation Request {#initiation-request}
+### Selecting a Configuration at Sign-In {#sso-selection}
 
-When the requester chooses to connect, the publisher redirects the
-browser to the registered URL with an HTTP GET. It uses
-`application/x-www-form-urlencoded` for these query parameters:
+Application tenants MAY share a SAML service provider entity identifier,
+metadata, ACS locations, or an OAuth client identifier ({{client}}).
+Each validated assertion or ID Token MUST still select exactly one SSO
+configuration, and therefore one tenant at each provider.
 
-`iss`
-: REQUIRED. The issuer identifier of the publisher's authorization
-  server.
+* Each provider MUST reject a configuration that would let one assertion
+  or ID Token select several SSO configurations, including disabled
+  ones. Otherwise, disabling one of them might not stop sign-in.
+* When the application initiates sign-in for a specific application
+  tenant, it MUST reject an assertion or ID Token that selects an SSO
+  configuration of another application tenant.
+
+## OpenID Connect {#oidc}
+
+The service type is `urn:ietf:params:oauth:tenant-connection:oidc`. The
+authenticated client acts as the OpenID Connect Relying Party and the
+publisher as the OpenID Provider.
+
+### Setup {#oidc-setup}
+
+As the Payroll example in {{authorization}} shows, OpenID Connect adds
+no members to the authorization details or configuration response.
+Sign-in uses the redirect URIs in the trusted registration ({{client}}).
+
+Before sending the pushed authorization request, the application MUST
+obtain explicit administrator approval ({{admin-approval}}) of the exact
+issuer identifier, client identifier, and both tenants. This service
+permits the application to commit without confirmation under the
+conditions in {{completion}}.
+
+### Sign-In and ID Token Validation {#oidc-processing}
+
+Each sign-in uses the authorization code flow with PKCE and client
+authentication. The publisher MUST NOT issue an authorization code for
+sign-in unless it has verified both conditions below.
+
+* An active SSO configuration that uses OpenID Connect exists for its
+  issuer identifier, the client identifier, and the user's tenant.
+* The `redirect_uri` parameter of the Authentication Request exactly
+  matches a redirect URI in the trusted client registration.
+
+The client MUST use the issuer verified during setup as the OpenID
+Provider's Issuer Identifier. It validates discovery metadata and ID
+Tokens as defined in {{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
+
+For sign-in through this service, the OpenID Provider MUST include
+both of the following claims in the ID Token, even if either provider
+serves only one tenant:
 
 `tenant`
-: OPTIONAL. The publisher's identifier for its tenant. The publisher
-  MUST NOT send the identifier of a tenant other than the one in which
-  the requester is signed in.
+: The approved `tenant` value, as a stable identifier of a specific
+  tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
 
-`type`
-: OPTIONAL. The authorization details type of the requested service
-  ({{details}}).
+`aud_tenant`
+: The application tenant identifier from the approved SSO
+  configuration, as a string. In this ID Token, the recipient is the
+  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
+  let the user or the Authentication Request override this value.
 
-In the following example, the identity provider asks Payroll to connect
-tenant `A17` for SSO using SAML. Line breaks are for display purposes
-only.
+The issuer identifier, client identifier, and publisher tenant together
+select the SSO configuration ({{sso-selection}}). The client MUST
+reject the ID Token unless both tenant claims are strings that exactly
+match the corresponding identifiers in that configuration. It MUST NOT
+use `aud_tenant` to select a configuration or as a substitute for
+validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
 
-~~~ http-message
-GET /connection/start?iss=https%3A%2F%2Flogin.example
-  &tenant=A17
-  &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Asaml
-  HTTP/1.1
-Host: payroll.example
+Suppose the publisher replaces `P42` with `P99` while Payroll still
+expects `P42`. Even if the issuer, client, and publisher tenant stay
+the same, Payroll rejects a token with `aud_tenant` set to `P99`.
+
+#### When Tenants Need Separate Clients {#oidc-clients}
+
+For a given issuer and publisher tenant, each application tenant needs
+a distinct client identifier. A different redirect URI alone is
+insufficient. An application using Client ID Metadata Documents
+publishes one document per client identifier.
+
+In these successive requests at one issuer, Acme owns all four tenants.
+Both clients can represent both application tenants. Client 1 is
+`https://payroll.example/oauth/client`, and client 2 is
+`https://payroll.example/oauth/client-2`.
+
+| Publisher tenant | Application tenant | Client | Allowed |
+| --- | --- | --- | --- |
+| A17 | P42 | 1 | Yes |
+| A66 | P99 | 1 | Yes |
+| A17 | P99 | 1 | No, same issuer, client, and publisher tenant as row 1 |
+| A17 | P99 | 2 | Yes |
+{: #oidc-sharing title="Sharing a Client at One Issuer"}
+
+## SAML 2.0 {#saml}
+
+The service type is `urn:ietf:params:oauth:tenant-connection:saml`. The
+application acts as the SAML service provider and the publisher as the
+SAML identity provider.
+
+The providers exchange entity identifiers and metadata URLs. The
+identity provider selects assertion consumer service (ACS) locations
+from the service provider's metadata ({{acs}}). In these examples,
+Payroll's operator has confirmed that each metadata URL serves one
+tenant.
+
+### Authorization Details {#saml-details}
+
+SAML adds two strings to the authorization details ({{details}}).
+
+`sp_entity_id`
+: REQUIRED. The entity identifier of the service provider.
+
+`sp_metadata_uri`
+: REQUIRED. The HTTPS URL of the service provider's metadata document.
+
+Payroll requests SSO for `P42`.
+
+~~~ json
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-connection:saml",
+    "tenant": "A17",
+    "aud_tenant": "P42",
+    "sp_entity_id": "https://payroll.example/sp/P42",
+    "sp_metadata_uri": "https://payroll.example/md/P42"
+  }
+]
 ~~~
 
-Anyone can construct an initiation request. Its parameters are untrusted
-input and do not show approval at the publisher. The application
-processes the request in this order:
+The service provider's metadata SHOULD list the attributes the
+application needs in `RequestedAttribute` elements and mark essential
+ones with `isRequired` (Section 2.4.4.2 of {{SAML2-METADATA}}). The
+publisher can use this list during setup. Release still requires
+permission ({{sso-attributes}}).
 
-1. The application validates the parameters:
+### Configuration Response {#saml-response}
 
-   * It MUST treat a parameter without a value as omitted
-     ({{Section 3.1 of RFC6749}}) and MUST ignore parameters that it
-     does not recognize.
-   * It MUST reject a request that omits the `iss` parameter or contains
-     any parameter defined in this section more than once.
+SAML adds three members to the response ({{config-response}}).
 
-2. The application MUST actively authenticate the requester after it
-   receives the request ({{requester-auth}}). The request does not
-   affect how the requester authenticates, which can be through an
-   existing SSO configuration. The application MUST NOT use the `iss`
-   value to retrieve metadata or redirect the browser before the
-   verification in step 4 succeeds.
+`idp_entity_id`
+: REQUIRED. The identity provider's entity identifier, as a string.
 
-3. The requester selects the application tenant and provides the service
-   if the request omits it. The requester MUST select the publisher and
-   enter its tenant, or select a qualified tenant identifier that the
-   application already associates with the application tenant. The
-   application MUST NOT fill in or suggest these values from the
-   request. It MUST stop if the `iss` or `tenant` value in the request
-   differs from this selection. It MUST NOT take the application tenant,
-   client identifier, or redirect URI from the request. It MUST NOT
-   select a different service in place of a `type` value that it does
-   not support.
+`idp_metadata_uri`
+: REQUIRED. The HTTPS URL of the identity provider's metadata, as a
+  string.
 
-4. The application MUST verify the issuer identifier as described in
-   {{discovery}} and complete tenant verification as described in
-   {{evidence}}.
+`acs_locations`
+: REQUIRED. A nonempty array of distinct strings, each of which is the
+  exact HTTPS URL of an ACS location. The array MUST contain every
+  location that the identity provider registered for this connection and
+  no others. The order has no meaning, but the identity provider MUST
+  NOT change it while the set of locations is unchanged, because arrays
+  are compared in order ({{details}}).
 
-5. The application MUST NOT send a pushed authorization request until an
-   administrator has approved the service ({{admin-approval}}). The
-   request cannot change the values that an existing approval covers
-   ({{separate-approval}}).
+In this response, the identity provider registers one ACS location for
+`P42`.
 
-Setup then continues as if the requester had started at the application.
-The publisher authenticates the requester again after it accepts the
-pushed authorization request ({{requester-auth}}).
-
-## Approval by Another Administrator {#separate-approval}
-
-Another administrator can approve the service if the requester lacks
-authority or local policy requires separate approval. The application
-obtains approval before PAR. The publisher obtains it before issuing the
-authorization code or while the token response is deferred
-({{deferral}}).
-
-If another administrator approves the service, the provider MUST
-actively authenticate that administrator for the approval and MUST
-identify the requester to that administrator.
-
-An administrator can also approve a service before setup starts. The
-provider MUST then identify to the administrator who can use the
-approval, instead of the requester.
-
-When a setup reaches the point where the provider would ask for
-approval, the provider MUST bind the advance approval to that setup if
-the approval is not yet bound, the requester is permitted to use it, and
-all values that it covers match ({{admin-approval}}). Once bound, the
-approval MUST NOT be used for another setup, even if the first one fails
-or is abandoned. A setup with different values needs its own approval
-and does not use up the advance approval.
-
-## Deferred Token Response {#deferral}
-
-The publisher can defer the token response when verification or approval
-takes longer than the requester can wait. For example, it might need to
-obtain ownership evidence ({{ownership}}) or approval from another
-administrator ({{separate-approval}}).
-
-Support for {{I-D.ietf-oauth-deferred-token-response}} is OPTIONAL for
-both parties. The authorization server advertises support with the
-`deferred_token_response_supported` metadata parameter.
-
-### Requesting Deferral {#deferral-request}
-
-A client accepting deferral MUST include `completion_mode` set to
-`deferred` at both PAR and redemption. If PAR requested deferral,
-the server MAY issue a code while approval or the verification of
-required ownership evidence ({{ownership}}) is pending. Otherwise it
-MUST complete both before issuing a code. It MUST NOT issue a code if a
-check has failed.
-
-The server MUST NOT reject a poll ({{polling}}) because the client
-registration omits the grant type used for polling.
-
-The server validates and consumes the code at redemption
-({{token-request}}). If either decision is still pending, it returns a
-deferred response ({{Section 6.4 of
-I-D.ietf-oauth-deferred-token-response}}) and MUST bind the deferral
-code to the client and transaction DPoP key. The example below shows a
-deferred response.
-
-~~~ http-message
-HTTP/1.1 400 Bad Request
-Content-Type: application/json
-Cache-Control: no-store
-
+~~~ json
 {
-  "error": "authorization_pending",
-  "deferral_code": "EXAMPLE_DEFERRAL_CODE",
-  "expires_in": 259200,
-  "interval": 300
+  "type": "urn:ietf:params:oauth:tenant-connection:saml",
+  "application": "https://payroll.example",
+  "aud_tenant": "P42",
+  "issuer": "https://login.example",
+  "tenant": "A17",
+  "idp_entity_id": "https://login.example/saml/A17",
+  "idp_metadata_uri": "https://login.example/md/A17",
+  "acs_locations": ["https://payroll.example/acs/P42"]
 }
 ~~~
 
-### Polling and Commit {#polling}
+When setting up SSO again between the same tenants, the identity
+provider SHOULD reuse its earlier entity identifier if it still
+identifies the same provider and tenant. Otherwise, the application
+might have to remove its connection and relink accounts ({{accounts}}).
 
-The client polls the token endpoint as defined in {{Section 6.5 of
-I-D.ietf-oauth-deferred-token-response}}. Each poll includes client
-authentication as described in {{client-auth}} and a DPoP proof for the
-same key.
+### Validating Metadata During Setup {#saml-validation}
 
-If a check at the application fails ({{rechecks}}), the client MUST stop
-polling and SHOULD cancel the request as described in {{Section 8 of
-I-D.ietf-oauth-deferred-token-response}}.
+The publisher validates the service provider's metadata as part of
+tenant verification ({{evidence}}). The application validates the
+identity provider's metadata when it validates the configuration
+response. Each provider MUST select exactly the named entity and role
+({{SAML2-METADATA}}) and verify the peer's metadata, including keys,
+identifiers, and endpoints for the operator and tenant
+({{tenant-substitution}}).
 
-The authorization server MUST NOT commit when the administrator approves
-the service. It commits only while processing a polling request that it
-receives after tenant verification and approval are complete. It MUST
-then make the checks and commit as described in
-{{token-request}} before it returns the token response
-({{token-response}}). Approval alone therefore changes no configuration.
-A poll that is already in progress can still result in a commit after
-the client abandons the setup ({{commit-deadlines}}).
+For every setup, including a retry or an update, each provider MUST
+retrieve the peer's metadata again. The publisher does so after it
+receives the pushed authorization request, and the application after it
+receives the configuration response.
 
-The error codes in {{Section 6.6 of
-I-D.ietf-oauth-deferred-token-response}} apply to polling requests.
-The following rules apply to this protocol:
+For the checks at commit ({{rechecks}}), each provider MUST use the
+latest validated metadata. If that metadata has expired or is more
+than 24 hours old, the provider MUST first retrieve and validate it
+again.
 
-* The authorization server returns `invalid_dpop_proof` if the DPoP
-  proof is missing or invalid, or if the proof uses a different key
-  from the one bound to the deferral code. For a nonce challenge, it
-  returns `use_dpop_nonce` ({{Section 8 of RFC9449}}).
-* The authorization server returns the `access_denied` error code if
-  approval is denied, or if tenant verification or a later check fails.
-  It MUST NOT reveal which check failed.
-* If a server failure prevents a check or the commit, the
-  authorization server responds with an HTTP 5xx status code, and the
-  deferral code remains usable until it expires.
+The service provider's origin is the application origin, and the
+identity provider's origin is the origin of the authorization server's
+issuer identifier. An entity identifier that is not an HTTPS URL at the
+peer's origin requires an independently trusted federation record or a
+verified mapping.
 
-### Approval and Session Lifetime {#approval-lifetime}
+Each provider MUST serve its metadata without a redirect, because the
+peer does not follow redirects ({{ssrf}}). Section 4.3.2 of
+{{SAML2-METADATA}} otherwise permits them.
 
-The customer that owns the publisher's tenant is the resource owner. The
-administrator acts for that customer. For purposes of {{Section 11.7 of
-I-D.ietf-oauth-deferred-token-response}}, this has two consequences.
+A SAML certificate MUST NOT be used to verify OAuth tokens.
 
-* The administrator's approval is the consent that the authorization
-  server re-evaluates.
-* The customer has no session at the authorization server. The end of a
-  session of the requester or the administrator does not end the pending
-  request.
+### Assertion Consumer Service Locations {#acs}
 
-# Connection Assertions {#access}
+This service uses only the HTTP POST binding (Section 3.5 of
+{{SAML2-BINDINGS}}) for assertions. The identity provider MUST register
+only exact HTTPS ACS locations that the service provider's metadata
+lists with this binding. It MUST attribute each location to the
+requested application tenant using trusted operator information. For
+example, the operator's documentation can state that each tenant has its
+own metadata URL, or that all tenants share one location. If no location
+qualifies, setup fails.
 
-A connection assertion is a JWT that the application signs for its own
-tenant. While the connection is active at the publisher, the application
-can exchange the assertion for an access token without involving an
-administrator. It presents the assertion to the publisher's
-authorization server using the `jwt-pop` grant type ({{Section 3 of
-I-D.mcguinness-oauth-jwt-grant-pop}}).
+A metadata URL in the request, a tenant identifier in that URL, or a
+listing in shared metadata does not establish which tenant a location
+serves.
 
-The specification for a service determines whether the service uses
-connection assertions and which resources they give access to
-({{profiles}}). Of the services in this document, only user provisioning
-uses them ({{scim-token}}). The metadata values in {{discovery}} also
-apply to other grant profiles, so their presence alone does not
-establish that a publisher accepts connection assertions.
+The registered locations can be a subset of those in the metadata. The
+application MUST reject the response unless its metadata lists each
+location in `acs_locations` with the HTTP POST binding and the location
+serves the requested application tenant.
 
-## Scope of an Assertion {#assertion-scope}
+#### Sending and Receiving Assertions {#acs-delivery}
+
+* The application MUST request and accept assertions only at the
+  returned locations and only with the HTTP POST binding. If an
+  authentication request contains an index, the metadata entry with that
+  index MUST have this binding.
+* The identity provider MUST send assertions only to a registered
+  location and only with the HTTP POST binding. If the authentication
+  request or the default in the metadata (Section 3.4.1 of
+  {{SAML2-CORE}}) selects another location or binding, the identity
+  provider does not send an assertion.
+* The identity provider MUST NOT send an assertion to a registered
+  location that the latest validated metadata of the service provider
+  does not list with this binding. If no registered location is listed,
+  it sends no assertions for the connection until one is listed again or
+  an update ({{update}}) registers another. The connection remains
+  active.
+
+### Validating Assertions at Sign-In {#saml-processing}
+
+Sign-in uses the Web Browser SSO profile (Section 4.1 of
+{{SAML2-PROFILES}}), including the correction to its signature rules in
+E26 of {{SAML2-ERRATA}}. The application MUST validate the assertion as
+defined in that profile and in {{SAML2-CORE}}. Three values together
+select the SSO configuration ({{sso-selection}}).
+
+* The issuer.
+* The service provider audience.
+* The receiving location that matches the validated recipient.
+
+An issuer that serves two application tenants therefore needs a distinct
+audience or receiving location for each. The metadata URL does not
+select an SSO configuration.
+
+The identity provider MUST ensure that only the publisher tenant
+authorized for an SSO configuration can cause it to issue assertions
+that the application would accept for that configuration. This applies
+even to configurations established outside this protocol. If tenants
+that share an issuer and signing key cannot be isolated in this way,
+each tenant needs a distinct issuer, signing key, or other independently
+verified routing value.
+
+### Metadata Refresh and Key Rotation {#saml-refresh}
+
+An identity provider needs current service provider metadata to know
+where it can send assertions ({{acs}}). While the connection is active,
+the following requirements apply to every identity provider and to any
+service provider that uses keys from the peer's metadata.
+
+* The provider MUST attempt to retrieve metadata from the approved URL
+  at least every 24 hours, or sooner if an applicable `cacheDuration`
+  value is shorter or the metadata expires (Section 4.3.1 of
+  {{SAML2-METADATA}}). HTTPS authenticates the metadata. An XML
+  signature on it is OPTIONAL.
+* The provider SHOULD also attempt a refresh when it cannot verify a
+  signature and MUST limit the frequency of these attempts.
+* After a successful refresh, the provider MUST stop using keys that
+  the newly validated metadata omits.
+
+Each provider MUST validate retrieved metadata ({{saml-validation}}).
+{{metadata-refresh}} limits the changes it can apply.
+
+#### Endpoint Changes {#saml-endpoint-changes}
+
+* A change to the ACS locations listed in service provider metadata
+  does not by itself invalidate the document. The identity provider
+  applies {{acs}} to the latest validated list. It MUST NOT register a
+  new ACS location through a refresh. Adding one to the connection
+  requires an update ({{update}}).
+* If a changed SSO service location is outside the identity provider's
+  origin and the application cannot independently verify it, the
+  application MUST ignore that location. This alone does not invalidate
+  the document. The application can use the other verified locations
+  and keys in the new metadata. If it lists no verified SSO service
+  location, the application MUST NOT send an authentication request
+  until a verified location is available.
+
+#### Failed Refreshes and Expiration {#saml-expiration}
+
+A provider MUST NOT use retrieved metadata that fails validation.
+Neither a retrieval failure nor a validation failure changes the
+retrieval time or expiration of the last successfully validated
+metadata.
+
+After either failure, the provider can use the last validated metadata
+to verify signatures and send assertions to registered ACS locations
+until that metadata expires, subject to the limit on encryption keys
+below. Without valid metadata, the provider MUST stop operations that
+depend on it until a refresh succeeds.
+
+The provider MUST treat metadata as expired at the earliest `validUntil`
+time that applies to the entity and role (E76 of {{SAML2-ERRATA}}) or 7
+days after retrieving it, whichever comes first. This limits how long a
+provider can trust a withdrawn key if refreshes keep failing. A
+`cacheDuration` value affects only when to refresh the metadata, not
+when it expires (E94 of {{SAML2-ERRATA}}).
+
+#### Signing and Encryption Keys {#saml-keys}
+
+* A provider MUST publish a new signing key at least 48 hours before
+  using it, unless the earlier key is compromised.
+* A provider MUST NOT sign with a key that its current metadata omits.
+* A provider MUST NOT encrypt with a key from metadata that it retrieved
+  more than 48 hours earlier and MUST NOT omit encryption for this
+  reason.
+* A provider MUST be able to decrypt with an encryption key for at least
+  72 hours after removing it from its metadata, unless that key is
+  compromised.
+
+### Reusing Identifiers and Locations After Removal {#saml-reuse}
+
+The application can retain an SSO configuration that the identity
+provider removed ({{state}}). A new assertion could select that
+configuration if it uses the same issuer, service provider entity
+identifier, and ACS location.
+
+The identity provider MUST NOT reuse that combination in a
+configuration for a different publisher tenant or application tenant
+unless it has verified one of the following conditions.
+
+* The application would reject the assertions of the new configuration
+  for the removed one, for example because they are signed with a key
+  that is not in the metadata for the removed configuration. This MUST
+  remain true when either configuration's keys are rotated.
+* The application no longer has the removed configuration. The passage
+  of time alone does not establish this.
+
+This rule also applies to an ACS location that an update removes.
+
+## Releasing User Attributes {#sso-attributes}
+
+Providers configure names and mappings for user attributes, such as
+email addresses, separately. Setup does not check their compatibility.
+
+The publisher MUST NOT release a user attribute through an SSO
+configuration unless an administrator at the publisher has permitted its
+release for that configuration, for example when approving the service.
+This rule covers SAML assertions, ID Tokens, and UserInfo responses.
+
+Permission is specific to each SSO configuration, even when several
+share metadata or a client registration. A change to metadata or
+registration MUST NOT expand the set of attributes released.
+
+## Linking Existing Accounts {#accounts}
+
+Setup MUST NOT by itself link an existing account. Linking requires
+proof of account ownership or assignment by an application administrator
+authorized to manage those bindings. One assignment can cover multiple
+accounts. A binding MUST NOT authorize sign-in under another SSO
+configuration unless independently established there.
+
+* Identical retries, updates, and permitted metadata changes preserve
+  bindings. This includes a setup after publisher-only removal if the
+  application still has its active connection.
+* If the application removes an SSO configuration, existing accounts
+  have to be linked again before their users can sign in through a later
+  one, even with identical terms.
+* If the application disables an SSO configuration, its bindings do not
+  authorize sign-in until it is re-enabled ({{sso-enable}}).
+
+Account creation and privileges require independent policy.
+
+## Disabling Single Sign-On {#sso-disable}
+
+Each provider MUST refuse sign-in through a configuration that is
+disabled or removed locally. This applies even if sign-in began while
+the configuration was active. The publisher MUST check that its
+configuration is active before issuing a SAML assertion, a sign-in
+authorization code, or an ID Token. The application MUST check that
+its selected configuration is active before accepting the assertion
+or ID Token to complete sign-in. Existing sessions and credentials
+remain subject to their own revocation rules.
+
+When a provider disables or removes an SSO configuration, it MUST
+cancel unfinished setup of SSO between the same two tenants and apply
+any prohibition on new setup ({{restoration}}) to all methods of SSO
+between them, including SSO configurations established by profiles.
+
+A disabled configuration blocks setup of both services until a local
+administrator removes or re-enables it ({{sso-configurations}}).
+Removal leaves the prohibition in place for both.
+
+### Re-enabling Single Sign-On {#sso-enable}
+
+A provider MAY allow a local administrator to re-enable a disabled SSO
+configuration that was established as described in this section. The
+provider MUST first complete these checks and actions.
+
+* Actively authenticate the administrator, verify the administrator's
+  authority to configure the service, and obtain an explicit decision to
+  re-enable the configuration. The decision also lifts the prohibition
+  created by disablement.
+* Repeat the check of ownership in {{rechecks}} and check for conflicts
+  with other SSO configurations.
+* At the publisher, verify that the client still has permission
+  ({{client}}).
+* Verify that the identifiers, endpoints, and tenant assignments of the
+  configuration are unchanged since the last commit, except as a
+  metadata refresh permits ({{metadata-refresh}}).
+
+Re-enabling does not restore invalidated grants or access tokens, or
+change the state at the other provider.
+
+# User Provisioning {#scim}
+
+This OPTIONAL service lets the application create and manage users and
+groups at the publisher using SCIM ({{RFC7643}}, {{RFC7644}}).
+
+The application acts as the SCIM client and the publisher as the SCIM
+service provider. When Acme's identity provider provisions users at
+Payroll, the providers switch roles from those they filled for SSO.
+
+| Service | Application | Publisher |
+| --- | --- | --- |
+| SSO | Payroll (`P42`) | Identity provider (`A17`) |
+| User provisioning | Identity provider (`A17`) | Payroll (`P42`) |
+{: #acme-roles title="Provider Roles for Acme"}
+
+{{linked-setup}} shows both setups in one browser session. After
+setup the application uses connection assertions ({{access}}) to
+obtain SCIM access tokens.
+
+## Authorization Details {#scim-details}
+
+The service type is `urn:ietf:params:oauth:tenant-connection:scim`. The
+request uses only the common members ({{details}}). Payroll is now
+the publisher, so `tenant` is `P42`.
+
+~~~ json
+[
+  {
+    "type": "urn:ietf:params:oauth:tenant-connection:scim",
+    "tenant": "P42",
+    "aud_tenant": "A17"
+  }
+]
+~~~
+
+## Administrator Authority {#scim-approval}
+
+In addition to {{admin-approval}}, each provider MUST verify its
+administrator's authority for the relevant action.
+
+* **Application.** Disclose the users and groups of `aud_tenant` to
+  the publisher.
+* **Publisher.** Manage the users and groups of `tenant`.
+
+Before approval, the publisher MUST also tell its administrator whether
+the application will be able to read users and groups from other sources
+({{scim-operations}}).
+
+## Configuration Response {#scim-response}
+
+SCIM adds one member to the response ({{config-response}}).
+
+`scim_base_uri`
+: REQUIRED. A string containing the base URI of the SCIM service
+  provider for `tenant` ({{Section 1.3 of RFC7644}}). The value is an
+  absolute HTTPS URL and MUST NOT contain user information, a query
+  component, or a fragment component. It MUST differ from the
+  `tenant_configuration_endpoint` value of the publisher
+  ({{discovery}}).
+
+Payroll returns a base URI for `P42` on a different origin from its
+authorization server.
+
+~~~ json
+{
+  "type": "urn:ietf:params:oauth:tenant-connection:scim",
+  "application": "https://login.example",
+  "aud_tenant": "A17",
+  "issuer": "https://as.payroll.example",
+  "tenant": "P42",
+  "scim_base_uri": "https://payroll.example/scim/v2/P42"
+}
+~~~
+
+If `scim_base_uri` and `issuer` have different origins, the application
+MUST reject the response unless it verifies, using trusted operator
+information independent of the response, that the same operator runs
+the publisher and the SCIM service at that URI.
+
+An update that changes the base URI ({{update}}) MUST preserve the `id`
+values of existing users and groups and their association with the
+connection.
+
+## SCIM Access Tokens and Operations {#scim-access}
+
+The publisher MUST accept connection assertions ({{access}}) for SCIM
+access. Its metadata MUST include the values that {{discovery}} requires
+for connection assertions. Before PAR, the application MUST check for
+these values. If any are missing, it MUST abort setup. The application
+MUST NOT send a SCIM request before it commits the configuration.
+
+### Obtaining a SCIM Access Token {#scim-token}
+
+The application uses the exact `scim_base_uri` as the `resource` claim
+in a connection assertion ({{assertion}}). The resulting access token is
+valid for the SCIM endpoints under that URI ({{Section 3.2 of
+RFC7644}}). The publisher MUST NOT accept it at the tenant configuration
+endpoint and MUST NOT accept a token for that endpoint in a SCIM
+request.
+
+If the publisher rejects a SCIM request because the token expired (HTTP
+status code 401, {{Section 7.1 of RFC9449}}), the application can obtain
+another token with a new assertion and repeat the request.
+
+### Authorizing SCIM Operations {#scim-operations}
+
+For each SCIM request, the publisher MUST perform three checks.
+
+1. **Token.** Verify the access token and DPoP proof ({{Section 7 of
+   RFC9449}}). The publisher MUST NOT accept the access token as a
+   bearer token.
+2. **Tenant.** Restrict access to the connection's `tenant`, regardless
+   of the request URI or content. A base URI can serve several tenants
+   ({{Section 6 of RFC7644}}).
+3. **Operation.** Permit only operations on users and groups
+   ({{Section 4 of RFC7643}}) and retrieval from the service provider
+   configuration endpoints ({{Section 4 of RFC7644}}). Other resource
+   types require a separately defined service.
+
+Unless the publisher restricts reads, the application can read all users
+and groups of the tenant, including those from other sources.
+
+#### Changes Requiring Separate Permission {#scim-permissions}
+
+The publisher MUST reject the changes below unless an administrator
+with authority over the affected accounts and groups explicitly permits
+them for this connection. Approving the service alone is insufficient.
+
+* Creating, changing, or deleting an account or group that is
+  privileged before the operation or would be privileged after it.
+  This includes changing the membership of a privileged group.
+* Changing or deleting an account or group that was not provisioned
+  through this connection ({{scim-accounts}}).
+
+The publisher determines which accounts and groups are privileged.
+It MUST consider the effects of changes to attributes such as `roles`
+and `entitlements` and to group memberships, including nested and
+dynamically calculated ones ({{Section 4.1.2 of RFC7643}}). It can
+further restrict operations and attributes.
+
+#### Bulk Requests and Errors {#scim-bulk}
+
+For bulk requests ({{Section 3.7 of RFC7644}}), the publisher MUST
+apply all these requirements to each operation.
+
+For each change prohibited on this connection, the publisher MUST
+respond to that operation with HTTP status code 403 and a SCIM error
+response ({{Section 3.12 of RFC7644}}).
+The application SHOULD report the denial to its administrator and
+SHOULD NOT automatically repeat the operation.
+
+## Tracking Provisioned Accounts and Groups {#scim-accounts}
+
+The publisher MUST distinguish the accounts and groups provisioned
+through a connection from those provisioned through another connection
+or by other means. They stay with that connection while it is active at
+the publisher, even if the application removes the connection and sets
+it up again.
+
+After disabling or removing the connection, the publisher MUST NOT treat
+earlier accounts or groups as provisioned through a new connection
+unless both conditions hold:
+
+* Both qualified tenant identifiers match those of the earlier
+  connection.
+* An administrator with authority over the affected accounts and groups
+  explicitly decides to treat them as provisioned through the new
+  connection. This decision is separate from approving the service.
+
+The restrictions on privileged accounts and groups still apply
+({{scim-operations}}).
+
+If a create request fails with HTTP status code 409 because a value is
+already in use ({{Section 3.3 of RFC7644}}), the application MUST NOT
+treat this alone as evidence that the existing resource represents the
+intended user or group.
+
+## Linking Provisioned Accounts to SSO {#scim-linking}
+
+Creating or updating a user does not link the account to an SSO
+identity. Linking requires proof or an assignment ({{accounts}}).
+An administrator at the provider that holds the accounts makes the
+assignment. For example, a Payroll administrator can specify that
+`externalId` holds the SSO subject identifier for all accounts
+provisioned through Acme's connection.
+
+These rules apply to assignments that use a SCIM attribute.
+
+* The assignment MUST identify both the provisioning connection and the
+  SSO configuration to which it applies.
+* The value MUST NOT be used to bind an account if several accounts
+  provisioned through the connection have it. SCIM does not ensure that
+  `externalId` values are unique ({{Section 3.1 of RFC7643}}).
+* The assignment MUST NOT bind a subject that is already bound to
+  another account through the same SSO configuration, however that
+  binding was established. An exception requires a separate decision by
+  the administrator.
+* A later change to the attribute MUST NOT add, change, or move the
+  binding of an account that is already bound. Such a change requires
+  new proof or a new assignment.
+
+## Disabling Provisioning {#scim-disable}
+
+Disabling or removing the connection ({{disable}}) does not delete,
+deactivate, or change users, groups, or sessions, and does not affect
+SSO. A disabled connection cannot be re-enabled. Restoration requires a
+new setup ({{restoration}}).
+
+# Access After Setup with Connection Assertions {#access}
+
+A connection assertion is a JWT the application signs for its own
+tenant. While the connection is active at the publisher, the
+application can exchange the assertion for an access token without
+administrator involvement. It uses the `jwt-pop` grant type
+({{Section 3 of I-D.mcguinness-oauth-jwt-grant-pop}}).
+
+The service specifies whether it uses connection assertions and which
+resources they authorize ({{profiles}}). Of the services in this
+document, only user provisioning uses them ({{scim-token}}). Other
+grants use the same metadata ({{discovery}}), so that metadata alone
+does not establish support.
+
+## What an Assertion Authorizes {#assertion-scope}
 
 An assertion gives no access to the tenant configuration endpoint
 ({{read}}). The application reads the configuration only with the access
@@ -1642,14 +2249,12 @@ additional binding.
 
 ## Assertion Format {#assertion}
 
-A connection assertion is a signed JWT. The `typ` JOSE header parameter
-MUST be set to `oauth-tenant-connection+jwt`, and the `alg` JOSE header
+The `typ` JOSE header parameter MUST be set to
+`oauth-tenant-connection+jwt`, and the `alg` JOSE header
 parameter MUST identify an asymmetric digital signature algorithm
 ({{client-auth}}). A publisher that accepts connection assertions MUST
 accept the algorithm that the client used for client authentication
 during setup, unless the client's registration no longer permits it.
-
-The JWT contains the following claims:
 
 `iss`
 : REQUIRED. The client identifier bound to the connection.
@@ -1690,11 +2295,11 @@ The JWT contains the following claims:
 
 ### Tenant Identifiers in the Assertion {#assertion-tenants}
 
-The `tenant` and `aud_tenant` claims identify the sender's and
-recipient's tenants, respectively ({{Section 3.1 of
-I-D.ietf-oauth-identity-assertion-authz-grant}}). In a connection
-assertion the application is the sender. The claims therefore reverse
-the order of the tenants in the setup request.
+In a connection assertion, the application sends the JWT to the
+publisher. The `tenant` claim identifies the sender's tenant and
+`aud_tenant` the recipient's ({{Section 3.1 of
+I-D.ietf-oauth-identity-assertion-authz-grant}}). The two values
+therefore **swap places** between the setup request and the assertion.
 
 | Object | tenant | aud_tenant |
 | --- | --- | --- |
@@ -1703,11 +2308,11 @@ the order of the tenants in the setup request.
 | Configuration response | Publisher's | Application's |
 | ID Token ({{oidc-processing}}) | Publisher's | Application's |
 | Workload grant ({{workload-claims}}) | Publisher's | Application's |
+{: #claim-direction title="Tenant Identifiers by Message"}
 
-For example, Acme's identity provider signs the following assertion to
-provision users at Payroll. For this service, the identity provider is
-the application ({{scim}}). The `resource` claim contains the SCIM base
-URI from {{scim-response}}.
+For provisioning, Acme's identity provider signs for `A17` and sends
+the assertion to Payroll for `P42`. The `resource` claim is the SCIM
+base URI from {{scim-response}}.
 
 ~~~ json
 {
@@ -1726,10 +2331,10 @@ URI from {{scim-response}}.
 }
 ~~~
 
-## Token Request {#assertion-request}
+## Exchanging the Assertion for a Token {#assertion-request}
 
-The application sends a token request with a DPoP proof for the key
-identified in the `cnf` claim and with the following parameters:
+The application sends a DPoP proof for the key identified in `cnf`
+and three token request parameters.
 
 `grant_type`
 : REQUIRED. The value is `urn:ietf:params:oauth:grant-type:jwt-pop`.
@@ -1773,23 +2378,23 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FP42
 ~~~
 
-## Assertion Processing {#assertion-processing}
+## Validating the Assertion {#assertion-processing}
 
-The authorization server MUST perform the checks in
-{{Section 3.2 of I-D.mcguinness-oauth-jwt-grant-pop}}. It MUST also
-complete the following checks before issuing an access token:
+Before issuing an access token, the authorization server MUST perform
+the checks in {{Section 3.2 of I-D.mcguinness-oauth-jwt-grant-pop}}.
+It MUST also verify all of the following.
 
-1. The `typ` value is correct, and exactly one active connection matches
-   the `iss`, `tenant`, and `aud_tenant` claims and gives the
-   application access to the resource identified by the `resource`
-   claim. Until the signature is verified, these values serve only to
-   select the connection. They are compared exactly ({{details}}). A
-   connection gives access only to resources that the specification for
-   the service allows ({{profiles}}).
-2. The signature is valid under the current keys ({{key-refresh}}) from
-   the registration of the client bound to that connection ({{client}}).
-   No other key source is used.
-3. The claims meet the following conditions:
+1. **Connection.** The `typ` value is correct, and exactly one active
+   connection matches the `iss`, `tenant`, and `aud_tenant` claims and
+   gives the application access to the resource identified by the
+   `resource` claim. Until the signature is verified, these values
+   serve only to select the connection. They are compared exactly
+   ({{details}}). A connection gives access only to resources that the
+   specification for the service allows ({{profiles}}).
+2. **Signature.** The signature is valid under the current keys
+   ({{key-refresh}}) from the registration of the client bound to that
+   connection ({{client}}). No other key source is used.
+3. **Claims.** Check the following values.
 
    * The `sub` claim equals the `tenant` claim and differs from the
      `iss` claim.
@@ -1798,15 +2403,15 @@ complete the following checks before issuing an access token:
    * The `cnf` claim contains only the `jkt` member.
    * The `resource` claim is a single string.
 
-4. The `iat` value is not in the future, and the `exp` value has not
-   passed, allowing for clock skew. The `exp` value is later than the
+4. **Lifetime.** The `iat` value is not in the future, and `exp` has
+   not passed, allowing for clock skew. The `exp` value is later than the
    `iat` value by at most 300 seconds, regardless of clock skew.
-5. The client still has permission for its tenant and the service type
-   of the connection ({{client}}).
-6. The `resource` parameter exactly matches the `resource` claim
-   ({{Section 6.2.1 of RFC3986}}).
-7. The `jti` value has not already been accepted from this `iss`,
-   including in a concurrent request.
+5. **Permission.** The client still has permission for its tenant and
+   the service type ({{client}}).
+6. **Resource.** The `resource` parameter exactly matches the
+   `resource` claim ({{Section 6.2.1 of RFC3986}}).
+7. **Replay.** The `jti` value has not already been accepted from this
+   `iss`, including in a concurrent request.
 
 The authorization server MUST NOT accept a `jti` value from the same
 `iss` again until the assertion that contained it has expired, allowing
@@ -1815,8 +2420,8 @@ challenge, does not consume the `jti` value.
 
 ## Token Response {#assertion-response}
 
-The token response has the parameters and restrictions defined in
-{{token-response}}, with two exceptions:
+The parameters and restrictions in {{token-response}} apply with two
+exceptions.
 
 * The `authorization_details` parameter contains the complete array that
   the publisher committed for the connection. The response is
@@ -1830,11 +2435,10 @@ The token response has the parameters and restrictions defined in
 The authorization server MUST bind the access token to the DPoP key
 identified in the `cnf` claim.
 
-## Token Error Response {#assertion-error}
+## Errors and Retries {#assertion-error}
 
 The authorization server reports errors as defined in {{Section 5.2 of
-RFC6749}} and {{I-D.mcguinness-oauth-jwt-grant-pop}}. This protocol uses
-the following error codes:
+RFC6749}} and {{I-D.mcguinness-oauth-jwt-grant-pop}}.
 
 `invalid_request`
 : A required parameter is missing, the request contains more than one
@@ -1875,712 +2479,31 @@ application can retry the request with the supplied nonce and a new DPoP
 proof for the same key. It can reuse the assertion if it has not
 expired.
 
-# Single Sign-On {#sso}
-
-This section defines two OPTIONAL services for single sign-on (SSO), one
-using OpenID Connect and one using SAML 2.0. The publisher acts as the
-identity provider.
-
-## Existing SSO Configurations {#sso-configurations}
-
-An SSO configuration is any configuration that enables single sign-on
-between two tenants, regardless of the sign-in protocol and of how it
-was created. A disabled configuration still counts, but password login
-does not.
-
-Each provider MUST reject setup if the tenants already have an SSO
-configuration. The only exceptions are identical retries and updates
-({{update}}) of an active connection established under this section.
-These exceptions apply even if only the publisher has committed. Any
-other SSO configuration between the tenants has to be removed first,
-wherever it exists.
-
-To identify the peer tenant, each provider checks the tenant and entity
-identifiers of the existing configuration. If the identifiers
-are inconclusive, the provider treats the configuration as a match
-unless an authorized local administrator explicitly decides it belongs
-to another tenant. The administrator makes that decision separately from
-approving setup. An SSO configuration with a third tenant does not by
-itself prevent setup.
-
-### Selecting a Single Configuration {#sso-selection}
-
-Application tenants MAY share a SAML service provider entity identifier,
-metadata, ACS locations, or an OAuth client identifier ({{client}}).
-Each validated assertion or ID Token MUST still select exactly one SSO
-configuration, and therefore one tenant at each provider:
-
-* Each provider MUST reject a configuration that would let one assertion
-  or ID Token select several SSO configurations, including disabled
-  ones. Otherwise, disabling one of them might not stop sign-in.
-* When the application initiates sign-in for a specific application
-  tenant, it MUST reject an assertion or ID Token that selects an SSO
-  configuration of another application tenant.
-
-## OpenID Connect {#oidc}
-
-The service type is `urn:ietf:params:oauth:tenant-connection:oidc`. The
-authenticated client acts as the OpenID Connect Relying Party and the
-publisher as the OpenID Provider.
-
-The requests and responses in {{authorization}} show Payroll setting up
-this service with Acme's identity provider.
-
-### Setup {#oidc-setup}
-
-The authorization details object and the configuration response contain
-only the members defined in {{details}} and {{config-response}}. The
-redirect URIs for sign-in are those in the trusted client registration
-({{client}}).
-
-Before sending the pushed authorization request, the application MUST
-obtain explicit administrator approval ({{admin-approval}}) of the exact
-issuer identifier, client identifier, and both tenants. This service
-permits the application to commit without confirmation under the
-conditions in {{completion}}.
-
-### Authentication Request and ID Token Processing {#oidc-processing}
-
-Each sign-in uses the authorization code flow with PKCE and client
-authentication. The publisher MUST NOT issue an authorization code for
-sign-in unless it has verified the following:
-
-* An active SSO configuration that uses OpenID Connect exists for its
-  issuer identifier, the client identifier, and the user's tenant.
-* The `redirect_uri` parameter of the Authentication Request exactly
-  matches a redirect URI in the trusted client registration.
-
-The client MUST use the issuer identifier verified during setup as the
-Issuer Identifier for the OpenID Provider for this connection. The
-client validates discovery metadata and ID Tokens as defined in
-{{OIDC-DISCOVERY}} and {{OIDC-CORE}}.
-
-For sign-in through this service, the OpenID Provider MUST include
-both of the following claims in the ID Token, even if either provider
-serves only one tenant:
-
-`tenant`
-: The approved `tenant` value, as a stable identifier of a specific
-  tenant (Section 2.2 of {{OIDC-ENTERPRISE}}).
-
-`aud_tenant`
-: The application tenant identifier from the approved SSO
-  configuration, as a string. In this ID Token, the recipient is the
-  Relying Party ({{assertion-tenants}}). The OpenID Provider MUST NOT
-  let the user or the Authentication Request override this value.
-
-The issuer identifier, client identifier, and publisher tenant together
-select the SSO configuration ({{sso-selection}}). The client MUST
-reject the ID Token unless both tenant claims are strings that exactly
-match the corresponding identifiers in that configuration. It MUST NOT
-use `aud_tenant` to select a configuration or as a substitute for
-validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
-
-For example, the publisher might replace a configuration for `P42`
-with one for `P99` while the application still has the one for `P42`.
-If the issuer, client identifier, and publisher tenant are unchanged,
-the check of `aud_tenant` prevents sign-in to `P42` with a token
-issued for `P99`.
-
-For a given issuer and publisher tenant, each application tenant
-therefore needs a distinct client identifier. An application that uses
-Client ID Metadata Documents publishes a separate document for each
-client identifier. A different redirect URI alone is insufficient.
-
-The following table shows successive setup requests at one issuer. Acme
-owns all four tenants, and both clients have permission to represent
-both application tenants. Client 1 is
-`https://payroll.example/oauth/client`, and client 2 is
-`https://payroll.example/oauth/client-2`.
-
-| Publisher tenant | Application tenant | Client | Allowed |
-| --- | --- | --- | --- |
-| A17 | P42 | 1 | Yes |
-| A66 | P99 | 1 | Yes |
-| A17 | P99 | 1 | No, same issuer, client, and publisher tenant as row 1 |
-| A17 | P99 | 2 | Yes |
-
-## SAML 2.0 {#saml}
-
-The service type is `urn:ietf:params:oauth:tenant-connection:saml`. The
-application acts as the SAML service provider and the publisher as the
-SAML identity provider.
-
-During setup, the providers exchange entity identifiers and metadata
-URLs. The identity provider also returns the ACS locations that it
-selected from the service provider's metadata ({{acs}}). In the examples
-below, Payroll's operator has confirmed that each metadata URL serves
-one tenant.
-
-### Authorization Details {#saml-details}
-
-The authorization details object contains the following additional
-string members:
-
-`sp_entity_id`
-: REQUIRED. The entity identifier of the service provider.
-
-`sp_metadata_uri`
-: REQUIRED. The HTTPS URL of the service provider's metadata document.
-
-The service provider's metadata SHOULD list the user attributes that the
-application needs in `RequestedAttribute` elements and use `isRequired`
-to mark those that it cannot work without (Section 2.4.4.2 of
-{{SAML2-METADATA}}). The publisher can use this information to configure
-them during setup. Their release still requires permission
-({{sso-attributes}}).
-
-Payroll's decoded `authorization_details` parameter includes its entity
-identifier and metadata URL for `P42`.
-
-~~~ json
-[
-  {
-    "type": "urn:ietf:params:oauth:tenant-connection:saml",
-    "tenant": "A17",
-    "aud_tenant": "P42",
-    "sp_entity_id": "https://payroll.example/sp/P42",
-    "sp_metadata_uri": "https://payroll.example/md/P42"
-  }
-]
-~~~
-
-### Configuration Response {#saml-response}
-
-The configuration response ({{config-response}}) contains the following
-additional members:
-
-`idp_entity_id`
-: REQUIRED. A string containing the entity identifier of the identity
-  provider. If the identity provider sets up SSO again between the same
-  tenants, it SHOULD reuse the earlier identifier if that still
-  identifies the same identity provider and tenant. Otherwise, the
-  application might have to remove its connection. Existing accounts
-  then have to be linked again ({{accounts}}).
-
-`idp_metadata_uri`
-: REQUIRED. A string containing the HTTPS URL of the identity provider's
-  metadata document.
-
-`acs_locations`
-: REQUIRED. A nonempty array of distinct strings, each of which is the
-  exact HTTPS URL of an ACS location. The array MUST contain every
-  location that the identity provider registered for this connection and
-  no others. The order has no meaning, but the identity provider MUST
-  NOT change it while the set of locations is unchanged, because arrays
-  are compared in order ({{details}}).
-
-In this response, the identity provider registers one ACS location for
-`P42`.
-
-~~~ json
-{
-  "type": "urn:ietf:params:oauth:tenant-connection:saml",
-  "application": "https://payroll.example",
-  "aud_tenant": "P42",
-  "issuer": "https://login.example",
-  "tenant": "A17",
-  "idp_entity_id": "https://login.example/saml/A17",
-  "idp_metadata_uri": "https://login.example/md/A17",
-  "acs_locations": ["https://payroll.example/acs/P42"]
-}
-~~~
-
-### Metadata Validation {#saml-validation}
-
-The publisher validates the service provider's metadata as part of
-tenant verification ({{evidence}}). The application validates the
-identity provider's metadata when it validates the configuration
-response. Each provider MUST verify the peer's metadata, select exactly
-the named entity and role ({{SAML2-METADATA}}), and verify the keys,
-identifiers, and endpoints for the operator and tenant
-({{tenant-substitution}}).
-
-For every setup, including a retry or an update, each provider MUST
-retrieve the peer's metadata again. The publisher does so after it
-receives the pushed authorization request, and the application after it
-receives the configuration response. For the checks at commit
-({{rechecks}}), each provider MUST use the latest validated metadata.
-If that metadata has expired or is more than 24 hours old, the provider
-MUST first retrieve and validate it again.
-
-The service provider's origin is the application origin, and the
-identity provider's origin is the origin of the authorization server's
-issuer identifier. An entity identifier that is not an HTTPS URL at the
-peer's origin requires an independently trusted federation record or a
-verified mapping.
-
-Each provider MUST serve its metadata without a redirect, because the
-peer does not follow redirects ({{ssrf}}). Section 4.3.2 of
-{{SAML2-METADATA}} otherwise permits them.
-
-A SAML certificate MUST NOT be used to verify OAuth tokens.
-
-### Metadata Refresh and Key Rotation {#saml-refresh}
-
-An identity provider needs current service provider metadata to know
-where it can send assertions ({{acs}}). While the connection is active,
-the following requirements apply to every identity provider and to any
-service provider that uses keys from the peer's metadata:
-
-* The provider MUST attempt to retrieve metadata from the approved URL
-  at least every 24 hours, or sooner if an applicable `cacheDuration`
-  value is shorter or the metadata expires (Section 4.3.1 of
-  {{SAML2-METADATA}}). HTTPS authenticates the metadata. An XML
-  signature on it is OPTIONAL.
-* The provider SHOULD also attempt a refresh when it cannot verify a
-  signature and MUST limit the frequency of these attempts.
-* After a successful refresh, the provider MUST stop using keys that
-  the newly validated metadata omits.
-
-Each provider MUST validate the retrieved metadata as described in
-{{saml-validation}}. {{metadata-refresh}} limits which changes the
-provider can apply to the connection. During a refresh, the following
-rules govern endpoint validation:
-
-* A change to the ACS locations listed in service provider metadata
-  does not by itself invalidate the document. The identity provider
-  applies {{acs}} to the latest validated list. It MUST NOT register a
-  new ACS location through a refresh. Adding one to the connection
-  requires an update ({{update}}).
-* If a changed SSO service location is outside the identity provider's
-  origin and the application cannot independently verify it, the
-  application MUST ignore that location. This alone does not invalidate
-  the document. The application can use the other verified locations
-  and keys in the new metadata. If it lists no verified SSO service
-  location, the application MUST NOT send an authentication request
-  until a verified location is available.
-
-A provider MUST NOT use retrieved metadata that fails validation.
-Neither a retrieval failure nor a validation failure changes the
-retrieval time or expiration of the last successfully validated
-metadata.
-
-After either failure, the provider can use the last validated metadata
-to verify signatures and send assertions to registered ACS locations
-until that metadata expires, subject to the limit on encryption keys
-below. Without valid metadata, the provider MUST stop operations that
-depend on it until a refresh succeeds.
-
-The provider MUST treat metadata as expired at the earliest `validUntil`
-time that applies to the entity and role (E76 of {{SAML2-ERRATA}}) or 7
-days after retrieving it, whichever comes first. This limits how long a
-provider can trust a withdrawn key if refreshes keep failing. A
-`cacheDuration` value affects only when to refresh the metadata, not
-when it expires (E94 of {{SAML2-ERRATA}}).
-
-The following limits apply to key rotation:
-
-* A provider MUST publish a new signing key at least 48 hours before
-  using it, unless the earlier key is compromised.
-* A provider MUST NOT sign with a key that its current metadata omits.
-* A provider MUST NOT encrypt with a key from metadata that it retrieved
-  more than 48 hours earlier and MUST NOT omit encryption for this
-  reason.
-* A provider MUST be able to decrypt with an encryption key for at least
-  72 hours after removing it from its metadata, unless that key is
-  compromised.
-
-### Assertion Consumer Service Locations {#acs}
-
-This service uses only the HTTP POST binding (Section 3.5 of
-{{SAML2-BINDINGS}}) for assertions. The identity provider MUST register
-only exact HTTPS ACS locations that the service provider's metadata
-lists with this binding. It MUST attribute each location to the
-requested application tenant using trusted operator information. For
-example, the operator's documentation can state that each tenant has its
-own metadata URL, or that all tenants share one location. If no location
-qualifies, setup fails.
-
-A metadata URL in the request, a tenant identifier in that URL, or a
-listing in shared metadata does not establish which tenant a location
-serves.
-
-The registered locations can be a subset of those in the metadata. The
-application MUST reject the response unless its metadata lists each
-location in `acs_locations` with the HTTP POST binding and the location
-serves the requested application tenant.
-
-The following requirements apply to assertions for this connection:
-
-* The application MUST request and accept assertions only at the
-  returned locations and only with the HTTP POST binding. If an
-  authentication request contains an index, the metadata entry with that
-  index MUST have this binding.
-* The identity provider MUST send assertions only to a registered
-  location and only with the HTTP POST binding. If the authentication
-  request or the default in the metadata (Section 3.4.1 of
-  {{SAML2-CORE}}) selects another location or binding, the identity
-  provider does not send an assertion.
-* The identity provider MUST NOT send an assertion to a registered
-  location that the latest validated metadata of the service provider
-  does not list with this binding. If no registered location is listed,
-  it sends no assertions for the connection until one is listed again or
-  an update ({{update}}) registers another. The connection remains
-  active.
-
-### Assertion Processing {#saml-processing}
-
-Sign-in uses the Web Browser SSO profile (Section 4.1 of
-{{SAML2-PROFILES}}), including the correction to its signature rules in
-E26 of {{SAML2-ERRATA}}. The application MUST validate the assertion as
-defined in that profile and in {{SAML2-CORE}}. Three values together
-select the SSO configuration ({{sso-selection}}):
-
-* The issuer.
-* The service provider audience.
-* The receiving location that matches the validated recipient.
-
-An issuer that serves two application tenants therefore needs a distinct
-audience or receiving location for each. The metadata URL does not
-select an SSO configuration.
-
-The identity provider MUST ensure that only the publisher tenant
-authorized for an SSO configuration can cause it to issue assertions
-that the application would accept for that configuration. This applies
-even to configurations established outside this protocol. If tenants
-that share an issuer and signing key cannot be isolated in this way,
-each tenant needs a distinct issuer, signing key, or other independently
-verified routing value.
-
-### Reuse After Removal {#saml-reuse}
-
-The application can retain an SSO configuration that the identity
-provider removed ({{state}}). A new assertion could select that
-configuration if it uses the same issuer, service provider entity
-identifier, and ACS location.
-
-The identity provider MUST NOT reuse that combination in a
-configuration for a different publisher tenant or application tenant
-unless it has verified one of the following conditions:
-
-* The application would reject the assertions of the new configuration
-  for the removed one, for example because they are signed with a key
-  that is not in the metadata for the removed configuration. This MUST
-  remain true when either configuration's keys are rotated.
-* The application no longer has the removed configuration. The passage
-  of time alone does not establish this.
-
-This rule also applies to an ACS location that an update removes.
-
-## User Attributes {#sso-attributes}
-
-An application usually needs attributes of the users who sign in, such
-as an email address. Providers configure attribute names and mappings
-separately. Successful setup does not establish that they are
-compatible.
-
-The publisher MUST NOT release a user attribute through an SSO
-configuration unless an administrator at the publisher has permitted its
-release for that configuration, for example when approving the service.
-This rule covers SAML assertions, ID Tokens, and UserInfo responses.
-
-Permission is specific to each SSO configuration, even when several
-share metadata or a client registration. A change to metadata or
-registration MUST NOT expand the set of attributes released.
-
-## Existing Accounts {#accounts}
-
-Setup MUST NOT by itself link an existing account. Linking requires
-proof of account ownership or assignment by an application administrator
-authorized to manage those bindings. One assignment can cover multiple
-accounts. A binding MUST NOT authorize sign-in under another SSO
-configuration unless independently established there.
-
-* Identical retries, updates, and permitted metadata changes preserve
-  bindings. This includes a setup after publisher-only removal if the
-  application still has its active connection.
-* If the application removes an SSO configuration, existing accounts
-  have to be linked again before their users can sign in through a later
-  one, even with identical terms.
-* If the application disables an SSO configuration, its bindings do not
-  authorize sign-in until it is re-enabled ({{sso-enable}}).
-
-Account creation and privileges require independent policy.
-
-## Disabling Single Sign-On {#sso-disable}
-
-Each provider MUST refuse sign-in through a configuration that is
-disabled or removed locally. This applies even if sign-in began while
-the configuration was active. The publisher MUST check that its
-configuration is active before issuing a SAML assertion, a sign-in
-authorization code, or an ID Token. The application MUST check that
-its selected configuration is active before accepting the assertion
-or ID Token to complete sign-in. Existing sessions and credentials
-remain subject to their own revocation rules.
-
-When a provider disables or removes an SSO configuration, it MUST
-cancel unfinished setup of SSO between the same two tenants and apply
-any prohibition on new setup ({{restoration}}) to all methods of SSO
-between them, including SSO configurations established by profiles.
-
-Because a disabled SSO configuration still exists
-({{sso-configurations}}), it prevents setup of both services defined in
-this section until a local administrator removes or re-enables it.
-Removal does not lift the prohibition created by disablement, even for
-the other service.
-
-### Re-enabling Single Sign-On {#sso-enable}
-
-A provider MAY allow a local administrator to re-enable a disabled SSO
-configuration that was established as described in this section. The
-provider MUST first do the following:
-
-* Actively authenticate the administrator, verify the administrator's
-  authority to configure the service, and obtain an explicit decision to
-  re-enable the configuration. The decision also lifts the prohibition
-  created by disablement.
-* Repeat the check of ownership in {{rechecks}} and check for conflicts
-  with other SSO configurations.
-* At the publisher, verify that the client still has permission
-  ({{client}}).
-* Verify that the identifiers, endpoints, and tenant assignments of the
-  configuration are unchanged since the last commit, except as a
-  metadata refresh permits ({{metadata-refresh}}).
-
-Re-enabling does not restore invalidated grants or access tokens, or
-change the state at the other provider.
-
-# User Provisioning {#scim}
-
-This OPTIONAL service lets the application create and manage users and
-groups at the publisher using SCIM ({{RFC7643}}, {{RFC7644}}).
-
-The application acts as the SCIM client and the publisher as the SCIM
-service provider. When Acme's identity provider provisions users at
-Payroll, the providers switch roles from those they filled for SSO.
-
-| Service | Application | Publisher |
-| --- | --- | --- |
-| SSO | Payroll (`P42`) | Identity provider (`A17`) |
-| User provisioning | Identity provider (`A17`) | Payroll (`P42`) |
-
-The two connections are independent. {{linked-setup}} shows how an
-administrator can set up both in one browser session.
-
-After committing the configuration, the application uses connection
-assertions to obtain access tokens for the SCIM service provider
-({{scim-access}}).
-
-## Authorization Details {#scim-details}
-
-The service type is `urn:ietf:params:oauth:tenant-connection:scim`. The
-authorization details object contains only the members defined in
-{{details}}. In this request, `tenant` identifies Payroll's tenant
-because Payroll is the publisher.
-
-~~~ json
-[
-  {
-    "type": "urn:ietf:params:oauth:tenant-connection:scim",
-    "tenant": "P42",
-    "aud_tenant": "A17"
-  }
-]
-~~~
-
-## Administrator Authority {#scim-approval}
-
-In addition to the requirements in {{admin-approval}}, each provider
-MUST verify the following:
-
-* At the publisher, the administrator has authority to manage the users
-  and groups of `tenant`.
-* At the application, the administrator has authority to disclose the
-  users and groups of `aud_tenant` to the publisher.
-
-Before approval, the publisher MUST also tell its administrator whether
-the application will be able to read users and groups from other sources
-({{scim-operations}}).
-
-## Configuration Response {#scim-response}
-
-The configuration response ({{config-response}}) contains the following
-additional member:
-
-`scim_base_uri`
-: REQUIRED. A string containing the base URI of the SCIM service
-  provider for `tenant` ({{Section 1.3 of RFC7644}}). The value is an
-  absolute HTTPS URL and MUST NOT contain user information, a query
-  component, or a fragment component. It MUST differ from the
-  `tenant_configuration_endpoint` value of the publisher
-  ({{discovery}}).
-
-Payroll returns the SCIM base URI for `P42`. In this example, its origin
-differs from the origin of Payroll's authorization server.
-
-~~~ json
-{
-  "type": "urn:ietf:params:oauth:tenant-connection:scim",
-  "application": "https://login.example",
-  "aud_tenant": "A17",
-  "issuer": "https://as.payroll.example",
-  "tenant": "P42",
-  "scim_base_uri": "https://payroll.example/scim/v2/P42"
-}
-~~~
-
-If `scim_base_uri` and `issuer` have different origins, the application
-MUST reject the response unless it verifies, using trusted operator
-information independent of the response, that the same operator runs
-the publisher and the SCIM service at that URI.
-
-An update that changes the base URI ({{update}}) MUST preserve the `id`
-values of existing users and groups and their association with the
-connection.
-
-## Access to the SCIM Service Provider {#scim-access}
-
-The publisher MUST accept connection assertions ({{access}}) for SCIM
-access. Its metadata MUST include the values that {{discovery}} requires
-for connection assertions. Before PAR, the application MUST check for
-these values. If any are missing, it MUST abort setup. The application
-MUST NOT send a SCIM request before it commits the configuration.
-
-### Obtaining a SCIM Access Token {#scim-token}
-
-The application uses the exact `scim_base_uri` as the `resource` claim
-in a connection assertion ({{assertion}}). The resulting access token is
-valid for the SCIM endpoints under that URI ({{Section 3.2 of
-RFC7644}}). The publisher MUST NOT accept it at the tenant configuration
-endpoint and MUST NOT accept a token for that endpoint in a SCIM
-request.
-
-If the publisher rejects a SCIM request because the token expired (HTTP
-status code 401, {{Section 7.1 of RFC9449}}), the application can obtain
-another token with a new assertion and repeat the request.
-
-### Authorizing SCIM Operations {#scim-operations}
-
-For each SCIM request, the publisher MUST apply the following checks:
-
-* Verify the access token and its DPoP proof ({{Section 7 of RFC9449}}).
-  It MUST NOT accept the access token as a bearer token.
-* Restrict the request to the `tenant` of the connection, whatever the
-  request URI or content identifies. The base URI can serve several
-  tenants ({{Section 6 of RFC7644}}).
-* Permit only operations on users and groups ({{Section 4 of RFC7643}})
-  and retrieval from the service provider configuration endpoints
-  ({{Section 4 of RFC7644}}). Access to any other resource type requires
-  a separately defined service.
-* Reject the following changes, unless an administrator with authority
-  over the affected accounts and groups has explicitly permitted them
-  for this connection. Approval of the service alone does not permit
-  them:
-
-  * Creating, changing, or deleting an account or group that is
-    privileged before the operation or would be privileged after it,
-    including a change to the membership of a privileged group.
-  * Changing or deleting an account or group that was not provisioned
-    through this connection ({{scim-accounts}}).
-
-In a bulk request ({{Section 3.7 of RFC7644}}), the publisher MUST apply
-these requirements to each operation. The publisher determines which
-accounts and groups are privileged. It MUST consider the effects of
-changes to attributes, such as `roles` and `entitlements`, and to group
-memberships, including nested and dynamically calculated ones
-({{Section 4.1.2 of RFC7643}}). It can further restrict the operations
-and attributes that it permits.
-
-Unless the publisher restricts reads, the application can read all users
-and groups of the tenant, including those from other sources.
-
-If a change is not permitted for this connection, the publisher MUST
-respond to that operation with HTTP status code 403 and a SCIM error
-response ({{Section 3.12 of RFC7644}}). The application SHOULD report
-this to its administrator and SHOULD NOT automatically repeat the
-operation.
-
-## Provisioned Accounts {#scim-accounts}
-
-The publisher MUST distinguish the accounts and groups provisioned
-through a connection from those provisioned through another connection
-or by other means. They stay with that connection while it is active at
-the publisher, even if the application removes the connection and sets
-it up again.
-
-After disabling or removing the connection, the publisher MUST NOT treat
-earlier accounts or groups as provisioned through a new connection
-unless both conditions hold:
-
-* Both qualified tenant identifiers match those of the earlier
-  connection.
-* An administrator with authority over the affected accounts and groups
-  explicitly decides to treat them as provisioned through the new
-  connection. This decision is separate from approving the service.
-
-The restrictions on privileged accounts and groups still apply
-({{scim-operations}}).
-
-If a create request fails with HTTP status code 409 because a value is
-already in use ({{Section 3.3 of RFC7644}}), the application MUST NOT
-treat this alone as evidence that the existing resource represents the
-intended user or group.
-
-### Linking Provisioned Accounts to SSO {#scim-linking}
-
-Creating or updating a user does not link the account to an SSO
-identity. Linking requires proof or an assignment as described in
-{{accounts}}. An administrator at the provider that holds the accounts
-makes the assignment. In Acme's example, that provider is Payroll, the
-publisher for provisioning and the application for SSO.
-
-An assignment can cover all accounts provisioned through a connection,
-for example by specifying that their `externalId` attribute contains the
-subject identifier used for SSO. The following requirements apply to an
-assignment that uses a SCIM attribute:
-
-* The assignment MUST identify both the provisioning connection and the
-  SSO configuration to which it applies.
-* The value MUST NOT be used to bind an account if several accounts
-  provisioned through the connection have it. SCIM does not ensure that
-  `externalId` values are unique ({{Section 3.1 of RFC7643}}).
-* The assignment MUST NOT bind a subject that is already bound to
-  another account through the same SSO configuration, however that
-  binding was established. An exception requires a separate decision by
-  the administrator.
-* A later change to the attribute MUST NOT add, change, or move the
-  binding of an account that is already bound. Such a change requires
-  new proof or a new assignment.
-
-## Disabling Provisioning {#scim-disable}
-
-Disabling or removing the connection ({{disable}}) does not delete,
-deactivate, or change users, groups, or sessions, and does not affect
-SSO. A disabled connection cannot be re-enabled. Restoration requires a
-new setup ({{restoration}}).
-
 # Workload Identity Provider Registration {#workload}
 
+Acme wants workloads in tenant `B9` at its build platform to request
+access to Payroll tenant `P42`. Payroll is the application and the build
+platform is the publisher. The application registers the publisher's
+workload identity provider at its own authorization server.
+
 This OPTIONAL service defines the registration procedure left open by
-{{Section 6 of I-D.carleton-workload-authz-grant}}. The application
-registers the publisher's workload identity provider at its own
-authorization server.
-
-Each registration binds one workload tenant (`tenant`) to one
-application tenant (`aud_tenant`). Registration grants no permissions
-and creates no workload client or credential. This profile applies only
-to grants for these registrations.
-
-In the examples below, Acme wants workloads in tenant `B9` at its build
-platform to request access to Payroll tenant `P42`. Payroll acts as the
-application and the build platform as the publisher. The build platform
-has verified, using trusted operator information, that Payroll's
-operator designated the authorization server that accepts grants for
-`P42`.
+{{Section 6 of I-D.carleton-workload-authz-grant}}. Each registration
+binds one workload tenant (`tenant`) to one application tenant
+(`aud_tenant`). It grants no permissions and creates no workload client
+or credential. The grant rules below apply only to these registrations.
 
 ## Authorization Details {#workload-details}
 
 The service type is `urn:ietf:params:oauth:tenant-connection:workload`.
-The authorization details object includes one additional string member:
+The request adds one string to the common members ({{details}}).
 
 `authorization_server`
 : REQUIRED. The issuer identifier ({{RFC8414}}) of the application's
   authorization server that accepts workload authorization grants for
   `aud_tenant`. The identifier is an HTTPS URL.
 
-Payroll's request identifies the server that accepts workload grants for
-`P42`.
+In this example, the build platform has verified through trusted
+operator information that Payroll designated this server for `P42`.
 
 ~~~ json
 [
@@ -2602,7 +2525,7 @@ workload trust between these two tenants.
 
 As part of tenant verification ({{evidence}}), the publisher MUST verify
 that the application designated the `authorization_server` value for
-`aud_tenant`:
+`aud_tenant`.
 
 * The authenticated pushed authorization request is sufficient if the
   issuer identifier has the application origin, and the client's
@@ -2618,8 +2541,7 @@ nor the origin establishes this assignment.
 
 ## Configuration Response {#workload-response}
 
-The configuration response ({{config-response}}) contains the following
-additional member:
+The publisher adds one member to the response ({{config-response}}).
 
 `workload_issuer`
 : REQUIRED. A string containing the issuer identifier, an HTTPS URL, of
@@ -2653,26 +2575,35 @@ discovery. The metadata MUST contain an `issuer` exactly matching
 `workload_issuer` and a `jwks_uri`. No other metadata checks from
 {{discovery}} apply.
 
-## Registration Binding {#workload-binding}
+## Binding the Workload Issuer to the Application {#workload-binding}
 
 The application MUST bind the configuration to the requested
-authorization server. Each registration binds a source to a target:
+authorization server. The registration has two parts.
 
-* The source consists of the verified workload issuer, the `jwks_uri`
-  value from its metadata, and the workload tenant.
-* The target consists of the issuer identifier of the application's
-  authorization server and the exact application tenant.
+* **Source.** The verified workload issuer, the `jwks_uri` from its
+  metadata, and the workload tenant.
+* **Target.** The issuer identifier of the application's authorization
+  server and the exact application tenant.
 
 Only the `jwks_uri` value can change without a new authorization, as
 described in {{metadata-refresh}}.
 
+### Application Tenant Identifiers {#workload-tenant-ids}
+
+A grant does not contain the application origin. The application's
+authorization server MUST therefore ensure that each `aud_tenant` value
+identifies exactly one application tenant under its issuer identifier,
+across all application origins. It MUST NOT reassign that value to
+another tenant, even after the removal of every registration that uses
+it.
+
 ## Workload Authorization Grants {#workload-grants}
 
-### Grant Contents {#workload-claims}
+### Issuing a Grant {#workload-claims}
 
 The workload identity provider MUST include the following signed
 claims in every grant for the registration, even if the issuer or the
-recipient serves only one tenant:
+recipient serves only one tenant.
 
 * `iss` identifies the workload issuer.
 * `tenant` identifies the approved workload tenant
@@ -2692,8 +2623,8 @@ These requirements are stricter than
 application does not have to establish how many tenants an issuer
 serves.
 
-These claims select the registration in {{workload-response}}. The
-example omits the other grant claims.
+The following claims select the registration in {{workload-response}}.
+The example omits the other claims.
 
 ~~~ json
 {
@@ -2704,25 +2635,30 @@ example omits the other grant claims.
 }
 ~~~
 
-### Grant Validation {#workload-validation}
+### Validating a Grant {#workload-validation}
 
 Before issuing an access token, the application's authorization server
 applies all checks in {{Section 6 of I-D.carleton-workload-authz-grant}}
 and the following rules. Routing hints from the caller provide no
 evidence of either tenant.
 
-1. The server verifies that it is the audience of the grant and verifies
-   the signed issuer. It MUST verify the signature using only keys
-   obtained from the `jwks_uri` currently registered for the workload
-   issuer ({{workload-binding}}) and still current ({{key-refresh}}).
-2. It MUST reject a grant if `tenant` is missing or does not exactly
-   match the registered workload tenant.
-3. It MUST reject a grant if `aud_tenant` is missing, even if only one
-   registration matches the source. The value MUST match the tenant of
-   the requested resource and any tenant the server selects
-   independently.
-4. It MUST find exactly one active registration for the source and
-   target.
+1. **Issuer and audience.** The server verifies the signed issuer and
+   checks that it is the audience. It MUST verify the signature using
+   only keys obtained from the `jwks_uri` currently registered for the
+   workload issuer ({{workload-binding}}) and still current
+   ({{key-refresh}}).
+2. **Workload tenant.** The server MUST reject a grant if `tenant` is
+   missing or does not exactly match the registered workload tenant.
+3. **Application tenant.** The server MUST reject a grant if
+   `aud_tenant` is missing, even if only one registration matches the
+   source. The value MUST match the tenant of the requested resource
+   and any tenant the server selects independently.
+4. **Registration.** The server MUST find exactly one active
+   registration for the source and target.
+
+For example, the grant above names `P42`. Payroll rejects it for a
+resource in `P99` even if workload tenant `B9` also has a registration
+for `P99`.
 
 If a grant fails any of these rules, the server MUST return the
 `invalid_grant` error code, even if the failure concerns the requested
@@ -2734,19 +2670,6 @@ grant is valid but lacks a permission, the errors in
 The server evaluates permissions only in the selected application
 tenant. It MUST NOT retry a failed grant against another tenant's
 registration.
-
-For example, the grant above names `P42`. Payroll rejects it for a
-resource in `P99` even if workload tenant `B9` also has a registration
-for `P99`.
-
-### Application Tenant Identifiers {#workload-tenant-ids}
-
-A grant does not contain the application origin. The application's
-authorization server MUST therefore ensure that each `aud_tenant` value
-identifies exactly one application tenant under its issuer identifier,
-across all application origins. It MUST NOT reassign that value to
-another tenant, even after the removal of every registration that uses
-it.
 
 ## Disabling and Replacing Registrations {#workload-disable}
 
@@ -2767,8 +2690,8 @@ being preserved or replaced.
 
 # Defining Additional Services {#profiles}
 
-A service profile describes how to set up, use, and manage a connection
-for that service. It specifies the following details:
+A service profile specifies how to set up, use, and manage a connection.
+It covers five topics.
 
 * The roles of the two providers, a distinct authorization details type,
   and the members of the request and configuration response.
@@ -2780,6 +2703,8 @@ for that service. It specifies the following details:
 * Which values an update can change, if any ({{update}}).
 * How disablement affects the service, sessions, and credentials, and
   when a provider can re-enable or restore the service.
+
+## Resource Identifiers for Connection Assertions {#profile-resources}
 
 Each resource that connection assertions give access to MUST have its
 own identifier, distinct from the configuration endpoint. A token for
@@ -2800,6 +2725,8 @@ A profile that requires the publisher to accept connection assertions
 MUST also require its metadata to include the values that {{discovery}}
 requires for them.
 
+## SSO and Confirmation Rules {#profile-approval}
+
 A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the requirements in
 {{sso-disable}}.
@@ -2816,10 +2743,9 @@ service does not authorize another service.
 # Security Considerations {#security}
 
 The security considerations of {{RFC9700}}, {{RFC9126}}, {{RFC9396}},
-{{RFC9449}}, and {{I-D.mcguinness-oauth-jwt-grant-pop}} apply. For
-workload identity providers, the security considerations of
-{{I-D.carleton-workload-authz-grant}} also apply. This
-section describes additional considerations for tenant connections.
+{{RFC9449}}, and {{I-D.mcguinness-oauth-jwt-grant-pop}} apply.
+For workload identity providers, those of
+{{I-D.carleton-workload-authz-grant}} also apply.
 
 ## Tenant Substitution {#tenant-substitution}
 
@@ -2859,14 +2785,11 @@ later metadata refresh can make.
 
 ## Browser and Token Security {#browser}
 
-An attacker can send an application user a setup initiation request
-({{initiation-request}}) that names the attacker's tenant at the
-publisher, or another issuer at which a familiar tenant identifier
-belongs to the attacker. If SSO setup succeeded, users of that tenant
-could sign in to the victim's application tenant. The application
-therefore takes neither value from the request. This does not help if
-the attacker persuades the victim to select the attacker's tenant
-({{tenant-substitution}}).
+An attacker can craft an initiation request ({{initiation-request}})
+that names the attacker's tenant or an issuer where a familiar tenant
+identifier belongs to the attacker. Independent selection protects
+against a forged request. It cannot prevent an attacker from persuading
+the requester to select the wrong tenant ({{tenant-substitution}}).
 
 The application MUST NOT let an initiation request change an existing
 connection, a pending transaction, or a session, except by
@@ -2895,12 +2818,11 @@ for setup.
 
 ## Separate Approval {#separate-security}
 
-A malicious requester or an attacker controlling a requester's account
-might count on an administrator approving a service without examining
-the request. An administrator who did not initiate setup might not have
-seen the peer tenant and relies on what the provider displays
-({{admin-approval}}, {{separate-approval}}). A tenant that the attacker
-controls can have a name that looks familiar.
+An administrator who did not initiate setup may know the peer tenant
+only from the approval screen ({{admin-approval}},
+{{separate-approval}}).
+A malicious requester or someone using a compromised account can
+exploit this by choosing a familiar name for a tenant they control.
 
 A provider can notify administrators about a pending request. Following
 a link in a notification MUST NOT by itself approve the request.
@@ -2966,23 +2888,21 @@ target URI ({{Section 7 of RFC9449}}).
 
 ## Independent Provider State {#state}
 
-The publisher cannot tell whether the application also committed the
-configuration. It can retain a configuration that the application never
-committed. The application can also commit a configuration that the
-publisher withdrew while confirmation was pending ({{completion}}).
+The publisher cannot tell whether the application committed. It can
+retain a configuration the application never made effective. The
+application can commit one the publisher withdrew during confirmation
+({{completion}}).
 
 Neither provider receives notice when the other disables or removes a
-connection. Successful setup therefore gives no assurance that the
-connection remains active at the peer. When revocation at both providers
-matters, operators are advised to coordinate removal directly.
+connection. Operators who need revocation at both providers are advised
+to coordinate removal directly.
 
 ## Account Linking {#linking}
 
-An attacker who controls a tenant at an identity provider could assert
-the email address of another person's account at the application
-(Section 5.7 of {{OIDC-CORE}}). If a new SSO configuration caused
-existing accounts to be linked automatically, the attacker could take
-over that account. The requirements in {{accounts}} prevent this.
+An attacker who controls a tenant could assert someone else's email
+address (Section 5.7 of {{OIDC-CORE}}). Automatically linking that
+address to an existing account could give the attacker control of it.
+{{accounts}} requires proof or an administrator's assignment.
 
 Re-enabling an SSO configuration makes its account bindings usable
 again. After a suspected compromise, operators are advised to review the
@@ -3044,8 +2964,8 @@ identifier or issuer identifier can still reveal the tenant.
 Publisher-initiated setup ({{initiation-request}}) can disclose the
 publisher's tenant to the application before setup begins. The publisher
 can omit `tenant` from the initiation URL, but `iss` alone identifies
-the tenant when the issuer serves only that tenant. The following rules
-limit disclosure:
+the tenant when the issuer serves only that tenant. These rules
+limit disclosure.
 
 * The publisher MUST send this request only when the requester chooses
   to connect the application.
@@ -3221,17 +3141,14 @@ abandoned provisioning setup leaves SSO unchanged.
 # Open Issues {#issues}
 {:removeinrfc}
 
-Feedback on the following questions would help direct this document.
-
-1. Tenant verification: Is approval by administrators at both providers
-   sufficient for SSO and user provisioning, or should these services
-   also require ownership evidence ({{ownership}})?
-2. Client authentication: For connection assertions, the assertion
-   signature replaces the client authentication that Section 5 of
+1. Should SSO and user provisioning require ownership evidence
+   ({{ownership}}) in addition to approval at both providers?
+2. For connection assertions, the assertion signature replaces the
+   client authentication that Section 5 of
    {{I-D.ietf-oauth-client-id-metadata-document}} requires
    ({{assertion-request}}). Is this appropriate, and which document
    should define it?
-3. Tenant claim: {{I-D.ietf-oauth-identity-assertion-authz-grant}}
+3. {{I-D.ietf-oauth-identity-assertion-authz-grant}}
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party
    ({{oidc-processing}})?
