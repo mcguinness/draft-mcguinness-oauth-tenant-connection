@@ -1179,7 +1179,7 @@ an expired or revoked approval. The following rules govern confirmation:
   not need to repeat the configuration request.
 
 With or without confirmation, the application MUST perform the checks in
-{{rechecks}} before it commits. It MUST commit atomically and MUST
+{{rechecks}} and then commit the configuration atomically. It MUST
 discard a canceled transaction. The publisher can disable or remove the
 connection before the application commits, without the application's
 knowledge ({{state}}).
