@@ -3079,7 +3079,7 @@ not need to repeat the configuration request.<a href="#section-4.8-4.3.1" class=
 </li>
         </ul>
 <p id="section-4.8-5">With or without confirmation, the application <span class="bcp14">MUST</span> perform the checks in
-<a href="#rechecks" class="auto internal xref">Section 3.5</a> before it commits. It <span class="bcp14">MUST</span> commit atomically and <span class="bcp14">MUST</span>
+<a href="#rechecks" class="auto internal xref">Section 3.5</a> and then commit the configuration atomically. It <span class="bcp14">MUST</span>
 discard a canceled transaction. The publisher can disable or remove the
 connection before the application commits, without the application's
 knowledge (<a href="#state" class="auto internal xref">Section 12.6</a>).<a href="#section-4.8-5" class="pilcrow">¶</a></p>
