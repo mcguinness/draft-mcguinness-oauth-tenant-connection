@@ -229,11 +229,13 @@ Trusted operator information
   independent of the browser and of the messages exchanged during setup.
 
 Application
-: The provider operating the confidential OAuth client.
+: The provider that requests and retrieves the approved configuration,
+  using a confidential OAuth client.
 
 Publisher
-: The provider operating the authorization server and the resource
-  server that returns the approved configuration.
+: The provider that authorizes the request and supplies the approved
+  configuration. It operates the authorization server and the tenant
+  configuration endpoint ({{read}}).
 
 Tenant
 : A customer's administrative domain at one provider.
@@ -349,10 +351,21 @@ assertions ({{access}}).
 
 ## Services {#service-comparison}
 
+The following table shows what each provider does in each service.
+
+| Service | Application | Publisher |
+| --- | --- | --- |
+| OpenID Connect | Relying Party | OpenID Provider |
+| SAML 2.0 | Service provider | Identity provider |
+| User provisioning | SCIM client | SCIM service provider |
+| Workload | Authorization server that accepts workload grants | Workload identity provider |
+
+"Workload" is registration of a workload identity provider.
+
 The authorization details object identifies the service and both tenants
 ({{details}}). The configuration response repeats these values and
-identifies the two providers ({{config-response}}). The following table
-shows what each service adds to them and how the services differ.
+identifies the two providers ({{config-response}}). The next table shows
+what each service adds to them and how the services differ.
 
 | Service | Request adds | Response adds | First contact | Updates |
 | --- | --- | --- | --- | --- |
@@ -361,9 +374,8 @@ shows what each service adds to them and how the services differ.
 | User provisioning | Nothing | SCIM base URI | Yes | Yes |
 | Workload | Authorization server issuer | Workload issuer | No | No |
 
-"Workload" is registration of a workload identity provider. "First
-contact" shows whether a provider without ownership evidence can rely on
-a confirmation that covers only the two tenants ({{contact}}).
+"First contact" shows whether a provider without ownership evidence can
+rely on a confirmation that covers only the two tenants ({{contact}}).
 "Updates" shows whether a later setup can change the configuration of an
 active connection ({{update}}).
 
