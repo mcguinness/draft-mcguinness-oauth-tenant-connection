@@ -234,8 +234,8 @@ Application
 
 Publisher
 : The provider that authorizes the request and supplies the approved
-  configuration. It operates the authorization server and the tenant
-  configuration endpoint ({{read}}).
+  configuration. It operates the authorization server used for setup and
+  the tenant configuration endpoint ({{read}}).
 
 Tenant
 : A customer's administrative domain at one provider.
@@ -358,7 +358,7 @@ The following table shows what each provider does in each service.
 | OpenID Connect | Relying Party | OpenID Provider |
 | SAML 2.0 | Service provider | Identity provider |
 | User provisioning | SCIM client | SCIM service provider |
-| Workload | Authorization server that accepts workload grants | Workload identity provider |
+| Workload | Operates the authorization server that accepts workload grants | Operates the workload identity provider |
 
 "Workload" is registration of a workload identity provider.
 

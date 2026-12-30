@@ -35,7 +35,9 @@ class DraftRequirements(unittest.TestCase):
                  "publisher as the {}.")):
             with self.subTest(service=name):
                 self.assertIn(sentence.format(*roles[name]), text(anchor))
-        self.assertEqual(roles["workload"][1], "workload identity provider")
+        self.assertEqual(roles["workload"],
+                         ["operates the authorization server that accepts workload grants",
+                          "operates the workload identity provider"])
         self.assertIn("the application registers the publisher's workload identity provider "
                       "at its own authorization server", text("workload"))
 
