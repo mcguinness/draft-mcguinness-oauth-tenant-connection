@@ -2253,7 +2253,9 @@ affects.<a href="#section-3.4.2-2.3.1" class="pilcrow">¶</a></p>
           </ul>
 <p id="section-3.4.2-3">The provider <span class="bcp14">MUST</span> bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier, and all other
-approved terms. The scope of approval depends on the provider's role:<a href="#section-3.4.2-3" class="pilcrow">¶</a></p>
+approved terms. <a href="#separate-approval" class="auto internal xref">Section 6.2</a> describes how an approval granted
+before setup starts is bound to a setup. The scope of approval depends
+on the provider's role:<a href="#section-3.4.2-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.4.2-4.1">
               <p id="section-3.4.2-4.1.1">At the application, approval covers the values known before the pushed
@@ -3518,9 +3520,17 @@ authorization code or while the token response is deferred
 (<a href="#deferral" class="auto internal xref">Section 6.3</a>).<a href="#section-6.2-1" class="pilcrow">¶</a></p>
 <p id="section-6.2-2">If another administrator approves the service, the provider <span class="bcp14">MUST</span>
 actively authenticate that administrator for the approval and <span class="bcp14">MUST</span>
-identify the requester to that administrator. For approval granted
-before setup starts, the provider instead identifies who can use the
-approval.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
+identify the requester to that administrator.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
+<p id="section-6.2-3">An administrator can also approve a service before setup starts. The
+provider <span class="bcp14">MUST</span> then identify to the administrator who can use the
+approval, instead of the requester.<a href="#section-6.2-3" class="pilcrow">¶</a></p>
+<p id="section-6.2-4">When a setup reaches the point where the provider would ask for
+approval, the provider <span class="bcp14">MUST</span> bind the advance approval to that setup if
+the approval is not yet bound, the requester is permitted to use it, and
+all values that it covers match (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>). Once bound, the
+approval <span class="bcp14">MUST NOT</span> be used for another setup, even if the first one fails
+or is abandoned. A setup with different values needs its own approval
+and does not use up the advance approval.<a href="#section-6.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="deferral">
