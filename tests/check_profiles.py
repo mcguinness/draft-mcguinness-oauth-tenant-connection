@@ -2522,6 +2522,33 @@ class WithdrawnKeys(unittest.TestCase):
         self.assertEqual(self.verify(first, "k1", 169, keys_only)[0], 503)
 
 
+class SamlMetadataDuringSetup(unittest.TestCase):
+    """Times are in hours. The peer changed its metadata after the cached copy."""
+
+    def test_rules(self):
+        text = " ".join(section('saml-validation').split())
+        for rule in (
+                "For every setup, including a retry or an update, each provider MUST retrieve the peer's metadata again, even if it has an earlier copy that has not expired.",
+                'The publisher does so after it receives the pushed authorization request, and the application after it receives the configuration response.',
+                'use the latest validated copy. If the provider retrieved that copy more than 24 hours earlier, it MUST retrieve the metadata again before the check.',
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+
+    @staticmethod
+    def check_at_commit(started, committed, changed, *, limit=24):
+        """Return whether the provider commits, given when a location changed."""
+        approved = started >= changed
+        latest = committed if committed - started > limit else started
+        return approved == (latest >= changed)
+
+    def test_change_during_a_long_setup_stops_it(self):
+        self.assertTrue(self.check_at_commit(started=10, committed=11, changed=5))
+        self.assertFalse(self.check_at_commit(started=10, committed=60, changed=20))
+        # A shorter setup can miss a change. The next refresh then applies.
+        self.assertTrue(self.check_at_commit(started=10, committed=34, changed=20))
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 

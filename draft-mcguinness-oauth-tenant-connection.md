@@ -2100,6 +2100,15 @@ the named entity and role ({{SAML2-METADATA}}), and verify the keys,
 identifiers, and endpoints for the operator and tenant
 ({{tenant-substitution}}).
 
+For every setup, including a retry or an update, each provider MUST
+retrieve the peer's metadata again, even if it has an earlier copy that
+has not expired. The publisher does so after it receives the pushed
+authorization request, and the application after it receives the
+configuration response. The checks at commit and installation
+({{rechecks}}) use the latest validated copy. If the provider retrieved
+that copy more than 24 hours earlier, it MUST retrieve the metadata
+again before the check.
+
 The service provider's origin is the application origin, and the
 identity provider's origin is the origin of the authorization server's
 issuer identifier. An entity identifier that is not an HTTPS URL at the
