@@ -270,8 +270,8 @@ class Provider:
         self.records = {}
         self.pending = {}
         self.disabled = set()
-        # Pairs known to lack the client's permission or to have different owners.
-        self.ended = set()
+        self.different_owners = set()  # pairs of tenants, for every service
+        self.withdrawn = set()  # client permission for the tenants and one service
 
     @staticmethod
     def affected(key):
@@ -287,9 +287,12 @@ class Provider:
             return (service, tenants) in permissions
         return service in permissions
 
+    def ended(self, tenants, service):
+        return tenants in self.different_owners or (tenants, service) in self.withdrawn
+
     def eligible(self, tenants, service, purpose):
         # A known contradiction counts even if no ownership evidence is required.
-        if (tenants, service) in self.ended:
+        if self.ended(tenants, service):
             return False
         if service not in OWNERSHIP_REQUIRED | self.policy:
             return True
@@ -337,7 +340,7 @@ class Provider:
         key, _, client, lift, *_ = setup
         if not self.permitted(*setup):
             # The proposed changes are not applied, but the connection can end.
-            if key in self.ended and key in self.records:
+            if self.ended(*key) and key in self.records:
                 self.disable(key)
             raise PermissionError
         if lift:
@@ -425,7 +428,7 @@ class EvidenceReuse(unittest.TestCase):
                 update = side.approve(self.tenants, *self.sign_in, "client", {"saml"})
                 other = side.approve(self.tenants, *self.sign_in, "client", {"saml"})
                 if ended:
-                    side.ended.add(key)
+                    side.withdrawn.add(key)
                 else:  # The evidence expired, which does not end the connection.
                     side.evidence = replace(self.evidence, scope=frozenset())
                 with self.assertRaises(PermissionError):
@@ -485,13 +488,23 @@ class EvidenceReuse(unittest.TestCase):
         side = Provider()
         args = (self.tenants, *self.sign_in, "login", {"saml"})
         pending = side.approve(*args)
-        side.ended.add((self.tenants, "saml"))
+        side.different_owners.add(self.tenants)
         self.assertFalse(side.may_proceed(pending))
         with self.assertRaises(PermissionError):
             side.commit(pending)
-        with self.assertRaises(PermissionError):
-            side.approve(*args)
+        # The conflict concerns the tenants, so it stops every service.
+        for service, purpose in (self.sign_in, ("oidc", "single sign-on"),
+                                 self.provisioning):
+            with self.subTest(service=service), self.assertRaises(PermissionError):
+                side.approve(self.tenants, service, purpose, "login", {service})
         self.assertFalse(side.records)
+
+    def test_withdrawn_permission_stops_only_that_service(self):
+        side = Provider()
+        side.withdrawn.add((self.tenants, "saml"))
+        with self.assertRaises(PermissionError):
+            side.approve(self.tenants, *self.sign_in, "login", {"saml"})
+        side.commit(side.approve(self.tenants, *self.provisioning, "login", {"scim"}))
 
     def test_role_reversal_needs_the_same_tenant(self):
         tenants, payroll = self.reversed_roles()
@@ -768,7 +781,7 @@ class DesignatedServer(unittest.TestCase):
 
 
 class OidcApproval(unittest.TestCase):
-    """Use the registered redirect URIs and a trusted per-tenant mapping."""
+    """Approval covers every value. The publisher checks its own issuer assignment."""
 
     def setUp(self):
         self.registration = fixture("client-registration.json")
@@ -785,8 +798,11 @@ class OidcApproval(unittest.TestCase):
                 and redirect_uri in registration["redirect_uris"])
 
     def may_push(self, config, approval):
-        return (self.issuers.get(config["tenant"]) == config["issuer"]
-                and config == approval)
+        # The application knows which issuers belong to the operator.
+        return config["issuer"] in self.issuers.values() and config == approval
+
+    def publisher_accepts(self, config, selected):
+        return selected == config["tenant"] and self.issuers.get(selected) == config["issuer"]
 
     def test_approval_covers_every_configuration_value_before_par(self):
         self.assertTrue(self.may_push(self.config, self.config.copy()))
@@ -799,7 +815,9 @@ class OidcApproval(unittest.TestCase):
 
     def test_approval_cannot_establish_issuer_assignment(self):
         wrong = dict(self.config, issuer=self.issuers["A66"])
-        self.assertFalse(self.may_push(wrong, wrong.copy()))
+        self.assertTrue(self.may_push(wrong, wrong.copy()))
+        self.assertFalse(self.publisher_accepts(wrong, "A17"))
+        self.assertTrue(self.publisher_accepts(self.config, "A17"))
 
     def test_sign_in_needs_an_active_configuration_and_a_registered_callback(self):
         client, new = self.registration, "https://payroll.example/eu/callback"
