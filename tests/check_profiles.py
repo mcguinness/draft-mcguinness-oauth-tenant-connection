@@ -2595,6 +2595,24 @@ class LostEntitlement(unittest.TestCase):
                                  expected)
 
 
+class TrustedOperatorInformation(unittest.TestCase):
+    """The browser and the setup messages are never a source."""
+
+    def test_definition(self):
+        text = " ".join(section('terminology').split())
+        for rule in (
+                'obtained from an authenticated source',
+                'The source is independent of the browser and of the requests and responses exchanged during setup.',
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+
+    def test_workload_issuer_check_uses_the_term(self):
+        self.assertIn("unless it verifies, using trusted operator information and before "
+                      "retrieving workload metadata, that the same operator runs both "
+                      "issuers", " ".join(section("workload-response").split()))
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 

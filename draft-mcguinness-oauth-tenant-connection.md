@@ -216,6 +216,19 @@ defined in {{RFC6749}} and "authorization details type" defined in
 
 This document defines the following terms:
 
+Provider
+: An online service in which each customer has its own tenants. In a
+  setup, one provider is the application and the other is the publisher.
+
+Operator
+: The organization that runs a provider.
+
+Trusted operator information
+: Information about an operator that a provider obtained from an
+  authenticated source, such as the issuer identifiers and URLs that the
+  operator assigned to its tenants. The source is independent of the
+  browser and of the requests and responses exchanged during setup.
+
 Application
 : The provider operating the confidential OAuth client.
 
@@ -2672,9 +2685,8 @@ The publisher MUST return a workload issuer only if `tenant` identifies
 the same tenant at both `workload_issuer` and `issuer`.
 
 If the issuers differ, the application MUST reject the response unless
-it verifies, using trusted information independent of the response and
-before retrieving workload metadata, that the same operator runs both
-issuers.
+it verifies, using trusted operator information and before retrieving
+workload metadata, that the same operator runs both issuers.
 
 The application retrieves the metadata of the workload issuer using the
 procedure in {{discovery}}, including the fallback to OpenID Connect
