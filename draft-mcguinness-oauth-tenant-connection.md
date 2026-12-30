@@ -230,8 +230,9 @@ Trusted operator information
 : Information about an operator, such as the issuer identifiers that it
   assigned to its tenants, from an authenticated source. The source is
   independent of the browser and of the messages exchanged during setup.
-  The information describes the operator, not a customer, so a provider
-  can obtain it once and use it for every customer.
+  The information can describe rules that apply to all tenants or
+  assignments of individual tenants. A provider can reuse it within its
+  scope while it remains valid.
 
 Application
 : The provider that requests and retrieves the approved configuration,
@@ -788,8 +789,8 @@ authorization code to that key ({{Section 10.1 of RFC9449}}).
 Before accepting the request, the authorization server MUST authenticate
 the client, validate the DPoP proof and authorization details, and
 verify the client's permission for `aud_tenant` and the requested type
-({{client}}). The publisher completes tenant verification
-({{evidence}}) at the authorization endpoint.
+({{client}}). The publisher performs the remaining checks as
+described in {{authorization-endpoint}}.
 
 ### Example Request {#par-example}
 
