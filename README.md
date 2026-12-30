@@ -9,7 +9,7 @@ The approval does not extend to Acme's sandbox at Payroll.
 
 Provisioning requires a separate connection. Login uses a setup token
 to read Payroll's SCIM configuration. After setup it uses the client
-credentials grant and [names both tenants](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html#access)
+credentials grant or a signed assertion and [names both tenants](https://mcguinness.github.io/draft-mcguinness-oauth-tenant-connection/draft-mcguinness-oauth-tenant-connection.html#access)
 to obtain an access token for Payroll's SCIM service.
 
 An administrator can also approve

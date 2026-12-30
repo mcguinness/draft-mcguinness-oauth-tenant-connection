@@ -38,6 +38,7 @@ API_ACCESS = section("api-access")
 WORKLOAD = section("workload")
 ACCESS = section("access")
 SETUP = section("authorization")
+JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 INITIATION = section("initiation")
 
 
@@ -94,7 +95,8 @@ class Examples(unittest.TestCase):
         cls.metadata = fixture("authorization-server-metadata.json")
         cls.registration = fixture("client-registration.json")
         cls.push, cls.issued, cls.read, cls.result = messages(SETUP)
-        cls.later, = messages(ACCESS)
+        cls.later, cls.redeem = messages(ACCESS)
+        cls.assertion, = examples(ACCESS)
         cls.par, cls.token = cls.push[2], cls.issued[2]
         cls.par["authorization_details"] = json.loads(
             cls.par["authorization_details"], object_pairs_hook=unique)
@@ -173,7 +175,7 @@ class Examples(unittest.TestCase):
         self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
         self.assertTrue(m["dpop_signing_alg_values_supported"])
         self.assertCountEqual(m["grant_types_supported"], [
-            "authorization_code", "client_credentials", "urn:ietf:params:oauth:grant-type:deferred"])
+            "authorization_code", "client_credentials", JWT_BEARER, "urn:ietf:params:oauth:grant-type:deferred"])
         self.assertIs(m["deferred_token_response_supported"], True)
         self.assertEqual(m["revocation_endpoint_token_type_values_supported"],
                          ["urn:ietf:params:oauth:token-type:deferral-code"])
@@ -288,6 +290,24 @@ class Examples(unittest.TestCase):
         self.assertEqual(json.loads(request["authorization_details"],
                                     object_pairs_hook=unique), self.scim)
         self.assertEqual(request["resource"], self.scim_result["scim_base_uri"])
+
+    def test_connection_assertion(self):
+        claims, (start, fields, request) = self.assertion, self.redeem
+        self.assertEqual((start, fields["Host"]), (self.later[0], self.later[1]["Host"]))
+        self.assertEqual(request, {"grant_type": JWT_BEARER,
+                                   "assertion": "EXAMPLE_CONNECTION_ASSERTION"})
+        # The application acts as itself, not as an OAuth client.
+        self.assertEqual(claims["iss"], self.scim_result["application"])
+        self.assertEqual(claims["sub"], claims["iss"])
+        self.assertNotEqual(claims["iss"], PROVISIONER)
+        self.assertEqual(claims["aud"], self.scim_result["issuer"])
+        # It requests the same access as with client credentials.
+        self.assertEqual(claims["authorization_details"], self.scim)
+        self.assertEqual(claims["resource"], self.later[2]["resource"])
+        self.assertTrue(0 < claims["exp"] - claims["iat"] <= 300)
+        self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
+        typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
+        self.assertIn("* Subtype name: " + typ + "\n", DRAFT)
 
     def test_api_access_request(self):
         (detail,), (start, fields, request) = self.api, self.api_token
