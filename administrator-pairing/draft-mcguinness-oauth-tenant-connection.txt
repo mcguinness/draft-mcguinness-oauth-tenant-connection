@@ -300,9 +300,10 @@ Table of Contents
    Trusted operator information  Information about an operator, such as
       the issuer identifiers that it assigned to its tenants, from an
       authenticated source.  The source is independent of the browser
-      and of the messages exchanged during setup.  The information
-      describes the operator, not a customer, so a provider can obtain
-      it once and use it for every customer.
+      and of the messages exchanged during setup.  The information can
+      describe rules that apply to all tenants or assignments of
+      individual tenants.  A provider can reuse it within its scope
+      while it remains valid.
 
    Application  The provider that requests and retrieves the approved
       configuration, using a confidential OAuth client.
@@ -933,8 +934,8 @@ Table of Contents
    Before accepting the request, the authorization server MUST
    authenticate the client, validate the DPoP proof and authorization
    details, and verify the client's permission for aud_tenant and the
-   requested type (Section 3.1).  The publisher completes tenant
-   verification (Section 3.3) at the authorization endpoint.
+   requested type (Section 3.1).  The publisher performs the remaining
+   checks as described in Section 4.3.
 
 4.2.2.  Example Request
 
@@ -1625,8 +1626,7 @@ Table of Contents
 
    tenant  OPTIONAL.  The publisher's identifier for its tenant.  The
       publisher MUST NOT send the identifier of a tenant other than the
-      one in which the requester is signed in.  The application uses
-      this value only to detect a mismatch.
+      one in which the requester is signed in.
 
    type  OPTIONAL.  The authorization details type of the requested
       service (Section 4.1).
@@ -1663,14 +1663,16 @@ Table of Contents
        verification in step 4 succeeds.
 
    3.  The requester selects the application tenant and provides the
-       service if the request omits it.  The requester MUST enter the
-       publisher tenant or select one that the application already
-       associates with the application tenant.  The application MUST NOT
-       fill in or suggest the tenant value from the request, and MUST
-       stop if the two values differ.  It MUST NOT take the application
-       tenant, client identifier, or redirect URI from the request.  It
-       MUST NOT select a different service in place of a type value that
-       it does not support.
+       service if the request omits it.  The requester MUST select the
+       publisher and enter its tenant, or select a qualified tenant
+       identifier that the application already associates with the
+       application tenant.  The application MUST NOT fill in or suggest
+       these values from the request.  It MUST stop if the iss or tenant
+       value in the request differs from the issuer identifier or tenant
+       that the requester's selection identifies.  It MUST NOT take the
+       application tenant, client identifier, or redirect URI from the
+       request.  It MUST NOT select a different service in place of a
+       type value that it does not support.
 
    4.  The application MUST verify the issuer identifier as described in
        Section 3.2 and complete tenant verification as described in
@@ -3077,7 +3079,7 @@ Table of Contents
       (Section 3.4.2).
 
    *  For publisher-initiated setup, the application does not take the
-      publisher's tenant from the request (Section 6.1.1).
+      publisher or its tenant from the request (Section 6.1.1).
 
    *  The publisher verifies that the requester selected the requested
       tenant (Section 4.3) and that the client has permission to
@@ -3106,11 +3108,12 @@ Table of Contents
    (Section 6.1.1) naming the attacker's tenant at the publisher, or an
    issuer at which the attacker has a tenant.  If SSO setup succeeded,
    users of that tenant could sign in to the victim's application
-   tenant.  The application therefore does not take the publisher's
-   tenant from the request, accepts only the issuer of a known operator
-   (Section 3.2), and shows the administrator both identifiers for
-   approval.  These measures do not help if the attacker persuades the
-   victim to enter the attacker's tenant (Section 12.1).
+   tenant.  The same tenant identifier can also exist at another issuer.
+   The application therefore takes neither the issuer nor the tenant
+   from the request.  The requester selects both, and the administrator
+   approves the exact values.  These measures do not help if the
+   attacker persuades the victim to select the attacker's tenant
+   (Section 12.1).
 
    The application MUST NOT let an initiation request change an existing
    connection, a pending transaction, or a session, except by
@@ -3649,11 +3652,11 @@ A.2.  SSO Followed by User Provisioning
       Host: login.example
 
    3.  The identity provider now acts as the application.  It actively
-       authenticates the administrator, who selects A17 and enters P42.
-       The identity provider can offer P42 for selection if it already
-       associates it with A17 from SSO.  Its SSO record identifies P42
-       by Payroll's application origin.  It therefore first verifies
-       from trusted operator information that P42 at
+       authenticates the administrator, who selects A17 and Payroll, and
+       enters P42.  The identity provider can offer P42 for selection if
+       it already associates it with A17 from SSO.  Its SSO record
+       identifies P42 by Payroll's application origin.  It therefore
+       first verifies from trusted operator information that P42 at
        https://as.payroll.example is the same tenant (Section 3.3).
 
    4.  The identity provider verifies Payroll's issuer identifier.
