@@ -2440,6 +2440,8 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("terminology",
+         "Another attempt is a new setup and needs its own approval."),
         ("sso-configurations",
          "An SSO configuration is any configuration that enables single sign-on "
          "between two tenants, regardless of the sign-in protocol and of how it "

@@ -147,14 +147,16 @@ Management (SCIM), and registration of a workload identity provider.
 # Introduction
 
 An organization can have a separate administrative domain, or tenant,
-at each of several service providers. To enable services such as single
+at each of several online providers. To enable services such as single
 sign-on (SSO) and user provisioning, the providers need to identify the
 organization's tenants and agree on the configuration of each service.
 
 Administrators typically exchange identifiers, metadata, and keys
-manually or through product-specific integrations. Each provider is
-configured separately. An error at either provider can give users of
-one tenant access to another customer's resources.
+manually or through product-specific integrations. Replacing shared
+secrets with federated credentials does not remove this step, because
+administrators still copy issuers, endpoints, and client identifiers.
+Each provider is configured separately. An error at either provider can
+give users of one tenant access to another customer's resources.
 
 An application can serve many customers through a single OAuth 2.0
 client. Registration of the client does not establish which tenants
@@ -167,7 +169,8 @@ the OAuth 2.0 authorization code grant {{RFC6749}} to request a service
 from the other provider, the publisher. The application identifies the
 service and both tenants using Rich Authorization Requests {{RFC9396}}.
 It uses the resulting access token to retrieve the approved
-configuration from the publisher.
+configuration from the publisher. For user provisioning, it then uses
+signed connection assertions to obtain access tokens ({{access}}).
 
 A connection covers one service. An administrator at each provider
 approves the service for the specified pair of tenants. SSO and user
@@ -193,7 +196,8 @@ FastFed {{FASTFED}} also automates setup of SSO and user provisioning
 and requires administrator confirmation at both providers. A single
 FastFed handshake can configure several services within a federation
 relationship. This protocol gives each service its own approval and
-lifecycle.
+lifecycle. The same exchange also covers other services, such as
+registration of a workload identity provider.
 
 The following are outside the scope of this document.
 
@@ -311,8 +315,6 @@ and acceptance of the returned configuration ({{completion}}). An
 * **Workload.** Register a workload identity provider ({{workload}})
   to establish which grants the application can accept.
 
-{{profiles}} describes how to define other services.
-
 ## Requirements Notation
 
 {::boilerplate bcp14-tagged}
@@ -347,6 +349,11 @@ Qualified tenant identifier
 
 Connection
 : A trust relationship for one approved service between two tenants.
+
+Setup
+: One attempt to establish or update a connection, also called a
+  transaction. It ends when the application commits or abandons it.
+  Another attempt is a new setup and needs its own approval.
 
 Trusted operator information
 : Information about an operator or its tenant assignments from an
@@ -3243,3 +3250,7 @@ abandoned provisioning setup leaves SSO unchanged.
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party
    ({{oidc-processing}})?
+4. User provisioning requires connection assertions ({{scim-access}}).
+   Should it also allow grants that publishers already accept for SCIM,
+   and how would the publisher then limit the access token to one
+   connection?
