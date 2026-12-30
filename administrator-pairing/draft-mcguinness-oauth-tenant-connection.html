@@ -1631,8 +1631,7 @@ payroll service.<a href="#section-1-2" class="pilcrow">¶</a></p>
 Registering that client leaves two questions open for each customer.
 Which tenants should be connected? Has the customer authorized this
 service between them? At each provider, an authorized administrator
-answers both questions by approving the service for the exact pair of
-tenants.<a href="#section-1-3" class="pilcrow">¶</a></p>
+answers both by approving the service for the exact pair of tenants.<a href="#section-1-3" class="pilcrow">¶</a></p>
 <p id="section-1-4">This protocol establishes a connection for one service between two
 tenants. One provider, the application, requests the service using the
 OAuth 2.0 authorization code grant. It retrieves the approved
@@ -1643,10 +1642,9 @@ records its side of the connection and can disable it independently
 when the same person sets up both services, each requires separate
 approval.<a href="#section-1-5" class="pilcrow">¶</a></p>
 <p id="section-1-6">Approval at both providers does not prove that the same customer owns
-both tenants. <a href="#tenant-substitution" class="auto internal xref">Section 12.1</a> describes the remaining risk. A
-provider can require separate evidence of ownership, and registration of
-a workload identity provider always requires it (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>). How
-providers obtain that evidence is outside the scope of this document.<a href="#section-1-6" class="pilcrow">¶</a></p>
+both tenants (<a href="#tenant-substitution" class="auto internal xref">Section 12.1</a>). A provider can require separate
+evidence of ownership, and registration of a workload identity provider
+always requires it (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>).<a href="#section-1-6" class="pilcrow">¶</a></p>
 <div id="scope">
 <section id="section-1.1">
         <h3 id="name-scope">
@@ -1659,9 +1657,8 @@ to define other services.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
 <p id="section-1.1-2">FastFed <span>[<a href="#FASTFED" class="cite xref">FASTFED</a>]</span> also automates setup of SSO and user provisioning
 and requires administrator confirmation at both providers. One handshake
 can configure several services within a federation relationship. This
-protocol gives each service its own approval and lifecycle. It also
-supports other services, such as registration of workload identity
-providers.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+protocol gives each service its own approval and lifecycle, and supports
+other services, such as registration of workload identity providers.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
 <p id="section-1.1-3">The following are outside the scope of this document:<a href="#section-1.1-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-1.1-4.1">
@@ -1672,8 +1669,7 @@ providers.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
 does not establish who owns their tenants.<a href="#section-1.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-1.1-4.3">
-            <p id="section-1.1-4.3.1">Connecting tenants that belong to different customers. A provider that
-does not require ownership evidence might not detect this.<a href="#section-1.1-4.3.1" class="pilcrow">¶</a></p>
+            <p id="section-1.1-4.3.1">Connecting tenants that belong to different customers.<a href="#section-1.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-1.1-4.4">
             <p id="section-1.1-4.4.1">Migrating existing SSO configurations or preserving account continuity
@@ -1721,9 +1717,9 @@ application or the publisher.<a href="#section-1.3-3.2.1" class="pilcrow">¶</a>
             <p id="section-1.3-3.6.1">Information about an operator, such as the issuer identifiers that it
 assigned to its tenants, from an authenticated source. The source is
 independent of the browser and of the messages exchanged during setup.
-The information can describe rules that apply to all tenants or
-assignments of individual tenants. A provider can reuse it within its
-scope while it remains valid.<a href="#section-1.3-3.6.1" class="pilcrow">¶</a></p>
+It can describe rules for all tenants or assignments of individual
+tenants. A provider can reuse it within its scope while it remains
+valid.<a href="#section-1.3-3.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-1.3-3.7">Application</dt>
@@ -1816,8 +1812,8 @@ application and the identity provider is the publisher.<a href="#section-2.1-1" 
 approval for SSO with <code>A17</code>. It then requests SSO from the identity
 provider. The identity provider verifies the request and obtains its own
 administrator's approval for SSO with <code>P42</code> before it commits the
-configuration. Payroll retrieves and verifies the configuration, then commits it after
-any required confirmation.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
+configuration. Payroll retrieves and verifies the configuration, then
+commits it after any required confirmation.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
 <p id="section-2.1-3">If Acme also wants its identity provider to provision users at Payroll,
 the roles reverse. The identity provider becomes the application and
 requests the configuration for provisioning. Payroll becomes the
@@ -1990,8 +1986,8 @@ what each service adds to them and how the services differ.<a href="#section-2.3
             </tr>
           </tbody>
         </table>
-<p id="section-2.3-6">"Ownership evidence" shows whether each provider must verify that the
-same customer owns both tenants (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>). Where it is optional, a
+<p id="section-2.3-6">"Ownership evidence" shows whether each provider needs evidence that the
+same customer owns both tenants (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>). If it is optional, a
 provider's policy can require it.
 "Updates" shows whether a later setup can change the configuration of an
 active connection (<a href="#update" class="auto internal xref">Section 5.2</a>).<a href="#section-2.3-6" class="pilcrow">¶</a></p>
@@ -2155,38 +2151,26 @@ The client <span class="bcp14">MUST NOT</span> send a connection assertion unles
         <h3 id="name-tenant-verification">
 <a href="#section-3.3" class="section-number selfRef">3.3. </a><a href="#name-tenant-verification" class="section-name selfRef">Tenant Verification</a>
         </h3>
-<p id="section-3.3-1">A connection requires approval by an authorized administrator at each
-provider. Each provider <span class="bcp14">MUST</span> obtain its own administrator's approval of
-the service for the exact values of both qualified tenant identifiers
+<p id="section-3.3-1">Each provider <span class="bcp14">MUST</span> obtain its own administrator's approval of the
+service for the exact values of both qualified tenant identifiers
 (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>). The same person can approve at both providers.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
-<p id="section-3.3-2">Each provider <span class="bcp14">MUST</span> also verify its peer and the tenant that the
-requester is acting for:<a href="#section-3.3-2" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-3.3-3.1">
-            <p id="section-3.3-3.1.1">The application verifies the publisher's issuer identifier
-(<a href="#discovery" class="auto internal xref">Section 3.2</a>) and the requester's permission to act for <code>aud_tenant</code>
-(<a href="#requester-auth" class="auto internal xref">Section 3.4.1</a>).<a href="#section-3.3-3.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-3.3-3.2">
-            <p id="section-3.3-3.2.1">The publisher verifies the client's permission for <code>aud_tenant</code>
-(<a href="#client" class="auto internal xref">Section 3.1</a>) and that the requester selected <code>tenant</code>
-(<a href="#authorization-endpoint" class="auto internal xref">Section 4.3</a>).<a href="#section-3.3-3.2.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-3.3-4">Each provider relies on the peer's operator to verify the administrator
-of the peer tenant. The two approvals show that both administrators
-accepted the same service and tenants. They do not show that the same
-customer owns both tenants.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
-<p id="section-3.3-5">Whether or not it requires ownership evidence (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>), a
-provider <span class="bcp14">MUST</span> stop setup if an independently verified source shows that
-different customers own the two tenants. A relationship with a third
-tenant does not by itself show this.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
-<p id="section-3.3-6">A provider can know a tenant by a different identifier when the
+<p id="section-3.3-2">The application also verifies the publisher's issuer identifier
+(<a href="#discovery" class="auto internal xref">Section 3.2</a>). The publisher also verifies the client's permission for
+<code>aud_tenant</code> (<a href="#client" class="auto internal xref">Section 3.1</a>) and that the requester selected <code>tenant</code>
+(<a href="#authorization-endpoint" class="auto internal xref">Section 4.3</a>).<a href="#section-3.3-2" class="pilcrow">¶</a></p>
+<p id="section-3.3-3">Each provider relies on the peer's operator to verify the administrator
+of the peer tenant. The two approvals show agreement on the service and
+tenants. They do not show that the same customer owns both tenants.<a href="#section-3.3-3" class="pilcrow">¶</a></p>
+<p id="section-3.3-4">Even if ownership evidence (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>) is not required, a provider
+<span class="bcp14">MUST</span> stop setup if an independently verified source shows that different
+customers own the two tenants. A relationship with a third tenant does
+not by itself show this.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
+<p id="section-3.3-5">A provider can know a tenant by a different identifier when the
 providers reverse roles (<a href="#linked-setup" class="auto internal xref">Appendix A.2</a>). Before relying on ownership
 evidence or a record that uses a different identifier, the provider <span class="bcp14">MUST</span>
 verify from trusted operator information that both identifiers designate
 the same tenant. A common operator or matching tenant identifier alone
-is insufficient.<a href="#section-3.3-6" class="pilcrow">¶</a></p>
+is insufficient.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
 <div id="ownership">
 <section id="section-3.3.1">
           <h4 id="name-ownership-evidence">
@@ -2197,35 +2181,24 @@ owns both tenants if the service or the provider's own policy requires
 it. Of the services in this document, only workload registration
 requires it (<a href="#workload-verification" class="auto internal xref">Section 10.2</a>).<a href="#section-3.3.1-1" class="pilcrow">¶</a></p>
 <p id="section-3.3.1-2">The provider <span class="bcp14">MUST</span> complete this verification before it asks an
-administrator to approve the service. This applies even if the provider
-seeks approval in advance (<a href="#separate-approval" class="auto internal xref">Section 6.2</a>) or the publisher
-defers the token response while it obtains the evidence (<a href="#deferral" class="auto internal xref">Section 6.3</a>).
-If the provider cannot obtain the required evidence, or the evidence is
-insufficient or no longer valid, setup fails. The provider <span class="bcp14">MUST NOT</span> rely
-on the administrators' approvals instead.<a href="#section-3.3.1-2" class="pilcrow">¶</a></p>
+administrator to approve the service, including in advance
+(<a href="#separate-approval" class="auto internal xref">Section 6.2</a>) or during deferral (<a href="#deferral" class="auto internal xref">Section 6.3</a>). If it cannot
+obtain sufficient and valid evidence, setup fails. The provider <span class="bcp14">MUST NOT</span>
+rely on the administrators' approvals instead.<a href="#section-3.3.1-2" class="pilcrow">¶</a></p>
 <p id="section-3.3.1-3">How providers obtain ownership evidence is outside the scope of this
-document. Examples of sources are:<a href="#section-3.3.1-3" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-3.3.1-4.1">
-              <p id="section-3.3.1-4.1.1">An onboarding or federation record, if ownership itself was verified.<a href="#section-3.3.1-4.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-3.3.1-4.2">
-              <p id="section-3.3.1-4.2.1">A directory that is independent of the peer and authoritative for
-tenant ownership.<a href="#section-3.3.1-4.2.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
-<p id="section-3.3.1-5">The provider <span class="bcp14">MUST</span> respect the scope and validity of each source. Within
-those limits, it can reuse the evidence for other services
-(<a href="#ownership-example" class="auto internal xref">Appendix A.1</a>).<a href="#section-3.3.1-5" class="pilcrow">¶</a></p>
-<p id="section-3.3.1-6">Client permission, consent, browser or client input, approvals or their
+document. Possible sources are an onboarding or federation record for
+which ownership itself was verified, or a directory that is independent
+of the peer and authoritative for tenant ownership. The provider <span class="bcp14">MUST</span>
+respect the scope and validity of each source. Within those limits, it
+can reuse the evidence for other services (<a href="#ownership-example" class="auto internal xref">Appendix A.1</a>).<a href="#section-3.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-3.3.1-4">Client permission, consent, browser or client input, approvals or their
 results, service records, and a person's confirmation of a particular
-tenant pair <span class="bcp14">MUST NOT</span> be used as ownership evidence.<a href="#section-3.3.1-6" class="pilcrow">¶</a></p>
-<p id="section-3.3.1-7">This protocol does not tell a provider whether its peer verified
-ownership. A provider that needs this assurance obtains the evidence
-itself.<a href="#section-3.3.1-7" class="pilcrow">¶</a></p>
-<p id="section-3.3.1-8">Common ownership alone grants no authority. For example, Acme might own
+tenant pair <span class="bcp14">MUST NOT</span> be used as ownership evidence.<a href="#section-3.3.1-4" class="pilcrow">¶</a></p>
+<p id="section-3.3.1-5">This protocol does not tell a provider whether its peer verified
+ownership.<a href="#section-3.3.1-5" class="pilcrow">¶</a></p>
+<p id="section-3.3.1-6">Common ownership alone grants no authority. For example, Acme might own
 both development and production tenants but approve SSO only for the
-production tenant.<a href="#section-3.3.1-8" class="pilcrow">¶</a></p>
+production tenant.<a href="#section-3.3.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3500,8 +3473,8 @@ Host: payroll.example
 </pre><a href="#section-6.1.1-4" class="pilcrow">¶</a>
 </div>
 <p id="section-6.1.1-5">Anyone can construct an initiation request. Its parameters are untrusted
-input and do not establish that the publisher or its administrator
-approves the service. The application processes the request in this order:<a href="#section-6.1.1-5" class="pilcrow">¶</a></p>
+input and do not show approval at the publisher. The application
+processes the request in this order:<a href="#section-6.1.1-5" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-6.1.1-6">
 <li id="section-6.1.1-6.1">
               <p id="section-6.1.1-6.1.1">The application validates the parameters:<a href="#section-6.1.1-6.1.1" class="pilcrow">¶</a></p>
@@ -3532,10 +3505,10 @@ enter its tenant, or select a qualified tenant identifier that the
 application already associates with the application tenant. The
 application <span class="bcp14">MUST NOT</span> fill in or suggest these values from the
 request. It <span class="bcp14">MUST</span> stop if the <code>iss</code> or <code>tenant</code> value in the request
-differs from the issuer identifier or tenant that the requester's
-selection identifies. It <span class="bcp14">MUST NOT</span> take the application tenant, client identifier,
-or redirect URI from the request. It <span class="bcp14">MUST NOT</span> select a different
-service in place of a <code>type</code> value that it does not support.<a href="#section-6.1.1-6.3.1" class="pilcrow">¶</a></p>
+differs from this selection. It <span class="bcp14">MUST NOT</span> take the application tenant,
+client identifier, or redirect URI from the request. It <span class="bcp14">MUST NOT</span>
+select a different service in place of a <code>type</code> value that it does not
+support.<a href="#section-6.1.1-6.3.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-6.1.1-6.4">
               <p id="section-6.1.1-6.4.1">The application <span class="bcp14">MUST</span> verify the issuer identifier as described in
@@ -4488,9 +4461,8 @@ requested application tenant using trusted operator information. For
 example, the operator's documentation can state that each tenant has its
 own metadata URL, or that all tenants share one location. If no location
 qualifies, setup fails.<a href="#section-8.3.5-1" class="pilcrow">¶</a></p>
-<p id="section-8.3.5-2">Neither the URL's presence in the request nor a tenant identifier in the
-URL establishes that the metadata serves only one tenant. A listing in
-shared metadata alone cannot establish which tenant an ACS location
+<p id="section-8.3.5-2">A metadata URL in the request, a tenant identifier in that URL, or a
+listing in shared metadata does not establish which tenant a location
 serves.<a href="#section-8.3.5-2" class="pilcrow">¶</a></p>
 <p id="section-8.3.5-3">The registered locations can be a subset of those in the metadata. The
 application <span class="bcp14">MUST</span> reject the response unless its metadata lists each
@@ -5037,10 +5009,9 @@ authorization server that accepts workload authorization grants for
         <h3 id="name-tenant-verification-and-app">
 <a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-tenant-verification-and-app" class="section-name selfRef">Tenant Verification and Approval</a>
         </h3>
-<p id="section-10.2-1">Each provider <span class="bcp14">MUST</span> verify from ownership evidence that the same customer
-owns both tenants (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>). Each provider <span class="bcp14">MUST</span> also verify that
-its administrator is authorized to establish workload trust between
-these two tenants.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
+<p id="section-10.2-1">This service requires ownership evidence (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>). Each provider
+<span class="bcp14">MUST</span> also verify that its administrator is authorized to establish
+workload trust between these two tenants.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
 <p id="section-10.2-2">As part of tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>), the publisher <span class="bcp14">MUST</span> verify
 that the application designated the <code>authorization_server</code> value for
 <code>aud_tenant</code>:<a href="#section-10.2-2" class="pilcrow">¶</a></p>
@@ -5328,15 +5299,12 @@ section describes additional considerations for tenant connections.<a href="#sec
 <a href="#section-12.1" class="section-number selfRef">12.1. </a><a href="#name-tenant-substitution" class="section-name selfRef">Tenant Substitution</a>
         </h3>
 <p id="section-12.1-1">Approval at both providers does not show that the same customer owns
-both tenants (<a href="#evidence" class="auto internal xref">Section 3.3</a>). An attacker who controls a tenant at one
-provider can approve the service there and persuade an administrator at
-the other provider to approve the same pair. An administrator at a
-managed service provider can have valid credentials for several
-unrelated customers and pair one customer's tenant with another's. With
-SSO, users of the wrong tenant could then sign in to the application.
-With user provisioning, the wrong tenant at the application could create
-and change user accounts, and the wrong tenant at the publisher would
-receive the customer's user data.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
+both tenants. An attacker who controls a tenant at one provider can
+persuade an administrator at the other provider to approve the pair. An
+administrator at a managed service provider can pair the tenants of two
+unrelated customers. With SSO, users of the wrong tenant could then sign
+in to the application. With user provisioning, the wrong tenant could
+change the customer's user accounts or receive its user data.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
 <p id="section-12.1-2">The following measures limit this risk but do not remove it:<a href="#section-12.1-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-12.1-3.1">
@@ -5345,21 +5313,20 @@ tenants and whether it has verified their ownership
 (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>).<a href="#section-12.1-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-3.2">
-            <p id="section-12.1-3.2.1">For publisher-initiated setup, the application does not take the
-publisher or its tenant from the request (<a href="#initiation-request" class="auto internal xref">Section 6.1.1</a>).<a href="#section-12.1-3.2.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-3.2.1">The application does not take the publisher or its tenant from a setup
+initiation request (<a href="#initiation-request" class="auto internal xref">Section 6.1.1</a>).<a href="#section-12.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-3.3">
-            <p id="section-12.1-3.3.1">The publisher verifies that the requester selected the requested
-tenant (<a href="#authorization-endpoint" class="auto internal xref">Section 4.3</a>) and that the client has permission
-to represent the application's tenant (<a href="#client-auth" class="auto internal xref">Section 4.2.1</a>).<a href="#section-12.1-3.3.1" class="pilcrow">¶</a></p>
+            <p id="section-12.1-3.3.1">The publisher verifies the tenant that the requester selected
+(<a href="#authorization-endpoint" class="auto internal xref">Section 4.3</a>) and the client's permission
+(<a href="#client-auth" class="auto internal xref">Section 4.2.1</a>).<a href="#section-12.1-3.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-12.1-4">These measures protect the publisher's administrator less. The
-application supplies its own tenant identifier, and the client can have
-permission for all of its operator's tenants. The administrator might
-therefore be the only one who can notice a wrong application tenant.<a href="#section-12.1-4" class="pilcrow">¶</a></p>
-<p id="section-12.1-5">A provider that needs to detect such a pair can require ownership
-evidence for any service (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>).<a href="#section-12.1-5" class="pilcrow">¶</a></p>
+<p id="section-12.1-4">The client can have permission for all tenants of its operator. The
+publisher's administrator might therefore be the only one who can notice
+a wrong application tenant.<a href="#section-12.1-4" class="pilcrow">¶</a></p>
+<p id="section-12.1-5">A provider that needs more assurance can require ownership evidence for
+any service (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>).<a href="#section-12.1-5" class="pilcrow">¶</a></p>
 <p id="section-12.1-6">A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider <span class="bcp14">MUST</span> verify
 operator assignments, including independent verification of values
@@ -5375,13 +5342,11 @@ later metadata refresh can make.<a href="#section-12.1-6" class="pilcrow">¶</a>
 <a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-browser-and-token-security" class="section-name selfRef">Browser and Token Security</a>
         </h3>
 <p id="section-12.2-1">An attacker can send an application user a setup initiation request
-(<a href="#initiation-request" class="auto internal xref">Section 6.1.1</a>) naming the attacker's tenant at the publisher,
-or an issuer at which the attacker has a tenant.
-If SSO setup succeeded, users of that tenant could sign in to the
-victim's application tenant. The same tenant identifier can also exist
-at another issuer. The application therefore takes neither the issuer
-nor the tenant from the request. The requester selects both, and the
-administrator approves the exact values. These measures do not help if
+(<a href="#initiation-request" class="auto internal xref">Section 6.1.1</a>) that names the attacker's tenant at the
+publisher, or another issuer at which a familiar tenant identifier
+belongs to the attacker. If SSO setup succeeded, users of that tenant
+could sign in to the victim's application tenant. The application
+therefore takes neither value from the request. This does not help if
 the attacker persuades the victim to select the attacker's tenant
 (<a href="#tenant-substitution" class="auto internal xref">Section 12.1</a>).<a href="#section-12.2-1" class="pilcrow">¶</a></p>
 <p id="section-12.2-2">The application <span class="bcp14">MUST NOT</span> let an initiation request change an existing
@@ -5978,8 +5943,8 @@ McGuinness, public@karlmcguinness.com<a href="#section-14.4-2.12.1" class="pilcr
 <a href="#appendix-A.1" class="section-number selfRef">A.1. </a><a href="#name-reusing-ownership-evidence" class="section-name selfRef">Reusing Ownership Evidence</a>
         </h3>
 <p id="appendix-A.1-1">In this example, the policies of both providers require ownership
-evidence. When Acme subscribes, Payroll verifies that Acme owns <code>P42</code> and the
-identity provider verifies that Acme owns <code>A17</code>. Each provider
+evidence. When Acme subscribes, Payroll verifies that Acme owns <code>P42</code>
+and the identity provider verifies that Acme owns <code>A17</code>. Each provider
 independently checks both assignments in an authoritative directory that
 covers both SSO and provisioning. The directory distinguishes Payroll's
 application origin from its authorization server issuer.<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
@@ -6020,10 +5985,10 @@ Host: login.example
           <li id="appendix-A.2-2.3">
             <p id="appendix-A.2-2.3.1">The identity provider now acts as the application. It actively
 authenticates the administrator, who selects <code>A17</code> and Payroll, and
-enters <code>P42</code>. The identity provider can offer <code>P42</code> for selection if it already
-associates it with <code>A17</code> from SSO. Its SSO record identifies <code>P42</code> by
-Payroll's application origin. It therefore first verifies from
-trusted operator information that <code>P42</code> at
+enters <code>P42</code>. The identity provider can offer <code>P42</code> for selection
+if it already associates it with <code>A17</code> from SSO. The SSO record uses
+Payroll's application origin, so the identity provider first verifies
+from trusted operator information that <code>P42</code> at
 <code>https://as.payroll.example</code> is the same tenant (<a href="#evidence" class="auto internal xref">Section 3.3</a>).<a href="#appendix-A.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="appendix-A.2-2.4">
