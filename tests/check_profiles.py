@@ -261,6 +261,8 @@ class Provider:
         self.records = {}
         self.pending = {}
         self.disabled = set()
+        # Connections whose permission or common ownership is known to have ended.
+        self.ended = set()
 
     @staticmethod
     def affected(key):
@@ -311,7 +313,7 @@ class Provider:
 
     def permitted(self, key, purpose, client, lift, permissions, administrators):
         # Approval and authority, evidence, client, conflicts and prohibitions.
-        return (self.authorized(*key, permissions)
+        return (key not in self.ended and self.authorized(*key, permissions)
                 and (key not in self.disabled or lift)
                 and self.eligible(*key, purpose, administrators)
                 and self.records.get(key, client) == client
@@ -321,9 +323,12 @@ class Provider:
         if handle not in self.pending:
             raise PermissionError
         setup = self.pending.pop(handle)
-        if not self.permitted(*setup):
-            raise PermissionError
         key, _, client, lift, *_ = setup
+        if not self.permitted(*setup):
+            # The proposed changes are not applied, but the connection can end.
+            if key in self.ended and key in self.records:
+                self.disable(key)
+            raise PermissionError
         if lift:
             self.disabled.difference_update(self.affected(key))
         self.records[key] = client
@@ -399,6 +404,25 @@ class EvidenceReuse(unittest.TestCase):
         with self.assertRaises(PermissionError):
             side.commit(pending)
         self.assertNotIn((self.tenants, "workload"), side.records)
+
+    def test_failed_update_can_still_disable_the_connection(self):
+        key = (self.tenants, "saml")
+        for ended in (False, True):
+            with self.subTest(ended=ended):
+                side = Provider(self.evidence)
+                side.commit(side.approve(self.tenants, *self.sign_in, "client", {"saml"}))
+                update = side.approve(self.tenants, *self.sign_in, "client", {"saml"})
+                other = side.approve(self.tenants, *self.sign_in, "client", {"saml"})
+                if ended:
+                    side.ended.add(key)
+                else:  # The evidence expired, which does not end the connection.
+                    side.evidence = replace(self.evidence, scope=frozenset())
+                with self.assertRaises(PermissionError):
+                    side.commit(update)
+                # Only the end of the connection disables it and cancels other setups.
+                self.assertEqual(side.records, {key: "client"})
+                self.assertEqual(key in side.disabled, ended)
+                self.assertEqual(other in side.pending, not ended)
 
     def confirmation(self, made_for="saml", scope=None, **values):
         """An answer from a customer contact who was told that it can be reused."""
@@ -2428,6 +2452,25 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("rechecks",
+         "If a check fails, the provider MUST stop setup and MUST NOT apply the "
+         "proposed changes. This does not prevent disablement required by {{disable}}."),
+        ("rechecks",
+         "| The client has permission for the tenant and service ({{client}}). | None "
+         "| At PAR and at commit |"),
+        ("authorization-endpoint",
+         "MUST NOT apply the proposed changes before the code is redeemed"),
+        ("token-request",
+         "MUST NOT issue a token or apply any of the proposed changes"),
+        ("discovery",
+         "The issuer's operator MUST control the endpoints and key sources published in "
+         "its metadata."),
+        ("par-error",
+         "and no usable copy remains ({{key-refresh}}), the authorization server "
+         "responds with HTTP status code 503 instead"),
+        ("workload-validation",
+         "If the grant is valid but lacks a permission, the errors in {{Section 7 of "
+         "I-D.carleton-workload-authz-grant}} apply."),
         ("terminology",
          "The source is independent of the browser and of the messages exchanged "
          "during setup."),
@@ -2439,9 +2482,9 @@ class ReviewedRequirements(unittest.TestCase):
          "A changed SAML value outside the peer's origin still requires independent "
          "verification."),
         ("tenant-substitution",
-         "including independent verification of values outside the peer's origin. "
-         "The one exception is the metadata of a verified issuer ({{discovery}}), "
-         "which its operator controls."),
+         "including independent verification of values outside the peer's origin. The "
+         "one exception is the metadata of a verified issuer, whose operator controls "
+         "the endpoints and key sources in it"),
         ("tenant-substitution",
          "a key in metadata that a tenant can edit, does not prove control"),
         ("client",
@@ -2454,8 +2497,11 @@ class ReviewedRequirements(unittest.TestCase):
          "An entity identifier that is not an HTTPS URL at the peer's origin "
          "requires an independently trusted federation record or a verified mapping."),
         ("commit-deadlines",
-         "If the response to the token request is lost, 600 seconds are sufficient "
-         "even if the publisher deferred the response"),
+         "If the response to the initial token request is lost, 600 seconds are "
+         "sufficient even if the publisher deferred the response"),
+        ("commit-deadlines",
+         "It measures that period from receipt of the authorization code or deferral "
+         "code."),
         ("polling",
          "It commits only while processing a polling request"),
         ("deferral-request",
@@ -2495,8 +2541,12 @@ class ReviewedRequirements(unittest.TestCase):
          "For every setup, including a retry or an update, each provider MUST "
          "retrieve the peer's metadata again."),
         ("saml-validation",
-         "If that copy is more than 24 hours old at commit or installation, the "
-         "provider MUST retrieve the metadata again"),
+         "The publisher does so after it receives the pushed authorization request, "
+         "and the application after it receives the configuration response."),
+        ("saml-validation",
+         "For the checks at commit and installation ({{rechecks}}), each provider MUST "
+         "use the latest validated metadata. If that metadata has expired or is more "
+         "than 24 hours old, the provider MUST first retrieve and validate it again."),
         ("saml-validation",
          "Each provider MUST serve its metadata without a redirect"),
         ("ssrf",
@@ -2504,8 +2554,8 @@ class ReviewedRequirements(unittest.TestCase):
         ("saml-refresh",
          "A provider MUST NOT sign with a key that its current metadata omits."),
         ("scim-approval",
-         "The publisher MUST also tell its administrator whether the application "
-         "will be able to read users and groups from other sources"),
+         "Before approval, the publisher MUST also tell its administrator whether "
+         "the application will be able to read users and groups from other sources"),
         ("scim-operations",
          "Unless the publisher restricts reads, the application can read all users "
          "and groups of the tenant, including those from other sources."),

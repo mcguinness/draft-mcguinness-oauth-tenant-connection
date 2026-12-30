@@ -477,7 +477,9 @@ authorization server metadata parameter:
   contain user information, a query component, or a fragment component.
 
 Other endpoints and the `jwks_uri` value can have a different origin. The
-metadata of the verified issuer is sufficient evidence for them.
+metadata of the verified issuer is sufficient evidence for them. The
+issuer's operator MUST control the endpoints and key sources published
+in its metadata.
 
 The metadata MUST contain `authorization_endpoint`, `token_endpoint`,
 `pushed_authorization_request_endpoint`, and a
@@ -700,11 +702,12 @@ conflict with an independently verified source. The provider need not
 ask the customer contact again.
 
 At commit, each provider MUST check its own records atomically with the
-change. If a check fails, the provider MUST stop setup and leave its
-configuration unchanged. After PAR, the publisher returns
-`access_denied` at the authorization endpoint
-({{authorization-errors}}) or on a poll ({{polling}}). At code
-redemption, it returns `invalid_grant` ({{token-error}}).
+change. If a check fails, the provider MUST stop setup and MUST NOT
+apply the proposed changes. This does not prevent disablement required
+by {{disable}}. After PAR, the publisher returns `access_denied` at the
+authorization endpoint ({{authorization-errors}}) or on a poll
+({{polling}}). At code redemption, it returns `invalid_grant`
+({{token-error}}).
 
 # Establishing a Connection {#authorization}
 
@@ -851,9 +854,11 @@ RFC9126}}. This protocol uses the following error codes:
 
 `invalid_client`
 : Client authentication failed, or the Client ID Metadata Document is
-  not acceptable. If a temporary failure prevents its retrieval, the
-  authorization server responds with HTTP status code 503 instead
-  (Section 6.1 of {{I-D.ietf-oauth-client-id-metadata-document}}).
+  not acceptable. If a temporary failure prevents retrieval of the
+  document or the client's keys and no usable copy remains
+  ({{key-refresh}}), the authorization server responds with HTTP status
+  code 503 instead (Section 6.1 of
+  {{I-D.ietf-oauth-client-id-metadata-document}}).
 
 `invalid_dpop_proof`
 : The DPoP proof is missing or invalid. A `dpop_jkt` parameter alone
@@ -901,7 +906,7 @@ Tenant verification includes any additional confirmation the service
 requires from a customer contact.
 
 The authorization server MUST bind the authorization code to the request
-and MUST NOT change any configuration before the code is redeemed.
+and MUST NOT apply the proposed changes before the code is redeemed.
 
 ### Authorization Errors {#authorization-errors}
 
@@ -955,9 +960,9 @@ The authorization server processes the request in this order:
 If the server defers the token response, it postpones steps 3 and 4
 until it processes a qualifying poll ({{polling}}).
 
-If any check or change fails, the server MUST NOT issue a token and MUST
-leave the configuration unchanged. Once consumed, the code remains
-unusable even if a later check or the commit fails.
+If any check or change fails, the server MUST NOT issue a token or apply
+any of the proposed changes. Once consumed, the code remains unusable
+even if a later check or the commit fails.
 
 ## Token Response {#token-response}
 
@@ -1303,9 +1308,9 @@ or deferral code. Canceling the deferral code ends the wait if the
 authorization server metadata indicates support for cancellation
 ({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}).
 
-If the response to the token request is lost, 600 seconds are sufficient
-even if the publisher deferred the response, because it commits a
-deferred setup only while processing a poll ({{polling}}).
+If the response to the initial token request is lost, 600 seconds are
+sufficient even if the publisher deferred the response, because it
+commits a deferred setup only while processing a poll ({{polling}}).
 
 ## Recovery {#recovery}
 
@@ -2120,9 +2125,10 @@ identifiers, and endpoints for the operator and tenant
 For every setup, including a retry or an update, each provider MUST
 retrieve the peer's metadata again. The publisher does so after it
 receives the pushed authorization request, and the application after it
-receives the configuration response. If that copy is more than 24 hours
-old at commit or installation, the provider MUST retrieve the metadata
-again before the checks in {{rechecks}}.
+receives the configuration response. For the checks at commit and
+installation ({{rechecks}}), each provider MUST use the latest validated
+metadata. If that metadata has expired or is more than 24 hours old, the
+provider MUST first retrieve and validate it again.
 
 The service provider's origin is the application origin, and the
 identity provider's origin is the origin of the authorization server's
@@ -2422,8 +2428,8 @@ MUST verify the following:
 * At the application, the administrator has authority to disclose the
   users and groups of `aud_tenant` to the publisher.
 
-The publisher MUST also tell its administrator whether the application
-will be able to read users and groups from other sources
+Before approval, the publisher MUST also tell its administrator whether
+the application will be able to read users and groups from other sources
 ({{scim-operations}}).
 
 ## Configuration Response {#scim-response}
@@ -2760,7 +2766,9 @@ evidence of either tenant.
 If a grant fails any of these rules, the server MUST return the
 `invalid_grant` error code, even if the failure concerns the requested
 resource. If a server failure prevents a check, it responds with an HTTP
-5xx status code instead. {{key-refresh}} covers unavailable keys.
+5xx status code instead. {{key-refresh}} covers unavailable keys. If the
+grant is valid but lacks a permission, the errors in
+{{Section 7 of I-D.carleton-workload-authz-grant}} apply.
 
 The server evaluates permissions only in the selected application
 tenant. It MUST NOT retry a failed grant against another tenant's
@@ -2873,9 +2881,9 @@ A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
 operator assignments, including independent verification of values
 outside the peer's origin. The one exception is the metadata of a
-verified issuer ({{discovery}}), which its operator controls.
-{{metadata-refresh}} limits the changes that a later metadata refresh
-can make.
+verified issuer, whose operator controls the endpoints and key sources
+in it ({{discovery}}). {{metadata-refresh}} limits the changes that a
+later metadata refresh can make.
 
 ## Browser and Token Security {#browser}
 
