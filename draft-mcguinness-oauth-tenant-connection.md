@@ -693,7 +693,7 @@ request and response contain.
 | Service | Additional request members | Additional response members |
 | --- | --- | --- |
 | OpenID Connect | None | None |
-| SAML 2.0 | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri`, `acs_locations` |
+| SAML 2.0 | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri`, `acs_location` |
 | User provisioning | None | `scim_base_uri` |
 | Workload | `authorization_server` | `workload_issuer` |
 {: #service-fields title="Service-Specific Request and Response Members"}
@@ -1820,8 +1820,8 @@ The response adds three REQUIRED members.
 
 * `idp_entity_id` and `idp_metadata_uri` are strings giving the identity
   provider's entity identifier and HTTPS metadata URL.
-* `acs_locations` MUST be an array containing exactly one string, the
-  exact HTTPS URL registered for this connection ({{acs}}).
+* `acs_location` MUST be a string containing the exact HTTPS URL
+  registered for this connection ({{acs}}).
 
 ~~~ json
 {
@@ -1832,7 +1832,7 @@ The response adds three REQUIRED members.
   "tenant": "AcmeStaff",
   "idp_entity_id": "https://login.example/saml/AcmeStaff",
   "idp_metadata_uri": "https://login.example/md/AcmeStaff",
-  "acs_locations": ["https://payroll.example/acs/AcmeProd"]
+  "acs_location": "https://payroll.example/acs/AcmeProd"
 }
 ~~~
 
@@ -1874,8 +1874,14 @@ A SAML certificate MUST NOT be used to verify OAuth tokens.
 The identity provider MUST register one exact HTTPS location listed in
 service provider metadata for HTTP POST (Section 3.5 of
 {{SAML2-BINDINGS}}). It MUST attribute the location to the requested
-application tenant using trusted operator information. Neither a tenant
-name in a URL nor a shared metadata listing suffices. If none qualifies,
+application tenant using trusted operator information. For example,
+the operator's documentation can state that each tenant has its own
+metadata URL or that all tenants share one location. Neither a tenant
+name in a URL nor a shared metadata listing suffices.
+
+If the metadata default ACS (Section 2.2.3 of {{SAML2-METADATA}})
+qualifies, the identity provider MUST register it. Otherwise, it MUST
+register the first qualifying ACS in metadata order. If none qualifies,
 setup fails.
 
 The application MUST reject the response unless its metadata lists
@@ -1888,12 +1894,15 @@ The following requirements apply to assertions for this connection.
 
 * The application MUST request and accept assertions only at the
   returned location using HTTP POST. Any requested index MUST select
-  that binding.
+  that binding. If the metadata default selects a different location
+  or binding, the application MUST explicitly select the registered
+  HTTP POST endpoint in the request.
 * The identity provider MUST send assertions only to that location
-  using HTTP POST. It MUST NOT send one if the request, an index or
-  the metadata default selects another location or binding (Section
-  3.4.1 of {{SAML2-CORE}}), or if the latest validated metadata no
-  longer lists the registered location with this binding.
+  using HTTP POST. It MUST NOT send one if the request selects another
+  location or binding, whether by URL, index or use of the metadata
+  default (Section 3.4.1 of {{SAML2-CORE}}). It MUST NOT send one if
+  the latest validated metadata no longer lists the registered location
+  with this binding.
 
 ### Validating Assertions at Sign-In {#saml-processing}
 
@@ -1911,12 +1920,13 @@ and key may need distinct issuers, keys or verified routing values.
 ### Metadata Refresh and Key Rotation {#saml-refresh}
 
 While the connection is active, the identity provider and any service
-provider relying on peer keys MUST retrieve and validate metadata from
+provider relying on peer keys MUST attempt to retrieve metadata from
 the approved URL at least every 24 hours, sooner if `cacheDuration`
-or expiration requires it ({{saml-validation}}, Section 4.3.1 of
-{{SAML2-METADATA}}). HTTPS
-authenticates metadata. XML signatures are OPTIONAL. Providers SHOULD
-also refresh on signature failure and MUST rate-limit such attempts.
+or expiration requires it (Section 4.3.1 of {{SAML2-METADATA}}). Each
+provider MUST validate retrieved metadata ({{saml-validation}}).
+HTTPS authenticates metadata. XML signatures are OPTIONAL. Providers
+SHOULD also refresh on signature failure and MUST rate-limit such
+attempts.
 After a successful refresh, the provider MUST stop using omitted keys.
 
 #### Endpoint Changes {#saml-endpoint-changes}
@@ -1934,10 +1944,10 @@ A provider MUST NOT use retrieved metadata that fails validation.
 Neither a retrieval failure nor a validation failure changes the
 retrieval time or expiration of the last validated copy. Subject to
 {{saml-keys}}, that copy remains usable until the earliest applicable
-entity or role `validUntil` or 7 days after retrieval, whichever
-comes first (E76 and E94 of {{SAML2-ERRATA}}). `cacheDuration` governs
-refresh only. Without valid metadata, providers MUST stop operations
-that depend on it.
+entity or role `validUntil` (E76 of {{SAML2-ERRATA}}) or 7 days after
+retrieval, whichever comes first. `cacheDuration` governs refresh only
+(E94 of {{SAML2-ERRATA}}). Without valid metadata, providers MUST stop
+operations that depend on it.
 
 #### Signing and Encryption Keys {#saml-keys}
 

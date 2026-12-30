@@ -1931,7 +1931,7 @@ class RepeatedSetup(unittest.TestCase):
     """Only identical retries preserve an active connection."""
 
     SAML = dict(type="saml", client=CLIENT, sp_entity_id="sp", idp_entity_id="idp",
-                acs_locations=("acs/prod",), sp_metadata_uri="md/sp", idp_metadata_uri="md/idp")
+                acs_location="acs/prod", sp_metadata_uri="md/sp", idp_metadata_uri="md/idp")
     REFRESHABLE = {"keys", "idp_sso_location", "redirect_uris"}
 
     @classmethod
@@ -1948,8 +1948,7 @@ class RepeatedSetup(unittest.TestCase):
             self.assertEqual(self.decide(record, record.copy()), "identical")
             for field in record:
                 with self.subTest(field=field):
-                    value = ("acs/change",) if field == "acs_locations" else "changed"
-                    proposed = dict(record, **{field: value})
+                    proposed = dict(record, **{field: "changed"})
                     self.assertEqual(self.decide(record, proposed), "reject")
                     self.assertEqual(self.decide(None, proposed), "new")
 
@@ -1967,7 +1966,7 @@ class RepeatedSetup(unittest.TestCase):
         rotated = dict(self.SAML, keys="k2", idp_sso_location="sso/2",
                        redirect_uris=("callback/2",))
         self.assertEqual(self.decide(self.SAML, rotated), "identical")
-        moved = dict(rotated, acs_locations=("acs/change",))
+        moved = dict(rotated, acs_location="acs/change")
         self.assertEqual(self.decide(self.SAML, moved), "reject")
 
     def may_commit(self, approved_revision, current_revision, record, proposed):
@@ -1991,7 +1990,7 @@ class RepeatedSetup(unittest.TestCase):
     def test_publisher_only_commit_allows_identical_recovery(self):
         self.assertEqual(self.decide(None, self.SAML), "new")
         self.assertEqual(self.decide(self.SAML, self.SAML), "identical")
-        other = dict(self.SAML, acs_locations=("acs/other",))
+        other = dict(self.SAML, acs_location="acs/other")
         self.assertEqual(self.decide(self.SAML, other), "reject")
 
 
@@ -2225,7 +2224,7 @@ class AcsAttribution(unittest.TestCase):
                          {p42})
 
 
-class ReturnedAcsLocations(unittest.TestCase):
+class ReturnedAcsLocation(unittest.TestCase):
     """The application commits exactly one approved location."""
 
     PROD, PROD_EU, SANDBOX = (
@@ -2240,11 +2239,21 @@ class ReturnedAcsLocations(unittest.TestCase):
         self.serves = {self.PROD: "AcmeProd", self.PROD_EU: "AcmeProd", self.SANDBOX: "AcmeSandbox",
                        "https://payroll.example/acs/unlisted": "AcmeProd"}
 
+    def qualifies(self, location, tenant, binding):
+        return (isinstance(location, str) and location.startswith("https://")
+                and binding == "HTTP-POST" and binding in self.metadata.get(location, ())
+                and self.serves.get(location) == tenant)
+
+    def register(self, tenant, default, binding="HTTP-POST"):
+        if self.qualifies(default, tenant, binding):
+            return default
+        for location in self.metadata:
+            if self.qualifies(location, tenant, "HTTP-POST"):
+                return location
+        raise PermissionError
+
     def commit(self, returned, tenant):
-        if (not isinstance(returned, list) or len(returned) != 1
-                or not isinstance(returned[0], str)
-                or any("HTTP-POST" not in self.metadata.get(loc, ()) for loc in returned)
-                or any(self.serves[loc] != tenant for loc in returned)):
+        if not self.qualifies(returned, tenant, "HTTP-POST"):
             raise PermissionError
         return returned
 
@@ -2255,14 +2264,14 @@ class ReturnedAcsLocations(unittest.TestCase):
         return self.commit(returned, tenant)
 
     def test_assignment_changed_during_confirmation(self):
-        self.assertEqual(self.confirm_and_commit([self.PROD], "AcmeProd", lambda: None),
-                         [self.PROD])
+        self.assertEqual(self.confirm_and_commit(self.PROD, "AcmeProd", lambda: None),
+                         self.PROD)
         with self.assertRaises(PermissionError):
-            self.confirm_and_commit([self.PROD], "AcmeProd",
+            self.confirm_and_commit(self.PROD, "AcmeProd",
                                     lambda: self.serves.update({self.PROD: "AcmeSandbox"}))
         self.setUp()
         with self.assertRaises(PermissionError):
-            self.confirm_and_commit([self.PROD], "AcmeProd",
+            self.confirm_and_commit(self.PROD, "AcmeProd",
                                     lambda: self.metadata.pop(self.PROD))
 
     def destination(self, registered, *, url=None, index=None, default=None,
@@ -2275,11 +2284,11 @@ class ReturnedAcsLocations(unittest.TestCase):
         location, selected = (url, binding) if url else indexed.get(
             index, (default, default_binding))
         listed = "HTTP-POST" in self.metadata.get(location, ())
-        return location if location in registered and selected == "HTTP-POST" and listed \
+        return location if location == registered and selected == "HTTP-POST" and listed \
             else None
 
     def test_request_cannot_select_another_binding(self):
-        registered = self.commit([self.PROD], "AcmeProd")  # The metadata lists both bindings.
+        registered = self.commit(self.PROD, "AcmeProd")  # The metadata lists both bindings.
         self.assertEqual(self.destination(registered, index=1), self.PROD)
         for request in (dict(index=4), dict(url=self.PROD, binding="HTTP-Artifact"),
                         dict(default=self.PROD, default_binding="HTTP-Artifact")):
@@ -2288,11 +2297,11 @@ class ReturnedAcsLocations(unittest.TestCase):
 
     def test_binding_removed_during_confirmation(self):
         with self.assertRaises(PermissionError):
-            self.confirm_and_commit([self.PROD], "AcmeProd",
+            self.confirm_and_commit(self.PROD, "AcmeProd",
                                     lambda: self.metadata[self.PROD].discard("HTTP-POST"))
 
     def test_identity_provider_sends_only_to_registered_location(self):
-        registered = [self.PROD]
+        registered = self.PROD
         for request in (dict(url=self.PROD), dict(index=1), dict(default=self.PROD),
                         dict(index=9, default=self.PROD)):
             with self.subTest(request=request):
@@ -2305,31 +2314,42 @@ class ReturnedAcsLocations(unittest.TestCase):
                 self.assertIsNone(self.destination(registered, **request))
 
     def test_location_removed_from_the_metadata_receives_nothing(self):
-        registered = self.commit([self.PROD], "AcmeProd")
+        registered = self.commit(self.PROD, "AcmeProd")
         del self.metadata[self.PROD]
         self.assertIsNone(self.destination(registered, url=self.PROD))
         self.assertIsNone(self.destination(registered, url=self.PROD_EU))
 
-    def test_two_eligible_locations_cannot_both_be_registered(self):
-        self.assertEqual(self.commit([self.PROD_EU], "AcmeProd"), [self.PROD_EU])
+    def test_qualifying_default_wins_over_first_eligible_location(self):
+        registered = self.register("AcmeProd", self.PROD_EU)
+        self.assertEqual(registered, self.PROD_EU)
+        self.assertEqual(self.destination(registered, default=self.PROD_EU), self.PROD_EU)
+
+    def test_ineligible_default_requires_explicit_destination(self):
+        for default, binding in ((self.SANDBOX, "HTTP-POST"), (self.PROD_EU, "HTTP-Artifact")):
+            self.metadata[default].add(binding)
+            registered = self.register("AcmeProd", default, binding)
+            self.assertEqual(registered, self.PROD)
+            self.assertIsNone(self.destination(registered, default=default, default_binding=binding))
+            self.assertEqual(self.destination(registered, index=1, default=default,
+                                              default_binding=binding), self.PROD)
         with self.assertRaises(PermissionError):
-            self.commit([self.PROD, self.PROD_EU], "AcmeProd")
+            self.register("BirchProd", self.PROD)
 
     def test_commits_the_returned_location(self):
         _, result = examples(SAML)
-        self.assertEqual(self.commit(result["acs_locations"], result["aud_tenant"]),
-                         [self.PROD])
+        self.assertEqual(self.commit(result["acs_location"], result["aud_tenant"]),
+                         self.PROD)
 
     def test_location_needs_the_http_post_binding(self):
         self.metadata[self.PROD_EU] = {"HTTP-Artifact"}
-        self.assertEqual(self.commit([self.PROD], "AcmeProd"), [self.PROD])
+        self.assertEqual(self.commit(self.PROD, "AcmeProd"), self.PROD)
         with self.assertRaises(PermissionError):
-            self.commit([self.PROD_EU], "AcmeProd")
+            self.commit(self.PROD_EU, "AcmeProd")
 
     def test_rejects_unusable_locations(self):
-        for returned in ([], self.PROD, {self.PROD: True}, [self.PROD, self.PROD],
-                         [self.SANDBOX], [None],
-                         ["https://payroll.example/acs/unlisted"]):
+        for returned in ([], [self.PROD], {self.PROD: True}, [self.PROD, self.PROD_EU],
+                         self.SANDBOX, None, "http://payroll.example/acs/AcmeProd",
+                         "https://payroll.example/acs/unlisted"):
             with self.subTest(returned=returned), self.assertRaises(PermissionError):
                 self.commit(returned, "AcmeProd")
 
@@ -2468,7 +2488,13 @@ class ReviewedRequirements(unittest.TestCase):
          "the publisher MUST preserve the association of those accounts and groups "
          "with the replacement connection."),
         ("saml-response",
-         "`acs_locations` MUST be an array containing exactly one string"),
+         "`acs_location` MUST be a string containing the exact HTTPS URL"),
+        ("acs",
+         "If the metadata default ACS (Section 2.2.3 of {{SAML2-METADATA}}) qualifies, "
+         "the identity provider MUST register it."),
+        ("acs-delivery",
+         "the application MUST explicitly select the registered HTTP POST endpoint "
+         "in the request."),
         ("scim-accounts",
          "They stay with that connection while it is active at the publisher, even if "
          "the application removes the connection and sets it up again."),
@@ -2835,7 +2861,7 @@ class IdenticalRetry(unittest.TestCase):
         (detail,), _ = examples(SAML)
         self.record = {"details": detail, "client": CLIENT,
                        "entity_id": detail["sp_entity_id"],
-                       "acs": ("https://payroll.example/acs/old",), "keys": ("k1",),
+                       "acs_location": "https://payroll.example/acs/old", "keys": ("k1",),
                        "issuer": "https://login.example",
                        "jwks_uri": "https://login.example/jwks",
                        "token_endpoint": "https://login.example/token",
@@ -2878,7 +2904,7 @@ class IdenticalRetry(unittest.TestCase):
         return dict(record, **changes)
 
     def test_key_rotation_during_acs_transition(self):
-        old, = self.record["acs"]
+        old = self.record["acs_location"]
         new = "https://payroll.example/acs/new"
         record = self.record
         for listed, usable, key in [((old, new), {old}, "k2"),
@@ -2888,10 +2914,10 @@ class IdenticalRetry(unittest.TestCase):
                 metadata = dict(issuer=record["issuer"], acs=listed, keys=(key,))
                 record = self.refresh(record, metadata)
                 self.assertEqual(record["keys"], (key,))
-                self.assertEqual(record["acs"], (old,))
-                self.assertEqual(set(listed).intersection(record["acs"]), usable)
-        # An additional location cannot be registered by retrying.
-        self.assertFalse(self.identical(record, dict(record, acs=(old, new))))
+                self.assertEqual(record["acs_location"], old)
+                self.assertEqual(set(listed).intersection({record["acs_location"]}), usable)
+        # A retry cannot move the registered location.
+        self.assertFalse(self.identical(record, dict(record, acs_location=new)))
 
     def test_unverified_sso_move_does_not_block_key_rotation(self):
         metadata = dict(issuer=self.record["issuer"], keys=("k2",),
@@ -2910,9 +2936,9 @@ class IdenticalRetry(unittest.TestCase):
         self.assertFalse(self.identical(self.record, outside))
         self.assertTrue(self.identical(
             self.record, outside, verified_outside_origin=(outside["sso_location"],)))
-        # The entity identifier and ACS locations stay fixed.
+        # The entity identifier and ACS location stay fixed.
         self.assertFalse(self.identical(self.record, dict(moved, entity_id="other")))
-        self.assertFalse(self.identical(self.record, dict(moved, acs=("other",))))
+        self.assertFalse(self.identical(self.record, dict(moved, acs_location="other")))
 
     def test_refresh_moves_permitted_endpoints_only(self):
         issuer = self.record["issuer"]
@@ -2960,7 +2986,7 @@ class IdenticalRetry(unittest.TestCase):
         self.assertFalse(self.may_redeem(old, new))
 
     def test_changed_acs_behind_unchanged_metadata_url(self):
-        retry = dict(self.record, acs=("https://payroll.example/acs/new",))
+        retry = dict(self.record, acs_location="https://payroll.example/acs/new")
         self.assertEqual(retry["details"], self.record["details"])
         self.assertFalse(self.identical(self.record, retry))
 
@@ -2968,7 +2994,7 @@ class IdenticalRetry(unittest.TestCase):
         # Within one transaction, only verified keys can change.
         approved = dict(self.record)
         for change in ({"entity_id": "https://payroll.example/sp/other"},
-                       {"acs": ("https://payroll.example/acs/new",)},
+                       {"acs_location": "https://payroll.example/acs/new"},
                        {"jwks_uri": "https://login.example/keys/2"},
                        {"token_endpoint": "https://login.example/v2/token"},
                        {"sso_location": "https://login.example/saml/v2/sso"}):
@@ -3182,7 +3208,7 @@ class SamlKeyRotation(unittest.TestCase):
     def test_identity_provider_refreshes_without_using_peer_keys(self):
         # It needs current metadata for the ACS location.
         self.assertIn("the identity provider and any service provider relying on peer keys "
-                      "MUST",
+                      "MUST attempt to retrieve metadata from the approved URL",
                       " ".join(section("saml-refresh").split()))
         self.assertTrue(self.must_refresh("identity provider", uses_peer_keys=False))
         self.assertTrue(self.must_refresh("service provider", uses_peer_keys=True))
@@ -3223,13 +3249,13 @@ class SamlKeyRotation(unittest.TestCase):
     def test_metadata_expires_within_seven_days(self):
         text = " ".join(section("saml-refresh").split())
         for rule in (
-                "earliest applicable entity or role `validUntil` or 7 days after "
+                "earliest applicable entity or role `validUntil` (E76 of {{SAML2-ERRATA}}) or 7 days after "
                 "retrieval, whichever comes first",
                 "Neither a retrieval failure nor a validation failure changes the "
                 "retrieval time or expiration of the last validated copy.",
                 "Without valid metadata, providers MUST stop operations that depend on it.",
                 "sooner if `cacheDuration` or expiration requires it",
-                "`cacheDuration` governs refresh only"):
+                "`cacheDuration` governs refresh only (E94 of {{SAML2-ERRATA}})."):
             with self.subTest(rule=rule):
                 self.assertIn(rule, text)
         limit = 24 * int(re.search(r"or (\d+) days after retrieval", text).group(1))
@@ -3879,18 +3905,18 @@ class SharedSignInValues(unittest.TestCase):
     def ambiguous_saml(records, new):
         # Disabled configurations count, so their state is not considered.
         return any(r["aud_tenant"] != new["aud_tenant"] and r["idp"] == new["idp"]
-                   and r["sp"] == new["sp"] and set(r["acs"]) & set(new["acs"])
+                   and r["sp"] == new["sp"] and r["acs"] == new["acs"]
                    for r in records)
 
     def test_publisher_rejects_an_ambiguous_saml_configuration(self):
         shared, own = "https://payroll.example/acs", "https://payroll.example/acs/AcmeSandbox"
         record = {"aud_tenant": "AcmeProd", "idp": "https://login.example/saml/AcmeStaff",
-                  "sp": "https://payroll.example/sp", "acs": [shared], "state": "active"}
-        new = dict(record, aud_tenant="AcmeSandbox", acs=[own, shared])
+                  "sp": "https://payroll.example/sp", "acs": shared, "state": "active"}
+        new = dict(record, aud_tenant="AcmeSandbox", acs=shared)
         for state in ("active", "disabled"):
             with self.subTest(state=state):
                 self.assertTrue(self.ambiguous_saml([dict(record, state=state)], new))
-        for change in ({"acs": [own]}, {"sp": "https://payroll.example/sp/AcmeSandbox"},
+        for change in ({"acs": own}, {"sp": "https://payroll.example/sp/AcmeSandbox"},
                        {"idp": "https://login.example/saml/Contractors"},
                        {"aud_tenant": "AcmeProd"}):
             with self.subTest(change=change):
