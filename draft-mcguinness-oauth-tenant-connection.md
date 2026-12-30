@@ -1305,6 +1305,12 @@ or deferral code. Canceling the deferral code ends the wait if the
 authorization server metadata indicates support for cancellation
 ({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}).
 
+If the response to the token request is lost, the application might not
+know whether the publisher deferred it. The 600 seconds from receipt of
+the authorization code are then sufficient, because the publisher
+commits a deferred setup only while processing a poll, which requires
+the deferral code ({{polling}}).
+
 ## Recovery {#recovery}
 
 The client MUST NOT replay an authorization code or automatically retry

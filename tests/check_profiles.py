@@ -1872,6 +1872,22 @@ class CompetingSetups(unittest.TestCase):
                 self.assertEqual(self.start("second", "P42", "oidc"), started)
                 self.assertFalse(started and self.may_commit(self.now, issued=0))
 
+    def test_lost_response_that_might_have_been_deferred(self):
+        self.assertIn("The 600 seconds from receipt of the authorization code are then "
+                      "sufficient, because the publisher commits a deferred setup only "
+                      "while processing a poll, which requires the deferral code",
+                      " ".join(section("commit-deadlines").split()))
+        self.assertIn("It commits only while processing a polling request",
+                      " ".join(section("polling").split()))
+
+        def can_commit(now, *, deferred, poll_code_known):
+            return poll_code_known if deferred else self.may_commit(now, issued=0)
+        after = self.safe_after(5) + 1
+        for deferred in (False, True):
+            with self.subTest(deferred=deferred):
+                self.assertFalse(can_commit(after, deferred=deferred,
+                                            poll_code_known=False))
+
     def test_expired_token_needs_the_setup_to_be_discarded(self):
         self.assertTrue(self.start("first", "P42", "saml"))
         self.assertTrue(self.redeem("first"))  # The application received the token.
