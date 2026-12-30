@@ -3858,37 +3858,49 @@ class SharedSignInValues(unittest.TestCase):
 
     @staticmethod
     def example_rows():
-        """The rows of the example table, with each client number resolved."""
-        clients = dict(re.findall(r"client (\d) is `([^`]+)`", " ".join(OIDC.split()), re.I))
-        return [(tenant, aud_tenant, clients[number], allowed)
-                for tenant, aud_tenant, number, allowed in re.findall(
-                    r"^\| (\S+) \| (\S+) \| (\d) \| (Yes|No)", OIDC, re.M)]
+        """Resolve provider names and client numbers in the example table."""
+        text = " ".join(section("oidc-clients").split())
+        clients = dict(re.findall(r"client (\d) is `([^`]+)`", text, re.I))
+        issuers = dict(re.findall(r"(Login|Gatehouse) \(`([^`]+)`\)", text))
+        rows = re.findall(r"^\| (\S+) \| (\S+) \| (\S+) \| (\d) \| (Yes|No) \|$",
+                          section("oidc-clients"), re.M)
+        return [(issuers[idp], tenant, aud_tenant, clients[number], allowed)
+                for idp, tenant, aud_tenant, number, allowed in rows]
 
     def test_oidc_example_table(self):
         _, result = oidc_examples()
         rows = self.example_rows()
-        self.assertEqual(len(rows), 4)
-        self.assertEqual(rows[0][:2], (result["tenant"], result["aud_tenant"]))
-        # Both clients belong to Payroll, and the first is the one used elsewhere.
+        self.assertEqual(len(rows), 5)
         document, = examples(section("client"))
-        used = {client for _, _, client, _ in rows}
+        self.assertEqual(rows[0], (result["issuer"], result["tenant"], result["aud_tenant"],
+                                   document["client_id"], "Yes"))
+        used = {client for _, _, _, client, _ in rows}
         self.assertEqual(len(used), 2)
-        self.assertIn(document["client_id"], used)
         for client in used:
             self.assertTrue(client.startswith(result["application"] + "/"))
             # A client identifier can reveal a tenant that it names.
-            for tenant, aud_tenant, _, _ in rows:
+            for _, tenant, aud_tenant, _, _ in rows:
                 self.assertNotIn(tenant, client)
                 self.assertNotIn(aud_tenant, client)
         configs, connected = {}, set()
-        for tenant, aud_tenant, client, allowed in rows:
-            # No row can fail only because the tenants already have an SSO configuration.
-            self.assertNotIn((tenant, aud_tenant), connected)
-            key = (result["issuer"], client, tenant)
-            self.assertEqual(self.add(configs, key, aud_tenant),
-                             allowed == "Yes")
+        for issuer, tenant, aud_tenant, client, allowed in rows:
+            # Each IdP assigns its own tenant identifiers.
+            pair = (issuer, tenant, aud_tenant)
+            self.assertNotIn(pair, connected)
+            key = (issuer, client, tenant)
+            self.assertEqual(self.add(configs, key, aud_tenant), allowed == "Yes")
             if allowed == "Yes":
-                connected.add((tenant, aud_tenant))
+                connected.add(pair)
+
+    def test_oidc_example_keeps_customers_separate(self):
+        owners = {("https://login.example", "Staff"): "Acme",
+                  ("https://gatehouse.example", "Staff"): "Acme",
+                  ("https://login.example", "BirchStaff"): "Birch"}
+        payroll = {"Production": "Acme", "Sandbox": "Acme", "BirchPay": "Birch"}
+        rows = self.example_rows()
+        self.assertEqual({(issuer, tenant) for issuer, tenant, *_ in rows}, set(owners))
+        for issuer, tenant, aud_tenant, _, _ in rows:
+            self.assertEqual(owners[issuer, tenant], payroll[aud_tenant])
 
     @staticmethod
     def ambiguous_saml(records, new):
@@ -3988,16 +4000,18 @@ class SharedSignInValues(unittest.TestCase):
                     application, "payroll", {k: v for k, v in token.items() if k != claim}))
 
     def test_sign_in_through_another_tenants_configuration(self):
-        _, result = oidc_examples()
         document, = examples(section("client"))
-        oidc = {(result["issuer"], client, tenant): aud_tenant
-                for tenant, aud_tenant, client, allowed in self.example_rows()
+        oidc = {(issuer, client, tenant): aud_tenant
+                for issuer, tenant, aud_tenant, client, allowed in self.example_rows()
                 if allowed == "Yes"}
         audience, acs = "https://payroll.example/sp", "https://payroll.example/acs"
         contractors = "https://login.example/saml/Contractors"
         saml = {("https://login.example/saml/Staff", audience, acs): "Production",
                 (contractors, audience, acs): "Sandbox"}
-        oidc_key = (result["issuer"], document["client_id"], "Contractors")
+        # With the same client and tenant string, only the issuer distinguishes them.
+        oidc_key = ("https://gatehouse.example", document["client_id"], "Staff")
+        login_key = ("https://login.example", document["client_id"], "Staff")
+        self.assertEqual(self.sign_in(oidc, login_key), "Production")
         for name, configs, key in (("oidc", oidc, oidc_key),
                                   ("saml", saml, (contractors, audience, acs))):
             with self.subTest(protocol=name):

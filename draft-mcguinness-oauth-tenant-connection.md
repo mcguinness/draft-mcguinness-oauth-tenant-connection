@@ -217,15 +217,16 @@ advance ({{separate-approval}}).
 
 ## Connecting Acme to Payroll {#overview-example}
 
-Acme wants employees with accounts in its `Staff` tenant at the
-identity provider to sign in to its `Production` tenant at Payroll.
+Acme is a customer of two companies, Login and Payroll. It owns the
+`Staff` tenant at Login and the `Production` tenant at Payroll. Acme
+wants employees to sign in to Payroll with their accounts at Login.
 
 * **Payroll is the application.** It uses a confidential OAuth client
   to request SSO for `Production` and retrieve the approved
   configuration.
-* **Acme's identity provider is the publisher.** It operates the
-  authorization server for `Staff` and the protected endpoint that
-  returns the configuration.
+* **Login is the publisher.** It is Acme's identity provider (IdP).
+  It operates the authorization server for `Staff` and the protected
+  endpoint that returns the configuration.
 
 The examples use descriptive tenant identifiers for readability.
 Providers treat these identifiers as opaque strings ({{comparison}}).
@@ -233,12 +234,12 @@ Providers treat these identifiers as opaque strings ({{comparison}}).
 ## Setup Flow {#setup-flow}
 
 {{fig-flow}} shows setup for OpenID Connect. Payroll sends a pushed
-authorization request (PAR) to the identity provider and directs the
-browser there for approval. Each provider **commits** when it makes
-its own configuration effective.
+authorization request (PAR) to Login and directs the browser there
+for approval. Each provider **commits** when it makes its own
+configuration effective.
 
 ~~~ ascii-art
-Payroll                                            Identity provider
+Payroll                                                  Login (IdP)
 Application (Production)                           Publisher (Staff)
     |                                                      |
     | Verify publisher and obtain local approval           |
@@ -264,11 +265,11 @@ The access token lets Payroll read the configuration. It gives no
 access to employee accounts. In this example, Payroll can commit without
 further confirmation ({{completion}}).
 
-The two commits are independent. If the token response is lost, the
-identity provider may already have committed. Payroll abandons the
-setup. If the identity provider could still commit it, Payroll waits
-until the commit deadline ({{commit-deadlines}}) before starting a new
-authorization with the same details ({{recovery}}).
+The two commits are independent. If the token response is lost, Login
+may already have committed. Payroll abandons the setup. If Login could
+still commit it, Payroll waits until the commit deadline
+({{commit-deadlines}}) before starting a new authorization with the
+same details ({{recovery}}).
 
 If verification and approval finish while the requester waits, an
 application can set up SSO without publisher-initiated setup
@@ -278,9 +279,9 @@ assertions ({{access}}).
 ## Services and Provider Roles {#service-comparison}
 
 The service determines which provider takes each role. For user
-provisioning, Acme's identity provider requests the SCIM configuration
-from Payroll ({{linked-setup}}). The roles reverse, and disabling
-provisioning leaves SSO in place.
+provisioning, the roles reverse. Login requests the SCIM configuration
+from Payroll ({{linked-setup}}). Disabling provisioning leaves SSO in
+place.
 
 | Service | Application | Publisher |
 | --- | --- | --- |
@@ -638,11 +639,11 @@ Once bound, the approval MUST NOT be used for another setup, even if
 the first one fails or is abandoned. A setup with different values
 needs its own approval and does not use up the advance approval.
 
-For example, a Payroll administrator approves SSO between `Staff` and
-`Production` in advance. A request to connect `Contractors` to
-`Production` leaves that approval available. Once Payroll binds the
-approval to a matching setup, a new setup needs fresh approval even if
-the original setup failed.
+For example, a Payroll administrator approves SSO in advance between
+`Staff` at Login and `Production` at Payroll. A request to connect
+`Contractors` at Login to `Production` leaves that approval available.
+Once Payroll binds the approval to a matching setup, a new setup needs
+fresh approval even if the original setup failed.
 
 ## Checks During Setup {#rechecks}
 
@@ -711,7 +712,7 @@ three common members is a nonempty string.
 : REQUIRED. The application's identifier for its tenant.
 
 Payroll's decoded `authorization_details` parameter identifies
-`Staff` at the identity provider and `Production` at Payroll.
+`Staff` at Login and `Production` at Payroll.
 
 ~~~ json
 [
@@ -1226,7 +1227,7 @@ parameters as `application/x-www-form-urlencoded`.
 : OPTIONAL. The authorization details type of the requested service
   ({{details}}).
 
-The identity provider asks Payroll to connect `Staff` for SAML SSO.
+Login asks Payroll to connect `Staff` for SAML SSO.
 Line breaks are for display only.
 
 ~~~ http-message
@@ -1701,10 +1702,10 @@ match the corresponding identifiers in that configuration. It MUST NOT
 use `aud_tenant` to select a configuration or as a substitute for
 validating `aud` (Section 3.1.3.7 of {{OIDC-CORE}}).
 
-Suppose the identity provider switches SSO for `Staff` from Payroll's
-`Production` tenant to its `Sandbox` tenant. Payroll still expects
-`Production`. Even though the issuer, client, and publisher tenant
-match, Payroll rejects an ID Token with `aud_tenant` set to `Sandbox`.
+Suppose Login switches SSO for `Staff` from Payroll's `Production`
+tenant to its `Sandbox` tenant. Payroll still expects `Production`.
+Even though the issuer, client, and publisher tenant match, Payroll
+rejects an ID Token with `aud_tenant` set to `Sandbox`.
 
 #### When Tenants Need Separate Clients {#oidc-clients}
 
@@ -1713,23 +1714,34 @@ a distinct client identifier. A different redirect URI alone is
 insufficient. An application using Client ID Metadata Documents
 publishes one document per client identifier.
 
-Acme has two tenants at the identity provider (`Staff` and
-`Contractors`) and two at Payroll (`Production` and `Sandbox`).
-The table shows successive requests at one issuer. Both clients can
-represent both Payroll tenants. Client 1 is
-`https://payroll.example/oauth/client`, and client 2 is
+Acme and Birch both use Login (`https://login.example`) and Payroll.
+Birch connects its `BirchStaff` tenant at Login to its `BirchPay`
+tenant at Payroll. Acme also uses a second IdP, Gatehouse
+(`https://gatehouse.example`), and a second Payroll tenant, `Sandbox`.
+Login and Gatehouse each assign the identifier `Staff` to a different
+tenant owned by Acme.
+
+The table shows successive setup requests. Each pair belongs to one
+customer. Both clients can represent all three Payroll tenants.
+Client 1 is `https://payroll.example/oauth/client`, and client 2 is
 `https://payroll.example/oauth/client-2`.
 
-| Publisher tenant | Application tenant | Client | Allowed |
-| --- | --- | --- | --- |
-| Staff | Production | 1 | Yes |
-| Contractors | Sandbox | 1 | Yes |
-| Staff | Sandbox | 1 | No, conflicts with row 1 |
-| Staff | Sandbox | 2 | Yes |
-{: #oidc-sharing title="Sharing a Client at One Issuer"}
+| IdP | IdP tenant | Payroll tenant | Client | Allowed |
+| --- | --- | --- | --- | --- |
+| Login | Staff | Production | 1 | Yes |
+| Login | BirchStaff | BirchPay | 1 | Yes |
+| Login | Staff | Sandbox | 1 | No |
+| Login | Staff | Sandbox | 2 | Yes |
+| Gatehouse | Staff | Sandbox | 1 | Yes |
+{: #oidc-sharing title="Sharing a Payroll Client Across Customers and Issuers"}
 
-In row 3, the issuer, client, and `Staff` tenant already select
-`Production`. Row 4 uses a different client to select `Sandbox`.
+* **Different customers.** Acme and Birch can share client 1 because
+  Login distinguishes their tenants.
+* **Same issuer and tenant.** At Login, `Staff` and client 1 already
+  select `Production`. Connecting `Staff` to `Sandbox` at the same
+  issuer requires a different client, here client 2.
+* **Different issuers.** Payroll can use client 1 for `Staff` at
+  Gatehouse because the issuer distinguishes it from `Staff` at Login.
 
 ## SAML 2.0 {#saml}
 
@@ -1792,8 +1804,7 @@ SAML adds three members to the response ({{config-response}}).
   NOT change it while the set of locations is unchanged, because arrays
   are compared in order ({{comparison}}).
 
-In this response, the identity provider registers one ACS location for
-`Production`.
+In this response, Login registers one ACS location for `Production`.
 
 ~~~ json
 {
@@ -2076,13 +2087,13 @@ This OPTIONAL service lets the application create and manage users and
 groups at the publisher using SCIM ({{RFC7643}}, {{RFC7644}}).
 
 The application acts as the SCIM client and the publisher as the SCIM
-service provider. When Acme's identity provider provisions users at
-Payroll, the providers switch roles from those they filled for SSO.
+service provider. When Login provisions users at Payroll, the providers
+switch roles from those they filled for SSO.
 
 | Service | Application | Publisher |
 | --- | --- | --- |
-| SSO | Payroll (`Production`) | Identity provider (`Staff`) |
-| User provisioning | Identity provider (`Staff`) | Payroll (`Production`) |
+| SSO | Payroll (`Production`) | Login (`Staff`) |
+| User provisioning | Login (`Staff`) | Payroll (`Production`) |
 {: #acme-roles title="Provider Roles for Acme"}
 
 {{linked-setup}} shows both setups in one browser session. After
@@ -2374,9 +2385,9 @@ therefore **swap places** between the setup request and the assertion.
 | Workload grant ({{workload-claims}}) | Publisher's | Application's |
 {: #claim-direction title="Tenant Identifiers by Message"}
 
-For provisioning, Acme's identity provider signs the assertion for
-`Staff` and sends it to Payroll for `Production`. The `resource` claim
-is the SCIM base URI from {{scim-response}}.
+For provisioning, Login signs the assertion for `Staff` and sends it
+to Payroll for `Production`. The `resource` claim is the SCIM base URI
+from {{scim-response}}.
 
 ~~~ json
 {
@@ -2427,8 +2438,8 @@ A DPoP proof does not protect the integrity of request parameters
 ({{Section 11.7 of RFC9449}}). The signed assertion therefore includes
 the requested resource.
 
-The identity provider sends the assertion from {{assertion-tenants}} in
-this request, abbreviated as in {{authorization}}.
+Login sends the assertion from {{assertion-tenants}} in this request,
+abbreviated as in {{authorization}}.
 
 ~~~ http-message
 POST /token HTTP/1.1
@@ -3148,11 +3159,11 @@ assertion without the `application/` prefix.
 ## Reusing Ownership Evidence {#ownership-example}
 
 Both providers require ownership evidence in this example. When Acme
-subscribes, Payroll verifies that Acme owns `Production` and the
-identity provider verifies that Acme owns `Staff`. Each provider
-independently checks both assignments in an authoritative directory
-that covers both SSO and provisioning. The directory distinguishes
-Payroll's application origin from its authorization server issuer.
+subscribes, Payroll verifies that Acme owns `Production` and Login
+verifies that Acme owns `Staff`. Each provider independently checks
+both assignments in an authoritative directory that covers both SSO
+and provisioning. The directory distinguishes Payroll's application
+origin from its authorization server issuer.
 
 When the providers switch roles for provisioning, each rechecks the
 assignments for the new roles and identifiers, including Payroll's
@@ -3167,10 +3178,10 @@ service has its own setup, and the providers switch roles for
 provisioning ({{scim}}).
 
 1. After committing the SSO configuration, Payroll offers to receive
-   users from the identity provider. The administrator accepts.
+   users from Login. The administrator accepts.
 2. As the publisher for provisioning, Payroll redirects the browser to
-   the `initiate_tenant_connection_uri` registered for the identity
-   provider's client ({{initiation}}).
+   the `initiate_tenant_connection_uri` registered for Login's client
+   ({{initiation}}).
 
    ~~~ http-message
    GET /connection/start?iss=https%3A%2F%2Fas.payroll.example
@@ -3180,22 +3191,19 @@ provisioning ({{scim}}).
    Host: login.example
    ~~~
 
-3. The identity provider now acts as the application. It actively
-   authenticates the administrator, who selects `Staff` and Payroll
-   and enters `Production`. The identity provider can offer
-   `Production` for selection if it already associates that tenant
-   with `Staff` from SSO. The SSO connection uses Payroll's application
-   origin, so the identity provider first verifies from trusted
-   operator information that `Production` at
+3. Login now acts as the application. It actively authenticates the
+   administrator, who selects `Staff` and Payroll and enters
+   `Production`. Login can offer `Production` for selection if it
+   already associates that tenant with `Staff` from SSO. The SSO
+   connection uses Payroll's application origin, so Login first
+   verifies from trusted operator information that `Production` at
    `https://as.payroll.example` is the same tenant ({{evidence}}).
-4. The identity provider verifies Payroll's issuer identifier.
-5. The administrator approves provisioning. The identity provider pushes
-   the request in {{scim-details}} to Payroll. Payroll actively
-   authenticates the administrator, performs its own checks, and obtains
-   approval.
-6. The identity provider retrieves the configuration in
-   {{scim-response}}. The administrator confirms it, and the identity
-   provider commits it.
+4. Login verifies Payroll's issuer identifier.
+5. The administrator approves provisioning. Login pushes the request
+   in {{scim-details}} to Payroll. Payroll actively authenticates the
+   administrator, performs its own checks, and obtains approval.
+6. Login retrieves the configuration in {{scim-response}}. The
+   administrator confirms it, and Login commits it.
 
 If the requester lacks authority to approve provisioning at either
 provider, another administrator can approve it there
