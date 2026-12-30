@@ -66,9 +66,9 @@ class DraftRequirements(unittest.TestCase):
                       "another origin", text)
         self.assertIn("apply whenever the authorization server uses a Client ID Metadata "
                       "Document, including for a client that it registered in advance", text)
-        self.assertIn("The document MUST list `private_key_jwt` as a supported client "
-                      "authentication method. The authorization server MUST reject a "
-                      "document that does not meet this requirement.", text)
+        self.assertIn("The document MUST list `private_key_jwt` in "
+                      "`token_endpoint_auth_methods_supported`. The authorization server "
+                      "MUST reject a document that does not meet this requirement.", text)
         self.assertIn("Permission for all tenants is given once for a client identifier",
                       text)
         self.assertIn("nor a Client ID Metadata Document alone grants permission", text)
@@ -2704,8 +2704,17 @@ class ReviewedRequirements(unittest.TestCase):
          "For a per-tenant issuer, the publisher verifies that it assigned the issuer "
          "identifier to the requested tenant"),
         ("authorization-endpoint",
-         "Verify that the tenant the requester selected matches the requested `tenant` and, "
-         "for a per-tenant issuer, that the issuer identifier is assigned to that tenant."),
+         "Determine the publisher tenant from the requester's account or, if the account has "
+         "access to several tenants, from the requester's selection. Verify that this tenant "
+         "matches the requested `tenant` and, for a per-tenant issuer, that the issuer "
+         "identifier is assigned to it."),
+        ("metadata-retrieval",
+         "If and only if the server responds with HTTP status code 404, the client MUST try "
+         "the procedure in Section 4 of {{OIDC-DISCOVERY}} for the same issuer identifier. "
+         "This applies to every service."),
+        ("restoration",
+         "A change of client requires removal of the disabled connection first "
+         "({{connection-state}})."),
         ("acs",
          "It MUST attribute each location to the requested application tenant using trusted "
          "operator information."),

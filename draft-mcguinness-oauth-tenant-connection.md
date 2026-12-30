@@ -419,9 +419,9 @@ in advance:
   retrieving the document.
 * The authorization server MUST reject the document if the redirect URIs
   or `jwks_uri` have another origin.
-* The document MUST list `private_key_jwt` as a supported client
-  authentication method. The authorization server MUST reject a document
-  that does not meet this requirement.
+* The document MUST list `private_key_jwt` in
+  `token_endpoint_auth_methods_supported`. The authorization server MUST
+  reject a document that does not meet this requirement.
 
 A document that meets these requirements serves as the trusted
 registration. For example, Payroll publishes this document at the URL in
@@ -460,9 +460,9 @@ issuer identifier to the requested tenant ({{authorization-endpoint}}).
 ### Retrieving Metadata {#metadata-retrieval}
 
 The client MUST obtain and validate metadata as defined in {{RFC8414}}.
-If and only if an OpenID Provider responds with HTTP status code 404,
-the client MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for
-the same issuer identifier.
+If and only if the server responds with HTTP status code 404, the client
+MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for the same
+issuer identifier. This applies to every service.
 
 Throughout the transaction, the client MUST use a single metadata
 document and only the endpoints it lists. This document adds one
@@ -516,7 +516,7 @@ service for the exact values of both qualified tenant identifiers
 Each provider relies on the peer's operator to verify the peer tenant's
 administrator. The application verifies the publisher's issuer
 ({{discovery}}). The publisher checks the client's permission for
-`aud_tenant` ({{client}}) and the requester's selection of `tenant`
+`aud_tenant` ({{client}}) and that `tenant` is the requester's tenant
 ({{authorization-endpoint}}).
 
 Even if ownership evidence ({{ownership}}) is not required, a provider
@@ -850,9 +850,10 @@ steps.
 
 * Authenticate the requester and verify that the requester is permitted
   to request the service ({{requester-auth}}).
-* Verify that the tenant the requester selected matches the requested
-  `tenant` and, for a per-tenant issuer, that the issuer identifier is
-  assigned to that tenant.
+* Determine the publisher tenant from the requester's account or, if the
+  account has access to several tenants, from the requester's selection.
+  Verify that this tenant matches the requested `tenant` and, for a
+  per-tenant issuer, that the issuer identifier is assigned to it.
 * Complete tenant verification ({{evidence}}) and obtain administrator
   approval, unless the server defers the token response
   ({{deferral-request}}).
@@ -1126,7 +1127,7 @@ The authorization endpoint reports errors as defined in
   * Approval was denied, or no administrator with authority can approve
     the service.
   * The requester is not permitted to request the service.
-  * The selected tenant does not match the request.
+  * The requester's tenant does not match the request.
   * Tenant verification failed ({{evidence}}).
   * A local prohibition applies ({{restoration}}).
   * The request conflicts with existing configuration.
@@ -1612,9 +1613,13 @@ the decision lift the prohibition.
 
 Restoration does not resume canceled work. It requires a new setup,
 unless the service permits a provider to re-enable a disabled connection
-({{sso-enable}}). Unless the service requires prior removal, the
-provider MUST replace the disabled connection when it commits the new
-setup. If the commit fails, the connection remains disabled.
+({{sso-enable}}).
+
+A change of client requires removal of the disabled connection first
+({{connection-state}}). A service can require removal in other cases.
+Otherwise, the provider MUST replace the disabled connection when it
+commits the new setup. If the commit fails, the connection remains
+disabled.
 
 # Single Sign-On {#sso}
 
@@ -2731,7 +2736,7 @@ and the following rules. Routing hints from the caller provide no
 evidence of either tenant.
 
 1. **Issuer and audience.** The server verifies the signed issuer and
-   checks that it is the audience. It MUST verify the signature using
+   checks that the `aud` claim identifies the server itself. It MUST verify the signature using
    only keys obtained from the `jwks_uri` currently registered for the
    workload issuer ({{workload-binding}}) and still current
    ({{key-refresh}}).
@@ -2852,7 +2857,7 @@ The following measures limit this risk but do not remove it:
   ({{admin-approval}}).
 * The application does not take the publisher or its tenant from a setup
   initiation request ({{initiation-request}}).
-* The publisher verifies the tenant that the requester selected
+* The publisher verifies the requester's tenant
   ({{authorization-endpoint}}) and the client's permission
   ({{client-auth}}).
 
