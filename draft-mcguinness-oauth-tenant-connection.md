@@ -2783,8 +2783,14 @@ evidence of either tenant.
    the requested resource and any tenant the server selects
    independently.
 4. It MUST find exactly one active registration for the source and
-   target. If the match is missing, conflicting, or ambiguous, the
-   server returns `invalid_grant`.
+   target. A missing, conflicting, or ambiguous match fails this rule.
+
+If a grant fails any of these rules, the server MUST return the
+`invalid_grant` error code. This includes a grant whose `aud_tenant`
+value does not match the tenant of the requested resource. If the server
+cannot complete a check because of a server failure, it responds with an
+HTTP 5xx status code instead. {{key-refresh}} describes the response
+when the keys are unavailable.
 
 The server evaluates permissions only in the selected application
 tenant. It MUST NOT retry a failed grant against another tenant's

@@ -3568,6 +3568,16 @@ class WorkloadIssuer(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, text)
 
+    def test_every_failed_rule_has_the_same_error(self):
+        text = " ".join(section("workload-validation").split())
+        self.assertIn("If a grant fails any of these rules, the server MUST return the "
+                      "`invalid_grant` error code. This includes a grant whose `aud_tenant` "
+                      "value does not match the tenant of the requested resource.", text)
+        self.assertIn("If the server cannot complete a check because of a server failure, "
+                      "it responds with an HTTP 5xx status code instead. {{key-refresh}} "
+                      "describes the response when the keys are unavailable.", text)
+        self.assertNotIn("invalid_target", text)
+
     def test_metadata_must_match_and_name_a_key_source(self):
         issuer = self.result["workload_issuer"]
         other = self.metadata(issuer, issuer=self.result["issuer"])
