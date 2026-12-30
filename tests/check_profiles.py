@@ -2519,9 +2519,21 @@ class ReviewedRequirements(unittest.TestCase):
          "application assumes that the publisher can still commit an abandoned setup for "
          "the corresponding period."),
         ("recovery",
-         "| Token response lost, including on a poll | Abandon the setup. When another "
+         "| Response to code redemption lost, or redemption returned an HTTP 5xx status "
+         "code | The publisher might have committed. Abandon the setup. When another "
          "setup can begin ({{commit-deadlines}}), start a new authorization with the "
          "same details. |"),
+        ("recovery",
+         "| PAR response lost, or PAR returned an HTTP 5xx status code | Repeat the request "
+         "in the same setup with a new DPoP proof and a new client assertion. |"),
+        ("recovery",
+         "| Poll response lost, or a poll returned an HTTP 5xx status code | Poll again with "
+         "the same deferral code. If the server returns `invalid_grant`, the publisher might "
+         "have committed. Abandon the setup and start a new authorization with the same "
+         "details. |"),
+        ("polling",
+         "The cancellation request requires the same client authentication as a poll and a "
+         "DPoP proof for the same key"),
         ("recovery",
          "| Identical retry approved | Preserve the active connection ({{update}}). |"),
         ("metadata-refresh",

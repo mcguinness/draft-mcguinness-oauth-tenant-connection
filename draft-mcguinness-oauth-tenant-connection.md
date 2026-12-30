@@ -1060,13 +1060,15 @@ knowledge ({{state}}).
 
 The client MUST NOT replay an authorization code or automatically retry
 a denied request. A failed authorization or token request requires a new
-transaction, except after a nonce challenge or while a deferred token
+setup, except as shown in {{retry-actions}} or while a deferred token
 response is pending ({{polling}}).
 
 | Event | What the application does |
 | --- | --- |
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
-| Token response lost, including on a poll | Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
+| PAR response lost, or PAR returned an HTTP 5xx status code | Repeat the request in the same setup with a new DPoP proof and a new client assertion. |
+| Response to code redemption lost, or redemption returned an HTTP 5xx status code | The publisher might have committed. Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
+| Poll response lost, or a poll returned an HTTP 5xx status code | Poll again with the same deferral code. If the server returns `invalid_grant`, the publisher might have committed. Abandon the setup and start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired before the configuration request succeeded | Abandon the unfinished setup and start a new authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
@@ -1331,7 +1333,10 @@ same key.
 
 If a check at the application fails ({{rechecks}}), the client MUST stop
 polling and SHOULD cancel the request as described in {{Section 8 of
-I-D.ietf-oauth-deferred-token-response}}.
+I-D.ietf-oauth-deferred-token-response}}. The cancellation request
+requires the same client authentication as a poll and a DPoP proof for
+the same key ({{Section 11.1 of
+I-D.ietf-oauth-deferred-token-response}}).
 
 The authorization server MUST NOT commit when the administrator approves
 the service. It commits only while processing a polling request that it
