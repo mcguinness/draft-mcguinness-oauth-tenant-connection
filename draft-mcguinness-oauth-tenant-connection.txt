@@ -119,14 +119,13 @@ Table of Contents
        4.7.3.  Configuration Error Response
      4.8.  Completing Setup
    5.  Connection Management
-     5.1.  Service Records
+     5.1.  Connection Identity and Status
      5.2.  Retries and Updates
-       5.2.1.  Changes Between Approval and Commit
-       5.2.2.  Service Continuity During an Update
+       5.2.1.  Changes After Approval
      5.3.  Competing Setups
-       5.3.1.  Pending Setups and Commit Deadlines
+       5.3.1.  When Another Setup Can Begin
      5.4.  Recovery
-     5.5.  Metadata Changes
+     5.5.  Metadata and Key Changes
        5.5.1.  Withdrawn Client and Workload Keys
      5.6.  Disablement and Removal
      5.7.  Restoration
@@ -233,7 +232,7 @@ Table of Contents
    tenants.  One provider, the application, requests the service using
    the OAuth 2.0 authorization code grant.  It retrieves the approved
    configuration from the other provider, the publisher.  Each provider
-   records its side of the connection and can disable it independently
+   commits its side of the connection and can disable it independently
    (Section 5).
 
    Different administrators can control SSO and user provisioning.  Even
@@ -643,9 +642,9 @@ Table of Contents
    third tenant does not by itself show this.
 
    A provider can know a tenant by a different identifier when the
-   providers reverse roles (Appendix A.2).  Before relying on ownership
-   evidence or a record that uses a different identifier, the provider
-   MUST verify from trusted operator information that both identifiers
+   providers reverse roles (Appendix A.2).  Before relying on
+   information that identifies a tenant differently, the provider MUST
+   verify from trusted operator information that both identifiers
    designate the same tenant.  A common operator or matching tenant
    identifier alone is insufficient.
 
@@ -671,7 +670,7 @@ Table of Contents
    (Appendix A.1).
 
    Client permission, consent, browser or client input, approvals or
-   their results, service records, and a person's confirmation of a
+   their results, existing connections, and a person's confirmation of a
    particular tenant pair MUST NOT be used as ownership evidence.
 
    This protocol does not tell a provider whether its peer verified
@@ -741,7 +740,7 @@ Table of Contents
 
 3.5.  Checks During Setup
 
-   Approvals, evidence, and local records can change during setup.  Each
+   Approvals, evidence, and connections can change during setup.  Each
    provider MUST perform the checks at the times shown below, along with
    any checks the service adds.
 
@@ -766,10 +765,10 @@ Table of Contents
      | the tenant and service         |             | commit        |
      | (Section 3.1).                 |             |               |
      +--------------------------------+-------------+---------------+
-     | Existing configuration, the    | Before      | At            |
-     | service record and its client, | every step  | authorization |
-     | and any local prohibition      |             | and at commit |
-     | permit setup.                  |             |               |
+     | Existing configuration, any    | Before      | At            |
+     | existing connection and its    | every step  | authorization |
+     | client, and any local          |             | and at commit |
+     | prohibition permit setup.      |             |               |
      +--------------------------------+-------------+---------------+
      | Every covered value in         | At commit   | At commit     |
      | referenced metadata is         |             |               |
@@ -779,19 +778,21 @@ Table of Contents
                                  Table 3
 
    For existing configurations, see the SSO rules in Section 8.1.
-   Section 5.1 and Section 5.2 describe the checks on service records
-   and clients.  Section 5.7 covers local prohibitions.
+   Section 5.1 and Section 5.2 describe the checks on connections and
+   clients.  Section 5.7 covers local prohibitions.
 
    When rechecking ownership evidence, the provider verifies that it
    remains valid and still covers the same qualified tenant identifiers.
 
-   At commit, each provider MUST check its own records atomically with
-   the change.  If a check fails, the provider MUST stop setup and MUST
-   NOT apply the proposed changes.  This does not prevent disablement
-   required by Section 5.6.  After PAR, the publisher returns
-   access_denied at the authorization endpoint (Section 4.3.1) or on a
-   poll (Section 6.3.2).  At code redemption, it returns invalid_grant
-   (Section 4.6).
+   When a provider commits, every check required at commit MUST succeed.
+   This also applies when another setup commits or a connection changes
+   at the same time.  The approved changes MUST take effect together.
+   If a check fails, the provider MUST stop setup.  If a check or a
+   change fails, it MUST NOT apply any of the proposed changes.  This
+   does not prevent disablement required by Section 5.6.  If a check
+   fails after PAR, the publisher returns access_denied at the
+   authorization endpoint (Section 4.3.1) or on a poll (Section 6.3.2).
+   At code redemption, it returns invalid_grant (Section 4.6).
 
 4.  Establishing a Connection
 
@@ -1045,20 +1046,15 @@ Table of Contents
    endpoint.  The authorization server MUST reject a token request that
    contains the authorization_details parameter.
 
-   The authorization server processes the request in this order:
+   The authorization server MUST validate the DPoP proof, including its
+   key, and any nonce before it consumes the authorization code.  The
+   code remains usable after a nonce challenge.  If the grant is valid,
+   the server consumes the code.  After consuming the code and before
+   issuing a token, it MUST perform the checks that Section 3.5 requires
+   at commit and commit all approved changes.
 
-   1.  It MUST validate the DPoP proof, including its key, and any nonce
-       before consuming the authorization code.  The code remains usable
-       after a nonce challenge.
-
-   2.  It validates the grant and then consumes the authorization code.
-
-   3.  It MUST perform the checks that Section 3.5 requires at commit.
-
-   4.  It MUST commit all approved changes atomically.
-
-   If the server defers the token response, it postpones steps 3 and 4
-   until it processes a qualifying poll (Section 6.3.2).
+   If the server defers the token response, it performs these checks and
+   commits only when it processes a qualifying poll (Section 6.3.2).
 
    If any check or change fails, the server MUST NOT issue a token or
    apply any of the proposed changes.  Once consumed, the code remains
@@ -1239,7 +1235,7 @@ Table of Contents
 
    The application completes setup by committing the verified
    configuration.  It MAY commit without administrator confirmation only
-   when all three conditions hold:
+   when all three conditions hold at the time of the commit:
 
    *  The service permits the application to commit without confirmation
       (Section 11).
@@ -1247,8 +1243,7 @@ Table of Contents
    *  The approval obtained before PAR is still valid.
 
    *  The original setup access token has not expired according to its
-      expires_in value.  Queuing local work does not extend this
-      deadline.
+      expires_in value.
 
    Otherwise, an administrator MUST confirm the request and the verified
    configuration before the application commits.  Confirmation cannot
@@ -1266,36 +1261,36 @@ Table of Contents
       does not need to repeat the configuration request.
 
    With or without confirmation, the application MUST perform the checks
-   in Section 3.5 and then commit the configuration atomically.  It MUST
-   discard a canceled transaction.  The publisher can disable or remove
-   the connection before the application commits, without the
-   application's knowledge (Section 12.6).
+   in Section 3.5 when it commits the configuration.  It MUST NOT commit
+   a canceled setup.  The publisher can disable or remove the connection
+   before the application commits, without the application's knowledge
+   (Section 12.6).
 
 5.  Connection Management
 
-5.1.  Service Records
+5.1.  Connection Identity and Status
 
-   Each provider stores its side of a connection in a local service
-   record.  The publisher commits at successful code redemption or on a
+   A provider identifies a connection by its type and both qualified
+   tenant identifiers.  Each provider independently determines whether
+   the connection is active or disabled.  A connection established after
+   removal or in place of a disabled connection is a new connection,
+   even if these values are the same.
+
+   The publisher commits at successful code redemption or on a
    successful poll.  The application commits after it verifies the
    configuration and obtains any required confirmation (Section 4.8).
 
-   The service record determines whether the connection is active or
-   disabled at that provider.  It also identifies the source of any keys
-   the provider uses to verify the peer.
+   A provider MUST NOT have more than one active connection for each
+   combination of type and both qualified tenant identifiers.  It MUST
+   bind each connection to the OAuth client that was authenticated
+   during setup and MUST reject an attempt by a different client to
+   replace the binding or to create a parallel connection.  A client
+   identifier is local to the issuer identifier of the authorization
+   server.  Key rotation preserves the binding.  A change of client
+   requires removal of the connection and a new authorization.
 
-   Each provider MUST maintain at most one active service record for
-   each combination of type and both qualified tenant identifiers.  Each
-   provider MUST bind the record to the OAuth client that was
-   authenticated during setup and MUST reject an attempt by a different
-   client to replace the binding or to create a parallel record.  A
-   client identifier is local to the issuer identifier of the
-   authorization server.  Key rotation preserves the binding.  A change
-   of client requires removal of the connection and a new authorization.
-
-   Providers do not exchange local record identifiers.  Neither a record
-   identifier nor knowledge of the qualified tenant identifiers
-   authenticates a caller.
+   Knowledge of the qualified tenant identifiers does not authenticate a
+   caller.
 
 5.2.  Retries and Updates
 
@@ -1303,28 +1298,28 @@ Table of Contents
    update.  The publisher determines the configuration as it would for a
    new setup, for example from current service provider metadata.
 
-   Each provider looks up its own service record for the requested type
-   and both qualified tenant identifiers.  If there is no record, the
-   setup is new.  If the record is disabled, Section 5.7 applies.
+   If the provider has no connection with the requested type and both
+   qualified tenant identifiers, the setup is new.  If the connection is
+   disabled, Section 5.7 applies.
 
-   For an active record, the provider compares the proposed
-   configuration with the record.  It disregards verified key rotation,
-   other changes permitted by a metadata refresh (Section 5.5), and
-   changes to registered redirect URIs.  The remaining differences
-   determine how the provider proceeds.
+   If the connection is active, the differences between its
+   configuration and the proposed configuration determine how the
+   provider proceeds.  Verified key rotation, other changes permitted by
+   a metadata refresh (Section 5.5), and changes to registered redirect
+   URIs do not count as differences.
 
    Identical retry  The client, the authorization details object
       (Section 4.1), and the verified identifiers and endpoints,
-      including those from referenced metadata, match the record.  After
-      approval, the provider MUST reuse the record.  The publisher
-      returns the configuration that it committed, even if the
+      including those from referenced metadata, are the same.  After
+      approval, the provider MUST preserve the existing connection.  The
+      publisher returns the configuration that it committed, even if the
       application never committed it.
 
    Update  The client is the same and only values listed for the service
       in the table below differ.  The provider MUST show the changes to
-      the administrator who approves or confirms the update.  It MUST
-      change all values atomically, including the recorded authorization
-      details.
+      the administrator who approves or confirms the update.  All
+      changes, including those to the authorization details, take effect
+      together (Section 3.5).
 
    Any other difference  The provider MUST reject the setup, including
       any attempt to change clients.  The existing connection has to be
@@ -1346,27 +1341,27 @@ Table of Contents
 
                                   Table 5
 
-   A provider MUST NOT reuse or update a record that it did not
+   A provider MUST NOT reuse or update a configuration that it did not
    establish using this protocol, adopt unrelated configuration, or
-   automatically reactivate a disabled record.
+   automatically reactivate a disabled connection.
 
-5.2.1.  Changes Between Approval and Commit
+   The publisher commits an update first, which can interrupt the
+   service until the application commits it.  For SAML, adding a new
+   assertion consumer service (ACS) location before removing the old one
+   limits the interruption.  An application that does not commit the
+   update keeps its earlier configuration and can request the update
+   again.
 
-   For every setup, a provider MUST reject the commit if its service
-   record was created or changed after approval, even if someone
-   restored the earlier values.  There are two exceptions.
+5.2.1.  Changes After Approval
+
+   For every setup, a provider MUST reject the commit if its connection
+   was created or changed after approval, even if someone restored the
+   earlier values.  After such a change, the application also MUST NOT
+   send the pushed authorization request.  There are two exceptions:
 
    *  The changes are permitted metadata changes (Section 5.5).
 
-   *  The active record already has exactly the approved values.
-
-5.2.2.  Service Continuity During an Update
-
-   The publisher commits first, which can interrupt the service until
-   the application commits the update.  For SAML, adding a new assertion
-   consumer service (ACS) location before removing the old one limits
-   the interruption.  An application that does not commit the update
-   keeps its earlier configuration and can request the update again.
+   *  The active connection already has exactly the approved values.
 
 5.3.  Competing Setups
 
@@ -1383,34 +1378,33 @@ Table of Contents
       (SAML).
 
    The application MUST NOT send a pushed authorization request while a
-   competing setup is pending.  After tenant verification (Section 3.3)
-   and local approval, immediately before sending the request, it MUST
-   perform three actions atomically:
+   competing setup is pending.  This applies even if several requesters
+   start setup at the same time.
 
-   1.  Check that no competing setup is pending.
+5.3.1.  When Another Setup Can Begin
 
-   2.  Verify that the service record has not been created or changed
-       since approval, subject to the exceptions in Section 5.2.1.
+   A setup is pending from the time the application sends the pushed
+   authorization request until the application commits or abandons the
+   setup.  The application abandons a setup when it ends the setup
+   without committing, for example because a check fails or the setup is
+   canceled (Section 5.6).
 
-   3.  Record the new setup as pending.
-
-5.3.1.  Pending Setups and Commit Deadlines
-
-   A setup remains pending until the application commits.  If the
-   application discards it, the setup remains pending until the
-   publisher can no longer commit it.  The application MUST NOT commit
-   the configuration of a discarded setup.
+   The application MUST NOT commit the configuration of an abandoned
+   setup.  It also MUST NOT send a pushed authorization request for a
+   competing setup while the publisher could still commit the abandoned
+   setup.
 
    If the publisher defers the token response, it MUST NOT commit after
    the deferral code expires.  Otherwise, it MUST NOT commit more than
    600 seconds after issuing the authorization code.
 
    If a token request or poll is outstanding or its outcome is unknown,
-   the application keeps a discarded setup pending for the corresponding
-   period.  It measures that period from receipt of the authorization
-   code or deferral code.  Canceling the deferral code ends the wait if
-   the authorization server metadata indicates support for cancellation
-   (Section 8.4 of [I-D.ietf-oauth-deferred-token-response]).
+   the application assumes that the publisher can still commit an
+   abandoned setup for the corresponding period.  It measures that
+   period from receipt of the authorization code or deferral code.
+   Canceling the deferral code ends the wait if the authorization server
+   metadata indicates support for cancellation (Section 8.4 of
+   [I-D.ietf-oauth-deferred-token-response]).
 
    If the response to the initial token request is lost, 600 seconds are
    sufficient even if the publisher deferred the response, because it
@@ -1427,27 +1421,27 @@ Table of Contents
    +======================+============================================+
    | Event                | What the application does                  |
    +======================+============================================+
-   | Nonce challenge      | Retry with a fresh proof for the           |
-   |                      | same key and, where required, a            |
-   |                      | fresh client assertion.                    |
+   | Nonce challenge      | Retry with a fresh proof for the same      |
+   |                      | key and, where required, a fresh           |
+   |                      | client assertion.                          |
    +----------------------+--------------------------------------------+
-   | Token response lost, | When the earlier setup is no longer        |
-   | including on a poll  | pending (Section 5.3.1), start a new       |
+   | Token response lost, | Abandon the setup.  When another setup     |
+   | including on a poll  | can begin (Section 5.3.1), start a new     |
    |                      | authorization with the same details.       |
    +----------------------+--------------------------------------------+
    | Configuration GET    | Retry the GET with a new proof while       |
    | interrupted          | the token is valid.                        |
    +----------------------+--------------------------------------------+
-   | Token expired before | Discard the unfinished setup and           |
-   | the configuration    | start a new authorization with the         |
-   | request succeeded    | same details.                              |
+   | Token expired before | Abandon the unfinished setup and start     |
+   | the configuration    | a new authorization with the same          |
+   | request succeeded    | details.                                   |
    +----------------------+--------------------------------------------+
    | Confirmation refused | Do not commit.  If the publisher has       |
    | or an approved value | already committed, different terms         |
    | changed              | require an update or removal there         |
    |                      | (Section 5.2).                             |
    +----------------------+--------------------------------------------+
-   | Identical retry      | Reuse the matching active record           |
+   | Identical retry      | Preserve the active connection             |
    | approved             | (Section 5.2).                             |
    +----------------------+--------------------------------------------+
 
@@ -1458,7 +1452,7 @@ Table of Contents
    authority to configure the service and withhold the reason from the
    peer.
 
-5.5.  Metadata Changes
+5.5.  Metadata and Key Changes
 
    After setup, a refresh MAY rotate verified keys.  Authorization
    server or OpenID Provider metadata MAY change jwks_uri and endpoints
@@ -1482,11 +1476,11 @@ Table of Contents
    independent verification.
 
    Without a new authorization, a refresh MUST NOT change any other
-   endpoint in the service record, including the registered ACS
-   locations (Section 8.3.4), or any identifier or tenant assignment.
-   It MUST NOT expand the approved resources or operations.  The client
-   registration governs redirect URIs (Section 3.1), and a change to
-   them requires no new authorization.
+   endpoint of the connection, including the registered ACS locations
+   (Section 8.3.4), or any identifier or tenant assignment.  It MUST NOT
+   expand the approved resources or operations.  The client registration
+   governs redirect URIs (Section 3.1), and a change to them requires no
+   new authorization.
 
 5.5.1.  Withdrawn Client and Workload Keys
 
@@ -1522,9 +1516,9 @@ Table of Contents
 
 5.6.  Disablement and Removal
 
-   Each provider MUST allow a service record to be reviewed, disabled,
-   and removed locally.  When a provider disables or removes a service
-   record, it MUST do the following:
+   Each provider MUST allow a connection to be reviewed, disabled, and
+   removed locally.  When a provider disables or removes a connection,
+   it MUST do the following:
 
    *  Cancel any unfinished setup of that service for those tenants, and
       prevent responses to canceled requests from completing the setup.
@@ -1537,9 +1531,9 @@ Table of Contents
       tokens or to access protected resources.
 
    These actions are local, and the peer is not notified (Section 12.6).
-   The records and grants of unrelated services are not affected.
+   The connections and grants of unrelated services are not affected.
 
-   A provider MUST disable its service record if it learns from an
+   A provider MUST disable the connection if it learns from an
    independently verified source that different customers own the two
    tenants.  The publisher MUST also do so if it learns that the
    operator withdrew the client's permission for the tenant or service
@@ -1555,8 +1549,8 @@ Table of Contents
 
    Disabling a service creates a local prohibition on new setup of that
    service between the same tenants, regardless of client.  Removing the
-   disabled record leaves the prohibition in place.  Removing an active
-   record creates no prohibition.
+   disabled connection leaves the prohibition in place.  Removing an
+   active connection creates no prohibition.
 
    While a prohibition applies, the provider MUST reject setup unless a
    local administrator authorized to configure the service explicitly
@@ -1569,10 +1563,11 @@ Table of Contents
    provider commits.  Only then does the decision lift the prohibition.
 
    Restoration does not resume canceled work.  It requires a new setup,
-   unless the service permits a provider to re-enable a disabled record
-   (Section 8.6.1).  Unless the service requires prior removal, the
-   provider MUST replace the disabled record atomically when it commits
-   the new setup.  If the commit fails, the record remains disabled.
+   unless the service permits a provider to re-enable a disabled
+   connection (Section 8.6.1).  Unless the service requires prior
+   removal, the provider MUST replace the disabled connection when it
+   commits the new setup.  If the commit fails, the connection remains
+   disabled.
 
 6.  Optional Setup Procedures
 
@@ -1734,10 +1729,11 @@ Table of Contents
    The authorization server MUST NOT commit when the administrator
    approves the service.  It commits only while processing a polling
    request that it receives after tenant verification and approval are
-   complete.  It MUST then make the checks and the atomic commit
-   described in Section 4.4 before it returns the token response
-   (Section 4.5).  A request that the client abandons therefore changes
-   no configuration.
+   complete.  It MUST then make the checks and commit as described in
+   Section 4.4 before it returns the token response (Section 4.5).
+   Approval alone therefore changes no configuration.  A poll that is
+   already in progress can still result in a commit after the client
+   abandons the setup (Section 5.3.1).
 
    The error codes in Section 6.6 of
    [I-D.ietf-oauth-deferred-token-response] apply to polling requests.
@@ -1799,12 +1795,12 @@ Table of Contents
    resulting access token to establish, change, or restore a connection
    or to lift a prohibition on setup (Section 5.7).
 
-   The publisher checks its own service records when it receives the
-   assertion.  If a connection is updated, or is removed and set up
-   again, the publisher can therefore accept an unexpired assertion
-   signed before the change.  The current service record determines what
-   the application can access.  A service that limits access to a
-   particular authorization needs an additional binding.
+   The publisher determines access from the connection that is active
+   when it authorizes the token request (Section 7.4).  If a connection
+   is updated, or is removed and set up again, the publisher can
+   therefore accept an unexpired assertion signed before the change.  A
+   service that limits access to a particular authorization needs an
+   additional binding.
 
 7.2.  Assertion Format
 
@@ -1972,13 +1968,13 @@ Table of Contents
    6.  The resource parameter exactly matches the resource claim
        (Section 6.2.1 of [RFC3986]).
 
-   7.  The jti value has not already been accepted from this iss.  The
-       check and the recording of the value are atomic.
+   7.  The jti value has not already been accepted from this iss,
+       including in a concurrent request.
 
-   A failed request, including one that results in a nonce challenge,
-   does not consume the jti value.  The authorization server retains
-   each accepted jti value until the assertion expires, allowing for
-   clock skew.
+   The authorization server MUST NOT accept a jti value from the same
+   iss again until the assertion that contained it has expired, allowing
+   for clock skew.  A failed request, including one that results in a
+   nonce challenge, does not consume the jti value.
 
 7.5.  Token Response
 
@@ -1986,12 +1982,12 @@ Table of Contents
    Section 4.5, with two exceptions:
 
    *  The authorization_details parameter contains the complete array
-      that the publisher recorded for the connection.  The response is
+      that the publisher committed for the connection.  The response is
       inconsistent if the type, tenant, or aud_tenant member does not
-      match the service record of the connection for which the
-      application requested the token.  Other members can differ if the
-      publisher updated or re-established the connection and the
-      application still has an earlier configuration.
+      match the connection for which the application requested the
+      token.  Other members can differ if the publisher updated or re-
+      established the connection and the application still has an
+      earlier configuration.
 
    *  The access token is valid only at the requested resource, for this
       client and connection.
@@ -2062,12 +2058,12 @@ Table of Contents
    wherever it exists.
 
    To identify the peer tenant, each provider checks the tenant and
-   entity identifiers recorded for the existing configuration.  If the
-   identifiers are inconclusive, the provider treats the configuration
-   as a match unless an authorized local administrator explicitly
-   decides it belongs to another tenant.  The administrator makes that
-   decision separately from approving setup.  An SSO configuration with
-   a third tenant does not by itself prevent setup.
+   entity identifiers of the existing configuration.  If the identifiers
+   are inconclusive, the provider treats the configuration as a match
+   unless an authorized local administrator explicitly decides it
+   belongs to another tenant.  The administrator makes that decision
+   separately from approving setup.  An SSO configuration with a third
+   tenant does not by itself prevent setup.
 
 8.1.1.  Selecting a Single Configuration
 
@@ -2329,8 +2325,8 @@ Table of Contents
       verified SSO service location, the application MUST NOT send an
       authentication request until a verified location is available.
 
-   If the retrieved metadata fails validation, the provider MUST discard
-   it.  Neither a retrieval failure nor a validation failure changes the
+   A provider MUST NOT use retrieved metadata that fails validation.
+   Neither a retrieval failure nor a validation failure changes the
    retrieval time or expiration of the last successfully validated
    metadata.
 
@@ -2449,9 +2445,7 @@ Table of Contents
    *  The application no longer has the removed configuration.  The
       passage of time alone does not establish this.
 
-   This rule also applies to an ACS location that an update removes.  To
-   apply it, the identity provider only needs to retain the two tenants,
-   these three values, and any restriction on signing keys.
+   This rule also applies to an ACS location that an update removes.
 
 8.4.  User Attributes
 
@@ -2530,9 +2524,9 @@ Table of Contents
    *  At the publisher, verify that the client still has permission
       (Section 3.1).
 
-   *  Verify that the recorded identifiers, endpoints, and tenant
-      assignments are unchanged, except as a metadata refresh permits
-      (Section 5.5).
+   *  Verify that the identifiers, endpoints, and tenant assignments of
+      the configuration are unchanged since the last commit, except as a
+      metadata refresh permits (Section 5.5).
 
    Re-enabling does not restore invalidated grants or access tokens, or
    change the state at the other provider.
@@ -2697,14 +2691,15 @@ Table of Contents
 
 9.5.  Provisioned Accounts
 
-   The publisher MUST record the connection through which each account
-   and group was provisioned.  They stay with that connection while the
-   publisher's service record is active, even if the application removes
-   the connection and sets it up again.
+   The publisher MUST distinguish the accounts and groups provisioned
+   through a connection from those provisioned through another
+   connection or by other means.  They stay with that connection while
+   it is active at the publisher, even if the application removes the
+   connection and sets it up again.
 
-   After disabling or removing its record, the publisher MUST NOT treat
-   earlier accounts or groups as provisioned through a new connection
-   unless both conditions hold:
+   After disabling or removing the connection, the publisher MUST NOT
+   treat earlier accounts or groups as provisioned through a new
+   connection unless both conditions hold:
 
    *  Both qualified tenant identifiers match those of the earlier
       connection.
@@ -2962,9 +2957,9 @@ Table of Contents
 
    The publisher MUST stop issuing grants for a registration when it
    disables or removes that registration.  The application's
-   authorization server MUST check the status of its local registration
-   for every grant (Section 10.5.2).  Disabling a registration at one
-   provider does not notify the other (Section 12.9).
+   authorization server MUST reject every grant that does not match an
+   active registration (Section 10.5.2).  Disabling a registration at
+   one provider does not notify the other (Section 12.9).
 
    To replace a disabled registration at commit (Section 5.7), the
    client, authorization details, issuer, and workload issuer MUST all
@@ -2973,7 +2968,7 @@ Table of Contents
 
    The application MUST reject a registration if a grant could also
    match another active or disabled registration, other than the
-   registration being reused or replaced.
+   registration being preserved or replaced.
 
 11.  Defining Additional Services
 
@@ -3023,7 +3018,7 @@ Table of Contents
    (Section 4.7.2).  Without explicit permission, the application
    obtains confirmation as described in Section 4.8.
 
-   Control of a service record does not establish who owns a tenant
+   Control of a connection does not establish who owns a tenant
    (Section 3.3.1).  Acceptance of an issuer, key, or configuration for
    one service does not authorize another service.
 
@@ -3283,10 +3278,9 @@ Table of Contents
 
    Providers SHOULD retain only the information needed to operate the
    service, meet the requirements of this specification, and support
-   audit.  Some records remain necessary after removal.  For example, a
-   provider can need records to enforce a local prohibition
-   (Section 5.7) or to prevent unsafe reuse of SAML identifiers and
-   locations (Section 8.3.7).
+   audit.  Some information can remain necessary after removal, for
+   example to enforce a local prohibition (Section 5.7) or to prevent
+   unsafe reuse of SAML identifiers and locations (Section 8.3.7).
 
    After setup, user provisioning (Section 9) transfers personal data.
    The application SHOULD send only the users, groups, and attributes
@@ -3622,8 +3616,8 @@ A.2.  SSO Followed by User Provisioning
    3.  The identity provider now acts as the application.  It actively
        authenticates the administrator, who selects A17 and Payroll, and
        enters P42.  The identity provider can offer P42 for selection if
-       it already associates it with A17 from SSO.  The SSO record uses
-       Payroll's application origin, so the identity provider first
+       it already associates it with A17 from SSO.  The SSO connection
+       uses Payroll's application origin, so the identity provider first
        verifies from trusted operator information that P42 at
        https://as.payroll.example is the same tenant (Section 3.3).
 
