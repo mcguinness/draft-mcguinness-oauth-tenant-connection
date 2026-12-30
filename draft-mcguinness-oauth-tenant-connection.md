@@ -671,9 +671,10 @@ and committing the configuration.
 
 When rechecking ownership evidence, verify that it remains valid for
 both qualified tenant identifiers. For conflicts, check existing SSO
-configurations ({{sso-configurations}}), connections and client
-bindings ({{connection-state}}, {{update}}), changes since approval
-({{changes-after-approval}}), and local prohibitions ({{restoration}}).
+configurations ({{sso-configurations}}, {{sso-selection}}), connections
+and client bindings ({{connection-state}}, {{update}}), changes since
+approval ({{changes-after-approval}}), and local prohibitions
+({{restoration}}).
 
 When a provider commits, every check required at commit MUST succeed.
 This also applies when another setup commits or a connection changes at
@@ -1471,8 +1472,9 @@ pushed authorization request. Two exceptions apply.
 
 ## Handling Competing Setups {#competing}
 
-The application runs competing setups, including updates, one at a time.
-Two setups compete if they involve any of the following.
+The application limits how far competing setups, including updates, can
+proceed at the same time. Two setups compete if they involve any of the
+following.
 
 * The same service between the same two tenants.
 * SSO between the same two tenants, with either SSO service.
@@ -1483,11 +1485,12 @@ Two setups compete if they involve any of the following.
 In the first two cases, the application MUST NOT send a pushed
 authorization request while a competing setup is pending.
 
-In the third case, the application MUST NOT redeem an authorization code
-while a competing setup that has redeemed its code is pending. It can
-still send the pushed authorization request. Otherwise, an administrator
-of one customer could block another customer's setup by naming its
-publisher tenant.
+In the third case, the application can send pushed authorization requests
+in parallel, so that an administrator of one customer cannot block
+another customer's setup by naming its publisher tenant. The application
+MUST NOT redeem an authorization code while a competing setup for which
+it has sent a token request is pending. If it cannot redeem the code
+within 600 seconds of receiving it, it MUST abandon the setup.
 
 These rules apply even if several requesters start setup at the same
 time.
@@ -1495,9 +1498,8 @@ time.
 ### When Another Setup Can Begin {#commit-deadlines}
 
 A setup is pending from the time the application sends the pushed
-authorization request until the application commits or abandons the
-setup. An abandoned setup remains pending while the publisher could
-still commit it.
+authorization request until the application commits it or, if the
+application abandons it, until the publisher can no longer commit it.
 
 The application abandons a setup when it ends the setup without
 committing, for example because a check fails or the setup is canceled
@@ -1518,7 +1520,9 @@ setup for the corresponding period. It measures that period from receipt
 of the authorization code or deferral code. Canceling the deferral code
 ends the wait if the authorization server metadata indicates support for
 cancellation
-({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}).
+({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}). An
+`invalid_grant` response to a poll also ends the wait, because the
+publisher has already committed or can no longer commit.
 
 If the response to the initial token request is lost, 600 seconds are
 sufficient even if the publisher deferred the response, because it

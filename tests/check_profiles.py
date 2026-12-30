@@ -2515,7 +2515,8 @@ class ReviewedRequirements(unittest.TestCase):
          "The changes are permitted metadata changes ({{metadata-refresh}})."),
         ("commit-deadlines",
          "A setup is pending from the time the application sends the pushed "
-         "authorization request until the application commits or abandons the setup."),
+         "authorization request until the application commits it or, if the application "
+         "abandons it, until the publisher can no longer commit it."),
         ("commit-deadlines",
          "If a token request or poll is outstanding or its outcome is unknown, the "
          "application assumes that the publisher can still commit an abandoned setup for "
@@ -2634,9 +2635,12 @@ class ReviewedRequirements(unittest.TestCase):
          "In the first two cases, the application MUST NOT send a pushed authorization "
          "request while a competing setup is pending."),
         ("competing",
-         "In the third case, the application MUST NOT redeem an authorization code while a "
-         "competing setup that has redeemed its code is pending. It can still send the "
-         "pushed authorization request."),
+         "In the third case, the application can send pushed authorization requests in "
+         "parallel, so that an administrator of one customer cannot block another customer's "
+         "setup by naming its publisher tenant. The application MUST NOT redeem an "
+         "authorization code while a competing setup for which it has sent a token request is "
+         "pending. If it cannot redeem the code within 600 seconds of receiving it, it MUST "
+         "abandon the setup."),
         ("competing",
          "These rules apply even if several requesters start setup at the same time."),
         ("commit-deadlines",
@@ -2644,7 +2648,8 @@ class ReviewedRequirements(unittest.TestCase):
          "application MUST NOT commit the configuration of an abandoned setup. It MUST limit "
          "how long it waits for an authorization code before it abandons the setup."),
         ("commit-deadlines",
-         "An abandoned setup remains pending while the publisher could still commit it."),
+         "An `invalid_grant` response to a poll also ends the wait, because the publisher "
+         "has already committed or can no longer commit."),
         ("restoration",
          "MUST replace the disabled connection when it commits the new setup. If the commit "
          "fails, the connection remains disabled."),
