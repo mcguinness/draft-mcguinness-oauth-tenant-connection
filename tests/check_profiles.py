@@ -103,7 +103,7 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("exactly one active connection matches the `iss`, `tenant`, and "
                       "`aud_tenant` claims and gives the application access to the "
                       "resource identified by the `resource` claim", text)
-        self.assertIn("They are compared exactly ({{details}}). A connection gives "
+        self.assertIn("They are compared exactly ({{comparison}}). A connection gives "
                       "access only to resources that the specification for the service "
                       "allows ({{profiles}}).", text)
         self.assertNotIn("authorization_details", text)
@@ -2412,6 +2412,18 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("sso-configurations",
+         "An SSO configuration is any configuration that enables single sign-on "
+         "between two tenants, regardless of the sign-in protocol and of how it "
+         "was created. A disabled configuration still counts, but password login "
+         "does not."),
+        ("restoration",
+         "The prohibition remains in effect for all other setups until the provider "
+         "commits. Only then does the decision lift the prohibition."),
+        ("acs-delivery",
+         "The following requirements apply to assertions for this connection."),
+        ("separate-approval",
+         "Separate approval and advance approval are each OPTIONAL."),
         ("separate-approval",
          "The provider MUST then identify to the administrator who can use the approval, "
          "instead of the requester."),

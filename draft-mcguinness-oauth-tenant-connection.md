@@ -135,11 +135,12 @@ pair of tenants. An administrator at each provider approves the service.
 A provider can also require independent evidence of common ownership.
 
 One provider requests the service using Rich Authorization Requests and
-retrieves the approved configuration from the other. This document
-defines services for single sign-on with OpenID Connect or SAML 2.0,
-user provisioning with the System for Cross-domain Identity Management
-(SCIM), and registration of a workload identity provider. It also
-defines a JWT grant for access after setup.
+retrieves the approved configuration from the other. Where supported,
+a JWT authorization grant provides access after setup.
+
+This document defines services for single sign-on with OpenID Connect
+or SAML 2.0, user provisioning with the System for Cross-domain Identity
+Management (SCIM), and registration of a workload identity provider.
 
 --- middle
 
@@ -229,12 +230,17 @@ access to employee accounts. In this example, Payroll can commit without
 further confirmation ({{completion}}).
 
 The two commits are independent. If the token response is lost, the
-identity provider may already have committed. Payroll can recover by
-starting a new authorization with the same details ({{recovery}}).
+identity provider may already have committed. Payroll abandons the
+setup. If the identity provider could still commit it, Payroll waits
+until the commit deadline ({{commit-deadlines}}) before starting a new
+authorization with the same details ({{recovery}}).
 
-The requester can also start at the publisher ({{initiation}}).
-The publisher can defer its token response ({{deferral}}). In either
-case, the application sends the request and the publisher commits first.
+If verification and approval finish while the requester waits, an
+application can set up SSO without publisher-initiated setup
+({{initiation}}), deferred token responses ({{deferral}}), or connection
+assertions ({{access}}). Even when the publisher initiates setup or
+defers the response, the application sends the request and the
+publisher commits first.
 
 ## Services and Provider Roles {#service-comparison}
 
@@ -287,6 +293,15 @@ OAuth terms follow {{RFC6749}}. "Authorization details type" follows
 Provider
 : An online service that hosts tenants. Its operator is the organization
   that runs the service.
+
+Application
+: The provider that requests and retrieves the approved configuration,
+  using a confidential OAuth client.
+
+Publisher
+: The provider that authorizes the request and supplies the approved
+  configuration. It operates the authorization server used for setup and
+  the tenant configuration endpoint ({{read}}).
 
 Tenant
 : A customer's administrative domain at a provider.
@@ -359,7 +374,7 @@ Document ({{I-D.ietf-oauth-client-id-metadata-document}}). Authorization
 servers SHOULD support these documents. An application can then use the
 same client identifier at every publisher without registering separately
 with each. One identifier can also serve all its tenants, except in the
-case described in {{oidc-processing}}. The URL needs to be stable,
+case described in {{oidc-clients}}. The URL needs to be stable,
 because a change of client requires a new connection
 ({{connection-state}}).
 
@@ -497,12 +512,12 @@ administrator to approve the service, including in advance
 obtain sufficient and valid evidence, setup fails. The provider MUST NOT
 rely on the administrators' approvals instead.
 
-A provider might use a record from onboarding or federation that
-documents verified ownership, or an authoritative directory independent
-of the peer. This document leaves the choice of source to the provider.
-The provider MUST respect each source's scope and validity. Within
-those limits, it can reuse evidence across services
-({{ownership-example}}).
+A provider might use an onboarding or federation record that documents
+verified ownership, or a directory that is independent of the peer and
+authoritative for tenant ownership. This document leaves the choice of
+source to the provider. The provider MUST respect each source's scope
+and validity. Within those limits, it can reuse evidence across
+services ({{ownership-example}}).
 
 Client permission, consent, browser or client input, approvals or their
 results, existing connections, and a person's confirmation of a
@@ -549,7 +564,10 @@ of the following.
 
 The provider MUST bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier, and all other
-approved terms. The scope depends on the provider's role.
+approved terms. {{separate-approval}} describes how to bind an approval
+granted before setup starts.
+
+The scope depends on the provider's role.
 
 * At the application, approval covers the values known before the pushed
   authorization request. Any required confirmation covers the returned
@@ -566,6 +584,8 @@ Each provider MUST limit the approval's lifetime and allow revocation
 until it commits.
 
 ## Separate and Advance Approval {#separate-approval}
+
+Separate approval and advance approval are each OPTIONAL.
 
 The requester may lack authority, or policy may require separate
 approval. Whenever another administrator approves, the provider MUST
@@ -588,7 +608,7 @@ needs its own approval and does not use up the advance approval.
 For example, a Payroll administrator approves SSO for `P42` and `A17`
 in advance. A request for `P42` and `A66` leaves that approval
 available. Once Payroll binds the approval to a matching setup, a
-retry needs fresh approval even if the original setup failed.
+new setup needs fresh approval even if the original setup failed.
 
 ## Checks During Setup {#rechecks}
 
@@ -1540,7 +1560,8 @@ decides to lift it. The provider MAY obtain this separate decision when
 it obtains approval. Approval alone MUST NOT lift the prohibition.
 
 The decision applies only to that setup. The prohibition remains in
-effect for all other setups until the provider commits.
+effect for all other setups until the provider commits. Only then does
+the decision lift the prohibition.
 
 Restoration does not resume canceled work. It requires a new setup,
 unless the service permits a provider to re-enable a disabled connection
@@ -1558,9 +1579,10 @@ accounts, and disabling sign-in.
 
 ## Existing SSO Configurations {#sso-configurations}
 
-An SSO configuration connects two tenants for sign-in. This includes
-disabled configurations, regardless of protocol or how the providers
-created them. Password login does not count.
+An SSO configuration is any configuration that enables single sign-on
+between two tenants, regardless of the sign-in protocol and of how it
+was created. A disabled configuration still counts, but password login
+does not.
 
 Each provider MUST reject setup if the tenants already have an SSO
 configuration. The only exceptions are identical retries and updates
@@ -1728,7 +1750,7 @@ SAML adds three members to the response ({{config-response}}).
   location that the identity provider registered for this connection and
   no others. The order has no meaning, but the identity provider MUST
   NOT change it while the set of locations is unchanged, because arrays
-  are compared in order ({{details}}).
+  are compared in order ({{comparison}}).
 
 In this response, the identity provider registers one ACS location for
 `P42`.
@@ -1751,7 +1773,7 @@ provider SHOULD reuse its earlier entity identifier if it still
 identifies the same provider and tenant. Otherwise, the application
 might have to remove its connection and relink accounts ({{accounts}}).
 
-### Validating Metadata During Setup {#saml-validation}
+### Validating Metadata {#saml-validation}
 
 The publisher validates the service provider's metadata as part of
 tenant verification ({{evidence}}). The application validates the
@@ -1804,6 +1826,8 @@ location in `acs_locations` with the HTTP POST binding and the location
 serves the requested application tenant.
 
 #### Sending and Receiving Assertions {#acs-delivery}
+
+The following requirements apply to assertions for this connection.
 
 * The application MUST request and accept assertions only at the
   returned locations and only with the HTTP POST binding. If an
@@ -2149,7 +2173,7 @@ further restrict operations and attributes.
 #### Bulk Requests and Errors {#scim-bulk}
 
 For bulk requests ({{Section 3.7 of RFC7644}}), the publisher MUST
-apply all these requirements to each operation.
+apply all the requirements in {{scim-operations}} to each operation.
 
 For each change prohibited on this connection, the publisher MUST
 respond to that operation with HTTP status code 403 and a SCIM error
@@ -2176,7 +2200,7 @@ unless both conditions hold:
   connection. This decision is separate from approving the service.
 
 The restrictions on privileged accounts and groups still apply
-({{scim-operations}}).
+({{scim-permissions}}).
 
 If a create request fails with HTTP status code 409 because a value is
 already in use ({{Section 3.3 of RFC7644}}), the application MUST NOT
@@ -2389,8 +2413,8 @@ It MUST also verify all of the following.
    gives the application access to the resource identified by the
    `resource` claim. Until the signature is verified, these values
    serve only to select the connection. They are compared exactly
-   ({{details}}). A connection gives access only to resources that the
-   specification for the service allows ({{profiles}}).
+   ({{comparison}}). A connection gives access only to resources that
+   the specification for the service allows ({{profiles}}).
 2. **Signature.** The signature is valid under the current keys
    ({{key-refresh}}) from the registration of the client bound to that
    connection ({{client}}). No other key source is used.
@@ -2916,8 +2940,8 @@ such as an email address. An attacker who obtains a key that signs its
 connection assertions can do the same without an administrator, until
 the publisher disables the connection or stops trusting the key. The
 changes remain after the connection ends. The restrictions in
-{{scim-operations}} protect privileged accounts and accounts from other
-sources. Publishers SHOULD also permit only the operations and
+{{scim-permissions}} protect privileged accounts and accounts from
+other sources. Publishers SHOULD also permit only the operations and
 attributes that the service needs.
 
 While provisioning is disabled, the publisher does not learn that a user
