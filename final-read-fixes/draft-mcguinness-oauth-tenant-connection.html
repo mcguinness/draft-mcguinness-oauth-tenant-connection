@@ -2087,7 +2087,9 @@ contain user information, a query component, or a fragment component.<a href="#s
         <dd class="break"></dd>
 </dl>
 <p id="section-3.2-7">Other endpoints and the <code>jwks_uri</code> value can have a different origin. The
-metadata of the verified issuer is sufficient evidence for them.<a href="#section-3.2-7" class="pilcrow">¶</a></p>
+metadata of the verified issuer is sufficient evidence for them. The
+issuer's operator <span class="bcp14">MUST</span> control the endpoints and key sources published
+in its metadata.<a href="#section-3.2-7" class="pilcrow">¶</a></p>
 <p id="section-3.2-8">The metadata <span class="bcp14">MUST</span> contain <code>authorization_endpoint</code>, <code>token_endpoint</code>,
 <code>pushed_authorization_request_endpoint</code>, and a
 <code>tenant_configuration_endpoint</code> that meets these requirements. It <span class="bcp14">MUST</span>
@@ -2399,11 +2401,12 @@ still covers the same qualified tenant identifiers, and does not
 conflict with an independently verified source. The provider need not
 ask the customer contact again.<a href="#section-3.5-5" class="pilcrow">¶</a></p>
 <p id="section-3.5-6">At commit, each provider <span class="bcp14">MUST</span> check its own records atomically with the
-change. If a check fails, the provider <span class="bcp14">MUST</span> stop setup and leave its
-configuration unchanged. After PAR, the publisher returns
-<code>access_denied</code> at the authorization endpoint
-(<a href="#authorization-errors" class="auto internal xref">Section 4.3.1</a>) or on a poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>). At code
-redemption, it returns <code>invalid_grant</code> (<a href="#token-error" class="auto internal xref">Section 4.6</a>).<a href="#section-3.5-6" class="pilcrow">¶</a></p>
+change. If a check fails, the provider <span class="bcp14">MUST</span> stop setup and <span class="bcp14">MUST NOT</span>
+apply the proposed changes. This does not prevent disablement required
+by <a href="#disable" class="auto internal xref">Section 5.6</a>. After PAR, the publisher returns <code>access_denied</code> at the
+authorization endpoint (<a href="#authorization-errors" class="auto internal xref">Section 4.3.1</a>) or on a poll
+(<a href="#polling" class="auto internal xref">Section 6.3.2</a>). At code redemption, it returns <code>invalid_grant</code>
+(<a href="#token-error" class="auto internal xref">Section 4.6</a>).<a href="#section-3.5-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2624,9 +2627,11 @@ response_type=code
             <dt id="section-4.2.3-2.1"><code>invalid_client</code></dt>
             <dd style="margin-left: 1.5em" id="section-4.2.3-2.2">
               <p id="section-4.2.3-2.2.1">Client authentication failed, or the Client ID Metadata Document is
-not acceptable. If a temporary failure prevents its retrieval, the
-authorization server responds with HTTP status code 503 instead
-(Section 6.1 of <span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>).<a href="#section-4.2.3-2.2.1" class="pilcrow">¶</a></p>
+not acceptable. If a temporary failure prevents retrieval of the
+document or the client's keys and no usable copy remains
+(<a href="#key-refresh" class="auto internal xref">Section 5.5.1</a>), the authorization server responds with HTTP status
+code 503 instead (Section 6.1 of
+<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>).<a href="#section-4.2.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
             <dd class="break"></dd>
 <dt id="section-4.2.3-2.3"><code>invalid_dpop_proof</code></dt>
@@ -2691,7 +2696,7 @@ approval, unless the server defers the token response
 Tenant verification includes any additional confirmation the service
 requires from a customer contact.<a href="#section-4.3-5" class="pilcrow">¶</a></p>
 <p id="section-4.3-6">The authorization server <span class="bcp14">MUST</span> bind the authorization code to the request
-and <span class="bcp14">MUST NOT</span> change any configuration before the code is redeemed.<a href="#section-4.3-6" class="pilcrow">¶</a></p>
+and <span class="bcp14">MUST NOT</span> apply the proposed changes before the code is redeemed.<a href="#section-4.3-6" class="pilcrow">¶</a></p>
 <div id="authorization-errors">
 <section id="section-4.3.1">
           <h4 id="name-authorization-errors">
@@ -2779,9 +2784,9 @@ after a nonce challenge.<a href="#section-4.4-4.1.1" class="pilcrow">¶</a></p>
         </ol>
 <p id="section-4.4-5">If the server defers the token response, it postpones steps 3 and 4
 until it processes a qualifying poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>).<a href="#section-4.4-5" class="pilcrow">¶</a></p>
-<p id="section-4.4-6">If any check or change fails, the server <span class="bcp14">MUST NOT</span> issue a token and <span class="bcp14">MUST</span>
-leave the configuration unchanged. Once consumed, the code remains
-unusable even if a later check or the commit fails.<a href="#section-4.4-6" class="pilcrow">¶</a></p>
+<p id="section-4.4-6">If any check or change fails, the server <span class="bcp14">MUST NOT</span> issue a token or apply
+any of the proposed changes. Once consumed, the code remains unusable
+even if a later check or the commit fails.<a href="#section-4.4-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="token-response">
@@ -3271,9 +3276,9 @@ period. It measures that period from receipt of the authorization code
 or deferral code. Canceling the deferral code ends the wait if the
 authorization server metadata indicates support for cancellation
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8.4" class="relref">Section 8.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>).<a href="#section-5.3.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.3.1-4">If the response to the token request is lost, 600 seconds are sufficient
-even if the publisher deferred the response, because it commits a
-deferred setup only while processing a poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-4">If the response to the initial token request is lost, 600 seconds are
+sufficient even if the publisher deferred the response, because it
+commits a deferred setup only while processing a poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4404,9 +4409,10 @@ identifiers, and endpoints for the operator and tenant
 <p id="section-8.3.3-2">For every setup, including a retry or an update, each provider <span class="bcp14">MUST</span>
 retrieve the peer's metadata again. The publisher does so after it
 receives the pushed authorization request, and the application after it
-receives the configuration response. If that copy is more than 24 hours
-old at commit or installation, the provider <span class="bcp14">MUST</span> retrieve the metadata
-again before the checks in <a href="#rechecks" class="auto internal xref">Section 3.5</a>.<a href="#section-8.3.3-2" class="pilcrow">¶</a></p>
+receives the configuration response. For the checks at commit and
+installation (<a href="#rechecks" class="auto internal xref">Section 3.5</a>), each provider <span class="bcp14">MUST</span> use the latest validated
+metadata. If that metadata has expired or is more than 24 hours old, the
+provider <span class="bcp14">MUST</span> first retrieve and validate it again.<a href="#section-8.3.3-2" class="pilcrow">¶</a></p>
 <p id="section-8.3.3-3">The service provider's origin is the application origin, and the
 identity provider's origin is the origin of the authorization server's
 issuer identifier. An entity identifier that is not an HTTPS URL at the
@@ -4810,8 +4816,8 @@ and groups of <code>tenant</code>.<a href="#section-9.2-2.1.1" class="pilcrow">�
 users and groups of <code>aud_tenant</code> to the publisher.<a href="#section-9.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-9.2-3">The publisher <span class="bcp14">MUST</span> also tell its administrator whether the application
-will be able to read users and groups from other sources
+<p id="section-9.2-3">Before approval, the publisher <span class="bcp14">MUST</span> also tell its administrator whether
+the application will be able to read users and groups from other sources
 (<a href="#scim-operations" class="auto internal xref">Section 9.4.2</a>).<a href="#section-9.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -5251,7 +5257,9 @@ target.<a href="#section-10.5.2-2.4.1" class="pilcrow">¶</a></p>
 <p id="section-10.5.2-3">If a grant fails any of these rules, the server <span class="bcp14">MUST</span> return the
 <code>invalid_grant</code> error code, even if the failure concerns the requested
 resource. If a server failure prevents a check, it responds with an HTTP
-5xx status code instead. <a href="#key-refresh" class="auto internal xref">Section 5.5.1</a> covers unavailable keys.<a href="#section-10.5.2-3" class="pilcrow">¶</a></p>
+5xx status code instead. <a href="#key-refresh" class="auto internal xref">Section 5.5.1</a> covers unavailable keys. If the
+grant is valid but lacks a permission, the errors in
+<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-7" class="relref">Section 7</a> of [<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span> apply.<a href="#section-10.5.2-3" class="pilcrow">¶</a></p>
 <p id="section-10.5.2-4">The server evaluates permissions only in the selected application
 tenant. It <span class="bcp14">MUST NOT</span> retry a failed grant against another tenant's
 registration.<a href="#section-10.5.2-4" class="pilcrow">¶</a></p>
@@ -5384,9 +5392,9 @@ service still needs its own approvals.<a href="#section-12.1-2" class="pilcrow">
 prove control of an identifier or endpoint. Each provider <span class="bcp14">MUST</span> verify
 operator assignments, including independent verification of values
 outside the peer's origin. The one exception is the metadata of a
-verified issuer (<a href="#discovery" class="auto internal xref">Section 3.2</a>), which its operator controls.
-<a href="#metadata-refresh" class="auto internal xref">Section 5.5</a> limits the changes that a later metadata refresh
-can make.<a href="#section-12.1-3" class="pilcrow">¶</a></p>
+verified issuer, whose operator controls the endpoints and key sources
+in it (<a href="#discovery" class="auto internal xref">Section 3.2</a>). <a href="#metadata-refresh" class="auto internal xref">Section 5.5</a> limits the changes that a
+later metadata refresh can make.<a href="#section-12.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="browser">
