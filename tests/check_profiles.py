@@ -93,6 +93,11 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("`grant_types_supported` MUST also include `client_credentials`. "
                       "The client MUST check for this value before PAR and abort setup if "
                       "it is missing.", " ".join(section("capabilities").split()))
+        self.assertIn("MUST reject a pushed request for such a service if either value "
+                      "is missing", " ".join(section("client-document").split()))
+        self.assertIn("The publisher MUST NOT grant access based on a connection if a "
+                      "request omits `authorization_details`.",
+                      " ".join(section("access-scope").split()))
         self.assertIn("The publisher MUST support the client credentials grant as "
                       "described in {{access}} and advertise it ({{capabilities}}).",
                       " ".join(section("scim-access").split()))
@@ -126,6 +131,8 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("contains the array from this token request, unchanged", text)
         self.assertIn("valid only at the requested `resource`, for this client, "
                       "connection and granted scopes", text)
+        self.assertIn("If the service defines scopes, the response MUST include `scope` "
+                      "with the granted scopes.", text)
         self.assertIn("MUST bind the access token to the key of the DPoP proof in the "
                       "token request", text)
 
@@ -134,7 +141,7 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("no active connection matches the client and the value, or the "
                       "client no longer has permission. The server MUST NOT disclose "
                       "which of these applies.", text)
-        self.assertIn("returns the last two errors only after it has matched an active "
+        self.assertIn("reports an unauthorized resource or scope only after it has matched an active "
                       "connection of the authenticated client", text)
 
     def test_token_decides_the_service_at_a_shared_url(self):
@@ -1454,6 +1461,14 @@ class ClientAccess(unittest.TestCase):
             with self.subTest(missing=name):
                 self.assertFalse(self.valid({k: v for k, v in self.detail.items() if k != name}))
 
+    def test_terms_for_setup_and_token_requests(self):
+        text = " ".join(section("client-access-details").split())
+        self.assertIn("They are REQUIRED at setup and absent from token requests", text)
+        self.assertIn("Their order is not significant in comparisons.", text)
+        self.assertIn("MUST NOT offer a resource or scope that gives access to the tenant "
+                      "configuration endpoint or to SCIM endpoints used for user "
+                      "provisioning", text)
+
     def test_token_request_names_the_connection_but_not_its_terms(self):
         requests = AccessTokenRequests()
         requests.connections = [dict(
@@ -1476,8 +1491,9 @@ class ClientAccess(unittest.TestCase):
     def test_administrator_sees_who_and_what(self):
         text = " ".join(section("client-access-approval").split())
         self.assertIn("The complete client identifier, and whether the publisher has "
-                      "independently verified who operates the client. If it has not, it "
-                      "MUST mark the client's name and logo as unverified.", text)
+                      "independently verified who operates that exact client.", text)
+        self.assertIn("MUST mark the client's name, logo and tenant identifier as "
+                      "supplied by the client", text)
         self.assertIn("Each requested resource, and what each scope permits.", text)
         self.assertIn("MUST NOT commit with fewer or additional resources or scopes.", text)
 
@@ -1514,7 +1530,7 @@ class AccessTokenRequests(unittest.TestCase):
         values = resource if isinstance(resource, list) else [resource]
         # A parameter without a value is treated as omitted.
         if len(values) != 1 or not values[0]:
-            return "invalid_request"
+            return "invalid_target"
         resource, = values
         if set(detail) != {"type", "tenant", "aud_tenant"}:
             return "invalid_authorization_details"
@@ -1590,7 +1606,7 @@ class AccessTokenRequests(unittest.TestCase):
                 self.assertEqual(self.issue(self.detail, value), "invalid_target")
         for values in ([self.base, self.base], [self.base, self.DEVICES], [], [""], "", None):
             with self.subTest(values=values):
-                self.assertEqual(self.issue(self.detail, values), "invalid_request")
+                self.assertEqual(self.issue(self.detail, values), "invalid_target")
 
     def test_scopes_can_only_narrow(self):
         self.assertEqual(self.issue(self.detail, self.base, scope="users"), "invalid_scope")
@@ -3057,11 +3073,12 @@ class ClientIdMetadata(unittest.TestCase):
         self.assertFalse(self.accept(CLIENT, "P42", document=lambda: self.document,
                                      operators=set(), permissions={}))
         text = " ".join(section("client-access-permission").split())
+        self.assertIn("unless the operator has limited or withdrawn that permission", text)
         self.assertIn("For this service only, a client that the authorization server "
                       "authenticates using its Client ID Metadata Document", text)
         self.assertIn("MUST be able to block a client identifier or an origin. When it "
-                      "blocks a client, it MUST disable the client's connections for this "
-                      "service", text)
+                      "blocks either, it MUST disable the connections of every affected "
+                      "client for this service", text)
         self.assertIn("MUST NOT rely on this section for an origin where it knows that "
                       "parties other than the operator can publish documents", text)
 

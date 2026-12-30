@@ -425,7 +425,9 @@ in advance:
 If the client uses a service that gives access to protected resources
 ({{access}}), `grant_types` in its registration MUST include both
 `authorization_code` and `client_credentials`. If the member is omitted,
-only `authorization_code` applies ({{Section 2 of RFC7591}}).
+only `authorization_code` applies ({{Section 2 of RFC7591}}). The
+authorization server MUST reject a pushed request for such a service if
+either value is missing ({{par-error}}).
 
 A document that meets these requirements serves as the trusted
 registration. For example, Payroll publishes this document at the URL in
@@ -733,7 +735,7 @@ request under {{access}} contains only the three common members.
 Both objects use the same comparison rules.
 
 * Compare strings, including URIs, exactly ({{Section 6.2.1 of
-  RFC3986}}).
+  RFC3986}}), unless the service defines another rule for a member.
 * Compare array elements in order.
 * Ignore member order when comparing JSON objects ({{RFC8259}}).
 
@@ -1193,6 +1195,10 @@ error codes.
 : Invalid details, unsupported type, or no client permission for the
   tenant or type.
 
+`unauthorized_client`
+: The client's registration lacks a grant type that the service requires
+  ({{client-document}}).
+
 `invalid_request`
 : Missing `S256` challenge method, forbidden `scope` or `resource`, or
   `dpop_jkt` inconsistent with the proof ({{Section 10.1 of RFC9449}}).
@@ -1478,7 +1484,9 @@ use.
 
 Client authentication identifies the application but not the tenant for
 which it acts. The token request therefore names both tenants, and the
-publisher grants access only under a connection between them.
+publisher grants access only under a connection between them. The
+publisher MUST NOT grant access based on a connection if a request omits
+`authorization_details`.
 
 The application MUST name a tenant in `aud_tenant` only when acting for
 that tenant and MUST prevent one of its tenants from causing it to use
@@ -1552,13 +1560,15 @@ following.
 
 ## Token Response {#access-response}
 
-The parameters and restrictions in {{token-response}} apply with two
-exceptions.
+The parameters and restrictions in {{token-response}} apply with the
+following differences.
 
 * The `authorization_details` parameter contains the array from this
   token request, unchanged.
 * The access token is valid only at the requested `resource`, for this
   client, connection and granted scopes.
+* If the service defines scopes, the response MUST include `scope` with
+  the granted scopes.
 
 The authorization server MUST bind the access token to the key of the
 DPoP proof in the token request.
@@ -1569,7 +1579,8 @@ The authorization server applies {{Section 5.2 of RFC6749}} and the
 client authentication and proof errors in {{par-error}}.
 
 `invalid_request`
-: A required parameter is missing, or a parameter is repeated.
+: A required parameter other than `resource` is missing, or a parameter
+  other than `resource` is repeated.
 
 `unauthorized_client`
 : The client's registration does not permit the grant type.
@@ -1580,14 +1591,15 @@ client authentication and proof errors in {{par-error}}.
   disclose which of these applies.
 
 `invalid_target`
-: The matching connection does not authorize the requested `resource`.
+: The `resource` parameter is missing or repeated, or the matching
+  connection does not authorize the resource ({{Section 2 of RFC8707}}).
 
 `invalid_scope`
 : The matching connection does not authorize a requested scope, or the
   service defines no scopes.
 
-The server returns the last two errors only after it has matched an
-active connection of the authenticated client.
+The server reports an unauthorized resource or scope only after it has
+matched an active connection of the authenticated client.
 
 If the authorization server is unable to complete a check because of a
 server failure, it responds with an HTTP 5xx status code. After such a
@@ -2157,17 +2169,20 @@ resources and scopes that the administrators approved.
 
 The service type is
 `urn:ietf:params:oauth:tenant-connection:client-access`. The request
-adds two REQUIRED members.
+adds two members. They are REQUIRED at setup and absent from token
+requests ({{access-request}}).
 
 `locations`
 : Nonempty array of distinct strings ({{Section 2.2 of RFC9396}}). Each
   is the absolute URI, without a fragment component, of a protected
-  resource that the client will use as `resource` ({{RFC8707}}).
+  resource that the client will use as `resource` ({{RFC8707}}). The
+  application obtains the exact values from the publisher, for example
+  from its API documentation.
 
 `scope`
 : Nonempty string of distinct scopes ({{Section 3.3 of RFC6749}}). The
-  scopes apply to every resource in `locations`. The same scopes in
-  another order are a different value ({{comparison}}).
+  scopes apply to every resource in `locations`. Their order is not
+  significant in comparisons.
 
 Payroll requests read access to the directory of `AcmeStaff`.
 
@@ -2184,10 +2199,11 @@ Payroll requests read access to the directory of `AcmeStaff`.
 ]
 ~~~
 
-The publisher MUST reject a request that names a resource or scope it
-does not offer for this service. It MUST NOT offer the tenant
-configuration endpoint or a SCIM base URI used for user provisioning
-({{scim-response}}).
+The publisher MUST reject a pushed request that names a resource or
+scope it does not offer for this service, using the
+`invalid_authorization_details` error code ({{par-error}}). It MUST NOT
+offer a resource or scope that gives access to the tenant configuration
+endpoint or to SCIM endpoints used for user provisioning ({{scim}}).
 
 An application that does not divide its customers into tenants still
 supplies an identifier that it controls, such as an account identifier.
@@ -2201,7 +2217,8 @@ MAY commit without confirmation ({{completion}}).
 For this service only, a client that the authorization server
 authenticates using its Client ID Metadata Document
 ({{client-document}}) has permission to represent every tenant that its
-origin assigns. The origin itself identifies the operator. No earlier
+origin assigns, unless the operator has limited or withdrawn that
+permission. The origin itself identifies the operator. No earlier
 relationship between the operators is needed, and the server can
 retrieve the document without first verifying who the operator is
 ({{ssrf}}).
@@ -2212,10 +2229,11 @@ client. It does not let the client sign in users or act for another
 client.
 
 A publisher can still require registration or permission in advance. It
-MUST be able to block a client identifier or an origin. When it blocks a
-client, it MUST disable the client's connections for this service
-({{disable}}). It MUST NOT rely on this section for an origin where it
-knows that parties other than the operator can publish documents.
+MUST be able to block a client identifier or an origin. When it blocks
+either, it MUST disable the connections of every affected client for
+this service ({{disable}}). It MUST NOT rely on this section for an
+origin where it knows that parties other than the operator can publish
+documents.
 
 ## Administrator Authority {#client-access-approval}
 
@@ -2231,8 +2249,11 @@ Before approval, the publisher MUST also show its administrator all of
 the following.
 
 * The complete client identifier, and whether the publisher has
-  independently verified who operates the client. If it has not, it MUST
-  mark the client's name and logo as unverified.
+  independently verified who operates that exact client. Verifying the
+  operator of the origin is not enough, because others might be able to
+  publish documents there. If the publisher has not verified the client,
+  it MUST mark the client's name, logo and tenant identifier as supplied
+  by the client.
 * Each requested resource, and what each scope permits.
 * That access continues without a signed-in user until the connection is
   disabled or removed.
@@ -2276,6 +2297,10 @@ three checks.
 2. **Tenant.** Restrict access to the connection's `tenant`, regardless
    of the request URI or content.
 3. **Scope.** Permit only operations that the granted scopes allow.
+
+If the first check fails, the publisher responds as described in
+{{Section 7.1 of RFC9449}}. If the scopes are insufficient, it uses the
+`insufficient_scope` error code ({{Section 3.1 of RFC6750}}).
 
 The token represents the application, not a user. It is not evidence that
 a user is present or has consented.
@@ -2625,7 +2650,7 @@ address to an existing account could give the attacker control of it.
 
 ## User Provisioning {#scim-security}
 
-A stolen signing key can allow changes to accounts, recovery addresses
+A stolen client key can allow changes to accounts, recovery addresses
 and group memberships until the key or connection is disabled. Changes
 survive removal. In addition to {{scim-permissions}}, publishers SHOULD
 limit operations and attributes to those needed. Disabling provisioning
@@ -2645,6 +2670,13 @@ each customer limit which clients its administrators can approve, and
 SHOULD limit setup requests from clients whose operator it has not
 verified. {{disable}} requires each provider to let administrators
 review and disable connections.
+
+A party that gains control of the client identifier's URL, for example
+after the domain expires, can publish its own keys and use every
+connection of the client (Section 10.4 of
+{{I-D.ietf-oauth-client-id-metadata-document}}). Because no user is
+involved, nobody might notice. Administrators are advised to remove
+connections that are no longer needed.
 
 The approved scopes limit what a compromised client can do.
 Applications SHOULD request only the scopes they need.
