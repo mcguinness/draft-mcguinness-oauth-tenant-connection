@@ -306,8 +306,8 @@ Table of Contents
       configuration, using a confidential OAuth client.
 
    Publisher  The provider that authorizes the request and supplies the
-      approved configuration.  It operates the authorization server and
-      the tenant configuration endpoint (Section 4.7).
+      approved configuration.  It operates the authorization server used
+      for setup and the tenant configuration endpoint (Section 4.7).
 
    Tenant  A customer's administrative domain at one provider.
 
@@ -426,21 +426,23 @@ Table of Contents
 
    The following table shows what each provider does in each service.
 
-   +===================+===========================+===================+
-   | Service           | Application               | Publisher         |
-   +===================+===========================+===================+
-   | OpenID Connect    | Relying Party             | OpenID Provider   |
-   +-------------------+---------------------------+-------------------+
-   | SAML 2.0          | Service provider          | Identity provider |
-   +-------------------+---------------------------+-------------------+
-   | User              | SCIM client               | SCIM service      |
-   | provisioning      |                           | provider          |
-   +-------------------+---------------------------+-------------------+
-   | Workload          | Authorization server that | Workload identity |
-   |                   | accepts workload grants   | provider          |
-   +-------------------+---------------------------+-------------------+
+     +==============+===========================+===================+
+     | Service      | Application               | Publisher         |
+     +==============+===========================+===================+
+     | OpenID       | Relying Party             | OpenID Provider   |
+     | Connect      |                           |                   |
+     +--------------+---------------------------+-------------------+
+     | SAML 2.0     | Service provider          | Identity provider |
+     +--------------+---------------------------+-------------------+
+     | User         | SCIM client               | SCIM service      |
+     | provisioning |                           | provider          |
+     +--------------+---------------------------+-------------------+
+     | Workload     | Operates the              | Operates the      |
+     |              | authorization server that | workload identity |
+     |              | accepts workload grants   | provider          |
+     +--------------+---------------------------+-------------------+
 
-                                  Table 1
+                                 Table 1
 
    "Workload" is registration of a workload identity provider.
 

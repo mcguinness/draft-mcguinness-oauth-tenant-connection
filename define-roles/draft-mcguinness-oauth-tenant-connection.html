@@ -1735,8 +1735,8 @@ using a confidential OAuth client.<a href="#section-1.3-3.8.1" class="pilcrow">�
 <dt id="section-1.3-3.9">Publisher</dt>
           <dd style="margin-left: 1.5em" id="section-1.3-3.10">
             <p id="section-1.3-3.10.1">The provider that authorizes the request and supplies the approved
-configuration. It operates the authorization server and the tenant
-configuration endpoint (<a href="#read" class="auto internal xref">Section 4.7</a>).<a href="#section-1.3-3.10.1" class="pilcrow">¶</a></p>
+configuration. It operates the authorization server used for setup and
+the tenant configuration endpoint (<a href="#read" class="auto internal xref">Section 4.7</a>).<a href="#section-1.3-3.10.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-1.3-3.11">Tenant</dt>
@@ -1937,8 +1937,8 @@ assertions (<a href="#access" class="auto internal xref">Section 7</a>).<a href=
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Workload</td>
-              <td class="text-left" rowspan="1" colspan="1">Authorization server that accepts workload grants</td>
-              <td class="text-left" rowspan="1" colspan="1">Workload identity provider</td>
+              <td class="text-left" rowspan="1" colspan="1">Operates the authorization server that accepts workload grants</td>
+              <td class="text-left" rowspan="1" colspan="1">Operates the workload identity provider</td>
             </tr>
           </tbody>
         </table>
