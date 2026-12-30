@@ -1005,12 +1005,17 @@ class SeparateApproval(unittest.TestCase):
 
     @staticmethod
     def approve(terms, *, approver="admin", requester="user", authority=True,
-                authenticated=True, requester_shown=True):
+                authenticated=True, requester_shown=True, advance_users=None):
         if not (authority and authenticated):
             raise PermissionError
-        if approver != requester and not requester_shown:
+        approval = {"terms": dict(terms), "expires": 100, "revoked": False, "authority": True}
+        if requester is None:
+            if not advance_users:
+                raise PermissionError
+            approval["users"] = advance_users
+        elif approver != requester and not requester_shown:
             raise PermissionError
-        return {"terms": dict(terms), "expires": 100, "revoked": False, "authority": True}
+        return approval
 
     @staticmethod
     def valid(approval, terms, now):
@@ -1048,8 +1053,15 @@ class SeparateApproval(unittest.TestCase):
         approval["setup"] = setup
         return True
 
+    def test_advance_approval_requires_authentication_authority_and_permitted_users(self):
+        for missing in ("authenticated", "authority", "advance_users"):
+            options = dict(authenticated=True, authority=True, advance_users={"user"})
+            options[missing] = False
+            with self.subTest(missing=missing), self.assertRaises(PermissionError):
+                self.approve(self.TERMS, requester=None, **options)
+
     def test_advance_approval_applies_to_the_first_matching_setup_only(self):
-        approval = dict(self.approve(self.TERMS), users={"user"})
+        approval = self.approve(self.TERMS, requester=None, advance_users={"user"})
         # Other values, another requester or an expired approval do not use it up.
         self.assertFalse(self.bind(approval, "s1", "user", dict(self.TERMS, tenant="A66")))
         self.assertFalse(self.bind(approval, "s2", "other", self.TERMS))
@@ -2372,8 +2384,14 @@ class ReviewedRequirements(unittest.TestCase):
          "The following requirements apply to assertions for this connection."),
         ("separate-approval",
          "Separate approval and advance approval are each OPTIONAL."),
+        ("overview",
+         "At each provider, an administrator approves the service."),
         ("separate-approval",
-         "For advance approval it MUST instead identify who can use the approval."),
+         "In both cases, the provider MUST actively authenticate the approving "
+         "administrator and verify the administrator's authority ({{admin-approval}})."),
+        ("separate-approval",
+         "An administrator approves the service before setup starts. The provider MUST "
+         "tell the administrator who can use the approval."),
         ("separate-approval",
          "At the approval step, the provider MUST bind an unused advance approval to the "
          "setup if the requester is authorized to use it and all approved terms match "
@@ -2438,7 +2456,7 @@ class ReviewedRequirements(unittest.TestCase):
          "application assumes that the publisher can still commit an abandoned setup for "
          "the corresponding period."),
         ("recovery",
-         "To **restart**, abandon setup, wait if required ({{commit-deadlines}}) and start "
+         "To **restart**, the client abandons setup, waits if required ({{commit-deadlines}}) and starts "
          "a new authorization with the same details and fresh approval."),
         ("recovery",
          "| Code redemption response lost or HTTP 5xx | The publisher might have "

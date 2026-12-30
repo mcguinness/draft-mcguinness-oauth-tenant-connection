@@ -167,20 +167,21 @@ two tenants of the same customer. One provider, the application, uses
 the OAuth 2.0 authorization code grant {{RFC6749}} to request a service
 from the other provider, the publisher. The application identifies the
 service and both tenants using Rich Authorization Requests {{RFC9396}}.
-The resulting access token lets the application retrieve the approved
-configuration from the publisher.
-
-A service can also authorize access to protected resources after setup.
-The application exchanges a signed JWT, called a connection assertion,
-for an access token for one such resource ({{access}}). This requires
-no further administrator interaction or exchange of long-lived access
-tokens during setup.
+It uses the resulting access token to retrieve the approved
+configuration from the publisher. For user provisioning, it then uses
+signed connection assertions to obtain access tokens ({{access}}).
 
 A connection covers one service. An administrator at each provider
 approves the service for the specified pair of tenants. SSO and user
 provisioning require separate approvals even when the same person
 configures both. Each provider can disable a connection independently
 ({{lifecycle}}).
+
+The protocol assumes that the publisher already has permission from
+the application operator for the client to represent the application
+tenant ({{client}}). The application must already know the publisher's
+operator and be able to verify the publisher's issuer identifier
+({{discovery}}).
 
 Approval at both providers does not establish that the same customer
 owns both tenants ({{tenant-substitution}}). Either provider can
@@ -216,8 +217,9 @@ The following are outside the scope of this document.
 
 The requester carries out setup in a browser, starting at the
 application or following a publisher's link ({{initiation}}).
-An authorized requester can approve the service at either provider.
-Another administrator can approve separately ({{separate-approval}}).
+At each provider, an administrator approves the service. This can be
+the requester, if authorized, or another administrator
+({{separate-approval}}).
 
 ## Connecting Acme to Payroll {#overview-example}
 
@@ -596,10 +598,15 @@ rotation alone does not invalidate approval.
 
 Separate approval and advance approval are each OPTIONAL.
 
-For separate approval the provider MUST actively authenticate the
-approving administrator and MUST identify the requester to that
-administrator. For advance approval it MUST instead identify who can
-use the approval.
+In both cases, the provider MUST actively authenticate the approving
+administrator and verify the administrator's authority ({{admin-approval}}).
+
+* **Separate approval.** An administrator other than the requester
+  approves the service during setup. The provider MUST identify the
+  requester to that administrator.
+* **Advance approval.** An administrator approves the service before
+  setup starts. The provider MUST tell the administrator who can use
+  the approval.
 
 At the approval step, the provider MUST bind an unused advance
 approval to the setup if the requester is authorized to use it and
@@ -626,9 +633,10 @@ and committing the configuration.
 | Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At commit | At commit |
 {: #check-schedule title="Checks at Each Provider"}
 
-When rechecking ownership evidence, verify that it remains valid for
-both qualified tenant identifiers. For conflicts, check existing SSO
-configurations ({{sso-configurations}}, {{sso-selection}}), connections
+When rechecking ownership evidence, each provider verifies that it
+remains valid for both qualified tenant identifiers. To detect
+conflicts, the provider checks existing SSO configurations
+({{sso-configurations}}, {{sso-selection}}), connections
 and client bindings ({{connection-state}}, {{update}}), changes since
 approval ({{changes-after-approval}}), and local prohibitions
 ({{restoration}}).
@@ -1115,14 +1123,16 @@ and approval. It MUST then make the checks and commit as described in
 result in a commit after the client abandons the setup
 ({{commit-deadlines}}).
 
-Apply {{Section 6.6 of I-D.ietf-oauth-deferred-token-response}}.
+The authorization server applies
+{{Section 6.6 of I-D.ietf-oauth-deferred-token-response}} and returns
+the following errors.
 
-* Return `invalid_dpop_proof` for missing, invalid or differently
+* `invalid_dpop_proof` for missing, invalid or differently
   keyed proofs, and `use_dpop_nonce` for a nonce challenge
   ({{Section 8 of RFC9449}}).
-* Return `access_denied` for denied approval or failed checks. The
+* `access_denied` for denied approval or failed checks. The
   publisher MUST NOT disclose which check failed.
-* If server failure prevents a check or commit, return HTTP 5xx.
+* HTTP 5xx if server failure prevents a check or commit.
   The deferral code remains usable until expiration.
 
 ### Approval and Session Lifetime {#approval-lifetime}
@@ -1139,9 +1149,9 @@ or administrator session does not end the pending request.
 The client MUST NOT replay an authorization code or automatically retry
 a denial. Failed authorization or token requests require a new setup
 except as shown in {{retry-actions}} or while polling ({{polling}}).
-To **restart**,
-abandon setup, wait if required ({{commit-deadlines}}) and start a new
-authorization with the same details and fresh approval.
+To **restart**, the client abandons setup, waits if required
+({{commit-deadlines}}) and starts a new authorization with the same
+details and fresh approval.
 
 | Event | What the application does |
 | --- | --- |
@@ -1162,7 +1172,8 @@ peer.
 
 ## PAR Endpoint Errors {#par-error}
 
-Apply {{Section 2.3 of RFC9126}} with these mappings.
+The authorization server applies {{Section 2.3 of RFC9126}} with these
+error codes.
 
 `invalid_client`
 : Client authentication failed or the Client ID Metadata Document is
@@ -1181,38 +1192,44 @@ Apply {{Section 2.3 of RFC9126}} with these mappings.
 
 At PAR and code redemption, a missing or invalid proof results in
 `invalid_dpop_proof`. An explicit `dpop_jkt` cannot replace the proof.
-For `use_dpop_nonce`, retry with the supplied nonce, a new proof for
-the same key and a new client assertion ({{Section 8 of RFC9449}}).
+For `use_dpop_nonce`, the client retries with the supplied nonce, a new
+proof for the same key and a new client assertion ({{Section 8 of RFC9449}}).
 
 ## Authorization Endpoint Errors {#authorization-errors}
 
-Apply {{Section 4.1.2.1 of RFC6749}}. Return `invalid_request` for a
-missing `request_uri` or an attempt to override pushed values. Return
-`access_denied` for a failed permission, approval or tenant check,
-a local prohibition, or conflicting configuration.
+The authorization server applies {{Section 4.1.2.1 of RFC6749}}.
+It returns `invalid_request` for a missing `request_uri` or an attempt
+to override pushed values. It returns `access_denied` for a failed
+permission, approval or tenant check, a local prohibition, or
+conflicting configuration.
 
 ## Token Endpoint Errors {#token-error}
 
-At code redemption apply {{Section 5.2 of RFC6749}} and the client
-authentication and proof errors in {{par-error}}. A different proof
-key from PAR results in `invalid_dpop_proof`.
+At code redemption, the authorization server applies
+{{Section 5.2 of RFC6749}} and the client authentication and proof
+errors in {{par-error}}. A different proof key from PAR results in
+`invalid_dpop_proof`.
 
-* `invalid_request` — `authorization_details` is present or the client
-  omitted `completion_mode` after including it at PAR.
-* `invalid_grant` — Invalid code, denied approval or failed check.
-  The server MUST NOT reveal which check failed or whether a connection
-  exists.
-* HTTP 5xx — A server failure prevented a check or commit.
+`invalid_request`
+: The request contains `authorization_details` or the client omitted
+  `completion_mode` after including it at PAR.
+
+`invalid_grant`
+: Invalid code, denied approval or failed check. The server MUST NOT
+  reveal which check failed or whether a connection exists.
+
+HTTP 5xx
+: A server failure prevented a check or commit.
 
 See {{polling}} for polling errors.
 
 ## Configuration Endpoint Errors {#config-error}
 
-Apply {{Section 7.1 of RFC9449}}. Return 400 `invalid_request` for a
-query component. A 401 response MUST include a `WWW-Authenticate` header
-field with a `DPoP` challenge. If the request used the Bearer
-authentication scheme, the challenge MUST NOT contain an error code
-({{Section 3.1 of RFC6750}}).
+The publisher applies {{Section 7.1 of RFC9449}}. It returns HTTP 400
+`invalid_request` for a query component. A 401 response MUST include a
+`WWW-Authenticate` header field with a `DPoP` challenge. If the request
+used the Bearer authentication scheme, the challenge MUST NOT contain
+an error code ({{Section 3.1 of RFC6750}}).
 
 | 401 error | Condition |
 | --- | --- |
@@ -1530,7 +1547,8 @@ from {{scim-response}}.
 
 ## Exchanging the Assertion for a Token {#assertion-request}
 
-Send a DPoP proof for the key in `cnf` and three REQUIRED parameters.
+The application sends a DPoP proof for the key in `cnf` and three
+REQUIRED parameters.
 
 * `grant_type` set to `urn:ietf:params:oauth:grant-type:jwt-pop`.
 * `assertion` containing the connection assertion.
@@ -1617,7 +1635,7 @@ identified in the `cnf` claim.
 
 ## Errors and Retries {#assertion-error}
 
-Apply {{Section 5.2 of RFC6749}} and
+The authorization server applies {{Section 5.2 of RFC6749}} and
 {{I-D.mcguinness-oauth-jwt-grant-pop}}.
 
 `invalid_request`
@@ -1714,7 +1732,8 @@ under {{completion}}.
 
 ### Sign-In and ID Token Validation {#oidc-processing}
 
-Use the authorization code flow with PKCE and client authentication.
+The application uses the authorization code flow with PKCE and client
+authentication.
 Before issuing a sign-in code the publisher MUST verify both conditions.
 
 * The issuer, client and user's tenant identify an active OIDC
@@ -2090,10 +2109,11 @@ MUST NOT send a SCIM request before it commits the configuration.
 
 ### Obtaining a SCIM Access Token {#scim-token}
 
-Use the exact `scim_base_uri` as `resource` in a connection assertion
-({{assertion}}). The token is valid only for SCIM endpoints under that
-URI ({{Section 3.2 of RFC7644}}). The publisher MUST reject setup tokens
-at SCIM endpoints and SCIM tokens at the configuration endpoint.
+The application uses the exact `scim_base_uri` as `resource` in a
+connection assertion ({{assertion}}). The token is valid only for SCIM
+endpoints under that URI ({{Section 3.2 of RFC7644}}). The publisher
+MUST reject setup tokens at SCIM endpoints and SCIM tokens at the
+configuration endpoint.
 
 After a 401 due to expiration, the application can obtain a fresh
 token with a new assertion and repeat the request.
@@ -2331,8 +2351,8 @@ resource. If a server failure prevents a check, it responds with an HTTP
 grant is valid but lacks a permission, the errors in
 {{Section 7 of I-D.carleton-workload-authz-grant}} apply.
 
-Evaluate permissions only in the selected tenant. The server MUST NOT
-retry against another tenant's registration.
+The server evaluates permissions only in the selected tenant. It MUST
+NOT retry against another tenant's registration.
 
 ## Disabling and Replacing Registrations {#workload-disable}
 
@@ -2585,9 +2605,9 @@ limit disclosure.
 
 Providers SHOULD use opaque tenant identifiers, discard transaction
 secrets after use and retain only data needed for operation, compliance
-and audit. Restrict disclosure of identifiers and sign-in endpoints
-to administrators of the connection. Some records remain necessary
-after removal ({{restoration}}, {{saml-reuse}}).
+and audit. Providers disclose tenant identifiers and sign-in endpoints
+only to administrators of the connection. Some records remain
+necessary after removal ({{restoration}}, {{saml-reuse}}).
 
 Provisioning transfers personal data. The application SHOULD send only
 necessary users, groups and attributes. It may also see data from
