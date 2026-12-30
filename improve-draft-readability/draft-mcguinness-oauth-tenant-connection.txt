@@ -178,56 +178,94 @@ Table of Contents
 
 1.  Introduction
 
-   Acme wants employees to sign in to Payroll with their work accounts.
-   For single sign-on (SSO) to work, the providers must connect Acme's
-   tenant A17 at its identity provider to Acme's tenant P42 at Payroll.
-   A mistake at either end could let another customer's employees sign
-   in to Acme's payroll system.
+   An organization can have a separate administrative domain, or tenant,
+   at each of several service providers.  To enable services such as
+   single sign-on (SSO) and user provisioning, the providers need to
+   identify the organization's tenants and agree on the configuration of
+   each service.
 
-   Payroll uses one OAuth client for many customers.  Registering the
-   client identifies Payroll, but leaves two questions open.  Which
-   tenants should the providers connect?  Who authorized SSO between
-   them?
+   Administrators typically exchange identifiers, metadata, and keys
+   manually or through product-specific integrations.  Each provider is
+   configured separately.  An error at either provider can give users of
+   one tenant access to another customer's resources.
 
-   Administrators often copy identifiers, metadata, and keys by hand.
-   This protocol lets the providers exchange configuration directly.  An
-   administrator at each provider approves *one service for one pair of
-   tenants*. If Acme also wants its identity provider to create accounts
-   at Payroll, that requires a separate connection with its own
-   approvals.
+   An application can serve many customers through a single OAuth 2.0
+   client.  Registration of the client does not establish which tenants
+   are to be connected or which services the customer has authorized
+   between them.
+
+   This document defines a protocol for authorizing a connection between
+   two tenants of the same customer.  One provider, the application,
+   uses the OAuth 2.0 authorization code grant [RFC6749] to request a
+   service from the other provider, the publisher.  The application
+   identifies the service and both tenants using Rich Authorization
+   Requests [RFC9396].  It uses the resulting access token to retrieve
+   the approved configuration from the publisher.
+
+   A connection covers one service.  An administrator at each provider
+   approves the service for the specified pair of tenants.  SSO and user
+   provisioning require separate approvals even when the same person
+   configures both.  Each provider can disable a connection
+   independently (Section 7).
+
+   Approval at both providers does not establish that the same customer
+   owns both tenants (Section 13.1).  Either provider can require
+   independent evidence of ownership.  Registration of a workload
+   identity provider always requires it (Section 3.3.1).
 
 1.1.  Scope
 
-   This protocol connects tenants of the same customer.  Approval at
-   both providers does not prove common ownership (Section 13.1).
-   Either provider can require ownership evidence.  Workload identity
-   provider registration always requires it (Section 3.3.1).
+   This document defines authorization details types for SSO using
+   OpenID Connect or SAML 2.0 (Section 8), user provisioning using the
+   System for Cross-domain Identity Management (SCIM) (Section 9), and
+   registration of workload identity providers (Section 11).  Providers
+   implement the roles and services they need.  Section 12 describes how
+   to define additional services.
 
-   Providers choose which roles and services to implement.  As with
-   FastFed [FASTFED], administrators at both providers can set up SSO
-   and user provisioning.  FastFed can configure several services in one
-   handshake.  Here, each service has its own setup and lifecycle.
+   FastFed [FASTFED] also automates setup of SSO and user provisioning
+   and requires administrator confirmation at both providers.  A single
+   FastFed handshake can configure several services within a federation
+   relationship.  This protocol gives each service its own approval and
+   lifecycle.
 
-   This document leaves discovery of a provider from an email address or
-   domain, trust between operators, and migration of existing SSO
-   configurations to other mechanisms.  It does not provide account
-   continuity across independently established SSO configurations.
+   The following are outside the scope of this document.
+
+   *  Discovering a peer provider from an email address or domain.
+
+   *  Establishing trust between provider operators.  Trust between
+      operators does not establish who owns their tenants.
+
+   *  Connecting tenants that belong to different customers.
+
+   *  Migrating existing SSO configurations or preserving account
+      continuity across independently established SSO configurations.
 
 2.  Protocol Overview
 
-2.1.  Connecting Acme to Payroll
+   The person who carries out setup in the browser is the requester.
+   Setup starts at the application or, if supported, at the publisher
+   (Section 6.1).  In either case, the application requests the
+   configuration and the publisher supplies it.
 
-   *  *Payroll is the application.* It uses a confidential OAuth client
-      to request SSO for P42 and retrieve the approved configuration.
-
-   *  *Acme's identity provider is the publisher.* It operates the
-      authorization server for A17 and the protected endpoint that
-      returns the configuration.
-
-   The person who carries out setup in the browser is the *requester*.
    At each provider, the requester can approve the service if authorized
    (Section 3.4).  Another administrator can approve it, including in
    advance (Section 3.5).
+
+2.1.  Connecting Acme to Payroll
+
+   Acme wants employees with accounts in its Staff tenant at the
+   identity provider to sign in to its Production tenant at Payroll.
+
+   *  *Payroll is the application.* It uses a confidential OAuth client
+      to request SSO for Production and retrieve the approved
+      configuration.
+
+   *  *Acme's identity provider is the publisher.* It operates the
+      authorization server for Staff and the protected endpoint that
+      returns the configuration.
+
+   The examples use descriptive tenant identifiers for readability.
+   Providers treat these identifiers as opaque strings (Section 4.1.1).
 
 2.2.  Setup Flow
 
@@ -237,11 +275,11 @@ Table of Contents
    its own configuration effective.
 
    Payroll                                            Identity provider
-   Application (P42)                                    Publisher (A17)
+   Application (Production)                           Publisher (Staff)
        |                                                      |
        | Verify publisher and obtain local approval           |
        |                                                      |
-       |-- Push request for SSO between A17 and P42 --------->|
+       |-- Push SSO request for Staff and Production -------->|
        |<---------------------------------------- request_uri |
        |                                                      |
        |-- Send browser with request_uri -------------------->|
@@ -249,12 +287,12 @@ Table of Contents
        |<--------------- Authorization code (through browser) |
        |                                                      |
        |-- Redeem code -------------------------------------->|
-       |                                 Commit SSO for A17   |
+       |                                 Commit SSO for Staff |
        |<--------------------------------------- Access token |
        |                                                      |
        |-- Retrieve configuration with access token --------->|
        |<-------------------------------------- Configuration |
-       | Verify configuration and commit for P42              |
+       | Verify configuration and commit for Production       |
 
                 Figure 1: Setting Up Single Sign-On for Acme
 
@@ -271,9 +309,7 @@ Table of Contents
    If verification and approval finish while the requester waits, an
    application can set up SSO without publisher-initiated setup
    (Section 6.1), deferred token responses (Section 6.2), or connection
-   assertions (Section 10).  Even when the publisher initiates setup or
-   defers the response, the application sends the request and the
-   publisher commits first.
+   assertions (Section 10).
 
 2.3.  Services and Provider Roles
 
@@ -664,10 +700,11 @@ Table of Contents
    the first one fails or is abandoned.  A setup with different values
    needs its own approval and does not use up the advance approval.
 
-   For example, a Payroll administrator approves SSO for P42 and A17 in
-   advance.  A request for P42 and A66 leaves that approval available.
-   Once Payroll binds the approval to a matching setup, a new setup
-   needs fresh approval even if the original setup failed.
+   For example, a Payroll administrator approves SSO between Staff and
+   Production in advance.  A request to connect Contractors to
+   Production leaves that approval available.  Once Payroll binds the
+   approval to a matching setup, a new setup needs fresh approval even
+   if the original setup failed.
 
 3.6.  Checks During Setup
 
@@ -753,14 +790,14 @@ Table of Contents
 
    aud_tenant  REQUIRED.  The application's identifier for its tenant.
 
-   Payroll's decoded authorization_details parameter identifies A17 at
-   the identity provider and P42 at Payroll.
+   Payroll's decoded authorization_details parameter identifies Staff at
+   the identity provider and Production at Payroll.
 
    [
      {
        "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-       "tenant": "A17",
-       "aud_tenant": "P42"
+       "tenant": "Staff",
+       "aud_tenant": "Production"
      }
    ]
 
@@ -884,7 +921,7 @@ Table of Contents
    Host: login.example
    Content-Type: application/x-www-form-urlencoded
    DPoP: EXAMPLE_PAR_PROOF
-   Content-Length: 549
+   Content-Length: 558
 
    response_type=code
      &client_id=https%3A%2F%2Fpayroll.example%2Foauth%2Fclient
@@ -896,8 +933,8 @@ Table of Contents
      %3Aclient-assertion-type%3Ajwt-bearer
      &client_assertion=EXAMPLE_PAR_ASSERTION
      &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-     %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A%22A17%22
-     %2C%22aud_tenant%22%3A%22P42%22%7D%5D
+     %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A%22Staff
+     %22%2C%22aud_tenant%22%3A%22Production%22%7D%5D
 
 4.3.  Obtaining an Authorization Code
 
@@ -1007,8 +1044,8 @@ Table of Contents
      "authorization_details": [
        {
          "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-         "tenant": "A17",
-         "aud_tenant": "P42"
+         "tenant": "Staff",
+         "aud_tenant": "Production"
        }
      ]
    }
@@ -1072,9 +1109,9 @@ Table of Contents
    {
      "type": "urn:ietf:params:oauth:tenant-connection:oidc",
      "application": "https://payroll.example",
-     "aud_tenant": "P42",
+     "aud_tenant": "Production",
      "issuer": "https://login.example",
-     "tenant": "A17"
+     "tenant": "Staff"
    }
 
 4.6.  Application Confirmation and Commit
@@ -1295,11 +1332,11 @@ Table of Contents
    type  OPTIONAL.  The authorization details type of the requested
       service (Section 4.1).
 
-   The identity provider asks Payroll to connect A17 for SAML SSO.  Line
-   breaks are for display only.
+   The identity provider asks Payroll to connect Staff for SAML SSO.
+   Line breaks are for display only.
 
    GET /connection/start?iss=https%3A%2F%2Flogin.example
-     &tenant=A17
+     &tenant=Staff
      &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Asaml
      HTTP/1.1
    Host: payroll.example
@@ -1802,9 +1839,10 @@ Table of Contents
    It MUST NOT use aud_tenant to select a configuration or as a
    substitute for validating aud (Section 3.1.3.7 of [OIDC-CORE]).
 
-   Suppose the publisher replaces P42 with P99 while Payroll still
-   expects P42.  Even if the issuer, client, and publisher tenant stay
-   the same, Payroll rejects a token with aud_tenant set to P99.
+   Suppose the identity provider switches SSO for Staff from Payroll's
+   Production tenant to its Sandbox tenant.  Payroll still expects
+   Production.  Even though the issuer, client, and publisher tenant
+   match, Payroll rejects an ID Token with aud_tenant set to Sandbox.
 
 8.2.2.1.  When Tenants Need Separate Clients
 
@@ -1813,26 +1851,29 @@ Table of Contents
    is insufficient.  An application using Client ID Metadata Documents
    publishes one document per client identifier.
 
-   In these successive requests at one issuer, Acme owns all four
-   tenants.  Both clients can represent both application tenants.
-   Client 1 is https://payroll.example/oauth/client, and client 2 is
-   https://payroll.example/oauth/client-2.
+   Acme has two tenants at the identity provider (Staff and Contractors)
+   and two at Payroll (Production and Sandbox).  The table shows
+   successive requests at one issuer.  Both clients can represent both
+   Payroll tenants.  Client 1 is https://payroll.example/oauth/client,
+   and client 2 is https://payroll.example/oauth/client-2.
 
-    +===========+=============+========+==============================+
-    | Publisher | Application | Client | Allowed                      |
-    | tenant    | tenant      |        |                              |
-    +===========+=============+========+==============================+
-    | A17       | P42         | 1      | Yes                          |
-    +-----------+-------------+--------+------------------------------+
-    | A66       | P99         | 1      | Yes                          |
-    +-----------+-------------+--------+------------------------------+
-    | A17       | P99         | 1      | No, same issuer, client, and |
-    |           |             |        | publisher tenant as row 1    |
-    +-----------+-------------+--------+------------------------------+
-    | A17       | P99         | 2      | Yes                          |
-    +-----------+-------------+--------+------------------------------+
+    +==================+====================+========+===============+
+    | Publisher tenant | Application tenant | Client | Allowed       |
+    +==================+====================+========+===============+
+    | Staff            | Production         | 1      | Yes           |
+    +------------------+--------------------+--------+---------------+
+    | Contractors      | Sandbox            | 1      | Yes           |
+    +------------------+--------------------+--------+---------------+
+    | Staff            | Sandbox            | 1      | No, conflicts |
+    |                  |                    |        | with row 1    |
+    +------------------+--------------------+--------+---------------+
+    | Staff            | Sandbox            | 2      | Yes           |
+    +------------------+--------------------+--------+---------------+
 
-                  Table 8: Sharing a Client at One Issuer
+                 Table 8: Sharing a Client at One Issuer
+
+   In row 3, the issuer, client, and Staff tenant already select
+   Production.  Row 4 uses a different client to select Sandbox.
 
 8.3.  SAML 2.0
 
@@ -1856,15 +1897,15 @@ Table of Contents
    sp_metadata_uri  REQUIRED.  The HTTPS URL of the service provider's
       metadata document.
 
-   Payroll requests SSO for P42.
+   Payroll requests SSO for Production.
 
    [
      {
        "type": "urn:ietf:params:oauth:tenant-connection:saml",
-       "tenant": "A17",
-       "aud_tenant": "P42",
-       "sp_entity_id": "https://payroll.example/sp/P42",
-       "sp_metadata_uri": "https://payroll.example/md/P42"
+       "tenant": "Staff",
+       "aud_tenant": "Production",
+       "sp_entity_id": "https://payroll.example/sp/Production",
+       "sp_metadata_uri": "https://payroll.example/md/Production"
      }
    ]
 
@@ -1893,17 +1934,17 @@ Table of Contents
       (Section 4.1.1).
 
    In this response, the identity provider registers one ACS location
-   for P42.
+   for Production.
 
    {
      "type": "urn:ietf:params:oauth:tenant-connection:saml",
      "application": "https://payroll.example",
-     "aud_tenant": "P42",
+     "aud_tenant": "Production",
      "issuer": "https://login.example",
-     "tenant": "A17",
-     "idp_entity_id": "https://login.example/saml/A17",
-     "idp_metadata_uri": "https://login.example/md/A17",
-     "acs_locations": ["https://payroll.example/acs/P42"]
+     "tenant": "Staff",
+     "idp_entity_id": "https://login.example/saml/Staff",
+     "idp_metadata_uri": "https://login.example/md/Staff",
+     "acs_locations": ["https://payroll.example/acs/Production"]
    }
 
    When setting up SSO again between the same tenants, the identity
@@ -2200,16 +2241,16 @@ Table of Contents
    service provider.  When Acme's identity provider provisions users at
    Payroll, the providers switch roles from those they filled for SSO.
 
-     +===================+================+=========================+
-     | Service           | Application    | Publisher               |
-     +===================+================+=========================+
-     | SSO               | Payroll (P42)  | Identity provider (A17) |
-     +-------------------+----------------+-------------------------+
-     | User provisioning | Identity       | Payroll (P42)           |
-     |                   | provider (A17) |                         |
-     +-------------------+----------------+-------------------------+
+    +==============+======================+===========================+
+    | Service      | Application          | Publisher                 |
+    +==============+======================+===========================+
+    | SSO          | Payroll (Production) | Identity provider (Staff) |
+    +--------------+----------------------+---------------------------+
+    | User         | Identity provider    | Payroll (Production)      |
+    | provisioning | (Staff)              |                           |
+    +--------------+----------------------+---------------------------+
 
-                     Table 9: Provider Roles for Acme
+                      Table 9: Provider Roles for Acme
 
    Appendix A.2 shows both setups in one browser session.  After setup
    the application uses connection assertions (Section 10) to obtain
@@ -2219,13 +2260,13 @@ Table of Contents
 
    The service type is urn:ietf:params:oauth:tenant-connection:scim.
    The request uses only the common members (Section 4.1).  Payroll is
-   now the publisher, so tenant is P42.
+   now the publisher, so tenant is Production.
 
    [
      {
        "type": "urn:ietf:params:oauth:tenant-connection:scim",
-       "tenant": "P42",
-       "aud_tenant": "A17"
+       "tenant": "Production",
+       "aud_tenant": "Staff"
      }
    ]
 
@@ -2254,16 +2295,16 @@ Table of Contents
       differ from the tenant_configuration_endpoint value of the
       publisher (Section 3.2).
 
-   Payroll returns a base URI for P42 on a different origin from its
-   authorization server.
+   Payroll returns a base URI for Production on a different origin from
+   its authorization server.
 
    {
      "type": "urn:ietf:params:oauth:tenant-connection:scim",
      "application": "https://login.example",
-     "aud_tenant": "A17",
+     "aud_tenant": "Staff",
      "issuer": "https://as.payroll.example",
-     "tenant": "P42",
-     "scim_base_uri": "https://payroll.example/scim/v2/P42"
+     "tenant": "Production",
+     "scim_base_uri": "https://payroll.example/scim/v2/Production"
    }
 
    If scim_base_uri and issuer have different origins, the application
@@ -2503,17 +2544,17 @@ Table of Contents
 
                   Table 10: Tenant Identifiers by Message
 
-   For provisioning, Acme's identity provider signs for A17 and sends
-   the assertion to Payroll for P42.  The resource claim is the SCIM
-   base URI from Section 9.3.
+   For provisioning, Acme's identity provider signs the assertion for
+   Staff and sends it to Payroll for Production.  The resource claim is
+   the SCIM base URI from Section 9.3.
 
    {
      "iss": "https://login.example/oauth/client",
-     "sub": "A17",
-     "tenant": "A17",
+     "sub": "Staff",
+     "tenant": "Staff",
      "aud": "https://as.payroll.example",
-     "aud_tenant": "P42",
-     "resource": "https://payroll.example/scim/v2/P42",
+     "aud_tenant": "Production",
+     "resource": "https://payroll.example/scim/v2/Production",
      "iat": 1798000000,
      "exp": 1798000300,
      "jti": "b7c1f0a2e95d4c38",
@@ -2559,11 +2600,11 @@ Table of Contents
    Host: as.payroll.example
    Content-Type: application/x-www-form-urlencoded
    DPoP: EXAMPLE_ASSERTION_PROOF
-   Content-Length: 157
+   Content-Length: 164
 
    grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
      &assertion=EXAMPLE_CONNECTION_ASSERTION
-     &resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FP42
+     &resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FProduction
 
 10.4.  Validating the Assertion
 
@@ -2675,11 +2716,11 @@ Table of Contents
 
 11.  Workload Identity Provider Registration
 
-   Acme wants workloads in tenant B9 at its build platform to request
-   access to Payroll tenant P42.  Payroll is the application and the
-   build platform is the publisher.  The application registers the
-   publisher's workload identity provider at its own authorization
-   server.
+   Acme wants workloads in its Builds tenant at the build platform to
+   request access to its Production tenant at Payroll.  Payroll is the
+   application and the build platform is the publisher.  The application
+   registers the publisher's workload identity provider at its own
+   authorization server.
 
    This OPTIONAL service defines the registration procedure left open by
    Section 6 of [I-D.carleton-workload-authz-grant].  Each registration
@@ -2699,14 +2740,15 @@ Table of Contents
       URL.
 
    In this example, the build platform has verified through trusted
-   operator information that Payroll designated this server for P42.
+   operator information that Payroll designated this server for
+   Production.
 
    [
      {
        "type":
          "urn:ietf:params:oauth:tenant-connection:workload",
-       "tenant": "B9",
-       "aud_tenant": "P42",
+       "tenant": "Builds",
+       "aud_tenant": "Production",
        "authorization_server": "https://as.payroll.example"
      }
    ]
@@ -2749,9 +2791,9 @@ Table of Contents
    {
      "type": "urn:ietf:params:oauth:tenant-connection:workload",
      "application": "https://payroll.example",
-     "aud_tenant": "P42",
+     "aud_tenant": "Production",
      "issuer": "https://build.example",
-     "tenant": "B9",
+     "tenant": "Builds",
      "workload_issuer": "https://workloads.build.example"
    }
 
@@ -2824,9 +2866,9 @@ Table of Contents
 
    {
      "iss": "https://workloads.build.example",
-     "tenant": "B9",
+     "tenant": "Builds",
      "aud": "https://as.payroll.example",
-     "aud_tenant": "P42"
+     "aud_tenant": "Production"
    }
 
 11.5.2.  Validating a Grant
@@ -2853,9 +2895,8 @@ Table of Contents
    4.  *Registration.* The server MUST find exactly one active
        registration for the source and target.
 
-   For example, the grant above names P42.  Payroll rejects it for a
-   resource in P99 even if workload tenant B9 also has a registration
-   for P99.
+   The grant above names Production.  Payroll rejects it for a resource
+   in Sandbox even if Builds also has a registration for Sandbox.
 
    If a grant fails any of these rules, the server MUST return the
    invalid_grant error code, even if the failure concerns the requested
@@ -3490,9 +3531,9 @@ Appendix A.  Setup Examples
 
 A.1.  Reusing Ownership Evidence
 
-   In this example, the policies of both providers require ownership
-   evidence.  When Acme subscribes, Payroll verifies that Acme owns P42
-   and the identity provider verifies that Acme owns A17.  Each provider
+   Both providers require ownership evidence in this example.  When Acme
+   subscribes, Payroll verifies that Acme owns Production and the
+   identity provider verifies that Acme owns Staff.  Each provider
    independently checks both assignments in an authoritative directory
    that covers both SSO and provisioning.  The directory distinguishes
    Payroll's application origin from its authorization server issuer.
@@ -3517,17 +3558,18 @@ A.2.  SSO Followed by User Provisioning
        provider's client (Section 6.1).
 
       GET /connection/start?iss=https%3A%2F%2Fas.payroll.example
-        &tenant=P42
+        &tenant=Production
         &type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Ascim
         HTTP/1.1
       Host: login.example
 
    3.  The identity provider now acts as the application.  It actively
-       authenticates the administrator, who selects A17 and Payroll, and
-       enters P42.  The identity provider can offer P42 for selection if
-       it already associates it with A17 from SSO.  The SSO connection
-       uses Payroll's application origin, so the identity provider first
-       verifies from trusted operator information that P42 at
+       authenticates the administrator, who selects Staff and Payroll
+       and enters Production.  The identity provider can offer
+       Production for selection if it already associates that tenant
+       with Staff from SSO.  The SSO connection uses Payroll's
+       application origin, so the identity provider first verifies from
+       trusted operator information that Production at
        https://as.payroll.example is the same tenant (Section 3.3).
 
    4.  The identity provider verifies Payroll's issuer identifier.
