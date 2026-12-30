@@ -66,9 +66,9 @@ class DraftRequirements(unittest.TestCase):
                       "another origin", text)
         self.assertIn("apply whenever the authorization server uses a Client ID Metadata "
                       "Document, including for a client that it registered in advance", text)
-        self.assertIn("The document MUST list `private_key_jwt` as a supported client "
-                      "authentication method. The authorization server MUST reject a "
-                      "document that does not meet this requirement.", text)
+        self.assertIn("The document MUST list `private_key_jwt` in "
+                      "`token_endpoint_auth_methods_supported`. The authorization server "
+                      "MUST reject a document that does not meet this requirement.", text)
         self.assertIn("Permission for all tenants is given once for a client identifier",
                       text)
         self.assertIn("nor a Client ID Metadata Document alone grants permission", text)
@@ -1770,7 +1770,7 @@ class CompetingSetups(unittest.TestCase):
 
     def setUp(self):
         self.committed = {}  # Application tenant -> [method, state]
-        self.pending = {}  # Setup name -> (application tenant, method)
+        self.pending = {}  # Setup name -> application tenant, method and progress
         self.publisher = {}  # Application tenant -> method
         self.now = 0
 
@@ -1784,32 +1784,44 @@ class CompetingSetups(unittest.TestCase):
         # The application knows only when it received the code.
         return received + lifetime
 
-    # Every setup uses issuer login.example, publisher tenant A17 and one client,
+    # Every setup uses issuer login.example, publisher tenant AcmeStaff and one client,
     # so any two of them compete.
+    def competitors(self, name):
+        return [s for n, s in self.pending.items()
+                if n != name and (s["until"] is None or self.now <= s["until"])]
+
     def start(self, name, aud_tenant, method):
-        self.pending = {k: v for k, v in self.pending.items()
-                        if not isinstance(v, int) or self.now <= v}
-        if self.committed or self.pending:
+        if self.committed or any(s["aud_tenant"] == aud_tenant for s in self.competitors(name)):
             return False
-        self.pending[name] = (aud_tenant, method)
+        self.pending[name] = dict(aud_tenant=aud_tenant, method=method,
+                                  redeemed=False, until=None)
         return True
 
-    def redeem(self, name):
+    def redeem(self, name, *, arrives=True):
         # The application rechecks before it sends the request.
-        if not isinstance(self.pending.get(name), tuple) or self.committed:
+        setup = self.pending.get(name)
+        if setup is None or setup["until"] is not None or self.committed:
             return False
-        aud_tenant, method = self.pending[name]
+        if any(s["redeemed"] for s in self.competitors(name)):
+            return False
+        setup["redeemed"] = True  # The application has sent the token request.
+        return arrives and self.publisher_commits(setup["aud_tenant"], setup["method"])
+
+    def publisher_commits(self, aud_tenant, method):
+        # One sign-in must not select two configurations. An identical retry is allowed.
+        if self.publisher and self.publisher != {aud_tenant: method}:
+            return False
         self.publisher[aud_tenant] = method
         return True
 
     def commit(self, name):
-        aud_tenant, method = self.pending.pop(name)
-        self.committed[aud_tenant] = [method, "active"]
+        setup = self.pending.pop(name)
+        self.committed[setup["aud_tenant"]] = [setup["method"], "active"]
 
     def discard(self, name, *, safe_after=None):
         # A discarded setup is never committed, but can still block others.
         if safe_after is not None:
-            self.pending[name] = safe_after
+            self.pending[name].update(redeemed=True, until=safe_after)
         else:
             del self.pending[name]
 
@@ -1818,63 +1830,101 @@ class CompetingSetups(unittest.TestCase):
         return active == self.publisher
 
     def test_deferred_setup_cannot_outlive_another_tenants_configuration(self):
-        self.assertTrue(self.start("deferred", "P99", "oidc"))
-        self.assertFalse(self.start("other", "P42", "oidc"))
-        # After P99 is discarded, P42 completes. The publisher then removes it.
-        self.discard("deferred")
-        self.assertTrue(self.start("other", "P42", "oidc"))
+        self.assertTrue(self.start("deferred", "AcmeSandbox", "oidc"))
+        self.assertTrue(self.start("other", "AcmeProd", "oidc"))
+        # AcmeProd completes first. The publisher then removes it.
         self.assertTrue(self.redeem("other"))
         self.commit("other")
-        self.committed["P42"][1] = "disabled"
-        del self.publisher["P42"]
+        self.committed["AcmeProd"][1] = "disabled"
+        del self.publisher["AcmeProd"]
         self.assertFalse(self.redeem("deferred"))
-        self.assertFalse(self.start("again", "P99", "oidc"))
-        # Re-enabling P42 does not make sign-in work through P99.
-        self.committed["P42"][1] = "active"
+        self.assertFalse(self.start("again", "AcmeSandbox", "oidc"))
+        # Re-enabling AcmeProd does not make sign-in work through AcmeSandbox.
+        self.committed["AcmeProd"][1] = "active"
         self.assertEqual(self.publisher, {})
 
+    def test_one_customer_cannot_block_another(self):
+        # Login never approves the request that names Acme's tenant for Birch.
+        self.assertTrue(self.start("birch", "BirchProd", "oidc"))
+        self.assertTrue(self.start("acme", "AcmeProd", "oidc"))
+        self.assertTrue(self.redeem("acme"))
+        self.commit("acme")
+        self.assertTrue(self.agree())
+        self.assertFalse(self.redeem("birch"))
+
+    def test_only_one_code_is_redeemed_at_a_time(self):
+        self.assertTrue(self.start("first", "AcmeProd", "oidc"))
+        self.assertTrue(self.start("second", "AcmeSandbox", "oidc"))
+        self.assertFalse(self.redeem("first", arrives=False))  # The request is lost.
+        self.assertFalse(self.redeem("second"))
+        # The outcome is unknown, so the publisher might still commit the first setup.
+        self.discard("first", safe_after=self.safe_after(5))
+        self.assertFalse(self.redeem("second"))
+        self.assertFalse(self.pending["second"]["redeemed"])
+        self.assertEqual(self.publisher, {})
+        self.now = 606  # The code for the second setup arrived later and is still valid.
+        self.assertTrue(self.redeem("second"))
+        self.commit("second")
+        self.assertTrue(self.agree())
+
+    def test_publisher_rejects_a_conflict_after_a_lost_response(self):
+        self.assertTrue(self.start("first", "AcmeProd", "oidc"))
+        self.assertTrue(self.start("second", "AcmeSandbox", "oidc"))
+        self.assertTrue(self.redeem("first"))  # The publisher commits. The response is lost.
+        self.discard("first", safe_after=self.safe_after(5))
+        self.now = 606
+        self.assertFalse(self.redeem("second"))
+        self.assertTrue(self.pending["second"]["redeemed"])  # Sent, but rejected.
+        self.assertEqual(self.publisher, {"AcmeProd": "oidc"})
+        # The application recovers by setting up AcmeProd again.
+        self.discard("second")
+        self.assertTrue(self.start("again", "AcmeProd", "oidc"))
+        self.assertTrue(self.redeem("again"))
+        self.commit("again")
+        self.assertTrue(self.agree())
+
     def test_setup_awaiting_confirmation_blocks_the_other_method(self):
-        self.assertTrue(self.start("first", "P42", "saml"))
+        self.assertTrue(self.start("first", "AcmeProd", "saml"))
         self.assertTrue(self.redeem("first"))
-        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.assertFalse(self.start("second", "AcmeProd", "oidc"))
         self.commit("first")
         self.assertFalse(self.redeem("second"))
         self.assertTrue(self.agree())
 
     def test_configuration_created_while_a_setup_is_pending(self):
-        self.assertTrue(self.start("deferred", "P42", "oidc"))
-        self.committed["P42"] = ["saml", "active"]  # Created manually.
+        self.assertTrue(self.start("deferred", "AcmeProd", "oidc"))
+        self.committed["AcmeProd"] = ["saml", "active"]  # Created manually.
         self.assertFalse(self.redeem("deferred"))
         self.assertEqual(self.publisher, {})
 
     def test_setup_with_an_unknown_outcome_stays_pending(self):
-        self.start("first", "P42", "saml")
+        self.start("first", "AcmeProd", "saml")
         # The publisher issued the code at 0. The application received it at 5.
         self.discard("first", safe_after=self.safe_after(5))
         self.assertFalse(self.redeem("first"))
         for self.now, started in ((600, False), (605, False), (606, True)):
             with self.subTest(now=self.now):
-                self.assertEqual(self.start("second", "P42", "oidc"), started)
+                self.assertEqual(self.start("second", "AcmeProd", "oidc"), started)
                 self.assertFalse(started and self.may_commit(self.now, issued=0))
 
     def test_expired_token_needs_the_setup_to_be_discarded(self):
-        self.assertTrue(self.start("first", "P42", "saml"))
+        self.assertTrue(self.start("first", "AcmeProd", "saml"))
         self.assertTrue(self.redeem("first"))  # The application received the token.
         self.now = 301  # The token expired before the configuration was read.
-        self.assertFalse(self.start("second", "P42", "saml"))
+        self.assertFalse(self.start("second", "AcmeProd", "saml"))
         # The publisher has already committed, so there is nothing to wait for.
         self.discard("first")
-        self.assertTrue(self.start("second", "P42", "saml"))
+        self.assertTrue(self.start("second", "AcmeProd", "saml"))
         self.assertTrue(self.redeem("second"))
         self.commit("second")
         self.assertTrue(self.agree())
 
     def test_canceling_the_deferral_code_ends_the_wait(self):
-        self.start("first", "P42", "saml")
+        self.start("first", "AcmeProd", "saml")
         self.discard("first", safe_after=self.safe_after(5, lifetime=259200))
-        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.assertFalse(self.start("second", "AcmeProd", "oidc"))
         self.discard("first")  # The deferral code was canceled.
-        self.assertTrue(self.start("second", "P42", "oidc"))
+        self.assertTrue(self.start("second", "AcmeProd", "oidc"))
 
     def test_publisher_checks_the_deadline_at_commit(self):
         # The request is accepted at 599, but the rechecks finish at 601.
@@ -2416,6 +2466,8 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("terminology",
+         "Another attempt is a new setup and needs its own approval."),
         ("sso-configurations",
          "An SSO configuration is any configuration that enables single sign-on "
          "between two tenants, regardless of the sign-in protocol and of how it "
@@ -2488,16 +2540,29 @@ class ReviewedRequirements(unittest.TestCase):
         ("changes-after-approval",
          "The changes are permitted metadata changes ({{metadata-refresh}})."),
         ("commit-deadlines",
-         "A setup is pending from the time the application sends the pushed "
-         "authorization request until the application commits or abandons the setup."),
+         "For these rules, a setup is pending from the time the application sends the pushed "
+         "authorization request until the application commits it or, if the application "
+         "abandons it, until the publisher can no longer commit it."),
         ("commit-deadlines",
          "If a token request or poll is outstanding or its outcome is unknown, the "
          "application assumes that the publisher can still commit an abandoned setup for "
          "the corresponding period."),
         ("recovery",
-         "| Token response lost, including on a poll | Abandon the setup. When another "
+         "| Response to code redemption lost, or redemption returned an HTTP 5xx status "
+         "code | The publisher might have committed. Abandon the setup. When another "
          "setup can begin ({{commit-deadlines}}), start a new authorization with the "
          "same details. |"),
+        ("recovery",
+         "| PAR response lost, or PAR returned an HTTP 5xx status code | Repeat the request "
+         "in the same setup with a new DPoP proof and a new client assertion. |"),
+        ("recovery",
+         "| Poll response lost, or a poll returned an HTTP 5xx status code | Poll again with "
+         "the same deferral code. If the server returns `invalid_grant`, the publisher might "
+         "have committed. Abandon the setup and start a new authorization with the same "
+         "details ({{commit-deadlines}}). |"),
+        ("polling",
+         "The cancellation request requires the same client authentication as a poll and a "
+         "DPoP proof for the same key"),
         ("recovery",
          "| Identical retry approved | Preserve the active connection ({{update}}). |"),
         ("metadata-refresh",
@@ -2593,13 +2658,24 @@ class ReviewedRequirements(unittest.TestCase):
          "approval, even if someone restored the earlier values. After such a change, the "
          "application also MUST NOT send the pushed authorization request."),
         ("competing",
-         "MUST NOT send a pushed authorization request while a competing setup is pending. "
-         "This applies even if several requesters start setup at the same time."),
+         "In the first two cases, the application MUST NOT send a pushed authorization "
+         "request while a competing setup is pending."),
+        ("competing",
+         "In the third case, the application can send pushed authorization requests in "
+         "parallel, so that an administrator of one customer cannot block another customer's "
+         "setup by naming its publisher tenant. The application MUST NOT redeem an "
+         "authorization code while a competing setup for which it has sent a token request is "
+         "pending. If it cannot redeem the code within 600 seconds of receiving it, it MUST "
+         "abandon the setup."),
+        ("competing",
+         "These rules apply even if several requesters start setup at the same time."),
         ("commit-deadlines",
          "for example because a check fails or the setup is canceled ({{disable}}). The "
-         "application MUST NOT commit the configuration of an abandoned setup. It also MUST "
-         "NOT send a pushed authorization request for a competing setup while the publisher "
-         "could still commit the abandoned setup."),
+         "application MUST NOT commit the configuration of an abandoned setup. It MUST limit "
+         "how long it waits for an authorization code before it abandons the setup."),
+        ("commit-deadlines",
+         "An `invalid_grant` response to a poll also ends the wait, because the publisher "
+         "has already committed or can no longer commit."),
         ("restoration",
          "MUST replace the disabled connection when it commits the new setup. If the commit "
          "fails, the connection remains disabled."),
@@ -2661,8 +2737,17 @@ class ReviewedRequirements(unittest.TestCase):
          "For a per-tenant issuer, the publisher verifies that it assigned the issuer "
          "identifier to the requested tenant"),
         ("authorization-endpoint",
-         "Verify that the tenant the requester selected matches the requested `tenant` and, "
-         "for a per-tenant issuer, that the issuer identifier is assigned to that tenant."),
+         "Determine the publisher tenant from the requester's account or, if the account has "
+         "access to several tenants, from the requester's selection. Verify that this tenant "
+         "matches the requested `tenant` and, for a per-tenant issuer, that the issuer "
+         "identifier is assigned to it."),
+        ("metadata-retrieval",
+         "If and only if the server responds with HTTP status code 404, the client MUST try "
+         "the procedure in Section 4 of {{OIDC-DISCOVERY}} for the same issuer identifier. "
+         "This applies to every service."),
+        ("restoration",
+         "A change of client requires removal of the disabled connection first "
+         "({{connection-state}})."),
         ("acs",
          "It MUST attribute each location to the requested application tenant using trusted "
          "operator information."),

@@ -147,14 +147,17 @@ Management (SCIM), and registration of a workload identity provider.
 # Introduction
 
 An organization can have a separate administrative domain, or tenant,
-at each of several service providers. To enable services such as single
+at each of several online services. To enable services such as single
 sign-on (SSO) and user provisioning, the providers need to identify the
 organization's tenants and agree on the configuration of each service.
 
 Administrators typically exchange identifiers, metadata, and keys
-manually or through product-specific integrations. Each provider is
-configured separately. An error at either provider can give users of
-one tenant access to another customer's resources.
+manually or through product-specific integrations. Replacing shared
+secrets with federated credentials does not remove this step, because
+administrators often still copy issuers, endpoints, and client
+identifiers. Each provider is configured separately. An error at either
+provider can give users of one tenant access to another customer's
+resources.
 
 An application can serve many customers through a single OAuth 2.0
 client. Registration of the client does not establish which tenants
@@ -167,7 +170,8 @@ the OAuth 2.0 authorization code grant {{RFC6749}} to request a service
 from the other provider, the publisher. The application identifies the
 service and both tenants using Rich Authorization Requests {{RFC9396}}.
 It uses the resulting access token to retrieve the approved
-configuration from the publisher.
+configuration from the publisher. For user provisioning, it then uses
+signed connection assertions to obtain access tokens ({{access}}).
 
 A connection covers one service. An administrator at each provider
 approves the service for the specified pair of tenants. SSO and user
@@ -193,7 +197,8 @@ FastFed {{FASTFED}} also automates setup of SSO and user provisioning
 and requires administrator confirmation at both providers. A single
 FastFed handshake can configure several services within a federation
 relationship. This protocol gives each service its own approval and
-lifecycle.
+lifecycle. The same exchange also covers other services, such as
+registration of a workload identity provider.
 
 The following are outside the scope of this document.
 
@@ -311,8 +316,6 @@ and acceptance of the returned configuration ({{completion}}). An
 * **Workload.** Register a workload identity provider ({{workload}})
   to establish which grants the application can accept.
 
-{{profiles}} describes how to define other services.
-
 ## Requirements Notation
 
 {::boilerplate bcp14-tagged}
@@ -347,6 +350,11 @@ Qualified tenant identifier
 
 Connection
 : A trust relationship for one approved service between two tenants.
+
+Setup
+: One attempt to establish or update a connection, also called a
+  transaction. It ends when the application commits or abandons it.
+  Another attempt is a new setup and needs its own approval.
 
 Trusted operator information
 : Information about an operator or its tenant assignments from an
@@ -419,9 +427,9 @@ in advance:
   retrieving the document.
 * The authorization server MUST reject the document if the redirect URIs
   or `jwks_uri` have another origin.
-* The document MUST list `private_key_jwt` as a supported client
-  authentication method. The authorization server MUST reject a document
-  that does not meet this requirement.
+* The document MUST list `private_key_jwt` in
+  `token_endpoint_auth_methods_supported`. The authorization server MUST
+  reject a document that does not meet this requirement.
 
 A document that meets these requirements serves as the trusted
 registration. For example, Payroll publishes this document at the URL in
@@ -460,9 +468,9 @@ issuer identifier to the requested tenant ({{authorization-endpoint}}).
 ### Retrieving Metadata {#metadata-retrieval}
 
 The client MUST obtain and validate metadata as defined in {{RFC8414}}.
-If and only if an OpenID Provider responds with HTTP status code 404,
-the client MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for
-the same issuer identifier.
+If and only if the server responds with HTTP status code 404, the client
+MUST try the procedure in Section 4 of {{OIDC-DISCOVERY}} for the same
+issuer identifier. This applies to every service.
 
 Throughout the transaction, the client MUST use a single metadata
 document and only the endpoints it lists. This document adds one
@@ -516,7 +524,7 @@ service for the exact values of both qualified tenant identifiers
 Each provider relies on the peer's operator to verify the peer tenant's
 administrator. The application verifies the publisher's issuer
 ({{discovery}}). The publisher checks the client's permission for
-`aud_tenant` ({{client}}) and the requester's selection of `tenant`
+`aud_tenant` ({{client}}) and that `tenant` is the requester's tenant
 ({{authorization-endpoint}}).
 
 Even if ownership evidence ({{ownership}}) is not required, a provider
@@ -664,9 +672,10 @@ and committing the configuration.
 
 When rechecking ownership evidence, verify that it remains valid for
 both qualified tenant identifiers. For conflicts, check existing SSO
-configurations ({{sso-configurations}}), connections and client
-bindings ({{connection-state}}, {{update}}), changes since approval
-({{changes-after-approval}}), and local prohibitions ({{restoration}}).
+configurations ({{sso-configurations}}, {{sso-selection}}), connections
+and client bindings ({{connection-state}}, {{update}}), changes since
+approval ({{changes-after-approval}}), and local prohibitions
+({{restoration}}).
 
 When a provider commits, every check required at commit MUST succeed.
 This also applies when another setup commits or a connection changes at
@@ -850,9 +859,10 @@ steps.
 
 * Authenticate the requester and verify that the requester is permitted
   to request the service ({{requester-auth}}).
-* Verify that the tenant the requester selected matches the requested
-  `tenant` and, for a per-tenant issuer, that the issuer identifier is
-  assigned to that tenant.
+* Determine the publisher tenant from the requester's account or, if the
+  account has access to several tenants, from the requester's selection.
+  Verify that this tenant matches the requested `tenant` and, for a
+  per-tenant issuer, that the issuer identifier is assigned to it.
 * Complete tenant verification ({{evidence}}) and obtain administrator
   approval, unless the server defers the token response
   ({{deferral-request}}).
@@ -1060,13 +1070,15 @@ knowledge ({{state}}).
 
 The client MUST NOT replay an authorization code or automatically retry
 a denied request. A failed authorization or token request requires a new
-transaction, except after a nonce challenge or while a deferred token
+setup, except as shown in {{retry-actions}} or while a deferred token
 response is pending ({{polling}}).
 
 | Event | What the application does |
 | --- | --- |
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
-| Token response lost, including on a poll | Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
+| PAR response lost, or PAR returned an HTTP 5xx status code | Repeat the request in the same setup with a new DPoP proof and a new client assertion. |
+| Response to code redemption lost, or redemption returned an HTTP 5xx status code | The publisher might have committed. Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
+| Poll response lost, or a poll returned an HTTP 5xx status code | Poll again with the same deferral code. If the server returns `invalid_grant`, the publisher might have committed. Abandon the setup and start a new authorization with the same details ({{commit-deadlines}}). |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired before the configuration request succeeded | Abandon the unfinished setup and start a new authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
@@ -1124,7 +1136,7 @@ The authorization endpoint reports errors as defined in
   * Approval was denied, or no administrator with authority can approve
     the service.
   * The requester is not permitted to request the service.
-  * The selected tenant does not match the request.
+  * The requester's tenant does not match the request.
   * Tenant verification failed ({{evidence}}).
   * A local prohibition applies ({{restoration}}).
   * The request conflicts with existing configuration.
@@ -1331,7 +1343,10 @@ same key.
 
 If a check at the application fails ({{rechecks}}), the client MUST stop
 polling and SHOULD cancel the request as described in {{Section 8 of
-I-D.ietf-oauth-deferred-token-response}}.
+I-D.ietf-oauth-deferred-token-response}}. The cancellation request
+requires the same client authentication as a poll and a DPoP proof for
+the same key ({{Section 11.1 of
+I-D.ietf-oauth-deferred-token-response}}).
 
 The authorization server MUST NOT commit when the administrator approves
 the service. It commits only while processing a polling request that it
@@ -1458,8 +1473,9 @@ pushed authorization request. Two exceptions apply.
 
 ## Handling Competing Setups {#competing}
 
-The application runs competing setups, including updates, one at a time.
-Two setups compete if they involve any of the following.
+The application limits how far competing setups, including updates, can
+proceed at the same time. Two setups compete if they involve any of the
+following.
 
 * The same service between the same two tenants.
 * SSO between the same two tenants, with either SSO service.
@@ -1467,21 +1483,31 @@ Two setups compete if they involve any of the following.
   identifier, the same publisher tenant, and the same client identifier
   (OpenID Connect) or service provider entity identifier (SAML).
 
-The application MUST NOT send a pushed authorization request while a
-competing setup is pending. This applies even if several requesters
-start setup at the same time.
+In the first two cases, the application MUST NOT send a pushed
+authorization request while a competing setup is pending.
+
+In the third case, the application can send pushed authorization requests
+in parallel, so that an administrator of one customer cannot block
+another customer's setup by naming its publisher tenant. The application
+MUST NOT redeem an authorization code while a competing setup for which
+it has sent a token request is pending. If it cannot redeem the code
+within 600 seconds of receiving it, it MUST abandon the setup.
+
+These rules apply even if several requesters start setup at the same
+time.
 
 ### When Another Setup Can Begin {#commit-deadlines}
 
-A setup is pending from the time the application sends the pushed
-authorization request until the application commits or abandons the
-setup. The application abandons a setup when it ends the setup without
-committing, for example because a check fails or the setup is canceled
-({{disable}}).
+For these rules, a setup is pending from the time the application sends
+the pushed authorization request until the application commits it or, if
+the application abandons it, until the publisher can no longer commit
+it.
 
-The application MUST NOT commit the configuration of an abandoned setup.
-It also MUST NOT send a pushed authorization request for a competing
-setup while the publisher could still commit the abandoned setup.
+The application abandons a setup when it ends the setup without
+committing, for example because a check fails or the setup is canceled
+({{disable}}). The application MUST NOT commit the configuration of an
+abandoned setup. It MUST limit how long it waits for an authorization
+code before it abandons the setup.
 
 The publisher's deadline depends on the response.
 
@@ -1496,7 +1522,9 @@ setup for the corresponding period. It measures that period from receipt
 of the authorization code or deferral code. Canceling the deferral code
 ends the wait if the authorization server metadata indicates support for
 cancellation
-({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}).
+({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}). An
+`invalid_grant` response to a poll also ends the wait, because the
+publisher has already committed or can no longer commit.
 
 If the response to the initial token request is lost, 600 seconds are
 sufficient even if the publisher deferred the response, because it
@@ -1598,9 +1626,13 @@ the decision lift the prohibition.
 
 Restoration does not resume canceled work. It requires a new setup,
 unless the service permits a provider to re-enable a disabled connection
-({{sso-enable}}). Unless the service requires prior removal, the
-provider MUST replace the disabled connection when it commits the new
-setup. If the commit fails, the connection remains disabled.
+({{sso-enable}}).
+
+A change of client requires removal of the disabled connection first
+({{connection-state}}). A service can require removal in other cases.
+Otherwise, the provider MUST replace the disabled connection when it
+commits the new setup. If the commit fails, the connection remains
+disabled.
 
 # Single Sign-On {#sso}
 
@@ -2717,7 +2749,7 @@ and the following rules. Routing hints from the caller provide no
 evidence of either tenant.
 
 1. **Issuer and audience.** The server verifies the signed issuer and
-   checks that it is the audience. It MUST verify the signature using
+   checks that the `aud` claim identifies the server itself. It MUST verify the signature using
    only keys obtained from the `jwks_uri` currently registered for the
    workload issuer ({{workload-binding}}) and still current
    ({{key-refresh}}).
@@ -2838,7 +2870,7 @@ The following measures limit this risk but do not remove it:
   ({{admin-approval}}).
 * The application does not take the publisher or its tenant from a setup
   initiation request ({{initiation-request}}).
-* The publisher verifies the tenant that the requester selected
+* The publisher verifies the requester's tenant
   ({{authorization-endpoint}}) and the client's permission
   ({{client-auth}}).
 
@@ -3224,3 +3256,7 @@ abandoned provisioning setup leaves SSO unchanged.
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party
    ({{oidc-processing}})?
+4. User provisioning requires connection assertions ({{scim-access}}).
+   Should it also allow grants that publishers already accept for SCIM,
+   and how would the publisher then limit the access token to one
+   connection?
