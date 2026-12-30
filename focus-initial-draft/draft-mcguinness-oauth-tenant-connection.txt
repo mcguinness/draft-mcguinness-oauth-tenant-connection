@@ -203,20 +203,22 @@ Table of Contents
    uses the OAuth 2.0 authorization code grant [RFC6749] to request a
    service from the other provider, the publisher.  The application
    identifies the service and both tenants using Rich Authorization
-   Requests [RFC9396].  The resulting access token lets the application
-   retrieve the approved configuration from the publisher.
-
-   A service can also authorize access to protected resources after
-   setup.  The application exchanges a signed JWT, called a connection
-   assertion, for an access token for one such resource (Section 8).
-   This requires no further administrator interaction or exchange of
-   long-lived access tokens during setup.
+   Requests [RFC9396].  It uses the resulting access token to retrieve
+   the approved configuration from the publisher.  For user
+   provisioning, it then uses signed connection assertions to obtain
+   access tokens (Section 8).
 
    A connection covers one service.  An administrator at each provider
    approves the service for the specified pair of tenants.  SSO and user
    provisioning require separate approvals even when the same person
    configures both.  Each provider can disable a connection
    independently (Section 7).
+
+   The protocol assumes that the publisher already has permission from
+   the application operator for the client to represent the application
+   tenant (Section 3.1).  The application must already know the
+   publisher's operator and be able to verify the publisher's issuer
+   identifier (Section 3.2).
 
    Approval at both providers does not establish that the same customer
    owns both tenants (Section 13.1).  Either provider can require
@@ -254,9 +256,9 @@ Table of Contents
 2.  Protocol Overview
 
    The requester carries out setup in a browser, starting at the
-   application or following a publisher's link (Section 5.1).  An
-   authorized requester can approve the service at either provider.
-   Another administrator can approve separately (Section 3.5).
+   application or following a publisher's link (Section 5.1).  At each
+   provider, an administrator approves the service.  This can be the
+   requester, if authorized, or another administrator (Section 3.5).
 
 2.1.  Connecting Acme to Payroll
 
@@ -667,10 +669,17 @@ Table of Contents
 
    Separate approval and advance approval are each OPTIONAL.
 
-   For separate approval the provider MUST actively authenticate the
-   approving administrator and MUST identify the requester to that
-   administrator.  For advance approval it MUST instead identify who can
-   use the approval.
+   In both cases, the provider MUST actively authenticate the approving
+   administrator and verify the administrator's authority
+   (Section 3.4.2).
+
+   *  *Separate approval.* An administrator other than the requester
+      approves the service during setup.  The provider MUST identify the
+      requester to that administrator.
+
+   *  *Advance approval.* An administrator approves the service before
+      setup starts.  The provider MUST tell the administrator who can
+      use the approval.
 
    At the approval step, the provider MUST bind an unused advance
    approval to the setup if the requester is authorized to use it and
@@ -717,11 +726,12 @@ Table of Contents
 
                      Table 4: Checks at Each Provider
 
-   When rechecking ownership evidence, verify that it remains valid for
-   both qualified tenant identifiers.  For conflicts, check existing SSO
-   configurations (Section 9.1, Section 9.1.1), connections and client
-   bindings (Section 7.1, Section 7.2), changes since approval
-   (Section 7.2.1), and local prohibitions (Section 7.6).
+   When rechecking ownership evidence, each provider verifies that it
+   remains valid for both qualified tenant identifiers.  To detect
+   conflicts, the provider checks existing SSO configurations
+   (Section 9.1, Section 9.1.1), connections and client bindings
+   (Section 7.1, Section 7.2), changes since approval (Section 7.2.1),
+   and local prohibitions (Section 7.6).
 
    When a provider commits, every check required at commit MUST succeed.
    This also applies when another setup commits or a connection changes
@@ -785,7 +795,7 @@ Table of Contents
         +--------------+----------------------+-------------------+
         | SAML 2.0     | sp_entity_id,        | idp_entity_id,    |
         |              | sp_metadata_uri      | idp_metadata_uri, |
-        |              |                      | acs_locations     |
+        |              |                      | acs_location      |
         +--------------+----------------------+-------------------+
         | User         | None                 | scim_base_uri     |
         | provisioning |                      |                   |
@@ -1237,17 +1247,19 @@ Table of Contents
    A poll that is already in progress can still result in a commit after
    the client abandons the setup (Section 7.3.1).
 
-   Apply Section 6.6 of [I-D.ietf-oauth-deferred-token-response].
+   The authorization server applies Section 6.6 of
+   [I-D.ietf-oauth-deferred-token-response] and returns the following
+   errors.
 
-   *  Return invalid_dpop_proof for missing, invalid or differently
-      keyed proofs, and use_dpop_nonce for a nonce challenge (Section 8
-      of [RFC9449]).
+   *  invalid_dpop_proof for missing, invalid or differently keyed
+      proofs, and use_dpop_nonce for a nonce challenge (Section 8 of
+      [RFC9449]).
 
-   *  Return access_denied for denied approval or failed checks.  The
-      publisher MUST NOT disclose which check failed.
+   *  access_denied for denied approval or failed checks.  The publisher
+      MUST NOT disclose which check failed.
 
-   *  If server failure prevents a check or commit, return HTTP 5xx.
-      The deferral code remains usable until expiration.
+   *  HTTP 5xx if server failure prevents a check or commit.  The
+      deferral code remains usable until expiration.
 
 5.2.3.  Approval and Session Lifetime
 
@@ -1263,8 +1275,9 @@ Table of Contents
    The client MUST NOT replay an authorization code or automatically
    retry a denial.  Failed authorization or token requests require a new
    setup except as shown in Table 9 or while polling (Section 5.2.2).
-   To *restart*, abandon setup, wait if required (Section 7.3.1) and
-   start a new authorization with the same details and fresh approval.
+   To *restart*, the client abandons setup, waits if required
+   (Section 7.3.1) and starts a new authorization with the same details
+   and fresh approval.
 
     +======================+=========================================+
     | Event                | What the application does               |
@@ -1293,8 +1306,8 @@ Table of Contents
     | request succeeded    |                                         |
     +----------------------+-----------------------------------------+
     | Confirmation refused | Do not commit.  Different terms require |
-    | or an approved value | removing any conflicting connection     |
-    | changed              | first (Section 7.2).                    |
+    | or an approved value | removal at each provider that still has |
+    | changed              | the connection (Section 7.2).           |
     +----------------------+-----------------------------------------+
     | Identical retry      | Preserve the active connection          |
     | approved             | (Section 7.2).                          |
@@ -1309,7 +1322,8 @@ Table of Contents
 
 6.2.  PAR Endpoint Errors
 
-   Apply Section 2.3 of [RFC9126] with these mappings.
+   The authorization server applies Section 2.3 of [RFC9126] with these
+   error codes.
 
    invalid_client  Client authentication failed or the Client ID
       Metadata Document is not acceptable.  If retrieval of the document
@@ -1327,40 +1341,43 @@ Table of Contents
 
    At PAR and code redemption, a missing or invalid proof results in
    invalid_dpop_proof.  An explicit dpop_jkt cannot replace the proof.
-   For use_dpop_nonce, retry with the supplied nonce, a new proof for
-   the same key and a new client assertion (Section 8 of [RFC9449]).
+   For use_dpop_nonce, the client retries with the supplied nonce, a new
+   proof for the same key and a new client assertion (Section 8 of
+   [RFC9449]).
 
 6.3.  Authorization Endpoint Errors
 
-   Apply Section 4.1.2.1 of [RFC6749].  Return invalid_request for a
-   missing request_uri or an attempt to override pushed values.  Return
-   access_denied for a failed permission, approval or tenant check, a
-   local prohibition, or conflicting configuration.
+   The authorization server applies Section 4.1.2.1 of [RFC6749].  It
+   returns invalid_request for a missing request_uri or an attempt to
+   override pushed values.  It returns access_denied for a failed
+   permission, approval or tenant check, a local prohibition, or
+   conflicting configuration.
 
 6.4.  Token Endpoint Errors
 
-   At code redemption apply Section 5.2 of [RFC6749] and the client
-   authentication and proof errors in Section 6.2.  A different proof
-   key from PAR results in invalid_dpop_proof.
+   At code redemption, the authorization server applies Section 5.2 of
+   [RFC6749] and the client authentication and proof errors in
+   Section 6.2.  A different proof key from PAR results in
+   invalid_dpop_proof.
 
-   *  invalid_request — authorization_details is present or the client
-      omitted completion_mode after including it at PAR.
+   invalid_request  The request contains authorization_details or the
+      client omitted completion_mode after including it at PAR.
 
-   *  invalid_grant — Invalid code, denied approval or failed check.
-      The server MUST NOT reveal which check failed or whether a
-      connection exists.
+   invalid_grant  Invalid code, denied approval or failed check.  The
+      server MUST NOT reveal which check failed or whether a connection
+      exists.
 
-   *  HTTP 5xx — A server failure prevented a check or commit.
+   HTTP 5xx  A server failure prevented a check or commit.
 
    See Section 5.2.2 for polling errors.
 
 6.5.  Configuration Endpoint Errors
 
-   Apply Section 7.1 of [RFC9449].  Return 400 invalid_request for a
-   query component.  A 401 response MUST include a WWW-Authenticate
-   header field with a DPoP challenge.  If the request used the Bearer
-   authentication scheme, the challenge MUST NOT contain an error code
-   (Section 3.1 of [RFC6750]).
+   The publisher applies Section 7.1 of [RFC9449].  It returns HTTP 400
+   invalid_request for a query component.  A 401 response MUST include a
+   WWW-Authenticate header field with a DPoP challenge.  If the request
+   used the Bearer authentication scheme, the challenge MUST NOT contain
+   an error code (Section 3.1 of [RFC6750]).
 
           +====================+===============================+
           | 401 error          | Condition                     |
@@ -1403,26 +1420,38 @@ Table of Contents
 7.2.  Repeated Setup
 
    If the provider has no connection with the requested type and both
-   qualified tenant identifiers, the setup is new.  If the connection is
-   disabled, Section 7.6 applies.
+   qualified tenant identifiers, the setup is new.  Otherwise, each
+   provider MUST reject setup if the proposed terms differ from its
+   connection, whether active or disabled.
 
-   For an active connection, the provider MUST reject setup unless it is
-   an identical retry.  Compare the client, authorization details
-   (Section 4.1), verified identifiers and endpoints, including those in
-   referenced metadata.  Verified key rotation, other changes permitted
-   by a metadata refresh (Section 7.4), and changes to registered
-   redirect URIs do not count as differences.
+   Each provider MUST compare the client, authorization details
+   (Section 4.1), verified identifiers and endpoints, including values
+   in referenced metadata and the configuration response.  Verified key
+   rotation, other changes permitted by a metadata refresh
+   (Section 7.4), and changes to registered redirect URIs do not count
+   as differences.
 
-   An identical retry requires fresh approval.  After approval, the
-   provider MUST preserve the existing connection.  The publisher
-   returns the configuration that it committed, even if the application
-   never committed it.  The configuration returned for a grant stays the
-   same throughout its lifetime.
+   Setup on identical terms requires fresh approval at each provider.
 
-   To change approved terms, remove the connection and start a new
-   setup.  For example, a new SCIM base URI requires new setup even if
-   both tenants and the OAuth client stay the same.  Providers MUST NOT
-   adopt unrelated or manually created configurations.
+   *  For an active connection, the provider MUST preserve the existing
+      connection.  On this identical retry, the publisher returns the
+      configuration that it committed, even if the application never
+      committed it.
+
+   *  For a disabled connection, the provider MUST follow Section 7.6.
+
+   The configuration returned for a grant stays the same throughout its
+   lifetime.
+
+   Changing terms requires removal at each provider that still has the
+   connection, followed by a new setup.  For example, if Payroll changes
+   its SCIM base URI and only Payroll removes the old connection, Login
+   learns of the change in the configuration response.  Login MUST
+   reject that response.  After local removal, Login can start setup
+   again on the terms Payroll just committed.
+
+   Providers MUST NOT adopt unrelated or manually created
+   configurations.
 
 7.2.1.  Changes After Approval
 
@@ -1599,11 +1628,10 @@ Table of Contents
    Restoration requires a new setup.  A provider MUST NOT resume
    canceled work or reactivate a disabled connection.
 
-   A change of client requires removal of the disabled connection first
-   (Section 7.1).  A service can require removal in other cases.
-   Otherwise, the provider MUST replace the disabled connection when it
-   commits the new setup.  If the commit fails, the connection remains
-   disabled.
+   For every service, the provider MUST replace the disabled connection
+   when it commits the new setup on identical terms (Section 7.2).  If
+   the commit fails, the connection remains disabled.  Restoration MUST
+   NOT reinstate invalidated grants or access tokens.
 
 8.  Access to Protected Resources
 
@@ -1722,7 +1750,8 @@ Table of Contents
 
 8.3.  Exchanging the Assertion for a Token
 
-   Send a DPoP proof for the key in cnf and three REQUIRED parameters.
+   The application sends a DPoP proof for the key in cnf and three
+   REQUIRED parameters.
 
    *  grant_type set to urn:ietf:params:oauth:grant-type:jwt-pop.
 
@@ -1816,7 +1845,7 @@ Table of Contents
 
 8.6.  Errors and Retries
 
-   Apply Section 5.2 of [RFC6749] and
+   The authorization server applies Section 5.2 of [RFC6749] and
    [I-D.mcguinness-oauth-jwt-grant-pop].
 
    invalid_request  Missing parameter, repeated resource, or forbidden
@@ -1866,10 +1895,11 @@ Table of Contents
    login does not.
 
    Each provider MUST reject setup if an SSO configuration already
-   exists between the tenants.  The only exception is an identical retry
-   (Section 7.2) of an active connection established under this section,
-   including when only the publisher committed.  Remove any other
-   configuration between these tenants first, wherever it exists.
+   exists between the tenants, except for setup on identical terms under
+   Section 7.2 and Section 7.6.  This exception applies only to a
+   connection established under this section, including when only the
+   publisher committed.  Any other configuration between these tenants
+   requires removal wherever it exists.
 
    To identify the peer tenant, each provider checks the tenant and
    entity identifiers of the existing configuration.  If the identifiers
@@ -1912,9 +1942,9 @@ Table of Contents
 
 9.2.2.  Sign-In and ID Token Validation
 
-   Use the authorization code flow with PKCE and client authentication.
-   Before issuing a sign-in code the publisher MUST verify both
-   conditions.
+   The application uses the authorization code flow with PKCE and client
+   authentication.  Before issuing a sign-in code the publisher MUST
+   verify both conditions.
 
    *  The issuer, client and user's tenant identify an active OIDC
       configuration.
@@ -2028,8 +2058,8 @@ Table of Contents
    *  idp_entity_id and idp_metadata_uri are strings giving the identity
       provider's entity identifier and HTTPS metadata URL.
 
-   *  acs_locations MUST be an array containing exactly one string, the
-      exact HTTPS URL registered for this connection (Section 9.3.4).
+   *  acs_location MUST be a string containing the exact HTTPS URL
+      registered for this connection (Section 9.3.4).
 
    {
      "type": "urn:ietf:params:oauth:tenant-connection:saml",
@@ -2039,7 +2069,7 @@ Table of Contents
      "tenant": "AcmeStaff",
      "idp_entity_id": "https://login.example/saml/AcmeStaff",
      "idp_metadata_uri": "https://login.example/md/AcmeStaff",
-     "acs_locations": ["https://payroll.example/acs/AcmeProd"]
+     "acs_location": "https://payroll.example/acs/AcmeProd"
    }
 
    When reconnecting the same tenants, the identity provider SHOULD
@@ -2081,9 +2111,22 @@ Table of Contents
    The identity provider MUST register one exact HTTPS location listed
    in service provider metadata for HTTP POST (Section 3.5 of
    [SAML2-BINDINGS]).  It MUST attribute the location to the requested
-   application tenant using trusted operator information.  Neither a
-   tenant name in a URL nor a shared metadata listing suffices.  If none
-   qualifies, setup fails.
+   application tenant using trusted operator information.  For example,
+   the operator's documentation can state that each tenant has its own
+   metadata URL or that all tenants share one location.  Neither a
+   tenant name in a URL nor a shared metadata listing suffices.
+
+   If the identity provider has no connection of this type between the
+   tenants, it MUST register the metadata default ACS (Section 2.2.3 of
+   [SAML2-METADATA]) if that ACS qualifies.  Otherwise, it MUST register
+   the first qualifying ACS in metadata order.  If none qualifies, setup
+   fails.
+
+   If it already has such a connection, active or disabled, the identity
+   provider MUST keep the registered location, even if the metadata
+   default has changed.  If the registered location no longer qualifies,
+   the identity provider MUST reject setup until the connection is
+   removed (Section 7.2).
 
    The application MUST reject the response unless its metadata lists
    the returned location with this binding and the location serves the
@@ -2095,14 +2138,16 @@ Table of Contents
 
    *  The application MUST request and accept assertions only at the
       returned location using HTTP POST.  Any requested index MUST
-      select that binding.
+      select that binding.  If the metadata default selects a different
+      location or binding, the application MUST explicitly select the
+      registered HTTP POST endpoint in the request.
 
    *  The identity provider MUST send assertions only to that location
-      using HTTP POST.  It MUST NOT send one if the request, an index or
-      the metadata default selects another location or binding
-      (Section 3.4.1 of [SAML2-CORE]), or if the latest validated
-      metadata no longer lists the registered location with this
-      binding.
+      using HTTP POST.  It MUST NOT send one if the request selects
+      another location or binding, whether by URL, index or use of the
+      metadata default (Section 3.4.1 of [SAML2-CORE]).  It MUST NOT
+      send one if the latest validated metadata no longer lists the
+      registered location with this binding.
 
 9.3.5.  Validating Assertions at Sign-In
 
@@ -2121,13 +2166,14 @@ Table of Contents
 9.3.6.  Metadata Refresh and Key Rotation
 
    While the connection is active, the identity provider and any service
-   provider relying on peer keys MUST retrieve and validate metadata
-   from the approved URL at least every 24 hours, sooner if
-   cacheDuration or expiration requires it (Section 9.3.3, Section 4.3.1
-   of [SAML2-METADATA]).  HTTPS authenticates metadata.  XML signatures
-   are OPTIONAL.  Providers SHOULD also refresh on signature failure and
-   MUST rate-limit such attempts.  After a successful refresh, the
-   provider MUST stop using omitted keys.
+   provider relying on peer keys MUST attempt to retrieve metadata from
+   the approved URL at least every 24 hours, sooner if cacheDuration or
+   expiration requires it (Section 4.3.1 of [SAML2-METADATA]).  Each
+   provider MUST validate retrieved metadata (Section 9.3.3).  HTTPS
+   authenticates metadata.  XML signatures are OPTIONAL.  Providers
+   SHOULD also refresh on signature failure and MUST rate-limit such
+   attempts.  After a successful refresh, the provider MUST stop using
+   omitted keys.
 
 9.3.6.1.  Endpoint Changes
 
@@ -2145,10 +2191,10 @@ Table of Contents
    Neither a retrieval failure nor a validation failure changes the
    retrieval time or expiration of the last validated copy.  Subject to
    Section 9.3.6.3, that copy remains usable until the earliest
-   applicable entity or role validUntil or 7 days after retrieval,
-   whichever comes first (E76 and E94 of [SAML2-ERRATA]). cacheDuration
-   governs refresh only.  Without valid metadata, providers MUST stop
-   operations that depend on it.
+   applicable entity or role validUntil (E76 of [SAML2-ERRATA]) or 7
+   days after retrieval, whichever comes first. cacheDuration governs
+   refresh only (E94 of [SAML2-ERRATA]).  Without valid metadata,
+   providers MUST stop operations that depend on it.
 
 9.3.6.3.  Signing and Encryption Keys
 
@@ -2188,14 +2234,15 @@ Table of Contents
    Setup MUST NOT by itself link an existing account.  Linking requires
    proof of account ownership or assignment by an application
    administrator authorized to manage those bindings.  One assignment
-   can cover multiple accounts.  A binding MUST NOT authorize sign-in
-   under another SSO configuration unless independently established
-   there.
+   can cover multiple accounts.  Except on restoration (Section 7.6), a
+   binding MUST NOT authorize sign-in under another SSO configuration
+   unless independently established there.
 
-   Identical retries and permitted metadata changes preserve bindings.
-   Disabling the configuration blocks their use.  After the application
-   removes it, existing accounts require new bindings, even if the new
-   configuration has identical terms.
+   The application MUST preserve existing bindings on an identical
+   retry, on restoration under Section 7.6, and on permitted metadata
+   changes.  Disabling the configuration blocks use of the bindings.
+   After the application removes it, existing accounts require new
+   bindings, even if the new configuration has identical terms.
 
    Account creation and privileges require independent policy.
 
@@ -2215,9 +2262,9 @@ Table of Contents
    any prohibition on new setup (Section 7.6) to all methods of SSO
    between them, including SSO configurations established by profiles.
 
-   A disabled configuration blocks both methods.  To restore SSO, remove
-   the disabled configuration and start a new setup.  Removal leaves the
-   prohibition in place for both methods (Section 7.6).
+   Restoring the same SSO method on identical terms preserves account
+   bindings (Section 9.5).  Changing methods requires removal first.
+   Removal leaves any prohibition in place for both methods.
 
 10.  User Provisioning
 
@@ -2298,11 +2345,11 @@ Table of Contents
 
 10.4.1.  Obtaining a SCIM Access Token
 
-   Use the exact scim_base_uri as resource in a connection assertion
-   (Section 8.2).  The token is valid only for SCIM endpoints under that
-   URI (Section 3.2 of [RFC7644]).  The publisher MUST reject setup
-   tokens at SCIM endpoints and SCIM tokens at the configuration
-   endpoint.
+   The application uses the exact scim_base_uri as resource in a
+   connection assertion (Section 8.2).  The token is valid only for SCIM
+   endpoints under that URI (Section 3.2 of [RFC7644]).  The publisher
+   MUST reject setup tokens at SCIM endpoints and SCIM tokens at the
+   configuration endpoint.
 
    After a 401 due to expiration, the application can obtain a fresh
    token with a new assertion and repeat the request.
@@ -2345,6 +2392,9 @@ Table of Contents
    changes (e.g., roles and entitlements) and nested or dynamic group
    membership (Section 4.1.2 of [RFC7643]).
 
+   Authorization of these changes ends when the publisher disables or
+   removes the connection.  Restoration (Section 7.6) does not renew it.
+
 10.4.2.2.  Bulk Requests and Errors
 
    For bulk requests (Section 3.7 of [RFC7644]), the publisher MUST
@@ -2364,9 +2414,13 @@ Table of Contents
    it is active at the publisher, even if the application removes the
    connection and sets it up again.
 
-   After disabling or removing the connection, the publisher MUST NOT
-   treat earlier accounts or groups as provisioned through a new
-   connection unless both conditions hold:
+   When replacing a disabled connection under Section 7.6, the publisher
+   MUST preserve the association of those accounts and groups with the
+   replacement connection.
+
+   After removing the connection, the publisher MUST NOT treat earlier
+   accounts or groups as provisioned through a new connection unless
+   both conditions hold:
 
    *  Both qualified tenant identifiers match those of the earlier
       connection.
@@ -2550,8 +2604,8 @@ Table of Contents
    If the grant is valid but lacks a permission, the errors in Section 7
    of [I-D.carleton-workload-authz-grant] apply.
 
-   Evaluate permissions only in the selected tenant.  The server MUST
-   NOT retry against another tenant's registration.
+   The server evaluates permissions only in the selected tenant.  It
+   MUST NOT retry against another tenant's registration.
 
 11.6.  Disabling and Replacing Registrations
 
@@ -2561,10 +2615,9 @@ Table of Contents
    active registration (Section 11.5.2).  Disabling a registration at
    one provider does not notify the other (Section 13.9).
 
-   To replace a disabled registration at commit (Section 7.6), the
-   client, authorization details, issuer, and workload issuer MUST all
-   remain unchanged.  If any of these values differ, the provider MUST
-   reject the replacement until the disabled registration is removed.
+   The comparison in Section 7.2 includes both the issuer and the
+   workload issuer.  A disabled registration can be replaced only on
+   identical terms (Section 7.6).
 
    The application MUST reject a registration if a grant could also
    match another active or disabled registration, other than the
@@ -2811,9 +2864,9 @@ Table of Contents
 
    Providers SHOULD use opaque tenant identifiers, discard transaction
    secrets after use and retain only data needed for operation,
-   compliance and audit.  Restrict disclosure of identifiers and sign-in
-   endpoints to administrators of the connection.  Some records remain
-   necessary after removal (Section 7.6, Section 9.3.7).
+   compliance and audit.  Providers disclose tenant identifiers and
+   sign-in endpoints only to administrators of the connection.  Some
+   records remain necessary after removal (Section 7.6, Section 9.3.7).
 
    Provisioning transfers personal data.  The application SHOULD send
    only necessary users, groups and attributes.  It may also see data
