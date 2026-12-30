@@ -2174,6 +2174,9 @@ The following limits apply to key rotation:
 
 * A provider MUST publish a new signing key at least 48 hours before
   using it, unless the earlier key is compromised.
+* A provider MUST NOT sign with a key that its current metadata omits.
+  The earlier key therefore stays in the metadata until the provider
+  stops signing with it.
 * A provider MUST NOT encrypt with a key from metadata that it retrieved
   more than 48 hours earlier and MUST NOT omit encryption for this
   reason.

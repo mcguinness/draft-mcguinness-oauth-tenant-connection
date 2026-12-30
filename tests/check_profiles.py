@@ -2919,6 +2919,10 @@ class SamlKeyRotation(unittest.TestCase):
         second_attempt = 2 * self.refresh
         self.assertLessEqual(second_attempt, self.publish)
 
+    def test_signing_key_stays_listed_while_in_use(self):
+        self.assertIn("A provider MUST NOT sign with a key that its current metadata "
+                      "omits.", " ".join(section("saml-refresh").split()))
+
     def test_invalid_refresh_cannot_replace_keys_or_extend_lifetime(self):
         _, config = examples(SAML)
         entity = config["idp_entity_id"]
