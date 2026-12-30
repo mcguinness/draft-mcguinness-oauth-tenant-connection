@@ -1045,6 +1045,28 @@ class SeparateApproval(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(self.valid(dict(approval, **change), self.TERMS, now=10))
 
+    def bind(self, approval, setup, requester, terms, now=10):
+        """Bind an advance approval when a setup reaches the point of approval."""
+        if (requester is None  # failed to authenticate, so approval is never reached
+                or approval.get("setup", setup) != setup or requester not in approval["users"]
+                or not self.valid(approval, terms, now)):
+            return False
+        approval["setup"] = setup
+        return True
+
+    def test_advance_approval_applies_to_the_first_matching_setup_only(self):
+        approval = dict(self.approve(self.TERMS), users={"user"})
+        # Other values, another requester or an expired approval do not use it up.
+        self.assertFalse(self.bind(approval, "s1", "user", dict(self.TERMS, tenant="A66")))
+        self.assertFalse(self.bind(approval, "s2", "other", self.TERMS))
+        self.assertFalse(self.bind(approval, "s3", "user", self.TERMS, now=100))
+        self.assertFalse(self.bind(approval, "s0", None, self.TERMS))
+        self.assertNotIn("setup", approval)
+        self.assertTrue(self.bind(approval, "s4", "user", self.TERMS))
+        # It stays with that setup, whether or not the setup succeeds.
+        self.assertTrue(self.bind(approval, "s4", "user", self.TERMS))
+        self.assertFalse(self.bind(approval, "s5", "user", self.TERMS))
+
     def steps(self, change_before, change, approver="admin"):
         # The application rechecks its approval before each step.
         approval, reached = self.approve(self.TERMS, approver=approver), []
@@ -2390,6 +2412,18 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("separate-approval",
+         "The provider MUST then identify to the administrator who can use the approval, "
+         "instead of the requester."),
+        ("separate-approval",
+         "When a setup reaches the point where the provider would ask for approval, the "
+         "provider MUST bind the advance approval to that setup if the approval is not yet "
+         "bound, the requester is permitted to use it, and all values that it covers match "
+         "({{admin-approval}}). Once bound, the approval MUST NOT be used for another setup, "
+         "even if the first one fails or is abandoned. A setup with different values needs its "
+         "own approval and does not use up the advance approval."),
+        ("deferral-request",
+         "The server validates and consumes the code at redemption ({{token-request}})."),
         ("rechecks",
          "| Existing configuration, any existing connection and its client, and any "
          "local prohibition permit setup. | Before every step | At authorization and at "
