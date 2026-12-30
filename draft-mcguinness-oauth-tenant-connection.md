@@ -146,54 +146,85 @@ Management (SCIM), and registration of a workload identity provider.
 
 # Introduction
 
-Acme wants employees to sign in to Payroll with their work accounts.
-For single sign-on (SSO) to work, the providers must connect Acme's
-tenant `A17` at its identity provider to Acme's tenant `P42` at Payroll.
-A mistake at either end could let another customer's employees sign in
-to Acme's payroll system.
+An organization can have a separate administrative domain, or tenant,
+at each of several service providers. To enable services such as single
+sign-on (SSO) and user provisioning, the providers need to identify the
+organization's tenants and agree on the configuration of each service.
 
-Payroll uses one OAuth client for many customers. Registering the client
-identifies Payroll, but leaves two questions open. Which tenants should
-the providers connect? Who authorized SSO between them?
+Administrators typically exchange identifiers, metadata, and keys
+manually or through product-specific integrations. Each provider is
+configured separately. An error at either provider can give users of
+one tenant access to another customer's resources.
 
-Administrators often copy identifiers, metadata, and keys by hand.
-This protocol lets the providers exchange configuration directly.
-An administrator at each provider approves **one service for one pair
-of tenants**. If Acme also wants its identity provider to create
-accounts at Payroll, that requires a separate connection with its own
-approvals.
+An application can serve many customers through a single OAuth 2.0
+client. Registration of the client does not establish which tenants
+are to be connected or which services the customer has authorized
+between them.
+
+This document defines a protocol for authorizing a connection between
+two tenants of the same customer. One provider, the application, uses
+the OAuth 2.0 authorization code grant {{RFC6749}} to request a service
+from the other provider, the publisher. The application identifies the
+service and both tenants using Rich Authorization Requests {{RFC9396}}.
+It uses the resulting access token to retrieve the approved
+configuration from the publisher.
+
+A connection covers one service. An administrator at each provider
+approves the service for the specified pair of tenants. SSO and user
+provisioning require separate approvals even when the same person
+configures both. Each provider can disable a connection independently
+({{lifecycle}}).
+
+Approval at both providers does not establish that the same customer
+owns both tenants ({{tenant-substitution}}). Either provider can
+require independent evidence of ownership. Registration of a workload
+identity provider always requires it ({{ownership}}).
 
 ## Scope {#scope}
 
-This protocol connects tenants of the same customer. Approval at both
-providers does not prove common ownership ({{tenant-substitution}}).
-Either provider can require ownership evidence. Workload identity
-provider registration always requires it ({{ownership}}).
+This document defines authorization details types for SSO using OpenID
+Connect or SAML 2.0 ({{sso}}), user provisioning using the System for
+Cross-domain Identity Management (SCIM) ({{scim}}), and registration
+of workload identity providers ({{workload}}). Providers implement the
+roles and services they need. {{profiles}} describes how to define
+additional services.
 
-Providers choose which roles and services to implement. As with FastFed
-{{FASTFED}}, administrators at both providers can set up SSO and user
-provisioning. FastFed can configure several services in one handshake.
-Here, each service has its own setup and lifecycle.
+FastFed {{FASTFED}} also automates setup of SSO and user provisioning
+and requires administrator confirmation at both providers. A single
+FastFed handshake can configure several services within a federation
+relationship. This protocol gives each service its own approval and
+lifecycle.
 
-This document leaves discovery of a provider from an email address or
-domain, trust between operators, and migration of existing SSO
-configurations to other mechanisms. It does not provide account
-continuity across independently established SSO configurations.
+The following are outside the scope of this document.
+
+* Discovering a peer provider from an email address or domain.
+* Establishing trust between provider operators. Trust between operators
+  does not establish who owns their tenants.
+* Connecting tenants that belong to different customers.
+* Migrating existing SSO configurations or preserving account continuity
+  across independently established SSO configurations.
 
 # Protocol Overview {#overview}
 
+The person who carries out setup in the browser is the requester.
+Setup starts at the application or, if supported, at the publisher
+({{initiation}}). In either case, the application requests the
+configuration and the publisher supplies it.
+
+At each provider, the requester can approve the service if authorized
+({{approval}}). Another administrator can approve it, including in
+advance ({{separate-approval}}).
+
 ## Connecting Acme to Payroll {#overview-example}
+
+Acme wants employees with accounts in tenant `A17` at its identity
+provider to sign in to tenant `P42` at Payroll.
 
 * **Payroll is the application.** It uses a confidential OAuth client
   to request SSO for `P42` and retrieve the approved configuration.
 * **Acme's identity provider is the publisher.** It operates the
   authorization server for `A17` and the protected endpoint that
   returns the configuration.
-
-The person who carries out setup in the browser is the **requester**.
-At each provider, the requester can approve the service if authorized
-({{approval}}). Another administrator can approve it, including in
-advance ({{separate-approval}}).
 
 ## Setup Flow {#setup-flow}
 
@@ -238,9 +269,7 @@ authorization with the same details ({{recovery}}).
 If verification and approval finish while the requester waits, an
 application can set up SSO without publisher-initiated setup
 ({{initiation}}), deferred token responses ({{deferral}}), or connection
-assertions ({{access}}). Even when the publisher initiates setup or
-defers the response, the application sends the request and the
-publisher commits first.
+assertions ({{access}}).
 
 ## Services and Provider Roles {#service-comparison}
 
