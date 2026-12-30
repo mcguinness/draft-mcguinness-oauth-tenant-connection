@@ -1571,19 +1571,17 @@ advance (<a href="#separate-approval" class="auto internal xref">Section 3.5</a>
         <h3 id="name-connecting-acme-to-payroll">
 <a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-connecting-acme-to-payroll" class="section-name selfRef">Connecting Acme to Payroll</a>
         </h3>
-<p id="section-2.1-1">Acme is a customer of two companies, Login and Payroll. It owns the
-<code>Staff</code> tenant at Login and the <code>Production</code> tenant at Payroll. Acme
-wants employees to sign in to Payroll with their accounts at Login.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
+<p id="section-2.1-1">Acme wants employees to sign in to its production tenant at Payroll
+using their accounts at Login, its identity provider (IdP). Login and
+Payroll are separate companies. Acme is a customer of both.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-2.1-2.1">
             <p id="section-2.1-2.1.1"><strong>Payroll is the application.</strong> It uses a confidential OAuth client
-to request SSO for <code>Production</code> and retrieve the approved
-configuration.<a href="#section-2.1-2.1.1" class="pilcrow">¶</a></p>
+to request SSO for <code>AcmeProd</code> and retrieve the approved configuration.<a href="#section-2.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-2.1-2.2">
-            <p id="section-2.1-2.2.1"><strong>Login is the publisher.</strong> It is Acme's identity provider (IdP).
-It operates the authorization server for <code>Staff</code> and the protected
-endpoint that returns the configuration.<a href="#section-2.1-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-2.1-2.2.1"><strong>Login is the publisher.</strong> It operates the authorization server for
+<code>AcmeStaff</code> and the protected endpoint that returns the configuration.<a href="#section-2.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-2.1-3">The examples use descriptive tenant identifiers for readability.
@@ -1604,11 +1602,11 @@ configuration effective.<a href="#section-2.2-1" class="pilcrow">¶</a></p>
           <div class="alignLeft art-ascii-art art-text artwork" id="section-2.2-2.1">
 <pre>
 Payroll                                                  Login (IdP)
-Application (Production)                           Publisher (Staff)
+Application (AcmeProd)                         Publisher (AcmeStaff)
     |                                                      |
     | Verify publisher and obtain local approval           |
     |                                                      |
-    |-- Push SSO request for Staff and Production --------&gt;|
+    |-- Push SSO request for AcmeStaff and AcmeProd ------&gt;|
     |&lt;---------------------------------------- request_uri |
     |                                                      |
     |-- Send browser with request_uri --------------------&gt;|
@@ -1616,12 +1614,12 @@ Application (Production)                           Publisher (Staff)
     |&lt;--------------- Authorization code (through browser) |
     |                                                      |
     |-- Redeem code --------------------------------------&gt;|
-    |                                 Commit SSO for Staff |
+    |                            Commit SSO for AcmeStaff  |
     |&lt;--------------------------------------- Access token |
     |                                                      |
     |-- Retrieve configuration with access token ---------&gt;|
     |&lt;-------------------------------------- Configuration |
-    | Verify configuration and commit for Production       |
+    | Verify configuration and commit for AcmeProd         |
 </pre>
 </div>
 <figcaption><a href="#figure-1" class="selfRef">Figure 1</a>:
@@ -2161,8 +2159,8 @@ all values that it covers match (<a href="#admin-approval" class="auto internal 
 the first one fails or is abandoned. A setup with different values
 needs its own approval and does not use up the advance approval.<a href="#section-3.5-5" class="pilcrow">¶</a></p>
 <p id="section-3.5-6">For example, a Payroll administrator approves SSO in advance between
-<code>Staff</code> at Login and <code>Production</code> at Payroll. A request to connect
-<code>Contractors</code> at Login to <code>Production</code> leaves that approval available.
+<code>AcmeStaff</code> at Login and <code>AcmeProd</code> at Payroll. A request to connect
+<code>AcmeStaff</code> to Payroll's <code>AcmeSandbox</code> leaves that approval available.
 Once Payroll binds the approval to a matching setup, a new setup needs
 fresh approval even if the original setup failed.<a href="#section-3.5-6" class="pilcrow">¶</a></p>
 </section>
@@ -2279,14 +2277,14 @@ Clients and authorization servers <span class="bcp14">MUST</span> compare the en
         <dd class="break"></dd>
 </dl>
 <p id="section-4.1-3">Payroll's decoded <code>authorization_details</code> parameter identifies
-<code>Staff</code> at Login and <code>Production</code> at Payroll.<a href="#section-4.1-3" class="pilcrow">¶</a></p>
+<code>AcmeStaff</code> at Login and <code>AcmeProd</code> at Payroll.<a href="#section-4.1-3" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-4.1-4">
 <pre>
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-    "tenant": "Staff",
-    "aud_tenant": "Production"
+    "tenant": "AcmeStaff",
+    "aud_tenant": "AcmeProd"
   }
 ]
 </pre><a href="#section-4.1-4" class="pilcrow">¶</a>
@@ -2489,7 +2487,7 @@ POST /par HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_PAR_PROOF
-Content-Length: 558
+Content-Length: 560
 
 response_type=code
   &amp;client_id=https%3A%2F%2Fpayroll.example%2Foauth%2Fclient
@@ -2501,8 +2499,8 @@ response_type=code
   %3Aclient-assertion-type%3Ajwt-bearer
   &amp;client_assertion=EXAMPLE_PAR_ASSERTION
   &amp;authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A%22Staff
-  %22%2C%22aud_tenant%22%3A%22Production%22%7D%5D
+  %3Aoauth%3Atenant-connection%3Aoidc%22%2C%22tenant%22%3A
+  %22AcmeStaff%22%2C%22aud_tenant%22%3A%22AcmeProd%22%7D%5D
 </pre><a href="#section-4.2.2-2" class="pilcrow">¶</a>
 </div>
 </section>
@@ -2640,8 +2638,8 @@ Pragma: no-cache
   "authorization_details": [
     {
       "type": "urn:ietf:params:oauth:tenant-connection:oidc",
-      "tenant": "Staff",
-      "aud_tenant": "Production"
+      "tenant": "AcmeStaff",
+      "aud_tenant": "AcmeProd"
     }
   ]
 }
@@ -2737,9 +2735,9 @@ Cache-Control: no-store
 {
   "type": "urn:ietf:params:oauth:tenant-connection:oidc",
   "application": "https://payroll.example",
-  "aud_tenant": "Production",
+  "aud_tenant": "AcmeProd",
   "issuer": "https://login.example",
-  "tenant": "Staff"
+  "tenant": "AcmeStaff"
 }
 </pre><a href="#section-4.5.2-5" class="pilcrow">¶</a>
 </div>
@@ -3087,12 +3085,12 @@ the requester is signed in.<a href="#section-6.1.1-2.4.1" class="pilcrow">¶</a>
 </dd>
           <dd class="break"></dd>
 </dl>
-<p id="section-6.1.1-3">Login asks Payroll to connect <code>Staff</code> for SAML SSO.
+<p id="section-6.1.1-3">Login asks Payroll to connect <code>AcmeStaff</code> for SAML SSO.
 Line breaks are for display only.<a href="#section-6.1.1-3" class="pilcrow">¶</a></p>
 <div class="lang-http-message sourcecode" id="section-6.1.1-4">
 <pre>
 GET /connection/start?iss=https%3A%2F%2Flogin.example
-  &amp;tenant=Staff
+  &amp;tenant=AcmeStaff
   &amp;type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Asaml
   HTTP/1.1
 Host: payroll.example
@@ -3720,10 +3718,10 @@ reject the ID Token unless both tenant claims are strings that exactly
 match the corresponding identifiers in that configuration. It <span class="bcp14">MUST NOT</span>
 use <code>aud_tenant</code> to select a configuration or as a substitute for
 validating <code>aud</code> (Section 3.1.3.7 of <span>[<a href="#OIDC-CORE" class="cite xref">OIDC-CORE</a>]</span>).<a href="#section-8.2.2-6" class="pilcrow">¶</a></p>
-<p id="section-8.2.2-7">Suppose Login switches SSO for <code>Staff</code> from Payroll's <code>Production</code>
-tenant to its <code>Sandbox</code> tenant. Payroll still expects <code>Production</code>.
-Even though the issuer, client, and publisher tenant match, Payroll
-rejects an ID Token with <code>aud_tenant</code> set to <code>Sandbox</code>.<a href="#section-8.2.2-7" class="pilcrow">¶</a></p>
+<p id="section-8.2.2-7">Suppose Login switches SSO for <code>AcmeStaff</code> from <code>AcmeProd</code> to
+<code>AcmeSandbox</code> while Payroll still expects <code>AcmeProd</code>. Even if the
+issuer, client, and publisher tenant match, Payroll rejects an ID
+Token with <code>aud_tenant</code> set to <code>AcmeSandbox</code>.<a href="#section-8.2.2-7" class="pilcrow">¶</a></p>
 <div id="oidc-clients">
 <section id="section-8.2.2.1">
             <h5 id="name-when-tenants-need-separate-">
@@ -3733,21 +3731,19 @@ rejects an ID Token with <code>aud_tenant</code> set to <code>Sandbox</code>.<a 
 a distinct client identifier. A different redirect URI alone is
 insufficient. An application using Client ID Metadata Documents
 publishes one document per client identifier.<a href="#section-8.2.2.1-1" class="pilcrow">¶</a></p>
-<p id="section-8.2.2.1-2">Acme and Birch both use Login (<code>https://login.example</code>) and Payroll.
-Birch connects its <code>BirchStaff</code> tenant at Login to its <code>BirchPay</code>
-tenant at Payroll. Acme also uses a second IdP, Gatehouse
-(<code>https://gatehouse.example</code>), and a second Payroll tenant, <code>Sandbox</code>.
-Login and Gatehouse each assign the identifier <code>Staff</code> to a different
-tenant owned by Acme.<a href="#section-8.2.2.1-2" class="pilcrow">¶</a></p>
-<p id="section-8.2.2.1-3">The table shows successive setup requests. Each pair belongs to one
-customer. Both clients can represent all three Payroll tenants.
-Client 1 is <code>https://payroll.example/oauth/client</code>, and client 2 is
-<code>https://payroll.example/oauth/client-2</code>.<a href="#section-8.2.2.1-3" class="pilcrow">¶</a></p>
-<span id="name-sharing-a-payroll-client-ac"></span><div id="oidc-sharing">
+<p id="section-8.2.2.1-2">Acme and Birch each have one tenant at Login (<code>https://login.example</code>)
+and two at Payroll, a production tenant and a sandbox. Acme also
+uses Gatehouse (<code>https://gatehouse.example</code>) as a second IdP for
+developers signing in to its sandbox.<a href="#section-8.2.2.1-2" class="pilcrow">¶</a></p>
+<p id="section-8.2.2.1-3">The table shows successive SSO setup requests. Payroll uses two
+clients. Client 1 is <code>https://payroll.example/oauth/client</code>, and
+client 2 is <code>https://payroll.example/oauth/client-2</code>. Both can
+represent all four Payroll tenants.<a href="#section-8.2.2.1-3" class="pilcrow">¶</a></p>
+<span id="name-sso-for-production-and-sand"></span><div id="oidc-sharing">
 <table class="center" id="table-8">
               <caption>
 <a href="#table-8" class="selfRef">Table 8</a>:
-<a href="#name-sharing-a-payroll-client-ac" class="selfRef">Sharing a Payroll Client Across Customers and Issuers</a>
+<a href="#name-sso-for-production-and-sand" class="selfRef">SSO for Production and Sandbox Tenants</a>
               </caption>
 <thead>
                 <tr>
@@ -3761,36 +3757,43 @@ Client 1 is <code>https://payroll.example/oauth/client</code>, and client 2 is
               <tbody>
                 <tr>
                   <td class="text-left" rowspan="1" colspan="1">Login</td>
-                  <td class="text-left" rowspan="1" colspan="1">Staff</td>
-                  <td class="text-left" rowspan="1" colspan="1">Production</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeStaff</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeProd</td>
                   <td class="text-left" rowspan="1" colspan="1">1</td>
                   <td class="text-left" rowspan="1" colspan="1">Yes</td>
                 </tr>
                 <tr>
                   <td class="text-left" rowspan="1" colspan="1">Login</td>
                   <td class="text-left" rowspan="1" colspan="1">BirchStaff</td>
-                  <td class="text-left" rowspan="1" colspan="1">BirchPay</td>
+                  <td class="text-left" rowspan="1" colspan="1">BirchProd</td>
                   <td class="text-left" rowspan="1" colspan="1">1</td>
                   <td class="text-left" rowspan="1" colspan="1">Yes</td>
                 </tr>
                 <tr>
                   <td class="text-left" rowspan="1" colspan="1">Login</td>
-                  <td class="text-left" rowspan="1" colspan="1">Staff</td>
-                  <td class="text-left" rowspan="1" colspan="1">Sandbox</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeStaff</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeSandbox</td>
                   <td class="text-left" rowspan="1" colspan="1">1</td>
                   <td class="text-left" rowspan="1" colspan="1">No</td>
                 </tr>
                 <tr>
                   <td class="text-left" rowspan="1" colspan="1">Login</td>
-                  <td class="text-left" rowspan="1" colspan="1">Staff</td>
-                  <td class="text-left" rowspan="1" colspan="1">Sandbox</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeStaff</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeSandbox</td>
+                  <td class="text-left" rowspan="1" colspan="1">2</td>
+                  <td class="text-left" rowspan="1" colspan="1">Yes</td>
+                </tr>
+                <tr>
+                  <td class="text-left" rowspan="1" colspan="1">Login</td>
+                  <td class="text-left" rowspan="1" colspan="1">BirchStaff</td>
+                  <td class="text-left" rowspan="1" colspan="1">BirchSandbox</td>
                   <td class="text-left" rowspan="1" colspan="1">2</td>
                   <td class="text-left" rowspan="1" colspan="1">Yes</td>
                 </tr>
                 <tr>
                   <td class="text-left" rowspan="1" colspan="1">Gatehouse</td>
-                  <td class="text-left" rowspan="1" colspan="1">Staff</td>
-                  <td class="text-left" rowspan="1" colspan="1">Sandbox</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeDev</td>
+                  <td class="text-left" rowspan="1" colspan="1">AcmeSandbox</td>
                   <td class="text-left" rowspan="1" colspan="1">1</td>
                   <td class="text-left" rowspan="1" colspan="1">Yes</td>
                 </tr>
@@ -3799,17 +3802,17 @@ Client 1 is <code>https://payroll.example/oauth/client</code>, and client 2 is
 </div>
 <ul class="normal">
 <li class="normal" id="section-8.2.2.1-5.1">
-                <p id="section-8.2.2.1-5.1.1"><strong>Different customers.</strong> Acme and Birch can share client 1 because
-Login distinguishes their tenants.<a href="#section-8.2.2.1-5.1.1" class="pilcrow">¶</a></p>
+                <p id="section-8.2.2.1-5.1.1"><strong>Two customers.</strong> Acme and Birch can share client 1 for production
+because Login distinguishes their tenants.<a href="#section-8.2.2.1-5.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-8.2.2.1-5.2">
-                <p id="section-8.2.2.1-5.2.1"><strong>Same issuer and tenant.</strong> At Login, <code>Staff</code> and client 1 already
-select <code>Production</code>. Connecting <code>Staff</code> to <code>Sandbox</code> at the same
-issuer requires a different client, here client 2.<a href="#section-8.2.2.1-5.2.1" class="pilcrow">¶</a></p>
+                <p id="section-8.2.2.1-5.2.1"><strong>Two environments.</strong> At Login, <code>AcmeStaff</code> and client 1 already
+select <code>AcmeProd</code>. Payroll needs a different client for
+<code>AcmeSandbox</code>. Both customers can use client 2 for their sandboxes.<a href="#section-8.2.2.1-5.2.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-8.2.2.1-5.3">
-                <p id="section-8.2.2.1-5.3.1"><strong>Different issuers.</strong> Payroll can use client 1 for <code>Staff</code> at
-Gatehouse because the issuer distinguishes it from <code>Staff</code> at Login.<a href="#section-8.2.2.1-5.3.1" class="pilcrow">¶</a></p>
+                <p id="section-8.2.2.1-5.3.1"><strong>Two identity providers.</strong> Payroll can reuse client 1 at Gatehouse.
+The connection from <code>AcmeDev</code> permits sign-in only to <code>AcmeSandbox</code>.<a href="#section-8.2.2.1-5.3.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </section>
@@ -3849,16 +3852,16 @@ tenant.<a href="#section-8.3-2" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
-<p id="section-8.3.1-3">Payroll requests SSO for <code>Production</code>.<a href="#section-8.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-8.3.1-3">Payroll requests SSO for <code>AcmeProd</code>.<a href="#section-8.3.1-3" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-8.3.1-4">
 <pre>
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:saml",
-    "tenant": "Staff",
-    "aud_tenant": "Production",
-    "sp_entity_id": "https://payroll.example/sp/Production",
-    "sp_metadata_uri": "https://payroll.example/md/Production"
+    "tenant": "AcmeStaff",
+    "aud_tenant": "AcmeProd",
+    "sp_entity_id": "https://payroll.example/sp/AcmeProd",
+    "sp_metadata_uri": "https://payroll.example/md/AcmeProd"
   }
 ]
 </pre><a href="#section-8.3.1-4" class="pilcrow">¶</a>
@@ -3898,18 +3901,18 @@ are compared in order (<a href="#comparison" class="auto internal xref">Section 
 </dd>
           <dd class="break"></dd>
 </dl>
-<p id="section-8.3.2-3">In this response, Login registers one ACS location for <code>Production</code>.<a href="#section-8.3.2-3" class="pilcrow">¶</a></p>
+<p id="section-8.3.2-3">In this response, Login registers one ACS location for <code>AcmeProd</code>.<a href="#section-8.3.2-3" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-8.3.2-4">
 <pre>
 {
   "type": "urn:ietf:params:oauth:tenant-connection:saml",
   "application": "https://payroll.example",
-  "aud_tenant": "Production",
+  "aud_tenant": "AcmeProd",
   "issuer": "https://login.example",
-  "tenant": "Staff",
-  "idp_entity_id": "https://login.example/saml/Staff",
-  "idp_metadata_uri": "https://login.example/md/Staff",
-  "acs_locations": ["https://payroll.example/acs/Production"]
+  "tenant": "AcmeStaff",
+  "idp_entity_id": "https://login.example/saml/AcmeStaff",
+  "idp_metadata_uri": "https://login.example/md/AcmeStaff",
+  "acs_locations": ["https://payroll.example/acs/AcmeProd"]
 }
 </pre><a href="#section-8.3.2-4" class="pilcrow">¶</a>
 </div>
@@ -4296,13 +4299,13 @@ switch roles from those they filled for SSO.<a href="#section-9-2" class="pilcro
         <tbody>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">SSO</td>
-            <td class="text-left" rowspan="1" colspan="1">Payroll (<code>Production</code>)</td>
-            <td class="text-left" rowspan="1" colspan="1">Login (<code>Staff</code>)</td>
+            <td class="text-left" rowspan="1" colspan="1">Payroll (<code>AcmeProd</code>)</td>
+            <td class="text-left" rowspan="1" colspan="1">Login (<code>AcmeStaff</code>)</td>
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">User provisioning</td>
-            <td class="text-left" rowspan="1" colspan="1">Login (<code>Staff</code>)</td>
-            <td class="text-left" rowspan="1" colspan="1">Payroll (<code>Production</code>)</td>
+            <td class="text-left" rowspan="1" colspan="1">Login (<code>AcmeStaff</code>)</td>
+            <td class="text-left" rowspan="1" colspan="1">Payroll (<code>AcmeProd</code>)</td>
           </tr>
         </tbody>
       </table>
@@ -4317,14 +4320,14 @@ obtain SCIM access tokens.<a href="#section-9-4" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-9.1-1">The service type is <code>urn:ietf:params:oauth:tenant-connection:scim</code>. The
 request uses only the common members (<a href="#details" class="auto internal xref">Section 4.1</a>). Payroll is now
-the publisher, so <code>tenant</code> is <code>Production</code>.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+the publisher, so <code>tenant</code> is <code>AcmeProd</code>.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-9.1-2">
 <pre>
 [
   {
     "type": "urn:ietf:params:oauth:tenant-connection:scim",
-    "tenant": "Production",
-    "aud_tenant": "Staff"
+    "tenant": "AcmeProd",
+    "aud_tenant": "AcmeStaff"
   }
 ]
 </pre><a href="#section-9.1-2" class="pilcrow">¶</a>
@@ -4370,17 +4373,17 @@ component, or a fragment component. It <span class="bcp14">MUST</span> differ fr
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-9.3-3">Payroll returns a base URI for <code>Production</code> on a different origin from
+<p id="section-9.3-3">Payroll returns a base URI for <code>AcmeProd</code> on a different origin from
 its authorization server.<a href="#section-9.3-3" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-9.3-4">
 <pre>
 {
   "type": "urn:ietf:params:oauth:tenant-connection:scim",
   "application": "https://login.example",
-  "aud_tenant": "Staff",
+  "aud_tenant": "AcmeStaff",
   "issuer": "https://as.payroll.example",
-  "tenant": "Production",
-  "scim_base_uri": "https://payroll.example/scim/v2/Production"
+  "tenant": "AcmeProd",
+  "scim_base_uri": "https://payroll.example/scim/v2/AcmeProd"
 }
 </pre><a href="#section-9.3-4" class="pilcrow">¶</a>
 </div>
@@ -4725,18 +4728,18 @@ therefore <strong>swap places</strong> between the setup request and the asserti
             </tbody>
           </table>
 </div>
-<p id="section-10.2.1-3">For provisioning, Login signs the assertion for <code>Staff</code> and sends it
-to Payroll for <code>Production</code>. The <code>resource</code> claim is the SCIM base URI
+<p id="section-10.2.1-3">For provisioning, Login signs the assertion for <code>AcmeStaff</code> and sends it
+to Payroll for <code>AcmeProd</code>. The <code>resource</code> claim is the SCIM base URI
 from <a href="#scim-response" class="auto internal xref">Section 9.3</a>.<a href="#section-10.2.1-3" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-10.2.1-4">
 <pre>
 {
   "iss": "https://login.example/oauth/client",
-  "sub": "Staff",
-  "tenant": "Staff",
+  "sub": "AcmeStaff",
+  "tenant": "AcmeStaff",
   "aud": "https://as.payroll.example",
-  "aud_tenant": "Production",
-  "resource": "https://payroll.example/scim/v2/Production",
+  "aud_tenant": "AcmeProd",
+  "resource": "https://payroll.example/scim/v2/AcmeProd",
   "iat": 1798000000,
   "exp": 1798000300,
   "jti": "b7c1f0a2e95d4c38",
@@ -4797,11 +4800,11 @@ POST /token HTTP/1.1
 Host: as.payroll.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_ASSERTION_PROOF
-Content-Length: 164
+Content-Length: 162
 
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-pop
   &amp;assertion=EXAMPLE_CONNECTION_ASSERTION
-  &amp;resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FProduction
+  &amp;resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FAcmeProd
 </pre><a href="#section-10.3-7" class="pilcrow">¶</a>
 </div>
 </section>
@@ -4961,8 +4964,8 @@ expired.<a href="#section-10.6-4" class="pilcrow">¶</a></p>
       <h2 id="name-workload-identity-provider-">
 <a href="#section-11" class="section-number selfRef">11. </a><a href="#name-workload-identity-provider-" class="section-name selfRef">Workload Identity Provider Registration</a>
       </h2>
-<p id="section-11-1">Acme wants workloads in its <code>Builds</code> tenant at the build platform to
-request access to its <code>Production</code> tenant at Payroll. Payroll is the
+<p id="section-11-1">Acme wants workloads in its <code>AcmeBuilds</code> tenant at the build platform to
+request access to its <code>AcmeProd</code> tenant at Payroll. Payroll is the
 application and the build platform is the publisher. The application
 registers the publisher's workload identity provider at its own
 authorization server.<a href="#section-11-1" class="pilcrow">¶</a></p>
@@ -4989,15 +4992,15 @@ authorization server that accepts workload authorization grants for
 </dl>
 <p id="section-11.1-3">In this example, the build platform has verified through trusted
 operator information that Payroll designated this server for
-<code>Production</code>.<a href="#section-11.1-3" class="pilcrow">¶</a></p>
+<code>AcmeProd</code>.<a href="#section-11.1-3" class="pilcrow">¶</a></p>
 <div class="lang-json sourcecode" id="section-11.1-4">
 <pre>
 [
   {
     "type":
       "urn:ietf:params:oauth:tenant-connection:workload",
-    "tenant": "Builds",
-    "aud_tenant": "Production",
+    "tenant": "AcmeBuilds",
+    "aud_tenant": "AcmeProd",
     "authorization_server": "https://as.payroll.example"
   }
 ]
@@ -5056,9 +5059,9 @@ workload grants.<a href="#section-11.3-3" class="pilcrow">¶</a></p>
 {
   "type": "urn:ietf:params:oauth:tenant-connection:workload",
   "application": "https://payroll.example",
-  "aud_tenant": "Production",
+  "aud_tenant": "AcmeProd",
   "issuer": "https://build.example",
-  "tenant": "Builds",
+  "tenant": "AcmeBuilds",
   "workload_issuer": "https://workloads.build.example"
 }
 </pre><a href="#section-11.3-4" class="pilcrow">¶</a>
@@ -5151,9 +5154,9 @@ The example omits the other claims.<a href="#section-11.5.1-5" class="pilcrow">�
 <pre>
 {
   "iss": "https://workloads.build.example",
-  "tenant": "Builds",
+  "tenant": "AcmeBuilds",
   "aud": "https://as.payroll.example",
-  "aud_tenant": "Production"
+  "aud_tenant": "AcmeProd"
 }
 </pre><a href="#section-11.5.1-6" class="pilcrow">¶</a>
 </div>
@@ -5191,8 +5194,9 @@ and any tenant the server selects independently.<a href="#section-11.5.2-2.3.1" 
 registration for the source and target.<a href="#section-11.5.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
-<p id="section-11.5.2-3">The grant above names <code>Production</code>. Payroll rejects it for a resource
-in <code>Sandbox</code> even if <code>Builds</code> also has a registration for <code>Sandbox</code>.<a href="#section-11.5.2-3" class="pilcrow">¶</a></p>
+<p id="section-11.5.2-3">The grant above names <code>AcmeProd</code>. Payroll rejects it for a resource
+in <code>AcmeSandbox</code> even if <code>AcmeBuilds</code> also has a registration for
+that sandbox.<a href="#section-11.5.2-3" class="pilcrow">¶</a></p>
 <p id="section-11.5.2-4">If a grant fails any of these rules, the server <span class="bcp14">MUST</span> return the
 <code>invalid_grant</code> error code, even if the failure concerns the requested
 resource. If a server failure prevents a check, it responds with an HTTP
@@ -5950,8 +5954,8 @@ McGuinness, public@karlmcguinness.com<a href="#section-15.4-2.12.1" class="pilcr
 <a href="#appendix-A.1" class="section-number selfRef">A.1. </a><a href="#name-reusing-ownership-evidence" class="section-name selfRef">Reusing Ownership Evidence</a>
         </h3>
 <p id="appendix-A.1-1">Both providers require ownership evidence in this example. When Acme
-subscribes, Payroll verifies that Acme owns <code>Production</code> and Login
-verifies that Acme owns <code>Staff</code>. Each provider independently checks
+subscribes, Payroll verifies that Acme owns <code>AcmeProd</code> and Login
+verifies that Acme owns <code>AcmeStaff</code>. Each provider independently checks
 both assignments in an authoritative directory that covers both SSO
 and provisioning. The directory distinguishes Payroll's application
 origin from its authorization server issuer.<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
@@ -5982,7 +5986,7 @@ the <code>initiate_tenant_connection_uri</code> registered for Login's client
 <div class="lang-http-message sourcecode" id="appendix-A.2-2.2.2">
 <pre>
 GET /connection/start?iss=https%3A%2F%2Fas.payroll.example
-  &amp;tenant=Production
+  &amp;tenant=AcmeProd
   &amp;type=urn%3Aietf%3Aparams%3Aoauth%3Atenant-connection%3Ascim
   HTTP/1.1
 Host: login.example
@@ -5991,11 +5995,11 @@ Host: login.example
 </li>
           <li id="appendix-A.2-2.3">
             <p id="appendix-A.2-2.3.1">Login now acts as the application. It actively authenticates the
-administrator, who selects <code>Staff</code> and Payroll and enters
-<code>Production</code>. Login can offer <code>Production</code> for selection if it
-already associates that tenant with <code>Staff</code> from SSO. The SSO
+administrator, who selects <code>AcmeStaff</code> and Payroll and enters
+<code>AcmeProd</code>. Login can offer <code>AcmeProd</code> for selection if it
+already associates that tenant with <code>AcmeStaff</code> from SSO. The SSO
 connection uses Payroll's application origin, so Login first
-verifies from trusted operator information that <code>Production</code> at
+verifies from trusted operator information that <code>AcmeProd</code> at
 <code>https://as.payroll.example</code> is the same tenant (<a href="#evidence" class="auto internal xref">Section 3.3</a>).<a href="#appendix-A.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="appendix-A.2-2.4">
