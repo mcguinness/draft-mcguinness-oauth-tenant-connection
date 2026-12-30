@@ -1797,15 +1797,21 @@ class CompetingSetups(unittest.TestCase):
                                   redeemed=False, until=None)
         return True
 
-    def redeem(self, name):
+    def redeem(self, name, *, arrives=True):
         # The application rechecks before it sends the request.
         setup = self.pending.get(name)
         if setup is None or setup["until"] is not None or self.committed:
             return False
         if any(s["redeemed"] for s in self.competitors(name)):
             return False
-        setup["redeemed"] = True
-        self.publisher[setup["aud_tenant"]] = setup["method"]
+        setup["redeemed"] = True  # The application has sent the token request.
+        return arrives and self.publisher_commits(setup["aud_tenant"], setup["method"])
+
+    def publisher_commits(self, aud_tenant, method):
+        # One sign-in must not select two configurations. An identical retry is allowed.
+        if self.publisher and self.publisher != {aud_tenant: method}:
+            return False
+        self.publisher[aud_tenant] = method
         return True
 
     def commit(self, name):
@@ -1849,13 +1855,33 @@ class CompetingSetups(unittest.TestCase):
     def test_only_one_code_is_redeemed_at_a_time(self):
         self.assertTrue(self.start("first", "AcmeProd", "oidc"))
         self.assertTrue(self.start("second", "AcmeSandbox", "oidc"))
-        self.assertTrue(self.redeem("first"))
+        self.assertFalse(self.redeem("first", arrives=False))  # The request is lost.
         self.assertFalse(self.redeem("second"))
         # The outcome is unknown, so the publisher might still commit the first setup.
         self.discard("first", safe_after=self.safe_after(5))
         self.assertFalse(self.redeem("second"))
-        self.now = 606
+        self.assertFalse(self.pending["second"]["redeemed"])
+        self.assertEqual(self.publisher, {})
+        self.now = 606  # The code for the second setup arrived later and is still valid.
         self.assertTrue(self.redeem("second"))
+        self.commit("second")
+        self.assertTrue(self.agree())
+
+    def test_publisher_rejects_a_conflict_after_a_lost_response(self):
+        self.assertTrue(self.start("first", "AcmeProd", "oidc"))
+        self.assertTrue(self.start("second", "AcmeSandbox", "oidc"))
+        self.assertTrue(self.redeem("first"))  # The publisher commits. The response is lost.
+        self.discard("first", safe_after=self.safe_after(5))
+        self.now = 606
+        self.assertFalse(self.redeem("second"))
+        self.assertTrue(self.pending["second"]["redeemed"])  # Sent, but rejected.
+        self.assertEqual(self.publisher, {"AcmeProd": "oidc"})
+        # The application recovers by setting up AcmeProd again.
+        self.discard("second")
+        self.assertTrue(self.start("again", "AcmeProd", "oidc"))
+        self.assertTrue(self.redeem("again"))
+        self.commit("again")
+        self.assertTrue(self.agree())
 
     def test_setup_awaiting_confirmation_blocks_the_other_method(self):
         self.assertTrue(self.start("first", "AcmeProd", "saml"))
@@ -2514,7 +2540,7 @@ class ReviewedRequirements(unittest.TestCase):
         ("changes-after-approval",
          "The changes are permitted metadata changes ({{metadata-refresh}})."),
         ("commit-deadlines",
-         "A setup is pending from the time the application sends the pushed "
+         "For these rules, a setup is pending from the time the application sends the pushed "
          "authorization request until the application commits it or, if the application "
          "abandons it, until the publisher can no longer commit it."),
         ("commit-deadlines",
@@ -2533,7 +2559,7 @@ class ReviewedRequirements(unittest.TestCase):
          "| Poll response lost, or a poll returned an HTTP 5xx status code | Poll again with "
          "the same deferral code. If the server returns `invalid_grant`, the publisher might "
          "have committed. Abandon the setup and start a new authorization with the same "
-         "details. |"),
+         "details ({{commit-deadlines}}). |"),
         ("polling",
          "The cancellation request requires the same client authentication as a poll and a "
          "DPoP proof for the same key"),

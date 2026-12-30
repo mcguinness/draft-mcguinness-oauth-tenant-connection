@@ -147,16 +147,17 @@ Management (SCIM), and registration of a workload identity provider.
 # Introduction
 
 An organization can have a separate administrative domain, or tenant,
-at each of several online providers. To enable services such as single
+at each of several online services. To enable services such as single
 sign-on (SSO) and user provisioning, the providers need to identify the
 organization's tenants and agree on the configuration of each service.
 
 Administrators typically exchange identifiers, metadata, and keys
 manually or through product-specific integrations. Replacing shared
 secrets with federated credentials does not remove this step, because
-administrators still copy issuers, endpoints, and client identifiers.
-Each provider is configured separately. An error at either provider can
-give users of one tenant access to another customer's resources.
+administrators often still copy issuers, endpoints, and client
+identifiers. Each provider is configured separately. An error at either
+provider can give users of one tenant access to another customer's
+resources.
 
 An application can serve many customers through a single OAuth 2.0
 client. Registration of the client does not establish which tenants
@@ -1077,7 +1078,7 @@ response is pending ({{polling}}).
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
 | PAR response lost, or PAR returned an HTTP 5xx status code | Repeat the request in the same setup with a new DPoP proof and a new client assertion. |
 | Response to code redemption lost, or redemption returned an HTTP 5xx status code | The publisher might have committed. Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
-| Poll response lost, or a poll returned an HTTP 5xx status code | Poll again with the same deferral code. If the server returns `invalid_grant`, the publisher might have committed. Abandon the setup and start a new authorization with the same details. |
+| Poll response lost, or a poll returned an HTTP 5xx status code | Poll again with the same deferral code. If the server returns `invalid_grant`, the publisher might have committed. Abandon the setup and start a new authorization with the same details ({{commit-deadlines}}). |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired before the configuration request succeeded | Abandon the unfinished setup and start a new authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
@@ -1497,9 +1498,10 @@ time.
 
 ### When Another Setup Can Begin {#commit-deadlines}
 
-A setup is pending from the time the application sends the pushed
-authorization request until the application commits it or, if the
-application abandons it, until the publisher can no longer commit it.
+For these rules, a setup is pending from the time the application sends
+the pushed authorization request until the application commits it or, if
+the application abandons it, until the publisher can no longer commit
+it.
 
 The application abandons a setup when it ends the setup without
 committing, for example because a check fails or the setup is canceled
