@@ -161,8 +161,7 @@ An application can serve many customers through one OAuth 2.0 client.
 Registering that client leaves two questions open for each customer.
 Which tenants should be connected? Has the customer authorized this
 service between them? At each provider, an authorized administrator
-answers both questions by approving the service for the exact pair of
-tenants.
+answers both by approving the service for the exact pair of tenants.
 
 This protocol establishes a connection for one service between two
 tenants. One provider, the application, requests the service using the
@@ -176,10 +175,9 @@ when the same person sets up both services, each requires separate
 approval.
 
 Approval at both providers does not prove that the same customer owns
-both tenants. {{tenant-substitution}} describes the remaining risk. A
-provider can require separate evidence of ownership, and registration of
-a workload identity provider always requires it ({{ownership}}). How
-providers obtain that evidence is outside the scope of this document.
+both tenants ({{tenant-substitution}}). A provider can require separate
+evidence of ownership, and registration of a workload identity provider
+always requires it ({{ownership}}).
 
 ## Scope {#scope}
 
@@ -191,17 +189,15 @@ to define other services.
 FastFed {{FASTFED}} also automates setup of SSO and user provisioning
 and requires administrator confirmation at both providers. One handshake
 can configure several services within a federation relationship. This
-protocol gives each service its own approval and lifecycle. It also
-supports other services, such as registration of workload identity
-providers.
+protocol gives each service its own approval and lifecycle, and supports
+other services, such as registration of workload identity providers.
 
 The following are outside the scope of this document:
 
 * Discovering a peer provider from an email address or domain.
 * Establishing trust between provider operators. Trust between operators
   does not establish who owns their tenants.
-* Connecting tenants that belong to different customers. A provider that
-  does not require ownership evidence might not detect this.
+* Connecting tenants that belong to different customers.
 * Migrating existing SSO configurations or preserving account continuity
   across independently established SSO configurations.
 
@@ -230,9 +226,9 @@ Trusted operator information
 : Information about an operator, such as the issuer identifiers that it
   assigned to its tenants, from an authenticated source. The source is
   independent of the browser and of the messages exchanged during setup.
-  The information can describe rules that apply to all tenants or
-  assignments of individual tenants. A provider can reuse it within its
-  scope while it remains valid.
+  It can describe rules for all tenants or assignments of individual
+  tenants. A provider can reuse it within its scope while it remains
+  valid.
 
 Application
 : The provider that requests and retrieves the approved configuration,
@@ -295,8 +291,8 @@ Payroll verifies the identity provider and obtains an administrator's
 approval for SSO with `A17`. It then requests SSO from the identity
 provider. The identity provider verifies the request and obtains its own
 administrator's approval for SSO with `P42` before it commits the
-configuration. Payroll retrieves and verifies the configuration, then commits it after
-any required confirmation.
+configuration. Payroll retrieves and verifies the configuration, then
+commits it after any required confirmation.
 
 If Acme also wants its identity provider to provision users at Payroll,
 the roles reverse. The identity provider becomes the application and
@@ -381,8 +377,8 @@ what each service adds to them and how the services differ.
 | User provisioning | Nothing | SCIM base URI | Optional | Yes |
 | Workload | Authorization server issuer | Workload issuer | Required | No |
 
-"Ownership evidence" shows whether each provider must verify that the
-same customer owns both tenants ({{ownership}}). Where it is optional, a
+"Ownership evidence" shows whether each provider needs evidence that the
+same customer owns both tenants ({{ownership}}). If it is optional, a
 provider's policy can require it.
 "Updates" shows whether a later setup can change the configuration of an
 active connection ({{update}}).
@@ -523,30 +519,23 @@ The client MUST NOT send a connection assertion unless
 
 ## Tenant Verification {#evidence}
 
-A connection requires approval by an authorized administrator at each
-provider. Each provider MUST obtain its own administrator's approval of
-the service for the exact values of both qualified tenant identifiers
+Each provider MUST obtain its own administrator's approval of the
+service for the exact values of both qualified tenant identifiers
 ({{admin-approval}}). The same person can approve at both providers.
 
-Each provider MUST also verify its peer and the tenant that the
-requester is acting for:
-
-* The application verifies the publisher's issuer identifier
-  ({{discovery}}) and the requester's permission to act for `aud_tenant`
-  ({{requester-auth}}).
-* The publisher verifies the client's permission for `aud_tenant`
-  ({{client}}) and that the requester selected `tenant`
-  ({{authorization-endpoint}}).
+The application also verifies the publisher's issuer identifier
+({{discovery}}). The publisher also verifies the client's permission for
+`aud_tenant` ({{client}}) and that the requester selected `tenant`
+({{authorization-endpoint}}).
 
 Each provider relies on the peer's operator to verify the administrator
-of the peer tenant. The two approvals show that both administrators
-accepted the same service and tenants. They do not show that the same
-customer owns both tenants.
+of the peer tenant. The two approvals show agreement on the service and
+tenants. They do not show that the same customer owns both tenants.
 
-Whether or not it requires ownership evidence ({{ownership}}), a
-provider MUST stop setup if an independently verified source shows that
-different customers own the two tenants. A relationship with a third
-tenant does not by itself show this.
+Even if ownership evidence ({{ownership}}) is not required, a provider
+MUST stop setup if an independently verified source shows that different
+customers own the two tenants. A relationship with a third tenant does
+not by itself show this.
 
 A provider can know a tenant by a different identifier when the
 providers reverse roles ({{linked-setup}}). Before relying on ownership
@@ -563,31 +552,24 @@ it. Of the services in this document, only workload registration
 requires it ({{workload-verification}}).
 
 The provider MUST complete this verification before it asks an
-administrator to approve the service. This applies even if the provider
-seeks approval in advance ({{separate-approval}}) or the publisher
-defers the token response while it obtains the evidence ({{deferral}}).
-If the provider cannot obtain the required evidence, or the evidence is
-insufficient or no longer valid, setup fails. The provider MUST NOT rely
-on the administrators' approvals instead.
+administrator to approve the service, including in advance
+({{separate-approval}}) or during deferral ({{deferral}}). If it cannot
+obtain sufficient and valid evidence, setup fails. The provider MUST NOT
+rely on the administrators' approvals instead.
 
 How providers obtain ownership evidence is outside the scope of this
-document. Examples of sources are:
-
-* An onboarding or federation record, if ownership itself was verified.
-* A directory that is independent of the peer and authoritative for
-  tenant ownership.
-
-The provider MUST respect the scope and validity of each source. Within
-those limits, it can reuse the evidence for other services
-({{ownership-example}}).
+document. Possible sources are an onboarding or federation record for
+which ownership itself was verified, or a directory that is independent
+of the peer and authoritative for tenant ownership. The provider MUST
+respect the scope and validity of each source. Within those limits, it
+can reuse the evidence for other services ({{ownership-example}}).
 
 Client permission, consent, browser or client input, approvals or their
 results, service records, and a person's confirmation of a particular
 tenant pair MUST NOT be used as ownership evidence.
 
 This protocol does not tell a provider whether its peer verified
-ownership. A provider that needs this assurance obtains the evidence
-itself.
+ownership.
 
 Common ownership alone grants no authority. For example, Acme might own
 both development and production tenants but approve SSO only for the
@@ -1463,8 +1445,8 @@ Host: payroll.example
 ~~~
 
 Anyone can construct an initiation request. Its parameters are untrusted
-input and do not establish that the publisher or its administrator
-approves the service. The application processes the request in this order:
+input and do not show approval at the publisher. The application
+processes the request in this order:
 
 1. The application validates the parameters:
 
@@ -1487,10 +1469,10 @@ approves the service. The application processes the request in this order:
    application already associates with the application tenant. The
    application MUST NOT fill in or suggest these values from the
    request. It MUST stop if the `iss` or `tenant` value in the request
-   differs from the issuer identifier or tenant that the requester's
-   selection identifies. It MUST NOT take the application tenant, client identifier,
-   or redirect URI from the request. It MUST NOT select a different
-   service in place of a `type` value that it does not support.
+   differs from this selection. It MUST NOT take the application tenant,
+   client identifier, or redirect URI from the request. It MUST NOT
+   select a different service in place of a `type` value that it does not
+   support.
 
 4. The application MUST verify the issuer identifier as described in
    {{discovery}} and complete tenant verification as described in
@@ -2196,9 +2178,8 @@ example, the operator's documentation can state that each tenant has its
 own metadata URL, or that all tenants share one location. If no location
 qualifies, setup fails.
 
-Neither the URL's presence in the request nor a tenant identifier in the
-URL establishes that the metadata serves only one tenant. A listing in
-shared metadata alone cannot establish which tenant an ACS location
+A metadata URL in the request, a tenant identifier in that URL, or a
+listing in shared metadata does not establish which tenant a location
 serves.
 
 The registered locations can be a subset of those in the metadata. The
@@ -2602,10 +2583,9 @@ Payroll's request identifies the server that accepts workload grants for
 
 ## Tenant Verification and Approval {#workload-verification}
 
-Each provider MUST verify from ownership evidence that the same customer
-owns both tenants ({{ownership}}). Each provider MUST also verify that
-its administrator is authorized to establish workload trust between
-these two tenants.
+This service requires ownership evidence ({{ownership}}). Each provider
+MUST also verify that its administrator is authorized to establish
+workload trust between these two tenants.
 
 As part of tenant verification ({{evidence}}), the publisher MUST verify
 that the application designated the `authorization_server` value for
@@ -2831,34 +2811,30 @@ section describes additional considerations for tenant connections.
 ## Tenant Substitution {#tenant-substitution}
 
 Approval at both providers does not show that the same customer owns
-both tenants ({{evidence}}). An attacker who controls a tenant at one
-provider can approve the service there and persuade an administrator at
-the other provider to approve the same pair. An administrator at a
-managed service provider can have valid credentials for several
-unrelated customers and pair one customer's tenant with another's. With
-SSO, users of the wrong tenant could then sign in to the application.
-With user provisioning, the wrong tenant at the application could create
-and change user accounts, and the wrong tenant at the publisher would
-receive the customer's user data.
+both tenants. An attacker who controls a tenant at one provider can
+persuade an administrator at the other provider to approve the pair. An
+administrator at a managed service provider can pair the tenants of two
+unrelated customers. With SSO, users of the wrong tenant could then sign
+in to the application. With user provisioning, the wrong tenant could
+change the customer's user accounts or receive its user data.
 
 The following measures limit this risk but do not remove it:
 
 * Each provider shows its administrator the exact identifiers of both
   tenants and whether it has verified their ownership
   ({{admin-approval}}).
-* For publisher-initiated setup, the application does not take the
-  publisher or its tenant from the request ({{initiation-request}}).
-* The publisher verifies that the requester selected the requested
-  tenant ({{authorization-endpoint}}) and that the client has permission
-  to represent the application's tenant ({{client-auth}}).
+* The application does not take the publisher or its tenant from a setup
+  initiation request ({{initiation-request}}).
+* The publisher verifies the tenant that the requester selected
+  ({{authorization-endpoint}}) and the client's permission
+  ({{client-auth}}).
 
-These measures protect the publisher's administrator less. The
-application supplies its own tenant identifier, and the client can have
-permission for all of its operator's tenants. The administrator might
-therefore be the only one who can notice a wrong application tenant.
+The client can have permission for all tenants of its operator. The
+publisher's administrator might therefore be the only one who can notice
+a wrong application tenant.
 
-A provider that needs to detect such a pair can require ownership
-evidence for any service ({{ownership}}).
+A provider that needs more assurance can require ownership evidence for
+any service ({{ownership}}).
 
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
@@ -2871,13 +2847,11 @@ later metadata refresh can make.
 ## Browser and Token Security {#browser}
 
 An attacker can send an application user a setup initiation request
-({{initiation-request}}) naming the attacker's tenant at the publisher,
-or an issuer at which the attacker has a tenant.
-If SSO setup succeeded, users of that tenant could sign in to the
-victim's application tenant. The same tenant identifier can also exist
-at another issuer. The application therefore takes neither the issuer
-nor the tenant from the request. The requester selects both, and the
-administrator approves the exact values. These measures do not help if
+({{initiation-request}}) that names the attacker's tenant at the
+publisher, or another issuer at which a familiar tenant identifier
+belongs to the attacker. If SSO setup succeeded, users of that tenant
+could sign in to the victim's application tenant. The application
+therefore takes neither value from the request. This does not help if
 the attacker persuades the victim to select the attacker's tenant
 ({{tenant-substitution}}).
 
@@ -3176,8 +3150,8 @@ assertion without the `application/` prefix.
 ## Reusing Ownership Evidence {#ownership-example}
 
 In this example, the policies of both providers require ownership
-evidence. When Acme subscribes, Payroll verifies that Acme owns `P42` and the
-identity provider verifies that Acme owns `A17`. Each provider
+evidence. When Acme subscribes, Payroll verifies that Acme owns `P42`
+and the identity provider verifies that Acme owns `A17`. Each provider
 independently checks both assignments in an authoritative directory that
 covers both SSO and provisioning. The directory distinguishes Payroll's
 application origin from its authorization server issuer.
@@ -3210,10 +3184,10 @@ provisioning ({{scim}}).
 
 3. The identity provider now acts as the application. It actively
    authenticates the administrator, who selects `A17` and Payroll, and
-   enters `P42`. The identity provider can offer `P42` for selection if it already
-   associates it with `A17` from SSO. Its SSO record identifies `P42` by
-   Payroll's application origin. It therefore first verifies from
-   trusted operator information that `P42` at
+   enters `P42`. The identity provider can offer `P42` for selection
+   if it already associates it with `A17` from SSO. The SSO record uses
+   Payroll's application origin, so the identity provider first verifies
+   from trusted operator information that `P42` at
    `https://as.payroll.example` is the same tenant ({{evidence}}).
 4. The identity provider verifies Payroll's issuer identifier.
 5. The administrator approves provisioning. The identity provider pushes

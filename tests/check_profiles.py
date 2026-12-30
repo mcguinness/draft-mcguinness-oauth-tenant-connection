@@ -2392,7 +2392,7 @@ class ReviewedRequirements(unittest.TestCase):
 
     RULES = (
         ("tenant-substitution",
-         "The administrator might therefore be the only one who can notice a wrong "
+         "The publisher's administrator might therefore be the only one who can notice a wrong "
          "application tenant."),
         ("tenant-substitution",
          "Approval at both providers does not show that the same customer owns both tenants"),
@@ -2402,8 +2402,9 @@ class ReviewedRequirements(unittest.TestCase):
          "Each provider MUST obtain its own administrator's approval of the service for the "
          "exact values of both qualified tenant identifiers"),
         ("evidence",
-         "a provider MUST stop setup if an independently verified source shows that different "
-         "customers own the two tenants."),
+         "Even if ownership evidence ({{ownership}}) is not required, a provider MUST stop "
+         "setup if an independently verified source shows that different customers own the "
+         "two tenants."),
         ("evidence",
          "the provider MUST verify from trusted operator information that both identifiers "
          "designate the same tenant."),
@@ -2412,11 +2413,11 @@ class ReviewedRequirements(unittest.TestCase):
          "tenants if the service or the provider's own policy requires it."),
         ("ownership",
          "The provider MUST complete this verification before it asks an administrator to "
-         "approve the service."),
+         "approve the service, including in advance ({{separate-approval}}) or during "
+         "deferral ({{deferral}})."),
         ("ownership",
-         "If the provider cannot obtain the required evidence, or the evidence is "
-         "insufficient or no longer valid, setup fails. The provider MUST NOT rely on the "
-         "administrators' approvals instead."),
+         "If it cannot obtain sufficient and valid evidence, setup fails. The provider MUST "
+         "NOT rely on the administrators' approvals instead."),
         ("deferral-request",
          "the server MAY issue a code while approval or the verification of required "
          "ownership evidence ({{ownership}}) is pending."),
@@ -2424,8 +2425,7 @@ class ReviewedRequirements(unittest.TestCase):
          "and a person's confirmation of a particular tenant pair MUST NOT be used as "
          "ownership evidence."),
         ("workload-verification",
-         "Each provider MUST verify from ownership evidence that the same customer owns both "
-         "tenants"),
+         "This service requires ownership evidence ({{ownership}})."),
         ("admin-approval",
          "both providers, and both qualified tenant identifiers. Any name that the provider "
          "shows for the peer tenant and has not verified MUST be marked as unverified."),
@@ -2438,7 +2438,7 @@ class ReviewedRequirements(unittest.TestCase):
          "qualified tenant identifier that the application already associates with the "
          "application tenant. The application MUST NOT fill in or suggest these values from "
          "the request. It MUST stop if the `iss` or `tenant` value in the request differs "
-         "from the issuer identifier or tenant that the requester's selection identifies."),
+         "from this selection."),
         ("discovery",
          "it MUST verify from trusted operator information, such as an application catalog, "
          "that the exact issuer identifier, including any path, belongs to a known operator"),
