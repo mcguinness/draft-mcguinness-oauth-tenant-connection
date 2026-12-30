@@ -2147,6 +2147,11 @@ issuer identifier. An entity identifier that is not an HTTPS URL at the
 peer's origin requires an independently trusted federation record or a
 verified mapping.
 
+Each provider MUST serve its metadata at the exact URL that it gives the
+peer, without a redirect, because the peer does not follow redirects
+({{ssrf}}). Section 4.3.2 of {{SAML2-METADATA}} otherwise permits
+redirects.
+
 A SAML certificate MUST NOT be used to verify OAuth tokens.
 
 ### Metadata Refresh and Key Rotation {#saml-refresh}

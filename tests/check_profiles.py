@@ -2535,6 +2535,13 @@ class SamlMetadataDuringSetup(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, text)
 
+    def test_metadata_is_served_without_redirects(self):
+        self.assertIn("Each provider MUST serve its metadata at the exact URL that it "
+                      "gives the peer, without a redirect",
+                      " ".join(section("saml-validation").split()))
+        self.assertIn("MUST NOT follow redirects on back-channel requests except for SCIM",
+                      " ".join(section("ssrf").split()))
+
     @staticmethod
     def check_at_commit(started, committed, changed, *, limit=24):
         """Return whether the provider commits, given when a location changed."""
