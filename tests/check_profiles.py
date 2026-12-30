@@ -2600,15 +2600,13 @@ class IdenticalRetry(unittest.TestCase):
         changes = dict(metadata)
         # The list in the document can change without changing the registration.
         changes.pop("acs", None)
-        for name in cls.REFRESHABLE - {"keys"}:
-            url = metadata.get(name, record.get(name))
-            if (url != record.get(name) and url not in verified_outside_origin
-                    and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
-                if name == "sso_location":
-                    # This model lists only one location. The old one was removed.
-                    changes[name] = None
-                    continue
-                raise ValueError(name)
+        # Metadata of the verified issuer is sufficient for its own endpoints.
+        # A SAML location outside the origin needs independent verification.
+        url = metadata.get("sso_location", record.get("sso_location"))
+        if (url != record.get("sso_location") and url not in verified_outside_origin
+                and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
+            # This model lists only one location. The old one was removed.
+            changes["sso_location"] = None
         if not set(changes) <= cls.REFRESHABLE | {"issuer"}:
             raise ValueError("fixed value")
         return dict(record, **changes)
@@ -2659,16 +2657,43 @@ class IdenticalRetry(unittest.TestCase):
         self.assertTrue(self.identical(self.record, moved))
         outside = "https://keys.example/jwks"
         for bad in ({"issuer": "https://other.example"},
-                    {"issuer": issuer, "jwks_uri": outside},
+                    {"issuer": "https://other.example", "jwks_uri": outside},
                     {"issuer": issuer, "entity_id": "other"}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 self.refresh(self.record, bad)
-        self.refresh(self.record, {"issuer": issuer, "jwks_uri": outside},
-                     verified_outside_origin=(outside,))
-        retry = dict(self.record, jwks_uri=outside)
-        self.assertFalse(self.identical(self.record, retry))
-        self.assertTrue(self.identical(self.record, retry,
-                                       verified_outside_origin=(outside,)))
+        # The verified issuer can name endpoints and keys at any origin.
+        for name in ("jwks_uri", "token_endpoint"):
+            with self.subTest(outside=name):
+                moved = self.refresh(self.record, {"issuer": issuer, name: outside})
+                self.assertEqual(moved[name], outside)
+                self.assertTrue(self.identical(self.record,
+                                               dict(self.record, **{name: outside})))
+
+    def test_which_values_can_leave_the_origin(self):
+        for anchor, rule in (
+                ("discovery", "Because the metadata comes from the verified issuer, the "
+                 "client needs no other evidence for these values."),
+                ("discovery", "The URL MUST have the same origin as the issuer identifier"),
+                ("metadata-refresh", "A changed SAML value outside the peer's origin still "
+                 "requires independent verification. A changed value in the metadata of a "
+                 "verified issuer does not"),
+                ("workload-response", "a `jwks_uri`, which can have a different origin"),
+                ("tenant-substitution", "including independent verification of values "
+                 "outside the peer's origin"),
+                ("tenant-substitution", "A shared hostname, or a key in metadata that a "
+                 "tenant can edit, does not prove control"),
+                ("tenant-substitution", "The one exception is the metadata that a verified issuer "
+                 "publishes about itself"),
+                ("client", "MUST reject the document if the redirect URIs or `jwks_uri` "
+                 "have another origin"),
+                ("scim-response", "If `scim_base_uri` and `issuer` have different origins, "
+                 "the application MUST reject the response unless it verifies"),
+                ("saml-validation", "An entity identifier that is not an HTTPS URL at the "
+                 "peer's origin requires an independently trusted federation record or a "
+                 "verified mapping."),
+                ("saml-refresh", "the application MUST ignore that location")):
+            with self.subTest(anchor=anchor, rule=rule):
+                self.assertIn(rule, " ".join(section(anchor).split()))
 
     @staticmethod
     def committed(detail, registration):

@@ -464,6 +464,10 @@ authorization server metadata parameter:
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
 
+Other endpoints and the `jwks_uri` value can have a different origin from
+the issuer identifier. Because the metadata comes from the verified
+issuer, the client needs no other evidence for these values.
+
 The metadata MUST contain `authorization_endpoint`, `token_endpoint`,
 `pushed_authorization_request_endpoint`, and a
 `tenant_configuration_endpoint` that meets these requirements. It MUST
@@ -1326,9 +1330,9 @@ A SAML identity provider MAY change its SSO service locations (Section
 approved `idp_metadata_uri` and validated for the approved
 `idp_entity_id` and tenant ({{saml-validation}}).
 
-A changed value outside the peer's origin still requires independent
-verification. For a workload identity provider, this is the origin of
-the workload issuer.
+A changed SAML value outside the peer's origin still requires independent
+verification. A changed value in the metadata of a verified issuer does
+not ({{discovery}}).
 
 Without a new authorization, a refresh MUST NOT change any other
 endpoint in the service record, including the registered ACS locations
@@ -2665,8 +2669,8 @@ issuers.
 The application retrieves the metadata of the workload issuer using the
 procedure in {{discovery}}, including the fallback to OpenID Connect
 discovery. The metadata MUST contain an `issuer` exactly matching
-`workload_issuer` and a `jwks_uri`. No other metadata checks from
-{{discovery}} apply.
+`workload_issuer` and a `jwks_uri`, which can have a different origin. No
+other metadata checks from {{discovery}} apply.
 
 ## Installation {#workload-install}
 
@@ -2851,8 +2855,11 @@ service still needs its own approvals.
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
 operator assignments, including independent verification of values
-outside the peer's origin. {{metadata-refresh}} limits the changes that
-a later metadata refresh can make.
+outside the peer's origin. The one exception is the metadata that a
+verified issuer publishes about itself ({{discovery}}). Its operator,
+not a tenant, controls the endpoints and the `jwks_uri` value there, so
+they need no such verification. {{metadata-refresh}} limits
+the changes that a later metadata refresh can make.
 
 ## Browser and Token Security {#browser}
 
