@@ -1246,25 +1246,35 @@ caller.
 ## Repeated Setup {#update}
 
 If the provider has no connection with the requested `type` and both
-qualified tenant identifiers, the setup is new. If the connection is
-disabled, {{restoration}} applies.
+qualified tenant identifiers, the setup is new. Otherwise, each provider
+MUST reject setup if the proposed terms differ from its connection,
+whether active or disabled.
 
-For an active connection, the provider MUST reject setup unless it
-is an identical retry. Compare the client, authorization details
-({{details}}), verified identifiers and endpoints, including those in
-referenced metadata. Verified key rotation, other changes permitted by
-a metadata refresh ({{metadata-refresh}}), and changes to registered
-redirect URIs do not count as differences.
+Each provider MUST compare the client, authorization details
+({{details}}), verified identifiers and endpoints, including values
+in referenced metadata and the configuration response. Verified key
+rotation, other changes permitted by a metadata refresh
+({{metadata-refresh}}), and changes to registered redirect URIs do not
+count as differences.
 
-An identical retry requires fresh approval. After approval, the provider
-MUST preserve the existing connection. The publisher returns the
-configuration that it committed, even if the application never committed
-it. The configuration returned for a grant stays the same throughout
-its lifetime.
+Setup on identical terms requires fresh approval at each provider.
 
-To change approved terms, remove the connection and start a new setup.
-For example, a new SCIM base URI requires new setup even if both
-tenants and the OAuth client stay the same.
+* For an active connection, the provider MUST preserve the existing
+  connection. On this identical retry, the publisher returns the
+  configuration that it committed, even if the application never
+  committed it.
+* For a disabled connection, the provider MUST follow {{restoration}}.
+
+The configuration returned for a grant stays the same throughout its
+lifetime.
+
+Changing terms requires removal at each provider that still has the
+connection, followed by a new setup. For example, if Payroll changes
+its SCIM base URI and only Payroll removes the old connection, Login
+learns of the change in the configuration response. Login MUST reject
+that response. After local removal, Login can start setup again on the
+terms Payroll just committed.
+
 Providers MUST NOT adopt unrelated or manually created configurations.
 
 ### Changes After Approval {#changes-after-approval}
@@ -1420,11 +1430,10 @@ the decision lift the prohibition.
 Restoration requires a new setup. A provider MUST NOT resume canceled
 work or reactivate a disabled connection.
 
-A change of client requires removal of the disabled connection first
-({{connection-state}}). A service can require removal in other cases.
-Otherwise, the provider MUST replace the disabled connection when it
-commits the new setup. If the commit fails, the connection remains
-disabled.
+For every service, the provider MUST replace the disabled connection
+when it commits the new setup on identical terms ({{update}}). If the
+commit fails, the connection remains disabled. Restoration MUST NOT
+reinstate invalidated grants or access tokens.
 
 # Access to Protected Resources {#access}
 
@@ -1661,10 +1670,11 @@ was created. A disabled configuration still counts, but password login
 does not.
 
 Each provider MUST reject setup if an SSO configuration already exists
-between the tenants. The only exception is an identical retry
-({{update}}) of an active connection established under this section,
-including when only the publisher committed. Remove any other
-configuration between these tenants first, wherever it exists.
+between the tenants, except for setup on identical terms under
+{{update}} and {{restoration}}. This exception applies only to a
+connection established under this section, including when only the
+publisher committed. Any other configuration between these tenants
+requires removal wherever it exists.
 
 To identify the peer tenant, each provider checks the tenant and entity
 identifiers of the existing configuration. If the identifiers
@@ -1966,10 +1976,11 @@ authorized to manage those bindings. One assignment can cover multiple
 accounts. A binding MUST NOT authorize sign-in under another SSO
 configuration unless independently established there.
 
-Identical retries and permitted metadata changes preserve bindings.
-Disabling the configuration blocks their use. After the application
-removes it, existing accounts require new bindings, even if the new
-configuration has identical terms.
+The application MUST preserve existing bindings on an identical retry,
+on restoration under {{restoration}}, and on permitted metadata changes.
+Disabling the configuration blocks use of the bindings. After the
+application removes it, existing accounts require new bindings, even
+if the new configuration has identical terms.
 
 Account creation and privileges require independent policy.
 
@@ -1989,9 +2000,9 @@ cancel unfinished setup of SSO between the same two tenants and apply
 any prohibition on new setup ({{restoration}}) to all methods of SSO
 between them, including SSO configurations established by profiles.
 
-A disabled configuration blocks both methods. To restore SSO, remove
-the disabled configuration and start a new setup. Removal leaves the
-prohibition in place for both methods ({{restoration}}).
+Restoring the same SSO method on identical terms preserves account
+bindings ({{accounts}}). Changing methods requires removal first.
+Removal leaves any prohibition in place for both methods.
 
 # User Provisioning {#scim}
 
@@ -2129,7 +2140,11 @@ or by other means. They stay with that connection while it is active at
 the publisher, even if the application removes the connection and sets
 it up again.
 
-After disabling or removing the connection, the publisher MUST NOT treat
+When replacing a disabled connection under {{restoration}}, the
+publisher MUST preserve the association of those accounts and groups
+with the replacement connection.
+
+After removing the connection, the publisher MUST NOT treat
 earlier accounts or groups as provisioned through a new connection
 unless both conditions hold:
 
@@ -2317,10 +2332,9 @@ server MUST reject every grant that does not match an active
 registration ({{workload-validation}}). Disabling a registration at one
 provider does not notify the other ({{workload-security}}).
 
-To replace a disabled registration at commit ({{restoration}}), the
-client, authorization details, issuer, and workload issuer MUST all
-remain unchanged. If any of these values differ, the provider MUST
-reject the replacement until the disabled registration is removed.
+The comparison in {{update}} includes both the issuer and the workload
+issuer. A disabled registration can be replaced only on identical terms
+({{restoration}}).
 
 The application MUST reject a registration if a grant could also match
 another active or disabled registration, other than the registration

@@ -309,11 +309,8 @@ class Provider:
                 or (key in self.disabled and not lift)
                 or not self.eligible(tenants, service, purpose)):
             raise PermissionError
-        # Both SSO methods require removal of a disabled configuration first.
-        affected = self.affected(key)
-        if service in ("saml", "oidc") and affected.intersection(self.records):
-            if key in self.disabled or key not in self.records:
-                raise PermissionError
+        if (self.affected(key) - {key}).intersection(self.records):
+            raise PermissionError
         handle = object()
         # Keep the approving administrator's permissions to recheck at commit.
         self.pending[handle] = key, purpose, client, lift, permissions
@@ -528,15 +525,15 @@ class EvidenceReuse(unittest.TestCase):
             side.approve(*args, {"scim"})
         self.assertEqual(list(side.records), [(self.tenants, "saml")])
 
-    def test_restoring_sso_requires_removal_and_new_setup(self):
+    def test_restoring_sso_requires_new_setup_and_lift_without_removal(self):
         key, purpose = (self.tenants, "saml"), self.sign_in[1]
         side = Provider(self.evidence, policy=["saml"])
         side.commit(side.approve(*key, purpose, "login", {"saml"}))
         side.disable(key)
-        # A decision to lift the prohibition cannot bypass removal.
         with self.assertRaises(PermissionError):
-            side.approve(*key, purpose, "login", {"saml"}, lift=True)
-        side.remove(key)
+            side.approve(*key, purpose, "login", {"saml"})
+        with self.assertRaises(PermissionError):
+            side.commit(side.approve(*key, purpose, "other", {"saml"}, lift=True))
         with self.assertRaises(PermissionError):
             side.approve(*key, purpose, "login", {"scim"}, lift=True)
         side.evidence = replace(self.evidence, current=False)
@@ -1724,9 +1721,10 @@ class SingleSignOn(unittest.TestCase):
     """An SSO configuration is any configuration that enables SSO between the pair."""
 
     @staticmethod
-    def may_set_up(configs, peer, terms):
+    def may_set_up(configs, peer, terms, *, lift=False):
         # Only an SSO configuration this profile committed with identical terms is reused.
         return all(config == (peer, terms, "profile")
+                   or (lift and config == (peer, terms, "disabled"))
                    for config in configs if config[0] == peer)
 
     def test_existing_configuration_blocks_either_protocol(self):
@@ -1750,10 +1748,12 @@ class SingleSignOn(unittest.TestCase):
             self.assertFalse(self.may_set_up([other], "AcmeStaff", (method,)))
             self.assertTrue(self.may_set_up([other], "Contractors", (method,)))
 
-    def test_disabled_configuration_blocks_both_methods(self):
+    def test_disabled_configuration_requires_lift_and_same_method(self):
         disabled = ("AcmeStaff", ("saml",), "disabled")
         for method in ("saml", "oidc"):
             self.assertFalse(self.may_set_up([disabled], "AcmeStaff", (method,)))
+            self.assertEqual(self.may_set_up([disabled], "AcmeStaff", (method,), lift=True),
+                             method == "saml")
 
     def test_manual_configuration_is_never_adopted(self):
         manual = ("AcmeStaff", ("saml", "https://payroll.example/sp/AcmeProd"), "manual")
@@ -1953,6 +1953,16 @@ class RepeatedSetup(unittest.TestCase):
                     self.assertEqual(self.decide(record, proposed), "reject")
                     self.assertEqual(self.decide(None, proposed), "new")
 
+    def test_changed_scim_response_requires_removal_on_both_sides(self):
+        old = dict(type="scim", client=CLIENT, scim_base_uri="scim/prod")
+        moved = dict(old, scim_base_uri="scim/new")
+        # Payroll removed its record and committed. Login still has the old URI.
+        self.assertEqual(self.decide(None, moved), "new")
+        self.assertEqual(self.decide(old, moved), "reject")
+        # After local removal at Login, Payroll can preserve its new record.
+        self.assertEqual(self.decide(moved, moved), "identical")
+        self.assertTrue(self.may_commit(2, 2, None, moved))
+
     def test_verified_refresh_does_not_authorize_a_new_location(self):
         rotated = dict(self.SAML, keys="k2", idp_sso_location="sso/2",
                        redirect_uris=("callback/2",))
@@ -1989,9 +1999,9 @@ class UncommittedSSO(unittest.TestCase):
     """A publisher-only record still blocks a change of method, entity or client."""
 
     @staticmethod
-    def may_start(existing, new):
+    def may_start(existing, new, *, lift=False):
         return (existing is None or
-                (existing["active"] and existing["from_setup"] and existing == new))
+                ((existing["active"] or lift) and existing["from_setup"] and existing == new))
 
     def test_changes_to_an_existing_configuration_require_removal(self):
         old = dict(active=True, from_setup=True, method="saml", client=CLIENT, entity="sp/1")
@@ -2001,10 +2011,11 @@ class UncommittedSSO(unittest.TestCase):
             self.assertFalse(self.may_start(old, new))
             self.assertTrue(self.may_start(None, new))  # After explicit removal.
 
-    def test_manual_or_disabled_configuration_blocks_even_matching_terms(self):
+    def test_lift_applies_only_to_configurations_from_setup(self):
         for changes in (dict(active=False, from_setup=True), dict(active=True, from_setup=False)):
             old = dict(method="saml", **changes)
             self.assertFalse(self.may_start(old, old.copy()))
+            self.assertEqual(self.may_start(old, old.copy(), lift=True), old["from_setup"])
 
 
 class AttributeRelease(unittest.TestCase):
@@ -2140,6 +2151,18 @@ class AccountBindings(unittest.TestCase):
             if config["tenant"] == tenant:
                 return config_id
         return self.set_up(tenant, keys)
+
+    def test_replacement_preserves_bindings_after_identical_setup(self):
+        self.configs[1]["disabled"] = True
+        self.assertIsNone(self.sign_in(1, "alice", "k1"))
+        # The replacement gets a new configuration ID at commit.
+        old = self.configs.pop(1)
+        new = self.set_up(old["tenant"], old["keys"])
+        for config, subject in list(self.bindings):
+            if config == 1:
+                self.bindings[new, subject] = self.bindings.pop((config, subject))
+        self.assertIsNone(self.sign_in(1, "alice", "k1"))
+        self.assertEqual(self.sign_in(new, "alice", "k1"), "account-7")
 
     def test_local_disablement_while_sign_in_is_in_progress(self):
         self.assertIn("MUST refuse sign-in", " ".join(section("sso-disable").split()))
@@ -2365,19 +2388,21 @@ class ReviewedRequirements(unittest.TestCase):
          "If the provider has no connection with the requested `type` and both qualified "
          "tenant identifiers, the setup is new."),
         ("update",
-         "If the connection is disabled, {{restoration}} applies."),
+         "For a disabled connection, the provider MUST follow {{restoration}}."),
         ("update",
          "Verified key rotation, other changes permitted by a metadata refresh "
          "({{metadata-refresh}}), and changes to registered redirect URIs do not count "
          "as differences."),
         ("update",
-         "Compare the client, authorization details ({{details}}), verified identifiers "
-         "and endpoints, including those in referenced metadata."),
+         "Each provider MUST compare the client, authorization details ({{details}}), "
+         "verified identifiers and endpoints, including values in referenced metadata "
+         "and the configuration response."),
         ("update",
-         "For an active connection, the provider MUST reject setup unless it is "
-         "an identical retry."),
+         "each provider MUST reject setup if the proposed terms differ from its "
+         "connection, whether active or disabled."),
         ("update",
-         "To change approved terms, remove the connection and start a new setup."),
+         "Changing terms requires removal at each provider that still has the connection, "
+         "followed by a new setup."),
         ("update",
          "Providers MUST NOT adopt unrelated or manually created configurations."),
         ("changes-after-approval",
@@ -2436,15 +2461,19 @@ class ReviewedRequirements(unittest.TestCase):
         ("assertion-processing",
          "The `jti` value has not already been accepted from this `iss`, including in a "
          "concurrent request."),
-        ("sso-disable",
-         "To restore SSO, remove the disabled configuration and start a new setup."),
+        ("accounts",
+         "The application MUST preserve existing bindings on an identical retry, "
+         "on restoration under {{restoration}}, and on permitted metadata changes."),
+        ("scim-accounts",
+         "the publisher MUST preserve the association of those accounts and groups "
+         "with the replacement connection."),
         ("saml-response",
          "`acs_locations` MUST be an array containing exactly one string"),
         ("scim-accounts",
          "They stay with that connection while it is active at the publisher, even if "
          "the application removes the connection and sets it up again."),
         ("scim-accounts",
-         "After disabling or removing the connection, the publisher MUST NOT treat "
+         "After removing the connection, the publisher MUST NOT treat "
          "earlier accounts or groups as provisioned through a new connection unless both "
          "conditions hold:"),
         ("workload-disable",
@@ -2490,7 +2519,7 @@ class ReviewedRequirements(unittest.TestCase):
          "MUST reject an attempt by a different client to replace the binding or to create a "
          "parallel connection."),
         ("update",
-         "After approval, the provider MUST preserve the existing connection. The publisher "
+         "the provider MUST preserve the existing connection. On this identical retry, the publisher "
          "returns the configuration that it committed"),
         ("changes-after-approval",
          "a provider MUST reject the commit if its connection was created or changed after "
@@ -2518,7 +2547,7 @@ class ReviewedRequirements(unittest.TestCase):
          "An `invalid_grant` response to a poll also ends the wait, because the publisher "
          "has already committed or can no longer commit."),
         ("restoration",
-         "MUST replace the disabled connection when it commits the new setup. If the commit "
+         "MUST replace the disabled connection when it commits the new setup on identical terms ({{update}}). If the commit "
          "fails, the connection remains disabled."),
         ("polling",
          "A poll that is already in progress can still result in a commit after the client "
@@ -2587,8 +2616,7 @@ class ReviewedRequirements(unittest.TestCase):
          "the procedure in Section 4 of {{OIDC-DISCOVERY}} for the same issuer identifier. "
          "This applies to every service."),
         ("restoration",
-         "A change of client requires removal of the disabled connection first "
-         "({{connection-state}})."),
+         "Restoration MUST NOT reinstate invalidated grants or access tokens."),
         ("acs",
          "It MUST attribute the location to the requested application tenant using trusted "
          "operator information."),
@@ -3384,9 +3412,24 @@ class UserProvisioning(unittest.TestCase):
         change = ("AcmeProd", "Users", "u1", {"active": False})
         again = set_up_again(self.connection)  # Only the application removed its record.
         self.assertEqual(self.operate(again, *change), 200)
-        for record in (dict(self.connection, state="disabled"), None):
-            with self.subTest(record=record):
-                self.assertEqual(self.operate(set_up_again(record), *change), 403)
+        self.assertEqual(self.operate(set_up_again(None), *change), 403)
+
+    def test_identical_restoration_keeps_sources_but_invalidates_old_token(self):
+        token = self.token(self.base)
+        earlier = self.connection
+        earlier["state"] = "disabled"
+        self.assertEqual(self.token(self.base), "invalid_grant")
+        self.connection = dict(earlier, state="active")
+        for user in self.users.values():
+            if user["source"] is earlier:
+                user["source"] = self.connection
+        self.groups = {k: self.connection if v is earlier else v for k, v in self.groups.items()}
+        change = ("AcmeProd", "u1", {"active": False})
+        self.assertEqual(self.update(token, *change), 401)
+        self.assertEqual(self.update(self.token(self.base), *change), 200)
+        operations = [("AcmeProd", "Groups", name, {"members": {"u1"}})
+                      for name in ("staff", "local", "admins")]
+        self.assertEqual(self.bulk(self.connection, operations), [200, 403, 403])
 
     def test_becoming_privileged_needs_permission(self):
         operations = [
