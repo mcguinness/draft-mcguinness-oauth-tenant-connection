@@ -128,9 +128,9 @@ informative:
 --- abstract
 
 This document defines an OAuth 2.0 protocol for authorizing a service
-between two tenants that belong to the same customer. Each provider
-independently verifies that the customer owns both tenants and obtains
-approval for the requested service.
+between two tenants that belong to the same customer. An administrator
+at each provider approves the service for the exact pair of tenants. A
+provider can also require evidence that the same customer owns both.
 
 One provider requests the service using Rich Authorization Requests and
 retrieves the approved configuration from a protected resource at the
@@ -152,16 +152,16 @@ administrator connects the organization's tenant at its identity
 provider to its tenant at the payroll service.
 
 Administrators typically exchange identifiers, metadata, and keys
-manually or through product-specific integrations. Even an administrator
-with valid credentials at both providers can select the wrong tenant, or
-be tricked into connecting one that an attacker controls. Users of that
-tenant could then sign in to the organization's payroll service.
+manually or through product-specific integrations. Each side is
+configured separately, and an error on one side can connect the wrong
+tenant. Users of that tenant could then sign in to the organization's
+payroll service.
 
 An application can serve many customers through one OAuth 2.0 client.
-Registering that client leaves two questions open for each customer. Do
-the selected tenants belong to the same customer? Has the customer
-authorized this service between them? Each provider answers both
-questions independently.
+Registering that client leaves two questions open for each customer.
+Which tenants should be connected? Has the customer authorized this
+service between them? At each provider, an authorized administrator
+answers both by approving the service for the exact pair of tenants.
 
 This protocol establishes a connection for one service between two
 tenants. One provider, the application, requests the service using the
@@ -172,11 +172,12 @@ records its side of the connection and can disable it independently
 
 Different administrators can control SSO and user provisioning. Even
 when the same person sets up both services, each requires separate
-approval. A provider can reuse evidence of common ownership for the
-purposes it covers ({{evidence}}).
+approval.
 
-This protocol specifies what each provider must verify. How providers
-obtain evidence of tenant ownership is outside its scope.
+Approval at both providers does not prove that the same customer owns
+both tenants ({{tenant-substitution}}). A provider can require separate
+evidence of ownership, and registration of a workload identity provider
+always requires it ({{ownership}}).
 
 ## Scope {#scope}
 
@@ -187,11 +188,9 @@ to define other services.
 
 FastFed {{FASTFED}} also automates setup of SSO and user provisioning
 and requires administrator confirmation at both providers. One handshake
-can configure several services within a federation relationship. FastFed
-does not require the providers to verify that both tenants belong to the
-same customer. This protocol requires each provider to do so, and gives
-each service its own approval and lifecycle. It also supports other
-services, such as registration of workload identity providers.
+can configure several services within a federation relationship. This
+protocol gives each service its own approval and lifecycle, and supports
+other services, such as registration of workload identity providers.
 
 The following are outside the scope of this document:
 
@@ -227,6 +226,9 @@ Trusted operator information
 : Information about an operator, such as the issuer identifiers that it
   assigned to its tenants, from an authenticated source. The source is
   independent of the browser and of the messages exchanged during setup.
+  It can describe rules for all tenants or assignments of individual
+  tenants. A provider can reuse it within its scope while it remains
+  valid.
 
 Application
 : The provider that requests and retrieves the approved configuration,
@@ -240,8 +242,9 @@ Publisher
 Tenant
 : A customer's administrative domain at one provider.
 
-Tenant correspondence
-: The fact that two tenants belong to the same customer.
+Ownership evidence
+: Evidence that shows which customer owns a tenant, independently of any
+  particular setup. Identifying the operator alone is insufficient.
 
 Qualified tenant identifier
 : The combination of a provider identifier and the tenant identifier
@@ -266,7 +269,7 @@ Connection
 : A trust relationship for one approved service between two tenants. Two
   tenants can have several connections.
 
-During setup, providers **verify** facts such as tenant ownership.
+During setup, providers **verify** facts such as issuer identifiers.
 Administrators **approve** a service for a specific pair of tenants and,
 where required, **confirm** the returned configuration. Each provider
 **commits** when it makes its own configuration effective.
@@ -284,12 +287,12 @@ Acme wants employees with accounts in tenant `A17` at its identity
 provider to sign in to tenant `P42` at Payroll. For SSO, Payroll is the
 application and the identity provider is the publisher.
 
-Payroll checks its records to verify that Acme owns both tenants and
-obtains an administrator's approval for SSO. It then requests SSO from
-the identity provider. The identity provider independently verifies
-ownership and obtains approval before it commits the configuration.
-Payroll retrieves and verifies the configuration, then commits it after
-any required confirmation.
+Payroll verifies the identity provider and obtains an administrator's
+approval for SSO with `A17`. It then requests SSO from the identity
+provider. The identity provider verifies the request and obtains its own
+administrator's approval for SSO with `P42` before it commits the
+configuration. Payroll retrieves and verifies the configuration, then
+commits it after any required confirmation.
 
 If Acme also wants its identity provider to provision users at Payroll,
 the roles reverse. The identity provider becomes the application and
@@ -300,8 +303,8 @@ independently. Disabling provisioning leaves SSO in place.
 ## Setup Flow {#setup-flow}
 
 {{fig-flow}} shows setup with an immediate token response. Before step
-(A), the application verifies tenant correspondence ({{evidence}}) and
-obtains local approval ({{admin-approval}}).
+(A), the application verifies the publisher and obtains local approval
+({{evidence}}).
 
 ~~~ ascii-art
 +-------------+                                    +-------------+
@@ -331,7 +334,7 @@ obtains local approval ({{admin-approval}}).
    service and both tenants ({{details}}). The publisher returns a
    `request_uri`.
 2. The client redirects the browser to the publisher with that
-   reference. The publisher verifies the tenants and obtains approval.
+   reference. The publisher verifies the request and obtains approval.
 3. The publisher returns an authorization code through the browser.
 4. The client redeems the code. The publisher commits the configuration
    and issues an access token bound to a key using Demonstrating Proof
@@ -367,15 +370,16 @@ The authorization details object identifies the service and both tenants
 identifies the two providers ({{config-response}}). The next table shows
 what each service adds to them and how the services differ.
 
-| Service | Request adds | Response adds | First contact | Updates |
+| Service | Request adds | Response adds | Ownership evidence | Updates |
 | --- | --- | --- | --- | --- |
-| OpenID Connect | Nothing | Nothing | Yes | No |
-| SAML 2.0 | Entity identifier, metadata URL | Entity identifier, metadata URL, assertion consumer service locations | Yes | Yes |
-| User provisioning | Nothing | SCIM base URI | Yes | Yes |
-| Workload | Authorization server issuer | Workload issuer | No | No |
+| OpenID Connect | Nothing | Nothing | Optional | No |
+| SAML 2.0 | Entity identifier, metadata URL | Entity identifier, metadata URL, assertion consumer service locations | Optional | Yes |
+| User provisioning | Nothing | SCIM base URI | Optional | Yes |
+| Workload | Authorization server issuer | Workload issuer | Required | No |
 
-"First contact" shows whether a provider without ownership evidence can
-rely on a confirmation that covers only the two tenants ({{contact}}).
+"Ownership evidence" shows whether each provider needs evidence that the
+same customer owns both tenants ({{ownership}}). If it is optional, a
+provider's policy can require it.
 "Updates" shows whether a later setup can change the configuration of an
 active connection ({{update}}).
 
@@ -460,18 +464,15 @@ the client to specific services ({{Section 10 of RFC9396}}).
 After authenticating at the application, the requester can suggest an
 issuer identifier and enter the publisher's tenant identifier. The
 client treats both values as untrusted input. Before retrieving
-metadata, it MUST verify the following facts:
+metadata, it MUST verify from trusted operator information, such as an
+application catalog, that the exact issuer identifier, including any
+path, belongs to a known operator. The information can list each issuer
+identifier or describe the form of those that only the operator can
+assign. A matching hostname alone or metadata retrieved from the
+suggested issuer cannot establish this.
 
-* The exact issuer identifier, including any path, matches trusted
-  operator information that is independent of the browser, such as an
-  application catalog.
-* For a per-tenant issuer, the operator assigned that exact issuer
-  identifier to the requested `tenant`. If the service permits first
-  contact, a check described in {{contact}} can establish this
-  assignment if it covers both values.
-
-A matching hostname or metadata retrieved from the suggested issuer
-cannot establish either fact.
+For a per-tenant issuer, the publisher verifies that it assigned the
+issuer identifier to the requested tenant ({{authorization-endpoint}}).
 
 The client MUST obtain and validate metadata as defined in {{RFC8414}}.
 If and only if an OpenID Provider responds with HTTP status code 404,
@@ -518,124 +519,61 @@ The client MUST NOT send a connection assertion unless
 
 ## Tenant Verification {#evidence}
 
-Each provider MUST independently verify the exact values of both
-qualified tenant identifiers and establish that the same customer owns
-both tenants. Each provider MUST complete verification before it asks
-an administrator to approve the service. This applies even if the
-provider seeks approval in advance ({{separate-approval}}) or the
-publisher defers the token response ({{deferral}}).
+Each provider MUST obtain its own administrator's approval of the
+service for the exact values of both qualified tenant identifiers
+({{admin-approval}}). The same person can approve at both providers.
 
-Both providers recheck the evidence during setup ({{rechecks}}). In
-particular, the application MUST verify tenant correspondence before
-sending the pushed authorization request, even if it already has
-approval.
+The application also verifies the publisher's issuer identifier
+({{discovery}}). The publisher also verifies the client's permission for
+`aud_tenant` ({{client}}) and that the requester selected `tenant`
+({{authorization-endpoint}}).
 
-Each provider MUST use one or both kinds of evidence described below,
-along with any additional evidence the service requires. It MUST respect
-the scope and validity of each source. How providers obtain evidence is
-outside the scope of this document.
+Each provider relies on the peer's operator to verify the administrator
+of the peer tenant. The two approvals show agreement on the service and
+tenants. They do not show that the same customer owns both tenants.
 
-Ownership evidence
-: Shows which customer owns a tenant, independently of any particular
-  setup. Identifying the operator alone is insufficient. This evidence
-  can be reused for the services and purposes that it covers while it
-  remains valid ({{ownership-example}}).
+Even if ownership evidence ({{ownership}}) is not required, a provider
+MUST stop setup if an independently verified source shows that different
+customers own the two tenants. A relationship with a third tenant does
+not by itself show this.
 
-Tenant pair confirmation
-: Shows that two specific tenants belong to the same customer
-  ({{pair-confirmation}}).
+A provider can know a tenant by a different identifier when the
+providers reverse roles ({{linked-setup}}). Before relying on ownership
+evidence or a record that uses a different identifier, the provider MUST
+verify from trusted operator information that both identifiers designate
+the same tenant. A common operator or matching tenant identifier alone
+is insufficient.
 
-The following table shows what some common sources establish.
+### Ownership Evidence {#ownership}
 
-| Source | What it establishes |
-| --- | --- |
-| Onboarding or federation record, if ownership itself was verified | Ownership of the tenants it covers |
-| Directory that is independent of the peer and authoritative for tenant ownership | Ownership of the tenants it covers |
-| Directory that is independent of the peer but not authoritative for tenant ownership | One tenant pair, if the directory itself linked both tenants to the same customer |
-| Previously verified customer contact who neither requests, approves, nor confirms this setup | The tenant pair that the contact checked |
-| Administrator's approval of the service | Nothing |
-| Existing connection for another service | Nothing |
+A provider MUST verify from ownership evidence that the same customer
+owns both tenants if the service or the provider's own policy requires
+it. Of the services in this document, only workload registration
+requires it ({{workload-verification}}).
 
-Client permission, consent, browser or client input, earlier approvals
-or their results, and service records MUST NOT substitute for
-independent verification.
+The provider MUST complete this verification before it asks an
+administrator to approve the service, including in advance
+({{separate-approval}}) or during deferral ({{deferral}}). If it cannot
+obtain sufficient and valid evidence, setup fails. The provider MUST NOT
+rely on the administrators' approvals instead.
 
-Evidence can identify a tenant differently when the providers reverse
-roles ({{linked-setup}}). Whenever the evidence uses a different
-identifier, the provider MUST verify from trusted operator information
-that both identifiers designate the same tenant. A common operator or
-matching tenant identifier alone is insufficient.
+How providers obtain ownership evidence is outside the scope of this
+document. Possible sources are an onboarding or federation record for
+which ownership itself was verified, or a directory that is independent
+of the peer and authoritative for tenant ownership. The provider MUST
+respect the scope and validity of each source. Within those limits, it
+can reuse the evidence for other services ({{ownership-example}}).
 
-Verification fails if the evidence is insufficient or an independently
-verified source contradicts it. A relationship with a third tenant does
-not by itself contradict the evidence.
+Client permission, consent, browser or client input, approvals or their
+results, service records, and a person's confirmation of a particular
+tenant pair MUST NOT be used as ownership evidence.
+
+This protocol does not tell a provider whether its peer verified
+ownership.
 
 Common ownership alone grants no authority. For example, Acme might own
 both development and production tenants but approve SSO only for the
 production tenant.
-
-### Tenant Pair Confirmation {#pair-confirmation}
-
-A check with a customer contact provides only a tenant pair
-confirmation. The same limit applies to a check with a directory that
-is not authoritative for tenant ownership. Recording the result in a
-directory, onboarding record, or federation does not change its scope.
-A provider MUST NOT treat a tenant pair confirmation as ownership
-evidence or combine confirmations to relate two tenants that no single
-confirmation covers together.
-
-When asking a customer contact, the provider MUST state whether it can
-reuse the answer for other services. Without that statement, the answer
-covers only the service being set up. The contact can limit the answer
-without listing individual services.
-
-A provider MAY reuse a confirmation while local policy accepts it and
-the original limits allow it. Reuse for another service also depends on
-whether that service permits it ({{contact}}). The provider MUST NOT use
-the confirmation for any other tenant or for any purpose other than
-establishing, updating, or re-enabling a service.
-
-A confirmation can outlast a connection. By itself, it does not
-authorize, restore, or re-enable a service. Each service requires its
-own approval ({{admin-approval}}).
-
-### First Contact {#contact}
-
-A provider relies on first contact when it uses a tenant pair
-confirmation because it lacks ownership evidence for the peer tenant
-({{first-contact}}). It MUST NOT rely on first contact unless the
-service profile permits it. It MUST NOT rely on a confirmation made for
-another service unless the profile also permits that reuse.
-
-At first contact, the provider MUST verify the peer tenant through one
-of the following sources:
-
-* A trusted directory independent of the peer. The provider relies on
-  the directory's own checks linking both qualified tenant identifiers
-  to the same customer. A directory that merely repeats identifiers
-  supplied by the requester or the peer cannot confirm the pair.
-  Unless the directory is authoritative for tenant ownership, its
-  answer is only a tenant pair confirmation ({{pair-confirmation}}).
-* A previously verified customer contact for its own tenant. The
-  customer contact checks the operator and the tenant directly with the
-  peer, outside the initiating browser.
-
-The provider MUST NOT rely on a contact it identifies as the requester
-or as an administrator approving or confirming this setup, even under a
-different account. This restriction applies each time the provider uses
-the check, including reuse for another service and rechecks at commit. A
-contact's later approval of one service leaves existing connections for
-other services unchanged.
-
-For as long as the provider relies on the check, it MUST retain enough
-information to identify the contact, the two tenants, and any limits.
-
-The contact need not be an administrator. A customer with no independent
-directory and no separate contact cannot use first contact.
-
-If a check takes longer than the publisher can wait, the publisher
-defers the token response if the client accepts this ({{deferral}}), or
-denies the request. A check completed later can be used for a new setup.
 
 ## Requester Authentication and Administrator Approval {#approval}
 
@@ -662,7 +600,11 @@ Each provider MUST verify the administrator's authority to configure the
 service and obtain approval. It MUST show the administrator all of the
 following information:
 
-* The signed-in account, both providers, and both tenants.
+* The signed-in account, both providers, and both qualified tenant
+  identifiers. Any name that the provider shows for the peer tenant and
+  has not verified MUST be marked as unverified.
+* Whether the provider has verified that the same customer owns both
+  tenants ({{ownership}}).
 * The requested service and the known endpoints and connections it
   affects.
 * The resources the peer can access without further approval.
@@ -698,7 +640,7 @@ and committing the configuration.
 | Check | Application | Publisher |
 | --- | --- | --- |
 | The approval is valid, and the administrator still has authority ({{admin-approval}}). | Before every step | At commit |
-| The evidence establishes tenant correspondence ({{evidence}}). | Before requesting approval and before every step | Before requesting approval and at commit |
+| Any required ownership evidence is valid, and no independently verified source shows that different customers own the tenants ({{evidence}}). | Before requesting approval and before every step | Before requesting approval and at commit |
 | The client has permission for the tenant and service ({{client}}). | None | At PAR and at commit |
 | Existing configuration, the service record and its client, and any local prohibition permit setup. | Before every step | At authorization and at commit |
 | Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At commit | At commit |
@@ -708,10 +650,8 @@ For existing configurations, see the SSO rules in
 on service records and clients. {{restoration}} covers local
 prohibitions.
 
-When rechecking evidence, the provider verifies that it remains valid,
-still covers the same qualified tenant identifiers, and does not
-conflict with an independently verified source. The provider need not
-ask the customer contact again.
+When rechecking ownership evidence, the provider verifies that it
+remains valid and still covers the same qualified tenant identifiers.
 
 At commit, each provider MUST check its own records atomically with the
 change. If a check fails, the provider MUST stop setup and MUST NOT
@@ -831,8 +771,8 @@ authorization code to that key ({{Section 10.1 of RFC9449}}).
 Before accepting the request, the authorization server MUST authenticate
 the client, validate the DPoP proof and authorization details, and
 verify the client's permission for `aud_tenant` and the requested type
-({{client}}). The publisher checks tenant correspondence at the
-authorization endpoint.
+({{client}}). The publisher performs the remaining checks as
+described in {{authorization-endpoint}}.
 
 ### Example Request {#par-example}
 
@@ -908,14 +848,14 @@ the following:
 * Authenticate the requester and verify that the requester is permitted
   to request the service ({{requester-auth}}).
 * Verify that the tenant the requester selected matches the requested
-  `tenant`.
+  `tenant` and, for a per-tenant issuer, that the issuer identifier is
+  assigned to that tenant.
 * Complete tenant verification ({{evidence}}) and obtain administrator
   approval, unless the server defers the token response
   ({{deferral-request}}).
 
-With deferral, only approval and tenant verification can remain pending.
-Tenant verification includes any additional confirmation the service
-requires from a customer contact.
+With deferral, only approval and the verification of required ownership
+evidence ({{ownership}}) can remain pending.
 
 The authorization server MUST bind the authorization code to the request
 and MUST NOT apply the proposed changes before the code is redeemed.
@@ -1419,8 +1359,8 @@ These actions are local, and the peer is not notified ({{state}}). The
 records and grants of unrelated services are not affected.
 
 A provider MUST disable its service record if it learns from an
-independently verified source that the two tenants no longer belong to
-the same customer. The publisher MUST also do so if it learns that the
+independently verified source that different customers own the two
+tenants. The publisher MUST also do so if it learns that the
 operator withdrew the client's permission for the tenant or service
 ({{client}}). Providers need not monitor for these changes, and expired
 evidence alone does not require disablement.
@@ -1505,8 +1445,8 @@ Host: payroll.example
 ~~~
 
 Anyone can construct an initiation request. Its parameters are untrusted
-input and establish neither tenant correspondence nor publisher
-approval. The application processes the request in this order:
+input and do not show approval at the publisher. The application
+processes the request in this order:
 
 1. The application validates the parameters:
 
@@ -1523,14 +1463,20 @@ approval. The application processes the request in this order:
    value to retrieve metadata or redirect the browser before the
    verification in step 4 succeeds.
 
-3. The requester selects the application tenant and provides the
-   publisher tenant or the service if the request omits it. The
-   application MUST NOT take the application tenant, client identifier,
-   or redirect URI from the request. It MUST NOT select a different
-   service in place of a `type` value that it does not support.
+3. The requester selects the application tenant and provides the service
+   if the request omits it. The requester MUST select the publisher and
+   enter its tenant, or select a qualified tenant identifier that the
+   application already associates with the application tenant. The
+   application MUST NOT fill in or suggest these values from the
+   request. It MUST stop if the `iss` or `tenant` value in the request
+   differs from this selection. It MUST NOT take the application tenant,
+   client identifier, or redirect URI from the request. It MUST NOT
+   select a different service in place of a `type` value that it does not
+   support.
 
 4. The application MUST verify the issuer identifier as described in
-   {{discovery}} and tenant correspondence as described in {{evidence}}.
+   {{discovery}} and complete tenant verification as described in
+   {{evidence}}.
 
 5. The application MUST NOT send a pushed authorization request until an
    administrator has approved the service ({{admin-approval}}). The
@@ -1559,8 +1505,8 @@ approval.
 
 The publisher can defer the token response when verification or approval
 takes longer than the requester can wait. For example, it might need to
-consult a customer contact ({{contact}}) or another administrator
-({{separate-approval}}).
+obtain ownership evidence ({{ownership}}) or approval from another
+administrator ({{separate-approval}}).
 
 Support for {{I-D.ietf-oauth-deferred-token-response}} is OPTIONAL for
 both parties. The authorization server advertises support with the
@@ -1570,9 +1516,10 @@ both parties. The authorization server advertises support with the
 
 A client accepting deferral MUST include `completion_mode` set to
 `deferred` at both PAR and redemption. If PAR requested deferral,
-the server MAY issue a code while verification or approval is pending.
-Otherwise it MUST complete both before issuing a code. It MUST NOT
-issue a code if a check has failed.
+the server MAY issue a code while approval or the verification of
+required ownership evidence ({{ownership}}) is pending. Otherwise it
+MUST complete both before issuing a code. It MUST NOT issue a code if a
+check has failed.
 
 The server MUST NOT reject a poll ({{polling}}) because the client
 registration omits the grant type used for polling.
@@ -1666,8 +1613,8 @@ An assertion gives no access to the tenant configuration endpoint
 token issued during setup.
 
 An assertion identifies the application and its tenant. It conveys no
-administrator authority and provides no evidence of tenant
-correspondence ({{evidence}}). The publisher MUST NOT use an assertion
+administrator authority and is not ownership evidence
+({{ownership}}). The publisher MUST NOT use an assertion
 or a resulting access token to establish, change, or restore a
 connection or to lift a prohibition on setup ({{restoration}}).
 
@@ -1918,8 +1865,7 @@ expired.
 
 This section defines two OPTIONAL services for single sign-on (SSO), one
 using OpenID Connect and one using SAML 2.0. The publisher acts as the
-identity provider. Both services permit first contact, including with a
-tenant pair confirmation made for another service ({{contact}}).
+identity provider.
 
 ## Existing SSO Configurations {#sso-configurations}
 
@@ -2128,8 +2074,8 @@ In this response, the identity provider registers one ACS location for
 
 ### Metadata Validation {#saml-validation}
 
-The publisher validates the service provider's metadata when it verifies
-tenant correspondence ({{evidence}}). The application validates the
+The publisher validates the service provider's metadata as part of
+tenant verification ({{evidence}}). The application validates the
 identity provider's metadata when it validates the configuration
 response. Each provider MUST verify the peer's metadata, select exactly
 the named entity and role ({{SAML2-METADATA}}), and verify the keys,
@@ -2227,23 +2173,14 @@ This service uses only the HTTP POST binding (Section 3.5 of
 {{SAML2-BINDINGS}}) for assertions. The identity provider MUST register
 only exact HTTPS ACS locations that the service provider's metadata
 lists with this binding. It MUST attribute each location to the
-requested application tenant using tenant-specific metadata or trusted
-operator information. If no location qualifies, setup fails because of
-insufficient evidence ({{evidence}}).
+requested application tenant using trusted operator information. For
+example, the operator's documentation can state that each tenant has its
+own metadata URL, or that all tenants share one location. If no location
+qualifies, setup fails.
 
-Metadata is tenant-specific if its URL serves only the requested
-application tenant. The identity provider can establish this in either
-of two ways:
-
-* Use trusted operator information, such as documentation of a separate
-  URL for each tenant.
-* Include the URL in the check that provides a tenant pair confirmation
-  ({{pair-confirmation}}).
-
-A confirmation that omitted the URL is insufficient. Neither the URL's
-presence in the request nor a tenant identifier in the URL establishes
-that the metadata is tenant-specific. A listing in shared metadata alone
-cannot establish which tenant an ACS location serves.
+A metadata URL in the request, a tenant identifier in that URL, or a
+listing in shared metadata does not establish which tenant a location
+serves.
 
 The registered locations can be a subset of those in the metadata. The
 application MUST reject the response unless its metadata lists each
@@ -2381,8 +2318,8 @@ provider MUST first do the following:
   authority to configure the service, and obtain an explicit decision to
   re-enable the configuration. The decision also lifts the prohibition
   created by disablement.
-* Recheck tenant correspondence, including the restriction on customer
-  contacts ({{contact}}), and conflicts with other SSO configurations.
+* Repeat the check of ownership in {{rechecks}} and check for conflicts
+  with other SSO configurations.
 * At the publisher, verify that the client still has permission
   ({{client}}).
 * Verify that the recorded identifiers, endpoints, and tenant
@@ -2395,9 +2332,7 @@ change the state at the other provider.
 # User Provisioning {#scim}
 
 This OPTIONAL service lets the application create and manage users and
-groups at the publisher using SCIM ({{RFC7643}}, {{RFC7644}}). It
-permits first contact, including reuse of a tenant pair confirmation
-made for another service ({{contact}}).
+groups at the publisher using SCIM ({{RFC7643}}, {{RFC7644}}).
 
 The application acts as the SCIM client and the publisher as the SCIM
 service provider. When Acme's identity provider provisions users at
@@ -2648,9 +2583,9 @@ Payroll's request identifies the server that accepts workload grants for
 
 ## Tenant Verification and Approval {#workload-verification}
 
-First contact is prohibited ({{contact}}), so each provider needs
-ownership evidence. Each provider MUST verify that its administrator is
-authorized to establish workload trust between these two tenants.
+This service requires ownership evidence ({{ownership}}). Each provider
+MUST also verify that its administrator is authorized to establish
+workload trust between these two tenants.
 
 As part of tenant verification ({{evidence}}), the publisher MUST verify
 that the application designated the `authorization_server` value for
@@ -2660,14 +2595,13 @@ that the application designated the `authorization_server` value for
   issuer identifier has the application origin, and the client's
   registration or the publisher's policy records that the operator
   permits the client to designate authorization servers.
-* Otherwise, the publisher uses a trusted mapping, or confirms the
-  application, tenant, and server with a previously verified customer
-  contact. The restrictions on contacts in {{contact}} apply.
+* Otherwise, the publisher uses trusted operator information that maps
+  `aud_tenant` to the server.
 
 For a per-tenant issuer, the publisher MUST also verify that the
 operator assigned that exact issuer identifier to `aud_tenant`, using
-trusted operator information or a customer contact. Neither the pushed
-authorization request nor the origin establishes this assignment.
+trusted operator information. Neither the pushed authorization request
+nor the origin establishes this assignment.
 
 ## Configuration Response {#workload-response}
 
@@ -2825,9 +2759,8 @@ for that service. It specifies the following details:
 
 * The roles of the two providers, a distinct authorization details type,
   and the members of the request and configuration response.
-* The evidence and permissions each provider needs. The profile states
-  whether it permits first contact and, if so, whether it accepts a
-  tenant pair confirmation made for another service ({{contact}}).
+* The evidence and permissions each provider needs, including whether
+  the service requires ownership evidence ({{ownership}}).
 * Whether the service uses connection assertions and, if so, whether the
   publisher must accept them and which resources and operations they
   give access to ({{access}}).
@@ -2863,8 +2796,8 @@ if the configuration response has no additional members
 ({{config-response}}). Without explicit permission, the application
 obtains confirmation as described in {{completion}}.
 
-Control of a service record does not establish tenant correspondence
-({{evidence}}). Acceptance of an issuer, key, or configuration for one
+Control of a service record does not establish who owns a tenant
+({{ownership}}). Acceptance of an issuer, key, or configuration for one
 service does not authorize another service.
 
 # Security Considerations {#security}
@@ -2877,19 +2810,31 @@ section describes additional considerations for tenant connections.
 
 ## Tenant Substitution {#tenant-substitution}
 
-An administrator at a managed service provider can have valid
-credentials for several unrelated customers at both providers.
-Independent tenant verification ({{evidence}}) helps detect a request
-that pairs one customer's tenant with another's. The permission check at
-the PAR endpoint ({{client-auth}}) also prevents a client from acting
-for a tenant it lacks permission to represent.
+Approval at both providers does not show that the same customer owns
+both tenants. An attacker who controls a tenant at one provider can
+persuade an administrator at the other provider to approve the pair. An
+administrator at a managed service provider can pair the tenants of two
+unrelated customers. With SSO, users of the wrong tenant could then sign
+in to the application. With user provisioning, the wrong tenant could
+change the customer's user accounts or receive its user data.
 
-A contact check offers no independent verification if the requester or
-approving administrator also serves as the contact. A provider rejects a
-contact it recognizes in either role ({{contact}}), but cannot always
-tell that two accounts belong to one person. When a provider reuses an
-answer for another service, it does not ask the contact again. That
-service still needs its own approvals.
+The following measures limit this risk but do not remove it:
+
+* Each provider shows its administrator the exact identifiers of both
+  tenants and whether it has verified their ownership
+  ({{admin-approval}}).
+* The application does not take the publisher or its tenant from a setup
+  initiation request ({{initiation-request}}).
+* The publisher verifies the tenant that the requester selected
+  ({{authorization-endpoint}}) and the client's permission
+  ({{client-auth}}).
+
+The client can have permission for all tenants of its operator. The
+publisher's administrator might therefore be the only one who can notice
+a wrong application tenant.
+
+A provider that needs more assurance can require ownership evidence for
+any service ({{ownership}}).
 
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
@@ -2902,10 +2847,13 @@ later metadata refresh can make.
 ## Browser and Token Security {#browser}
 
 An attacker can send an application user a setup initiation request
-({{initiation-request}}) naming the attacker's tenant at the publisher.
-If SSO setup succeeded, users of that tenant could sign in to the
-victim's application tenant. The application's independent check of
-tenant correspondence prevents this.
+({{initiation-request}}) that names the attacker's tenant at the
+publisher, or another issuer at which a familiar tenant identifier
+belongs to the attacker. If SSO setup succeeded, users of that tenant
+could sign in to the victim's application tenant. The application
+therefore takes neither value from the request. This does not help if
+the attacker persuades the victim to select the attacker's tenant
+({{tenant-substitution}}).
 
 The application MUST NOT let an initiation request change an existing
 connection, a pending transaction, or a session, except by
@@ -2936,9 +2884,10 @@ for setup.
 
 A malicious requester or an attacker controlling a requester's account
 might count on an administrator approving a service without examining
-the request. An administrator who did not initiate setup relies on what
-the provider verifies ({{evidence}}) and displays
-({{admin-approval}}, {{separate-approval}}).
+the request. An administrator who did not initiate setup might not have
+seen the peer tenant and relies on what the provider displays
+({{admin-approval}}, {{separate-approval}}). A tenant that the attacker
+controls can have a name that looks familiar.
 
 A provider can notify administrators about a pending request. Following
 a link in a notification MUST NOT by itself approve the request.
@@ -2975,9 +2924,9 @@ An attacker who obtains a signing key can use every connection that
 relies on the key until the publisher stops trusting it. Connection
 assertions cannot create or change a connection ({{assertion-scope}}).
 However, if the key also authenticates the client, the attacker can
-request a connection that the application did not approve. Only the
-publisher's tenant verification and administrator approval then prevent
-it.
+request a connection that the application's administrator did not
+approve. Only approval by the publisher's administrator, and any
+ownership evidence that the publisher requires, can then prevent it.
 
 ## Server-Side Request Forgery {#ssrf}
 
@@ -3044,11 +2993,12 @@ has left, and the user's account remains active.
 ## Workload Trust {#workload-security}
 
 {{Section 10 of I-D.carleton-workload-authz-grant}} describes the risk
-of a registration created by the wrong organization. Independent tenant
-verification ({{workload-verification}}) addresses that risk.
+of a registration created by the wrong organization. The ownership
+evidence that this service requires ({{workload-verification}})
+addresses that risk.
 
 Two tenants of one customer are not necessarily the intended pair
-({{evidence}}). Workload trust lets the application's authorization
+({{ownership}}). Workload trust lets the application's authorization
 server accept grants from agents in the workload tenant without user
 interaction, subject to its authorization policy. Connecting the wrong
 pair can therefore expose resources without any user noticing. For this
@@ -3098,10 +3048,9 @@ disclosed only to the parties that administer the connection.
 Providers SHOULD retain only the information needed to operate the
 service, meet the requirements of this specification, and support
 audit. Some records remain necessary after removal. For example, a
-provider that still relies on a customer contact's answer needs the
-information specified in {{contact}}. A provider can also need records
-to enforce a local prohibition ({{restoration}}) or to prevent unsafe
-reuse of SAML identifiers and locations ({{saml-reuse}}).
+provider can need records to enforce a local prohibition
+({{restoration}}) or to prevent unsafe reuse of SAML identifiers and
+locations ({{saml-reuse}}).
 
 After setup, user provisioning ({{scim}}) transfers personal data. The
 application SHOULD send only the users, groups, and attributes the
@@ -3200,8 +3149,9 @@ assertion without the `application/` prefix.
 
 ## Reusing Ownership Evidence {#ownership-example}
 
-When Acme subscribes, Payroll verifies that Acme owns `P42` and the
-identity provider verifies that Acme owns `A17`. Each provider
+In this example, the policies of both providers require ownership
+evidence. When Acme subscribes, Payroll verifies that Acme owns `P42`
+and the identity provider verifies that Acme owns `A17`. Each provider
 independently checks both assignments in an authoritative directory that
 covers both SSO and provisioning. The directory distinguishes Payroll's
 application origin from its authorization server issuer.
@@ -3210,25 +3160,6 @@ When the providers switch roles for provisioning, each rechecks the
 assignments for the new roles and identifiers, including Payroll's
 issuer, and obtains fresh approval. If the directory covered only SSO,
 neither provider could reuse its answer for provisioning.
-
-## First Contact {#first-contact}
-
-Here, neither provider has ownership evidence for the peer tenant. Both
-rely on first contact ({{contact}}). The same person requests and
-approves SSO at both providers. Each provider has a previously verified
-contact for its own tenant. Neither contact is the administrator.
-
-Before asking for approval, Payroll asks its contact for `P42` whether
-`A17` at `https://login.example` belongs to Acme. Payroll explains that
-it can reuse the answer for other services. The contact checks directly
-with the identity provider outside the initiating browser. If the check
-fails, Payroll stops. If it succeeds, Payroll obtains approval for SSO
-and sends the pushed authorization request.
-
-The identity provider likewise asks its contact for `A17` whether `P42`
-at Payroll belongs to Acme, and explains the same terms of reuse. If
-verification fails, it returns `access_denied` and commits no
-configuration. Otherwise, it asks the administrator to approve SSO.
 
 ## SSO Followed by User Provisioning {#linked-setup}
 
@@ -3252,13 +3183,13 @@ provisioning ({{scim}}).
    ~~~
 
 3. The identity provider now acts as the application. It actively
-   authenticates the administrator, who selects `A17`.
-4. The identity provider verifies Payroll's issuer identifier and tenant
-   correspondence. It can reuse evidence from SSO if that evidence
-   covers provisioning ({{pair-confirmation}}). If the evidence
-   identifies `P42` by Payroll's application origin, the identity
-   provider uses trusted operator information to verify that `P42` at
+   authenticates the administrator, who selects `A17` and Payroll, and
+   enters `P42`. The identity provider can offer `P42` for selection
+   if it already associates it with `A17` from SSO. The SSO record uses
+   Payroll's application origin, so the identity provider first verifies
+   from trusted operator information that `P42` at
    `https://as.payroll.example` is the same tenant ({{evidence}}).
+4. The identity provider verifies Payroll's issuer identifier.
 5. The administrator approves provisioning. The identity provider pushes
    the request in {{scim-details}} to Payroll. Payroll actively
    authenticates the administrator, performs its own checks, and obtains
@@ -3269,10 +3200,7 @@ provisioning ({{scim}}).
 
 If the requester lacks authority to approve provisioning at either
 provider, another administrator can approve it there
-({{separate-approval}}). The provider can still reuse its SSO evidence
-within the original limits. If the new administrator was the customer
-contact who confirmed the tenants, the provider cannot rely on that
-confirmation ({{contact}}).
+({{separate-approval}}).
 
 SSO remains available while provisioning awaits approval. A failed or
 abandoned provisioning setup leaves SSO unchanged.
@@ -3282,9 +3210,9 @@ abandoned provisioning setup leaves SSO unchanged.
 
 Feedback on the following questions would help direct this document.
 
-1. Tenant verification: Can providers obtain the evidence that
-   {{evidence}} requires? Should another specification define an
-   interoperable way to obtain it?
+1. Tenant verification: Is approval by administrators at both providers
+   sufficient for SSO and user provisioning, or should these services
+   also require ownership evidence ({{ownership}})?
 2. Client authentication: For connection assertions, the assertion
    signature replaces the client authentication that Section 5 of
    {{I-D.ietf-oauth-client-id-metadata-document}} requires
