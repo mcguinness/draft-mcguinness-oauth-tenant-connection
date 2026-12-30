@@ -18,6 +18,29 @@ class DraftRequirements(unittest.TestCase):
     def test_commit_is_the_only_term_for_making_a_configuration_effective(self):
         self.assertNotRegex(DRAFT, r"(?i)\binstall")
 
+    def test_role_table_matches_the_services(self):
+        def text(anchor):
+            return " ".join(section(anchor).split()).lower()
+        rows = [[cell.strip().lower() for cell in line.strip("|").split("|")]
+                for line in section("service-comparison").splitlines()
+                if line.startswith("| ")]
+        roles = {service: pair for service, *pair in rows[2:6]}
+        self.assertEqual(rows[0], ["service", "application", "publisher"])
+        for name, anchor, sentence in (
+                ("openid connect", "oidc", "client acts as the openid connect {} and the "
+                 "publisher as the {}."),
+                ("saml 2.0", "saml", "application acts as the saml {} and the publisher as "
+                 "the saml {}."),
+                ("user provisioning", "scim", "the application acts as the {} and the "
+                 "publisher as the {}.")):
+            with self.subTest(service=name):
+                self.assertIn(sentence.format(*roles[name]), text(anchor))
+        self.assertEqual(roles["workload"],
+                         ["operates the authorization server that accepts workload grants",
+                          "operates the workload identity provider"])
+        self.assertIn("the application registers the publisher's workload identity provider "
+                      "at its own authorization server", text("workload"))
+
     def test_failed_metadata_validation_requires_discard(self):
         text = " ".join(section("saml-refresh").split())
         self.assertIn("If the retrieved metadata fails validation, the provider MUST "
