@@ -1443,8 +1443,7 @@ browser to the registered URL with an HTTP GET. It uses
 `tenant`
 : OPTIONAL. The publisher's identifier for its tenant. The publisher
   MUST NOT send the identifier of a tenant other than the one in which
-  the requester is signed in. The application uses this value only to
-  detect a mismatch.
+  the requester is signed in.
 
 `type`
 : OPTIONAL. The authorization details type of the requested service
@@ -1482,11 +1481,13 @@ approves the service. The application processes the request in this order:
    verification in step 4 succeeds.
 
 3. The requester selects the application tenant and provides the service
-   if the request omits it. The requester MUST enter the publisher
-   tenant or select one that the application already associates with the
-   application tenant. The application MUST NOT fill in or suggest the
-   `tenant` value from the request, and MUST stop if the two values
-   differ. It MUST NOT take the application tenant, client identifier,
+   if the request omits it. The requester MUST select the publisher and
+   enter its tenant, or select a qualified tenant identifier that the
+   application already associates with the application tenant. The
+   application MUST NOT fill in or suggest these values from the
+   request. It MUST stop if the `iss` or `tenant` value in the request
+   differs from the issuer identifier or tenant that the requester's
+   selection identifies. It MUST NOT take the application tenant, client identifier,
    or redirect URI from the request. It MUST NOT select a different
    service in place of a `type` value that it does not support.
 
@@ -2845,7 +2846,7 @@ The following measures limit this risk but do not remove it:
   tenants and whether it has verified their ownership
   ({{admin-approval}}).
 * For publisher-initiated setup, the application does not take the
-  publisher's tenant from the request ({{initiation-request}}).
+  publisher or its tenant from the request ({{initiation-request}}).
 * The publisher verifies that the requester selected the requested
   tenant ({{authorization-endpoint}}) and that the client has permission
   to represent the application's tenant ({{client-auth}}).
@@ -2872,11 +2873,11 @@ An attacker can send an application user a setup initiation request
 ({{initiation-request}}) naming the attacker's tenant at the publisher,
 or an issuer at which the attacker has a tenant.
 If SSO setup succeeded, users of that tenant could sign in to the
-victim's application tenant. The application therefore does not take
-the publisher's tenant from the request, accepts only the issuer of a
-known operator ({{discovery}}), and shows the administrator both
-identifiers for approval. These measures do not help if the attacker
-persuades the victim to enter the attacker's tenant
+victim's application tenant. The same tenant identifier can also exist
+at another issuer. The application therefore takes neither the issuer
+nor the tenant from the request. The requester selects both, and the
+administrator approves the exact values. These measures do not help if
+the attacker persuades the victim to select the attacker's tenant
 ({{tenant-substitution}}).
 
 The application MUST NOT let an initiation request change an existing
@@ -3207,8 +3208,8 @@ provisioning ({{scim}}).
    ~~~
 
 3. The identity provider now acts as the application. It actively
-   authenticates the administrator, who selects `A17` and enters `P42`.
-   The identity provider can offer `P42` for selection if it already
+   authenticates the administrator, who selects `A17` and Payroll, and
+   enters `P42`. The identity provider can offer `P42` for selection if it already
    associates it with `A17` from SSO. Its SSO record identifies `P42` by
    Payroll's application origin. It therefore first verifies from
    trusted operator information that `P42` at

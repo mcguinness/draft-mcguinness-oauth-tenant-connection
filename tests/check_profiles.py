@@ -841,7 +841,7 @@ class TransactionPurpose(unittest.TestCase):
 
 
 class PublisherInitiatedSetup(unittest.TestCase):
-    """The request suggests an issuer and a service. It cannot supply a tenant."""
+    """The request can suggest a service. The requester selects issuer and tenant."""
 
     IDP = "https://login.example"
     SAML, OIDC = TYPE_PREFIX + "saml", TYPE_PREFIX + "oidc"
@@ -849,7 +849,8 @@ class PublisherInitiatedSetup(unittest.TestCase):
     def setUp(self):
         self.fetched = []
         # The operator's issuers and, for a per-tenant issuer, its own assignment.
-        self.issuers = {self.IDP: "several", self.IDP + "/A17": "A17"}
+        self.issuers = {self.IDP: "several", self.IDP + "/A17": "A17",
+                        "https://other.example": "several"}
 
     def verify_issuer(self, issuer):
         # The application knows only which issuers belong to the operator.
@@ -870,15 +871,17 @@ class PublisherInitiatedSetup(unittest.TestCase):
             raise ValueError
         if not admin.get("authenticated_after_request"):
             raise PermissionError
-        terms = {"iss": values["iss"],
-                 "tenant": admin.get("tenant"),  # entered or selected, never prefilled
+        # The requester selects the issuer and the tenant. Neither is prefilled.
+        terms = {"iss": admin.get("iss"),
+                 "tenant": admin.get("tenant"),
                  "type": values.get("type", admin.get("type")),
                  "aud_tenant": admin["aud_tenant"]}
         if terms["type"] not in (self.SAML, self.OIDC):
             raise PermissionError
-        # The value in the request can only reveal a mismatch.
-        if not terms["tenant"] or values.get("tenant", terms["tenant"]) != terms["tenant"]:
-            raise PermissionError
+        # The values in the request can only reveal a mismatch.
+        for name in ("iss", "tenant"):
+            if not terms[name] or values.get(name, terms[name]) != terms[name]:
+                raise PermissionError
         self.verify_issuer(terms["iss"])
         self.fetched.append(terms["iss"])
         if approved_in_advance is not None:
@@ -889,7 +892,7 @@ class PublisherInitiatedSetup(unittest.TestCase):
         return terms
 
     ADMIN = {"authenticated_after_request": True, "approves": True, "aud_tenant": "P42",
-             "tenant": "A17"}
+             "iss": IDP, "tenant": "A17"}
 
     def request(self, **changes):
         values = dict({"iss": self.IDP, "tenant": "A17", "type": self.SAML}, **changes)
@@ -900,8 +903,18 @@ class PublisherInitiatedSetup(unittest.TestCase):
             "iss": self.IDP, "tenant": "A17", "type": self.SAML, "aud_tenant": "P42"})
 
     def test_untrusted_issuer_is_never_contacted(self):
-        with self.assertRaises(PermissionError):
-            self.start(self.request(iss="https://attacker.example"), self.ADMIN)
+        attacker = "https://attacker.example"
+        for selected in (self.IDP, attacker):
+            with self.subTest(selected=selected), self.assertRaises(PermissionError):
+                self.start(self.request(iss=attacker), dict(self.ADMIN, iss=selected))
+        self.assertEqual(self.fetched, [])
+
+    def test_same_tenant_identifier_at_another_trusted_issuer(self):
+        # Both issuers are known, and both have a tenant A17.
+        request = self.request(iss="https://other.example")
+        for selected in (self.IDP, None):
+            with self.subTest(selected=selected), self.assertRaises(PermissionError):
+                self.start(request, dict(self.ADMIN, iss=selected))
         self.assertEqual(self.fetched, [])
 
     def test_tenant_in_the_request_is_never_used(self):
@@ -942,10 +955,11 @@ class PublisherInitiatedSetup(unittest.TestCase):
 
     def test_publisher_checks_the_tenant_of_a_per_tenant_issuer(self):
         request = self.request(iss=self.IDP + "/A17", tenant=None)
-        terms = self.start(request, self.ADMIN)
+        admin = dict(self.ADMIN, iss=self.IDP + "/A17")
+        terms = self.start(request, admin)
         self.assertTrue(self.publisher_accepts(terms, "A17"))
         self.assertFalse(self.publisher_accepts(terms, "A18"))
-        wrong = self.start(request, dict(self.ADMIN, tenant="A18"))
+        wrong = self.start(request, dict(admin, tenant="A18"))
         self.assertFalse(self.publisher_accepts(wrong, "A18"))
 
     def test_issuer_is_not_contacted_before_authentication(self):
@@ -2402,9 +2416,11 @@ class ReviewedRequirements(unittest.TestCase):
         ("separate-approval",
          "MUST identify the requester to that administrator"),
         ("initiation-request",
-         "The requester MUST enter the publisher tenant or select one that the application "
-         "already associates with the application tenant. The application MUST NOT fill in or "
-         "suggest the `tenant` value from the request, and MUST stop if the two values differ."),
+         "The requester MUST select the publisher and enter its tenant, or select a "
+         "qualified tenant identifier that the application already associates with the "
+         "application tenant. The application MUST NOT fill in or suggest these values from "
+         "the request. It MUST stop if the `iss` or `tenant` value in the request differs "
+         "from the issuer identifier or tenant that the requester's selection identifies."),
         ("discovery",
          "it MUST verify from trusted operator information, such as an application catalog, "
          "that the exact issuer identifier, including any path, belongs to a known operator"),
