@@ -2689,10 +2689,13 @@ recipient serves only one tenant:
   (Section 2.2 of {{OIDC-ENTERPRISE}}).
 * `aud_tenant` identifies the approved application tenant.
 
-While a registration relies on an issuer, a `tenant` claim in any grant
-that the issuer signs for that authorization server MUST identify the
-tenant for which the grant is signed. The issuer MUST NOT let a workload
-or tenant choose the value.
+Once the publisher has committed a registration that relies on an issuer,
+a `tenant` claim in any grant that the issuer signs for that
+authorization server MUST identify the tenant for which the grant is
+signed. The issuer MUST NOT let a workload or tenant choose the value.
+These two requirements continue to apply after the publisher disables or
+removes the registration, because the application might still accept
+grants under its own registration ({{state}}).
 
 These requirements are stricter than
 {{Section 6.3 of I-D.carleton-workload-authz-grant}}, so that the

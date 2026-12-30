@@ -3434,6 +3434,18 @@ class WorkloadIssuer(unittest.TestCase):
         self.assertEqual([verifies(key) for key in ("w1", "w2", "setup")],
                          [False, True, False])
 
+    def test_tenant_claim_stays_reliable_after_removal(self):
+        text = " ".join(section("workload-claims").split())
+        for rule in (
+                "Once the publisher has committed a registration that relies on an issuer, "
+                "a `tenant` claim in any grant that the issuer signs for that authorization "
+                "server MUST identify the tenant for which the grant is signed.",
+                "The issuer MUST NOT let a workload or tenant choose the value.",
+                "continue to apply after the publisher disables or removes the "
+                "registration"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+
     def test_metadata_must_match_and_name_a_key_source(self):
         issuer = self.result["workload_issuer"]
         other = self.metadata(issuer, issuer=self.result["issuer"])
