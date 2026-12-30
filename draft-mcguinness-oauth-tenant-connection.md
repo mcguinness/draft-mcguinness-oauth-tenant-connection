@@ -227,6 +227,8 @@ Trusted operator information
 : Information about an operator, such as the issuer identifiers that it
   assigned to its tenants, from an authenticated source. The source is
   independent of the browser and of the messages exchanged during setup.
+  The information describes the operator, not a customer, so a provider
+  can obtain it once and use it for every customer.
 
 Application
 : The provider that requests and retrieves the approved configuration,
@@ -460,18 +462,15 @@ the client to specific services ({{Section 10 of RFC9396}}).
 After authenticating at the application, the requester can suggest an
 issuer identifier and enter the publisher's tenant identifier. The
 client treats both values as untrusted input. Before retrieving
-metadata, it MUST verify the following facts:
+metadata, it MUST verify from trusted operator information, such as an
+application catalog, that the exact issuer identifier, including any
+path, belongs to a known operator. The information can list each issuer
+identifier or describe the form of those that only the operator can
+assign. A matching hostname alone or metadata retrieved from the
+suggested issuer cannot establish this.
 
-* The exact issuer identifier, including any path, matches trusted
-  operator information that is independent of the browser, such as an
-  application catalog.
-* For a per-tenant issuer, the operator assigned that exact issuer
-  identifier to the requested `tenant`. If the service permits first
-  contact, a check described in {{contact}} can establish this
-  assignment if it covers both values.
-
-A matching hostname or metadata retrieved from the suggested issuer
-cannot establish either fact.
+For a per-tenant issuer, the publisher verifies that it assigned the
+issuer identifier to the requested tenant ({{authorization-endpoint}}).
 
 The client MUST obtain and validate metadata as defined in {{RFC8414}}.
 If and only if an OpenID Provider responds with HTTP status code 404,
@@ -908,7 +907,8 @@ the following:
 * Authenticate the requester and verify that the requester is permitted
   to request the service ({{requester-auth}}).
 * Verify that the tenant the requester selected matches the requested
-  `tenant`.
+  `tenant` and, for a per-tenant issuer, that the issuer identifier is
+  assigned to that tenant.
 * Complete tenant verification ({{evidence}}) and obtain administrator
   approval, unless the server defers the token response
   ({{deferral-request}}).
@@ -2227,23 +2227,15 @@ This service uses only the HTTP POST binding (Section 3.5 of
 {{SAML2-BINDINGS}}) for assertions. The identity provider MUST register
 only exact HTTPS ACS locations that the service provider's metadata
 lists with this binding. It MUST attribute each location to the
-requested application tenant using tenant-specific metadata or trusted
-operator information. If no location qualifies, setup fails because of
-insufficient evidence ({{evidence}}).
+requested application tenant using trusted operator information. For
+example, the operator's documentation can state that each tenant has its
+own metadata URL, or that all tenants share one location. If no location
+qualifies, setup fails.
 
-Metadata is tenant-specific if its URL serves only the requested
-application tenant. The identity provider can establish this in either
-of two ways:
-
-* Use trusted operator information, such as documentation of a separate
-  URL for each tenant.
-* Include the URL in the check that provides a tenant pair confirmation
-  ({{pair-confirmation}}).
-
-A confirmation that omitted the URL is insufficient. Neither the URL's
-presence in the request nor a tenant identifier in the URL establishes
-that the metadata is tenant-specific. A listing in shared metadata alone
-cannot establish which tenant an ACS location serves.
+Neither the URL's presence in the request nor a tenant identifier in the
+URL establishes that the metadata serves only one tenant. A listing in
+shared metadata alone cannot establish which tenant an ACS location
+serves.
 
 The registered locations can be a subset of those in the metadata. The
 application MUST reject the response unless its metadata lists each
@@ -2660,14 +2652,13 @@ that the application designated the `authorization_server` value for
   issuer identifier has the application origin, and the client's
   registration or the publisher's policy records that the operator
   permits the client to designate authorization servers.
-* Otherwise, the publisher uses a trusted mapping, or confirms the
-  application, tenant, and server with a previously verified customer
-  contact. The restrictions on contacts in {{contact}} apply.
+* Otherwise, the publisher uses trusted operator information that maps
+  `aud_tenant` to the server.
 
 For a per-tenant issuer, the publisher MUST also verify that the
 operator assigned that exact issuer identifier to `aud_tenant`, using
-trusted operator information or a customer contact. Neither the pushed
-authorization request nor the origin establishes this assignment.
+trusted operator information. Neither the pushed authorization request
+nor the origin establishes this assignment.
 
 ## Configuration Response {#workload-response}
 

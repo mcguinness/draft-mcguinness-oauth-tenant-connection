@@ -2479,6 +2479,20 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("discovery",
+         "it MUST verify from trusted operator information, such as an application catalog, "
+         "that the exact issuer identifier, including any path, belongs to a known operator"),
+        ("discovery",
+         "For a per-tenant issuer, the publisher verifies that it assigned the issuer "
+         "identifier to the requested tenant"),
+        ("authorization-endpoint",
+         "Verify that the tenant the requester selected matches the requested `tenant` and, "
+         "for a per-tenant issuer, that the issuer identifier is assigned to that tenant."),
+        ("acs",
+         "It MUST attribute each location to the requested application tenant using trusted "
+         "operator information."),
+        ("workload-verification",
+         "that exact issuer identifier to `aud_tenant`, using trusted operator information."),
         ("rechecks",
          "If a check fails, the provider MUST stop setup and MUST NOT apply the "
          "proposed changes. This does not prevent disablement required by {{disable}}."),
