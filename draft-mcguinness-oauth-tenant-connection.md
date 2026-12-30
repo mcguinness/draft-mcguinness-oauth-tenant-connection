@@ -612,7 +612,9 @@ following information:
 
 The provider MUST bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier, and all other
-approved terms. The scope of approval depends on the provider's role:
+approved terms. {{separate-approval}} describes how an approval granted
+before setup starts is bound to a setup. The scope of approval depends
+on the provider's role:
 
 * At the application, approval covers the values known before the pushed
   authorization request. Any required confirmation covers the returned
@@ -1499,9 +1501,18 @@ authorization code or while the token response is deferred
 
 If another administrator approves the service, the provider MUST
 actively authenticate that administrator for the approval and MUST
-identify the requester to that administrator. For approval granted
-before setup starts, the provider instead identifies who can use the
-approval.
+identify the requester to that administrator.
+
+An administrator can also approve a service before setup starts. The
+provider then identifies to the administrator who can use the approval,
+instead of the requester. The approval applies to the first setup that
+one of these people requests with exactly the values that it covers
+({{admin-approval}}). The provider binds the approval to that setup when
+it would otherwise ask for approval.
+
+The provider MUST NOT use the approval for any other setup, even if the
+first one fails. A setup with different values needs its own approval
+and does not use up the earlier one.
 
 ## Deferred Token Response {#deferral}
 

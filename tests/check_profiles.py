@@ -1045,6 +1045,26 @@ class SeparateApproval(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(self.valid(dict(approval, **change), self.TERMS, now=10))
 
+    def bind(self, approval, setup, requester, terms, now=10):
+        """Bind an approval granted before setup starts to the first matching setup."""
+        if (approval.get("setup", setup) != setup or requester not in approval["users"]
+                or not self.valid(approval, terms, now)):
+            return False
+        approval["setup"] = setup
+        return True
+
+    def test_advance_approval_applies_to_the_first_matching_setup_only(self):
+        approval = dict(self.approve(self.TERMS), users={"user"})
+        # Other values, another requester or an expired approval do not use it up.
+        self.assertFalse(self.bind(approval, "s1", "user", dict(self.TERMS, tenant="A66")))
+        self.assertFalse(self.bind(approval, "s2", "other", self.TERMS))
+        self.assertFalse(self.bind(approval, "s3", "user", self.TERMS, now=100))
+        self.assertNotIn("setup", approval)
+        self.assertTrue(self.bind(approval, "s4", "user", self.TERMS))
+        # It stays with that setup, whether or not the setup succeeds.
+        self.assertTrue(self.bind(approval, "s4", "user", self.TERMS))
+        self.assertFalse(self.bind(approval, "s5", "user", self.TERMS))
+
     def steps(self, change_before, change, approver="admin"):
         # The application rechecks its approval before each step.
         approval, reached = self.approve(self.TERMS, approver=approver), []
@@ -2390,6 +2410,19 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("separate-approval",
+         "The approval applies to the first setup that one of these people requests with "
+         "exactly the values that it covers ({{admin-approval}}). The provider binds the "
+         "approval to that setup when it would otherwise ask for approval."),
+        ("separate-approval",
+         "The provider MUST NOT use the approval for any other setup, even if the first one "
+         "fails. A setup with different values needs its own approval and does not use up the "
+         "earlier one."),
+        ("separate-approval",
+         "The provider then identifies to the administrator who can use the approval, instead "
+         "of the requester."),
+        ("deferral-request",
+         "The server validates and consumes the code at redemption ({{token-request}})."),
         ("rechecks",
          "| Existing configuration, any existing connection and its client, and any "
          "local prohibition permit setup. | Before every step | At authorization and at "
