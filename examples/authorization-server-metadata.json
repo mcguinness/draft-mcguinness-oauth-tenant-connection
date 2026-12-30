@@ -24,7 +24,7 @@
   "authorization_details_types_supported": [
     "urn:ietf:params:oauth:tenant-connection:saml",
     "urn:ietf:params:oauth:tenant-connection:oidc",
-    "urn:ietf:params:oauth:tenant-connection:client-access"
+    "urn:ietf:params:oauth:tenant-connection:api-access"
   ],
   "tenant_configuration_endpoint": "https://login.example/tenant-configuration"
 }

@@ -138,8 +138,8 @@ in each token request.
 
 This document defines services for single sign-on with OpenID Connect
 or SAML 2.0, user provisioning with the System for Cross-domain Identity
-Management (SCIM), client access to APIs without a user, and
-registration of a workload identity provider.
+Management (SCIM), API access without a user, and registration of a
+workload identity provider.
 
 --- middle
 
@@ -166,7 +166,7 @@ the OAuth 2.0 authorization code grant {{RFC6749}} to request a service
 from the other provider, the publisher. The application identifies the
 service and both tenants using Rich Authorization Requests {{RFC9396}}.
 It uses the resulting access token to retrieve the approved
-configuration from the publisher. For user provisioning and client
+configuration from the publisher. For user provisioning and API
 access, it then obtains access tokens using the client credentials grant
 and names both tenants in each request ({{access}}).
 
@@ -176,7 +176,7 @@ provisioning require separate approvals even when the same person
 configures both. Each provider can disable a connection independently
 ({{lifecycle}}).
 
-Except for client access ({{client-access-permission}}), the protocol
+Except for API access ({{api-access-permission}}), the protocol
 assumes that the publisher already has permission from the application
 operator for the client to represent the application tenant
 ({{client}}). The application must already know the publisher's
@@ -192,11 +192,10 @@ identity provider always requires it ({{ownership}}).
 
 This document defines authorization details types for SSO using OpenID
 Connect or SAML 2.0 ({{sso}}), user provisioning using the System for
-Cross-domain Identity Management (SCIM) ({{scim}}), client access to
-protected resources without a user ({{client-access}}), and registration
-of workload identity providers ({{workload}}). Providers implement the
-roles and services they need. {{profiles}} describes how to define
-additional services.
+Cross-domain Identity Management (SCIM) ({{scim}}), API access without a
+user ({{api-access}}), and registration of workload identity providers
+({{workload}}). Providers implement the roles and services they need.
+{{profiles}} describes how to define additional services.
 
 FastFed {{FASTFED}} also automates setup of SSO and user provisioning
 and requires administrator confirmation at both providers. A single
@@ -301,7 +300,7 @@ Disabling provisioning leaves SSO in place.
 | OpenID Connect | Relying Party | OpenID Provider |
 | SAML 2.0 | Service provider | Identity provider |
 | User provisioning | SCIM client | SCIM service provider |
-| Client access | OAuth client | Operates the authorization server and the protected resources |
+| API access | OAuth client | Operates the authorization server and the protected resources |
 | Workload | Operates the authorization server that accepts workload grants | Operates the workload identity provider |
 {: #roles title="Provider Roles by Service"}
 
@@ -315,7 +314,7 @@ administrator's acceptance of the returned configuration ({{completion}}).
 | OpenID Connect ({{oidc}}) | Optional | Conditional |
 | SAML 2.0 ({{saml}}) | Optional | Required |
 | User provisioning ({{scim}}) | Optional | Required |
-| Client access ({{client-access}}) | Optional | Conditional |
+| API access ({{api-access}}) | Optional | Conditional |
 | Workload ({{workload}}) | Required | Required |
 {: #service-rules title="Setup Requirements by Service"}
 
@@ -396,7 +395,7 @@ services ({{Section 10 of RFC9396}}).
 The server obtains permission independently of the client through an
 authenticated channel such as partner onboarding. Neither a tenant name
 in `client_id` nor a Client ID Metadata Document alone grants permission.
-{{client-access-permission}} defines an exception for client access.
+{{api-access-permission}} defines an exception for API access.
 
 ### Client ID Metadata Documents {#client-document}
 
@@ -415,7 +414,7 @@ in advance:
 * The application origin is the origin of the client identifier. The
   authorization server MUST verify this origin and its operator before
   retrieving the document, except as described in
-  {{client-access-permission}}.
+  {{api-access-permission}}.
 * The authorization server MUST reject the document if the redirect URIs
   or `jwks_uri` have another origin.
 * The document MUST list `private_key_jwt` in
@@ -718,7 +717,7 @@ request and response contain.
 | OpenID Connect | None | None |
 | SAML 2.0 | `sp_entity_id`, `sp_metadata_uri` | `idp_entity_id`, `idp_metadata_uri`, `acs_location` |
 | User provisioning | None | `scim_base_uri` |
-| Client access | `locations`, `scope` | None |
+| API access | `locations`, `scope` | None |
 | Workload | `authorization_server` | `workload_issuer` |
 {: #service-fields title="Service-Specific Request and Response Members"}
 
@@ -965,7 +964,7 @@ REQUIRED strings and any service-specific members ({{service-fields}}).
 
 The client MUST match all five values to the original transaction
 ({{comparison}}) and validate the complete response for the service.
-OpenID Connect and client access add no members.
+OpenID Connect and API access add no members.
 
 ~~~ http-message
 HTTP/1.1 200 OK
@@ -987,7 +986,7 @@ The application MAY commit without administrator confirmation only
 when all three conditions hold at the time of the commit.
 
 * The service permits it (here, only OpenID Connect, {{oidc-setup}}, and
-  client access, {{client-access-details}}).
+  API access, {{api-access-details}}).
 * The original approval is valid.
 * The setup token has not expired according to `expires_in`.
 
@@ -1476,7 +1475,7 @@ required.
 
 Each service specifies the resources and operations it authorizes
 ({{profiles}}). In this document, user provisioning ({{scim-token}}) and
-client access ({{client-access-token}}) give access to protected
+API access ({{api-access-token}}) give access to protected
 resources. Support for the grant alone does not imply support for this
 use.
 
@@ -2154,7 +2153,7 @@ Disabling or removing provisioning leaves SSO, accounts, groups and
 sessions unchanged ({{disable}}). Restoration requires fresh setup
 ({{restoration}}).
 
-# Client Access {#client-access}
+# API Access {#api-access}
 
 Acme wants Payroll to read its employee directory at Login without a
 signed-in user. The application acts as the OAuth client. The publisher
@@ -2163,12 +2162,13 @@ operates the authorization server and the protected resources.
 OAuth leaves open how a client is authorized to use the client
 credentials grant ({{Section 4.4 of RFC6749}}). This OPTIONAL service
 authorizes a client to use that grant for one pair of tenants, with the
-resources and scopes that the administrators approved.
+resources and scopes that the administrators approved. User provisioning
+with SCIM has its own service ({{scim}}).
 
-## Authorization Details {#client-access-details}
+## Authorization Details {#api-access-details}
 
 The service type is
-`urn:ietf:params:oauth:tenant-connection:client-access`. The request
+`urn:ietf:params:oauth:tenant-connection:api-access`. The request
 adds two members. They are REQUIRED at setup and absent from token
 requests ({{access-request}}).
 
@@ -2190,7 +2190,7 @@ Payroll requests read access to the directory of `AcmeStaff`.
 [
   {
     "type":
-      "urn:ietf:params:oauth:tenant-connection:client-access",
+      "urn:ietf:params:oauth:tenant-connection:api-access",
     "tenant": "AcmeStaff",
     "aud_tenant": "AcmeProd",
     "locations": ["https://api.login.example"],
@@ -2212,7 +2212,7 @@ An application that serves only one customer can use a fixed value.
 The configuration response has no additional members, and the application
 MAY commit without confirmation ({{completion}}).
 
-## Client Permission {#client-access-permission}
+## Client Permission {#api-access-permission}
 
 For this service only, a client that the authorization server
 authenticates using its Client ID Metadata Document
@@ -2235,7 +2235,7 @@ this service ({{disable}}). It MUST NOT rely on this section for an
 origin where it knows that parties other than the operator can publish
 documents.
 
-## Administrator Authority {#client-access-approval}
+## Administrator Authority {#api-access-approval}
 
 In addition to {{admin-approval}}, each provider MUST verify its
 administrator's authority for the relevant action.
@@ -2262,7 +2262,7 @@ The administrator approves or denies the request as a whole. The
 publisher MUST NOT commit with fewer or additional resources or scopes.
 Changing them requires removal and new setup ({{update}}).
 
-## Obtaining and Using Access Tokens {#client-access-token}
+## Obtaining and Using Access Tokens {#api-access-token}
 
 The publisher MUST support the client credentials grant as described in
 {{access}} and advertise it ({{capabilities}}). The application MUST NOT
@@ -2276,14 +2276,14 @@ POST /token HTTP/1.1
 Host: login.example
 Content-Type: application/x-www-form-urlencoded
 DPoP: EXAMPLE_ACCESS_PROOF
-Content-Length: 385
+Content-Length: 382
 
 grant_type=client_credentials
   &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
   %3Aclient-assertion-type%3Ajwt-bearer
   &client_assertion=EXAMPLE_ACCESS_ASSERTION
   &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-connection%3Aclient-access%22%2C%22tenant%22%3A
+  %3Aoauth%3Atenant-connection%3Aapi-access%22%2C%22tenant%22%3A
   %22AcmeStaff%22%2C%22aud_tenant%22%3A%22AcmeProd%22%7D%5D
   &resource=https%3A%2F%2Fapi.login.example
 ~~~
@@ -2531,8 +2531,8 @@ The client can have permission for all tenants of its operator. The
 publisher's administrator might therefore be the only one who can notice
 a wrong application tenant.
 
-With client access, the publisher might have no earlier relationship
-with the application's operator ({{client-access-security}}).
+With API access, the publisher might have no earlier relationship
+with the application's operator ({{api-access-security}}).
 
 A provider that needs more assurance can require ownership evidence for
 any service ({{ownership}}).
@@ -2656,16 +2656,16 @@ survive removal. In addition to {{scim-permissions}}, publishers SHOULD
 limit operations and attributes to those needed. Disabling provisioning
 can leave departed users' accounts active.
 
-## Deceptive Client Access Requests {#client-access-security}
+## Deceptive API Access Requests {#api-access-security}
 
 Anyone who can publish a Client ID Metadata Document can ask an
-administrator to approve client access. Authentication shows only that
+administrator to approve API access. Authentication shows only that
 the same client made each request. An attacker can choose a familiar
 name or logo and send the administrator a link that starts setup. Once
 approved, the attacker keeps access without further interaction.
 
 The administrator therefore needs the client identifier, not only the
-name, to decide ({{client-access-approval}}). A publisher SHOULD let
+name, to decide ({{api-access-approval}}). A publisher SHOULD let
 each customer limit which clients its administrators can approve, and
 SHOULD limit setup requests from clients whose operator it has not
 verified. {{disable}} requires each provider to let administrators
@@ -2754,10 +2754,10 @@ provisional.
 * Specification Document(s): {{scim}} of this document
 
 {: spacing="compact"}
-* URN: `urn:ietf:params:oauth:tenant-connection:client-access`
-* Common Name: Tenant Connection Authorization for Client Access
+* URN: `urn:ietf:params:oauth:tenant-connection:api-access`
+* Common Name: Tenant Connection Authorization for API Access
 * Change Controller: IETF
-* Specification Document(s): {{client-access}} of this document
+* Specification Document(s): {{api-access}} of this document
 
 {: spacing="compact"}
 * URN: `urn:ietf:params:oauth:tenant-connection:workload`
@@ -2850,9 +2850,9 @@ abandoned provisioning setup leaves SSO unchanged.
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party
    ({{oidc-processing}})?
-4. Client access needs no permission from the application's operator in
-   advance ({{client-access-permission}}). Is this appropriate, and
+4. API access needs no permission from the application's operator in
+   advance ({{api-access-permission}}). Is this appropriate, and
    should it apply to other services?
-5. Changing the resources or scopes of client access requires removal and
-   new setup ({{client-access-approval}}). Should an administrator be
+5. Changing the resources or scopes of API access requires removal and
+   new setup ({{api-access-approval}}). Should an administrator be
    able to approve additional scopes for an active connection?

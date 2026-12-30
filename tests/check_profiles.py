@@ -5,7 +5,7 @@ import unittest
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from check_examples import (CLIENT, CLIENT_ACCESS, DRAFT, PROVISIONER, SAML, SCIM, TYPE_PREFIX, WORKLOAD,
+from check_examples import (CLIENT, API_ACCESS, DRAFT, PROVISIONER, SAML, SCIM, TYPE_PREFIX, WORKLOAD,
                             examples, fixture, oidc_examples, section)
 
 OIDC = section("oidc")
@@ -62,7 +62,7 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("The application origin is the origin of the client identifier. The "
                       "authorization server MUST verify this origin and its operator "
                       "before retrieving the document, except as described in "
-                      "{{client-access-permission}}.", text)
+                      "{{api-access-permission}}.", text)
         self.assertIn("MUST reject the document if the redirect URIs or `jwks_uri` have "
                       "another origin", text)
         self.assertIn("apply whenever the authorization server uses a Client ID Metadata "
@@ -430,7 +430,7 @@ class EvidenceReuse(unittest.TestCase):
         column = rows[start].index("Ownership evidence")
         self.assertEqual({row[0].split(" (")[0]: row[column] for row in rows[start + 2:]},
                          {"OpenID Connect": "Optional", "SAML 2.0": "Optional",
-                          "User provisioning": "Optional", "Client access": "Optional",
+                          "User provisioning": "Optional", "API access": "Optional",
                       "Workload": "Required"})
 
     def test_approval_at_both_providers_completes_sso_and_provisioning(self):
@@ -1422,7 +1422,7 @@ class Completion(unittest.TestCase):
                                 local_checks=False)
 
 
-class ClientAccess(unittest.TestCase):
+class ApiAccess(unittest.TestCase):
     """The administrators approve exact resources and scopes for one tenant pair."""
 
     CONFIG = "https://login.example/tenant-configuration"
@@ -1430,7 +1430,7 @@ class ClientAccess(unittest.TestCase):
     API = "https://api.login.example"
 
     def setUp(self):
-        (self.detail,), = examples(CLIENT_ACCESS)
+        (self.detail,), = examples(API_ACCESS)
         # Everything the publisher offers through some service.
         self.offered = {self.API: {"directory.read", "directory.write"}}
 
@@ -1462,7 +1462,7 @@ class ClientAccess(unittest.TestCase):
                 self.assertFalse(self.valid({k: v for k, v in self.detail.items() if k != name}))
 
     def test_terms_for_setup_and_token_requests(self):
-        text = " ".join(section("client-access-details").split())
+        text = " ".join(section("api-access-details").split())
         self.assertIn("They are REQUIRED at setup and absent from token requests", text)
         self.assertIn("Their order is not significant in comparisons.", text)
         self.assertIn("MUST NOT offer a resource or scope that gives access to the tenant "
@@ -1489,7 +1489,7 @@ class ClientAccess(unittest.TestCase):
                       "members", " ".join(section("comparison").split()))
 
     def test_administrator_sees_who_and_what(self):
-        text = " ".join(section("client-access-approval").split())
+        text = " ".join(section("api-access-approval").split())
         self.assertIn("The complete client identifier, and whether the publisher has "
                       "independently verified who operates that exact client.", text)
         self.assertIn("MUST mark the client's name, logo and tenant identifier as "
@@ -1500,12 +1500,12 @@ class ClientAccess(unittest.TestCase):
     def test_commit_without_confirmation(self):
         self.assertIn("The configuration response has no additional members, and the "
                       "application MAY commit without confirmation ({{completion}}).",
-                      " ".join(section("client-access-details").split()))
-        self.assertIn("(here, only OpenID Connect, {{oidc-setup}}, and client access, "
-                      "{{client-access-details}})", " ".join(section("completion").split()))
-        self.assertIn("| Client access ({{client-access}}) | Optional | Conditional |",
+                      " ".join(section("api-access-details").split()))
+        self.assertIn("(here, only OpenID Connect, {{oidc-setup}}, and API access, "
+                      "{{api-access-details}})", " ".join(section("completion").split()))
+        self.assertIn("| API access ({{api-access}}) | Optional | Conditional |",
                       section("service-comparison"))
-        self.assertIn("| Client access | `locations`, `scope` | None |", section("details"))
+        self.assertIn("| API access | `locations`, `scope` | None |", section("details"))
 
 
 class AccessTokenRequests(unittest.TestCase):
@@ -3050,7 +3050,7 @@ class ClientIdMetadata(unittest.TestCase):
         self.assertFalse(self.accept(CLIENT, "P99", **self.state))
 
     @classmethod
-    def accept_for_client_access(cls, client_id, *, document, blocked=(), shared=()):
+    def accept_for_api_access(cls, client_id, *, document, blocked=(), shared=()):
         """The origin is enough unless the publisher blocks it or knows it is shared."""
         origin = "{0.scheme}://{0.netloc}".format(urlsplit(client_id))
         if origin in blocked or client_id in blocked or origin in shared:
@@ -3058,21 +3058,21 @@ class ClientIdMetadata(unittest.TestCase):
         return cls.accept(client_id, "any", document=document, operators={origin},
                           permissions={client_id: {"*"}})
 
-    def test_client_access_needs_no_permission_in_advance(self):
+    def test_api_access_needs_no_permission_in_advance(self):
         state = dict(document=lambda: self.document)
-        self.assertTrue(self.accept_for_client_access(CLIENT, **state))
+        self.assertTrue(self.accept_for_api_access(CLIENT, **state))
         origin = "https://payroll.example"
         for change in (dict(blocked={origin}), dict(blocked={CLIENT}), dict(shared={origin})):
             with self.subTest(change=change):
-                self.assertFalse(self.accept_for_client_access(CLIENT, **state, **change))
+                self.assertFalse(self.accept_for_api_access(CLIENT, **state, **change))
         # Every other requirement for the document still applies.
         self.document = dict(self.document, jwks_uri="https://keys.example/jwks")
-        self.assertFalse(self.accept_for_client_access(CLIENT, **state))
+        self.assertFalse(self.accept_for_api_access(CLIENT, **state))
         # The exception does not reach the other services.
         self.document = fixture("client-registration.json")
         self.assertFalse(self.accept(CLIENT, "P42", document=lambda: self.document,
                                      operators=set(), permissions={}))
-        text = " ".join(section("client-access-permission").split())
+        text = " ".join(section("api-access-permission").split())
         self.assertIn("unless the operator has limited or withdrawn that permission", text)
         self.assertIn("For this service only, a client that the authorization server "
                       "authenticates using its Client ID Metadata Document", text)

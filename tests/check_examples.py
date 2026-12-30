@@ -34,7 +34,7 @@ def section(anchor):
 
 SAML = section("saml")
 SCIM = section("scim")
-CLIENT_ACCESS = section("client-access")
+API_ACCESS = section("api-access")
 WORKLOAD = section("workload")
 ACCESS = section("access")
 SETUP = section("authorization")
@@ -88,8 +88,8 @@ class Examples(unittest.TestCase):
         cls.saml, cls.sign_in = examples(SAML)
         cls.oidc, cls.oidc_result = oidc_examples()
         cls.scim, cls.scim_result = examples(SCIM)
-        cls.api, = examples(CLIENT_ACCESS)
-        cls.api_token, = messages(CLIENT_ACCESS)
+        cls.api, = examples(API_ACCESS)
+        cls.api_token, = messages(API_ACCESS)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
         cls.registration = fixture("client-registration.json")
@@ -289,9 +289,9 @@ class Examples(unittest.TestCase):
                                     object_pairs_hook=unique), self.scim)
         self.assertEqual(request["resource"], self.scim_result["scim_base_uri"])
 
-    def test_client_access_request(self):
+    def test_api_access_request(self):
         (detail,), (start, fields, request) = self.api, self.api_token
-        common = {"type": TYPE_PREFIX + "client-access", "tenant": "AcmeStaff",
+        common = {"type": TYPE_PREFIX + "api-access", "tenant": "AcmeStaff",
                   "aud_tenant": "AcmeProd"}
         self.assertEqual(detail, dict(common, locations=["https://api.login.example"],
                                       scope="directory.read"))

@@ -15,6 +15,6 @@
   "authorization_details_types": [
     "urn:ietf:params:oauth:tenant-connection:saml",
     "urn:ietf:params:oauth:tenant-connection:oidc",
-    "urn:ietf:params:oauth:tenant-connection:client-access"
+    "urn:ietf:params:oauth:tenant-connection:api-access"
   ]
 }
