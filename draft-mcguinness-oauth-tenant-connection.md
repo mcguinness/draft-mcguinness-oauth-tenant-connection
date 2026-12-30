@@ -167,7 +167,7 @@ This protocol establishes a connection for one service between two
 tenants. One provider, the application, requests the service using the
 OAuth 2.0 authorization code grant. It retrieves the approved
 configuration from the other provider, the publisher. Each provider
-records its side of the connection and can disable it independently
+commits its side of the connection and can disable it independently
 ({{lifecycle}}).
 
 Different administrators can control SSO and user provisioning. Even
@@ -409,7 +409,8 @@ servers SHOULD support these documents. An application can then use the
 same client identifier at every publisher without registering separately
 with each. One identifier can also serve all its tenants, except in the
 case described in {{oidc-processing}}. The URL needs to be stable,
-because a change of client requires a new connection ({{records}}).
+because a change of client requires a new connection
+({{connection-state}}).
 
 The following requirements apply whenever the authorization server uses a
 Client ID Metadata Document, including for a client that it registered
@@ -539,7 +540,7 @@ not by itself show this.
 
 A provider can know a tenant by a different identifier when the
 providers reverse roles ({{linked-setup}}). Before relying on ownership
-evidence or a record that uses a different identifier, the provider MUST
+evidence or a connection that uses a different identifier, the provider MUST
 verify from trusted operator information that both identifiers designate
 the same tenant. A common operator or matching tenant identifier alone
 is insufficient.
@@ -565,7 +566,7 @@ respect the scope and validity of each source. Within those limits, it
 can reuse the evidence for other services ({{ownership-example}}).
 
 Client permission, consent, browser or client input, approvals or their
-results, service records, and a person's confirmation of a particular
+results, existing connections, and a person's confirmation of a particular
 tenant pair MUST NOT be used as ownership evidence.
 
 This protocol does not tell a provider whether its peer verified
@@ -629,7 +630,7 @@ until it commits.
 
 ## Checks During Setup {#rechecks}
 
-Approvals, evidence, and local records can change during setup. Each
+Approvals, evidence, and connections can change during setup. Each
 provider MUST perform the checks at the times shown below, along with
 any checks the service adds.
 
@@ -642,21 +643,24 @@ and committing the configuration.
 | The approval is valid, and the administrator still has authority ({{admin-approval}}). | Before every step | At commit |
 | Any required ownership evidence is valid, and no independently verified source shows that different customers own the tenants ({{evidence}}). | Before requesting approval and before every step | Before requesting approval and at commit |
 | The client has permission for the tenant and service ({{client}}). | None | At PAR and at commit |
-| Existing configuration, the service record and its client, and any local prohibition permit setup. | Before every step | At authorization and at commit |
+| Existing configuration, any existing connection and its client, and any local prohibition permit setup. | Before every step | At authorization and at commit |
 | Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At commit | At commit |
 
 For existing configurations, see the SSO rules in
-{{sso-configurations}}. {{records}} and {{update}} describe the checks
-on service records and clients. {{restoration}} covers local
+{{sso-configurations}}. {{connection-state}} and {{update}} describe the
+checks on connections and clients. {{restoration}} covers local
 prohibitions.
 
 When rechecking ownership evidence, the provider verifies that it
 remains valid and still covers the same qualified tenant identifiers.
 
-At commit, each provider MUST check its own records atomically with the
-change. If a check fails, the provider MUST stop setup and MUST NOT
-apply the proposed changes. This does not prevent disablement required
-by {{disable}}. After PAR, the publisher returns `access_denied` at the
+When a provider commits, every check required at commit MUST succeed.
+This also applies when another setup commits or a connection changes at
+the same time. The approved changes MUST take effect together. If a check
+fails, the provider MUST stop setup. If a check or a change fails, it
+MUST NOT apply any of the proposed changes. This does not prevent
+disablement required by {{disable}}. If a check fails after PAR, the
+publisher returns `access_denied` at the
 authorization endpoint ({{authorization-errors}}) or on a poll
 ({{polling}}). At code redemption, it returns `invalid_grant`
 ({{token-error}}).
@@ -900,17 +904,15 @@ DPoP proof that uses the same key as the proof sent to the PAR endpoint.
 The authorization server MUST reject a token request that contains the
 `authorization_details` parameter.
 
-The authorization server processes the request in this order:
+The authorization server MUST validate the DPoP proof, including its
+key, and any nonce before it consumes the authorization code. The code
+remains usable after a nonce challenge. If the grant is valid, the
+server consumes the code. After consuming the code and before issuing a
+token, it MUST perform the checks that {{rechecks}} requires at commit
+and commit all approved changes.
 
-1. It MUST validate the DPoP proof, including its key, and any nonce
-   before consuming the authorization code. The code remains usable
-   after a nonce challenge.
-2. It validates the grant and then consumes the authorization code.
-3. It MUST perform the checks that {{rechecks}} requires at commit.
-4. It MUST commit all approved changes atomically.
-
-If the server defers the token response, it postpones steps 3 and 4
-until it processes a qualifying poll ({{polling}}).
+If the server defers the token response, it performs these checks and
+commits only when it processes a qualifying poll ({{polling}}).
 
 If any check or change fails, the server MUST NOT issue a token or apply
 any of the proposed changes. Once consumed, the code remains unusable
@@ -1110,13 +1112,13 @@ not contain supported authentication information
 
 The application completes setup by committing the verified configuration.
 It MAY commit without administrator confirmation only when all three
-conditions hold:
+conditions hold at the time of the commit:
 
 * The service permits the application to commit without confirmation
   ({{profiles}}).
 * The approval obtained before PAR is still valid.
 * The original setup access token has not expired according to its
-  `expires_in` value. Queuing local work does not extend this deadline.
+  `expires_in` value.
 
 Otherwise, an administrator MUST confirm the request and the verified
 configuration before the application commits. Confirmation cannot replace
@@ -1131,36 +1133,40 @@ an expired or revoked approval. The following rules govern confirmation:
   not need to repeat the configuration request.
 
 With or without confirmation, the application MUST perform the checks in
-{{rechecks}} and then commit the configuration atomically. It MUST
-discard a canceled transaction. The publisher can disable or remove the
+{{rechecks}} when it commits the configuration. It MUST NOT commit a
+canceled setup. The publisher can disable or remove the
 connection before the application commits, without the application's
 knowledge ({{state}}).
 
 # Connection Management {#lifecycle}
 
-## Service Records {#records}
+This section describes the state of a connection by its effect on the
+protocol. How a provider represents and maintains that state is an
+implementation choice.
 
-Each provider stores its side of a connection in a local service record.
+## Connection Identity and Status {#connection-state}
+
+A provider identifies a connection by its `type` and both qualified
+tenant identifiers. Each provider independently determines whether the
+connection is active or disabled. A connection established after removal
+or in place of a disabled connection is a new connection, even if these
+values are the same.
+
 The publisher commits at successful code redemption or on a successful
 poll. The application commits after it verifies the configuration and
 obtains any required confirmation ({{completion}}).
 
-The service record determines whether the connection is active or
-disabled at that provider. It also identifies the source of any keys the
-provider uses to verify the peer.
-
-Each provider MUST maintain at most one active service record for each
-combination of `type` and both qualified tenant identifiers. Each
-provider MUST bind the record to the OAuth client that was authenticated
-during setup and MUST reject an attempt by a different client to replace
-the binding or to create a parallel record. A client identifier is local
+A provider MUST NOT have more than one active connection for each
+combination of `type` and both qualified tenant identifiers. It MUST
+bind each connection to the OAuth client that was authenticated during
+setup and MUST reject an attempt by a different client to replace the
+binding or to create a parallel connection. A client identifier is local
 to the issuer identifier of the authorization server. Key rotation
 preserves the binding. A change of client requires removal of the
 connection and a new authorization.
 
-Providers do not exchange local record identifiers. Neither a record
-identifier nor knowledge of the qualified tenant identifiers
-authenticates a caller.
+Knowledge of the qualified tenant identifiers does not authenticate a
+caller.
 
 ## Retries and Updates {#update}
 
@@ -1168,28 +1174,29 @@ The request does not distinguish a new setup from a retry or an update.
 The publisher determines the configuration as it would for a new setup,
 for example from current service provider metadata.
 
-Each provider looks up its own service record for the requested `type`
-and both qualified tenant identifiers. If there is no record, the setup
-is new. If the record is disabled, {{restoration}} applies.
+If the provider has no connection with the requested `type` and both
+qualified tenant identifiers, the setup is new. If the connection is
+disabled, {{restoration}} applies.
 
-For an active record, the provider compares the proposed configuration
-with the record. It disregards verified key rotation, other changes
-permitted by a metadata refresh ({{metadata-refresh}}), and changes to
-registered redirect URIs. The remaining differences determine how the
-provider proceeds.
+If the connection is active, the differences between its configuration
+and the proposed configuration determine how the provider proceeds.
+Verified key rotation, other changes permitted by a metadata refresh
+({{metadata-refresh}}), and changes to registered redirect URIs do not
+count as differences.
 
 Identical retry
 : The client, the authorization details object ({{details}}), and the
   verified identifiers and endpoints, including those from referenced
-  metadata, match the record. After approval, the provider MUST reuse
-  the record. The publisher returns the configuration that it committed,
-  even if the application never committed it.
+  metadata, are the same. After approval, the provider MUST preserve the
+  existing connection. The publisher returns the configuration that it
+  committed, even if the application never committed it.
 
 Update
 : The client is the same and only values listed for the service in the
   table below differ. The provider MUST show the changes to the
-  administrator who approves or confirms the update. It MUST change all
-  values atomically, including the recorded authorization details.
+  administrator who approves or confirms the update. All changes,
+  including those to the authorization details, take effect together
+  ({{rechecks}}).
 
 Any other difference
 : The provider MUST reject the setup, including any attempt to change
@@ -1202,26 +1209,25 @@ Any other difference
 | User provisioning | `scim_base_uri` |
 | Workload | None |
 
-A provider MUST NOT reuse or update a record that it did not establish
-using this protocol, adopt unrelated configuration, or automatically
-reactivate a disabled record.
+A provider MUST NOT reuse or update a configuration that it did not
+establish using this protocol, adopt unrelated configuration, or
+automatically reactivate a disabled connection.
 
-### Changes Between Approval and Commit {#record-changes}
-
-For every setup, a provider MUST reject the commit if its service record
-was created or changed after approval, even if someone restored the
-earlier values. There are two exceptions.
-
-* The changes are permitted metadata changes ({{metadata-refresh}}).
-* The active record already has exactly the approved values.
-
-### Service Continuity During an Update {#update-continuity}
-
-The publisher commits first, which can interrupt the service until the
-application commits the update. For SAML, adding a new assertion
+The publisher commits an update first, which can interrupt the service
+until the application commits it. For SAML, adding a new assertion
 consumer service (ACS) location before removing the old one limits the
 interruption. An application that does not commit the update keeps its
 earlier configuration and can request the update again.
+
+### Changes After Approval {#changes-after-approval}
+
+For every setup, a provider MUST reject the commit if its connection was
+created or changed after approval, even if someone restored the earlier
+values. After such a change, the application also MUST NOT send the
+pushed authorization request. There are two exceptions:
+
+* The changes are permitted metadata changes ({{metadata-refresh}}).
+* The active connection already has exactly the approved values.
 
 ## Competing Setups {#competing}
 
@@ -1235,28 +1241,24 @@ Two setups compete if they are for one of the following:
   (OpenID Connect) or service provider entity identifier (SAML).
 
 The application MUST NOT send a pushed authorization request while a
-competing setup is pending. After tenant verification ({{evidence}}) and
-local approval, immediately before sending the request, it MUST perform
-three actions atomically:
+competing setup is pending. This applies even if several requesters
+start setup at the same time.
 
-1. Check that no competing setup is pending.
-2. Verify that the service record has not been created or changed since
-   approval, subject to the exceptions in {{record-changes}}.
-3. Record the new setup as pending.
+### When Another Setup Can Begin {#commit-deadlines}
 
-### Pending Setups and Commit Deadlines {#commit-deadlines}
-
-A setup remains pending until the application commits. If the
-application discards it, the setup remains pending until the publisher
-can no longer commit it. The application MUST NOT commit the
-configuration of a discarded setup.
+A setup is pending from the time the application sends the pushed
+authorization request until the application commits. The application
+abandons a setup when it ends the setup without committing, for example
+because a check fails or the setup is canceled ({{disable}}). It MUST
+NOT commit the configuration of an abandoned setup. An abandoned setup
+stops being pending only when the publisher can no longer commit it.
 
 If the publisher defers the token response, it MUST NOT commit after the
 deferral code expires. Otherwise, it MUST NOT commit more than 600
 seconds after issuing the authorization code.
 
 If a token request or poll is outstanding or its outcome is unknown, the
-application keeps a discarded setup pending for the corresponding
+application treats an abandoned setup as pending for the corresponding
 period. It measures that period from receipt of the authorization code
 or deferral code. Canceling the deferral code ends the wait if the
 authorization server metadata indicates support for cancellation
@@ -1278,16 +1280,16 @@ response is pending ({{polling}}).
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
 | Token response lost, including on a poll | When the earlier setup is no longer pending ({{commit-deadlines}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
-| Token expired before the configuration request succeeded | Discard the unfinished setup and start a new authorization with the same details. |
+| Token expired before the configuration request succeeded | Abandon the unfinished setup and start a new authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
-| Identical retry approved | Reuse the matching active record ({{update}}). |
+| Identical retry approved | Preserve the active connection ({{update}}). |
 
 Error responses do not always identify the failed check. A provider
 SHOULD explain a setup failure to its own administrators who have
 authority to configure the service and withhold the reason from the
 peer.
 
-## Metadata Changes {#metadata-refresh}
+## Metadata and Key Changes {#metadata-refresh}
 
 After setup, a refresh MAY rotate verified keys. Authorization server
 or OpenID Provider metadata MAY change `jwks_uri` and endpoints if
@@ -1308,7 +1310,7 @@ A changed SAML value outside the peer's origin still requires independent
 verification.
 
 Without a new authorization, a refresh MUST NOT change any other
-endpoint in the service record, including the registered ACS locations
+endpoint of the connection, including the registered ACS locations
 ({{saml-refresh}}), or any identifier or tenant assignment. It MUST NOT
 expand the approved resources or operations. The client registration
 governs redirect URIs ({{client}}), and a change to them requires no new
@@ -1344,9 +1346,9 @@ failure.
 
 ## Disablement and Removal {#disable}
 
-Each provider MUST allow a service record to be reviewed, disabled, and
-removed locally. When a provider disables or removes a service record,
-it MUST do the following:
+Each provider MUST allow a connection to be reviewed, disabled, and
+removed locally. When a provider disables or removes a connection, it
+MUST do the following:
 
 * Cancel any unfinished setup of that service for those tenants, and
   prevent responses to canceled requests from completing the setup.
@@ -1356,9 +1358,9 @@ it MUST do the following:
   or to access protected resources.
 
 These actions are local, and the peer is not notified ({{state}}). The
-records and grants of unrelated services are not affected.
+connections and grants of unrelated services are not affected.
 
-A provider MUST disable its service record if it learns from an
+A provider MUST disable the connection if it learns from an
 independently verified source that different customers own the two
 tenants. The publisher MUST also do so if it learns that the
 operator withdrew the client's permission for the tenant or service
@@ -1374,8 +1376,8 @@ of the grant.
 
 Disabling a service creates a local prohibition on new setup of that
 service between the same tenants, regardless of client. Removing the
-disabled record leaves the prohibition in place. Removing an active
-record creates no prohibition.
+disabled connection leaves the prohibition in place. Removing an active
+connection creates no prohibition.
 
 While a prohibition applies, the provider MUST reject setup unless a
 local administrator authorized to configure the service explicitly
@@ -1387,10 +1389,10 @@ The prohibition remains in effect for all other setups until the
 provider commits. Only then does the decision lift the prohibition.
 
 Restoration does not resume canceled work. It requires a new setup,
-unless the service permits a provider to re-enable a disabled record
+unless the service permits a provider to re-enable a disabled connection
 ({{sso-enable}}). Unless the service requires prior removal, the
-provider MUST replace the disabled record atomically when it commits the
-new setup. If the commit fails, the record remains disabled.
+provider MUST replace the disabled connection when it commits the new
+setup. If the commit fails, the connection remains disabled.
 
 # Optional Setup Procedures
 
@@ -1558,7 +1560,7 @@ I-D.ietf-oauth-deferred-token-response}}.
 The authorization server MUST NOT commit when the administrator approves
 the service. It commits only while processing a polling request that it
 receives after tenant verification and approval are complete. It MUST
-then make the checks and the atomic commit described in
+then make the checks and commit as described in
 {{token-request}} before it returns the token response
 ({{token-response}}). Approval alone therefore changes no configuration.
 A poll that is already in progress can still result in a commit after
@@ -2797,7 +2799,7 @@ if the configuration response has no additional members
 ({{config-response}}). Without explicit permission, the application
 obtains confirmation as described in {{completion}}.
 
-Control of a service record does not establish who owns a tenant
+Control of a connection does not establish who owns a tenant
 ({{ownership}}). Acceptance of an issuer, key, or configuration for one
 service does not authorize another service.
 
@@ -3048,10 +3050,9 @@ disclosed only to the parties that administer the connection.
 
 Providers SHOULD retain only the information needed to operate the
 service, meet the requirements of this specification, and support
-audit. Some records remain necessary after removal. For example, a
-provider can need records to enforce a local prohibition
-({{restoration}}) or to prevent unsafe reuse of SAML identifiers and
-locations ({{saml-reuse}}).
+audit. Some information can remain necessary after removal, for example
+to enforce a local prohibition ({{restoration}}) or to prevent unsafe
+reuse of SAML identifiers and locations ({{saml-reuse}}).
 
 After setup, user provisioning ({{scim}}) transfers personal data. The
 application SHOULD send only the users, groups, and attributes the
@@ -3186,7 +3187,7 @@ provisioning ({{scim}}).
 3. The identity provider now acts as the application. It actively
    authenticates the administrator, who selects `A17` and Payroll, and
    enters `P42`. The identity provider can offer `P42` for selection
-   if it already associates it with `A17` from SSO. The SSO record uses
+   if it already associates it with `A17` from SSO. The SSO connection uses
    Payroll's application origin, so the identity provider first verifies
    from trusted operator information that `P42` at
    `https://as.payroll.example` is the same tenant ({{evidence}}).

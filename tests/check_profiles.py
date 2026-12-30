@@ -118,7 +118,7 @@ class DraftRequirements(unittest.TestCase):
                       "access token issued during setup.",
                       " ".join(section("assertion-scope").split()))
         self.assertIn("| Token expired before the configuration request succeeded | "
-                      "Discard the unfinished setup and start a new authorization with "
+                      "Abandon the unfinished setup and start a new authorization with "
                       "the same details. |", section("recovery"))
         self.assertIn("Of the services in this document, only user provisioning uses them",
                       " ".join(section("access").split()))
@@ -1896,7 +1896,7 @@ class UpdateConnection(unittest.TestCase):
         return revision + 1, new
 
     def may_send(self, approved, current, new):
-        """The application checks its record atomically with the pending setup."""
+        """The same rule applies when the application sends the request."""
         try:
             self.commit(approved, current, new)
         except PermissionError:
@@ -2391,6 +2391,48 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("token-request",
+         "validate the DPoP proof, including its key, and any nonce before it consumes the "
+         "authorization code. The code remains usable after a nonce challenge."),
+        ("token-request",
+         "After consuming the code and before issuing a token, it MUST perform the checks"),
+        ("token-request",
+         "Once consumed, the code remains unusable even if a later check or the commit fails."),
+        ("completion",
+         "It MUST NOT commit a canceled setup."),
+        ("completion",
+         "only when all three conditions hold at the time of the commit"),
+        ("connection-state",
+         "A connection established after removal or in place of a disabled connection is a new "
+         "connection, even if these values are the same."),
+        ("connection-state",
+         "A provider MUST NOT have more than one active connection for each combination of "
+         "`type` and both qualified tenant identifiers."),
+        ("connection-state",
+         "MUST reject an attempt by a different client to replace the binding or to create a "
+         "parallel connection."),
+        ("update",
+         "After approval, the provider MUST preserve the existing connection. The publisher "
+         "returns the configuration that it committed"),
+        ("update",
+         "The provider MUST show the changes to the administrator who approves or confirms "
+         "the update."),
+        ("update",
+         "The provider MUST reject the setup, including any attempt to change clients."),
+        ("changes-after-approval",
+         "a provider MUST reject the commit if its connection was created or changed after "
+         "approval, even if someone restored the earlier values. After such a change, the "
+         "application also MUST NOT send the pushed authorization request."),
+        ("competing",
+         "MUST NOT send a pushed authorization request while a competing setup is pending. "
+         "This applies even if several requesters start setup at the same time."),
+        ("commit-deadlines",
+         "for example because a check fails or the setup is canceled ({{disable}}). It MUST "
+         "NOT commit the configuration of an abandoned setup. An abandoned setup stops being pending only when the publisher can no "
+         "longer commit it."),
+        ("restoration",
+         "MUST replace the disabled connection when it commits the new setup. If the commit "
+         "fails, the connection remains disabled."),
         ("polling",
          "A poll that is already in progress can still result in a commit after the client "
          "abandons the setup"),
@@ -2457,7 +2499,10 @@ class ReviewedRequirements(unittest.TestCase):
         ("workload-verification",
          "that exact issuer identifier to `aud_tenant`, using trusted operator information."),
         ("rechecks",
-         "If a check fails, the provider MUST stop setup and MUST NOT apply the "
+         "When a provider commits, every check required at commit MUST succeed. This also "
+         "applies when another setup commits or a connection changes at the same time. The "
+         "approved changes MUST take effect together. If a check fails, the provider "
+         "MUST stop setup. If a check or a change fails, it MUST NOT apply any of the "
          "proposed changes. This does not prevent disablement required by {{disable}}."),
         ("rechecks",
          "| The client has permission for the tenant and service ({{client}}). | None "
@@ -2533,7 +2578,7 @@ class ReviewedRequirements(unittest.TestCase):
          "valid under the current keys ({{key-refresh}}) from the registration of "
          "the client bound to that connection"),
         ("disable",
-         "A provider MUST disable its service record if it learns from an "
+         "A provider MUST disable the connection if it learns from an "
          "independently verified source that different customers own the two "
          "tenants."),
         ("disable",
