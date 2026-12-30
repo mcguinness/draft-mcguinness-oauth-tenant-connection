@@ -2390,6 +2390,114 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("rechecks",
+         "| Existing configuration, any existing connection and its client, and any "
+         "local prohibition permit setup. | Before every step | At authorization and at "
+         "commit |"),
+        ("rechecks",
+         "If a check fails after PAR, the publisher returns `access_denied` at the "
+         "authorization endpoint ({{authorization-errors}}) or on a poll ({{polling}})."),
+        ("token-request",
+         "If the grant is valid, the server consumes the code."),
+        ("token-request",
+         "If the server defers the token response, it performs these checks and commits "
+         "only when it processes a qualifying poll ({{polling}})."),
+        ("completion",
+         "With or without confirmation, the application MUST perform the checks in "
+         "{{rechecks}} when it commits the configuration."),
+        ("connection-state",
+         "A provider identifies a connection by its `type` and both qualified tenant "
+         "identifiers."),
+        ("connection-state",
+         "Each provider independently determines whether the connection is active or "
+         "disabled."),
+        ("connection-state",
+         "Knowledge of the qualified tenant identifiers does not authenticate a caller."),
+        ("update",
+         "If the provider has no connection with the requested `type` and both qualified "
+         "tenant identifiers, the setup is new."),
+        ("update",
+         "If the connection is disabled, {{restoration}} applies."),
+        ("update",
+         "Verified key rotation, other changes permitted by a metadata refresh "
+         "({{metadata-refresh}}), and changes to registered redirect URIs do not count "
+         "as differences."),
+        ("update",
+         "The client, the authorization details object ({{details}}), and the verified "
+         "identifiers and endpoints, including those from referenced metadata, are the "
+         "same."),
+        ("update",
+         "All changes, including those to the authorization details, take effect "
+         "together ({{rechecks}})."),
+        ("update",
+         "A provider MUST NOT reuse or update a configuration that it did not establish "
+         "using this protocol, adopt unrelated configuration, or automatically "
+         "reactivate a disabled connection."),
+        ("changes-after-approval",
+         "The active connection already has exactly the approved values."),
+        ("changes-after-approval",
+         "The changes are permitted metadata changes ({{metadata-refresh}})."),
+        ("commit-deadlines",
+         "A setup is pending from the time the application sends the pushed "
+         "authorization request until the application commits or abandons the setup."),
+        ("commit-deadlines",
+         "If a token request or poll is outstanding or its outcome is unknown, the "
+         "application assumes that the publisher can still commit an abandoned setup for "
+         "the corresponding period."),
+        ("recovery",
+         "| Token response lost, including on a poll | Abandon the setup. When another "
+         "setup can begin ({{commit-deadlines}}), start a new authorization with the "
+         "same details. |"),
+        ("recovery",
+         "| Identical retry approved | Preserve the active connection ({{update}}). |"),
+        ("metadata-refresh",
+         "Without a new authorization, a refresh MUST NOT change any other endpoint of "
+         "the connection, including the registered ACS locations ({{saml-refresh}}), or "
+         "any identifier or tenant assignment."),
+        ("disable",
+         "Each provider MUST allow a connection to be reviewed, disabled, and removed "
+         "locally."),
+        ("disable",
+         "When a provider disables or removes a connection, it MUST do the following:"),
+        ("disable",
+         "The connections and grants of unrelated services are not affected."),
+        ("restoration",
+         "Removing the disabled connection leaves the prohibition in place."),
+        ("restoration",
+         "Removing an active connection creates no prohibition."),
+        ("restoration",
+         "It requires a new setup, unless the service permits a provider to re-enable a "
+         "disabled connection ({{sso-enable}})."),
+        ("polling",
+         "It MUST then make the checks and commit as described in {{token-request}} "
+         "before it returns the token response ({{token-response}})."),
+        ("assertion-scope",
+         "The publisher determines access from the connection that is active when it "
+         "authorizes the token request ({{assertion-processing}})."),
+        ("assertion-processing",
+         "The `jti` value has not already been accepted from this `iss`, including in a "
+         "concurrent request."),
+        ("sso-enable",
+         "Verify that the identifiers, endpoints, and tenant assignments of the "
+         "configuration are unchanged since the last commit, except as a metadata "
+         "refresh permits ({{metadata-refresh}})."),
+        ("scim-accounts",
+         "They stay with that connection while it is active at the publisher, even if "
+         "the application removes the connection and sets it up again."),
+        ("scim-accounts",
+         "After disabling or removing the connection, the publisher MUST NOT treat "
+         "earlier accounts or groups as provisioned through a new connection unless both "
+         "conditions hold:"),
+        ("workload-disable",
+         "The application MUST reject a registration if a grant could also match another "
+         "active or disabled registration, other than the registration being preserved "
+         "or replaced."),
+        ("profiles",
+         "Control of a connection does not establish who owns a tenant ({{ownership}})."),
+        ("evidence",
+         "Before relying on information that identifies a tenant differently, the "
+         "provider MUST verify from trusted operator information that both identifiers "
+         "designate the same tenant."),
         ("assertion-processing",
          "MUST NOT accept a `jti` value from the same `iss` again until the assertion that "
          "contained it has expired, allowing for clock skew. A failed request, including one "
@@ -2438,9 +2546,10 @@ class ReviewedRequirements(unittest.TestCase):
          "MUST NOT send a pushed authorization request while a competing setup is pending. "
          "This applies even if several requesters start setup at the same time."),
         ("commit-deadlines",
-         "for example because a check fails or the setup is canceled ({{disable}}). It MUST "
-         "NOT commit the configuration of an abandoned setup. An abandoned setup stops being pending only when the publisher can no "
-         "longer commit it."),
+         "for example because a check fails or the setup is canceled ({{disable}}). The "
+         "application MUST NOT commit the configuration of an abandoned setup. It also MUST "
+         "NOT send a pushed authorization request for a competing setup while the publisher "
+         "could still commit the abandoned setup."),
         ("restoration",
          "MUST replace the disabled connection when it commits the new setup. If the commit "
          "fails, the connection remains disabled."),

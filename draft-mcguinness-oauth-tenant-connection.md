@@ -539,11 +539,11 @@ customers own the two tenants. A relationship with a third tenant does
 not by itself show this.
 
 A provider can know a tenant by a different identifier when the
-providers reverse roles ({{linked-setup}}). Before relying on ownership
-evidence or a connection that uses a different identifier, the provider
-MUST verify from trusted operator information that both identifiers
-designate the same tenant. A common operator or matching tenant
-identifier alone is insufficient.
+providers reverse roles ({{linked-setup}}). Before relying on
+information that identifies a tenant differently, the provider MUST
+verify from trusted operator information that both identifiers designate
+the same tenant. A common operator or matching tenant identifier alone
+is insufficient.
 
 ### Ownership Evidence {#ownership}
 
@@ -1140,10 +1140,6 @@ knowledge ({{state}}).
 
 # Connection Management {#lifecycle}
 
-This section describes the state of a connection by its effect on the
-protocol. How a provider represents and maintains that state is an
-implementation choice.
-
 ## Connection Identity and Status {#connection-state}
 
 A provider identifies a connection by its `type` and both qualified
@@ -1247,21 +1243,25 @@ start setup at the same time.
 ### When Another Setup Can Begin {#commit-deadlines}
 
 A setup is pending from the time the application sends the pushed
-authorization request until the application commits. The application
-abandons a setup when it ends the setup without committing, for example
-because a check fails or the setup is canceled ({{disable}}). It MUST
-NOT commit the configuration of an abandoned setup. An abandoned setup
-stops being pending only when the publisher can no longer commit it.
+authorization request until the application commits or abandons the
+setup. The application abandons a setup when it ends the setup without
+committing, for example because a check fails or the setup is canceled
+({{disable}}).
+
+The application MUST NOT commit the configuration of an abandoned setup.
+It also MUST NOT send a pushed authorization request for a competing
+setup while the publisher could still commit the abandoned setup.
 
 If the publisher defers the token response, it MUST NOT commit after the
 deferral code expires. Otherwise, it MUST NOT commit more than 600
 seconds after issuing the authorization code.
 
 If a token request or poll is outstanding or its outcome is unknown, the
-application treats an abandoned setup as pending for the corresponding
-period. It measures that period from receipt of the authorization code
-or deferral code. Canceling the deferral code ends the wait if the
-authorization server metadata indicates support for cancellation
+application assumes that the publisher can still commit an abandoned
+setup for the corresponding period. It measures that period from receipt
+of the authorization code or deferral code. Canceling the deferral code
+ends the wait if the authorization server metadata indicates support for
+cancellation
 ({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}).
 
 If the response to the initial token request is lost, 600 seconds are
@@ -1278,7 +1278,7 @@ response is pending ({{polling}}).
 | Event | What the application does |
 | --- | --- |
 | Nonce challenge | Retry with a fresh proof for the same key and, where required, a fresh client assertion. |
-| Token response lost, including on a poll | When the earlier setup is no longer pending ({{commit-deadlines}}), start a new authorization with the same details. |
+| Token response lost, including on a poll | Abandon the setup. When another setup can begin ({{commit-deadlines}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired before the configuration request succeeded | Abandon the unfinished setup and start a new authorization with the same details. |
 | Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
@@ -1621,11 +1621,12 @@ administrator authority and is not ownership evidence
 or a resulting access token to establish, change, or restore a
 connection or to lift a prohibition on setup ({{restoration}}).
 
-The connection that is active when the publisher receives the assertion
-determines what the application can access. If a connection is updated,
-or is removed and set up again, the publisher can therefore accept an
-unexpired assertion signed before the change. A service that limits
-access to a particular authorization needs an additional binding.
+The publisher determines access from the connection that is active when
+it authorizes the token request ({{assertion-processing}}). If a
+connection is updated, or is removed and set up again, the publisher can
+therefore accept an unexpired assertion signed before the change. A
+service that limits access to a particular authorization needs an
+additional binding.
 
 ## Assertion Format {#assertion}
 
