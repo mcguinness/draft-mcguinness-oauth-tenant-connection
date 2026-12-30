@@ -103,7 +103,7 @@ class DraftRequirements(unittest.TestCase):
         self.assertIn("exactly one active connection matches the `iss`, `tenant`, and "
                       "`aud_tenant` claims and gives the application access to the "
                       "resource identified by the `resource` claim", text)
-        self.assertIn("They are compared exactly ({{details}}). A connection gives "
+        self.assertIn("They are compared exactly ({{comparison}}). A connection gives "
                       "access only to resources that the specification for the service "
                       "allows ({{profiles}}).", text)
         self.assertNotIn("authorization_details", text)
@@ -384,7 +384,7 @@ class EvidenceReuse(unittest.TestCase):
         app = (self.tenants.application, self.tenants.aud_tenant)
         peer = (self.tenants.issuer, self.tenants.tenant)
         for records in ({app: "Acme"}, {app: "Acme", peer: "Other"},
-                        {app: "Acme", (peer[0], "A66"): "Acme"}):
+                        {app: "Acme", (peer[0], "Contractors"): "Acme"}):
             with self.assertRaises(PermissionError):
                 Evidence.from_records(self.tenants, records, self.scope)
         ownership = Evidence.from_records(self.tenants, {app: "Acme", peer: "Acme"},
@@ -393,7 +393,7 @@ class EvidenceReuse(unittest.TestCase):
         self.assertTrue(ownership.covers(self.tenants, *self.trust))
         # Common ownership alone grants no authority for workload trust.
         side = Provider(ownership)
-        other = {("workload", replace(self.tenants, aud_tenant="P99"))}
+        other = {("workload", replace(self.tenants, aud_tenant="AcmeSandbox"))}
         for permissions in ({"saml"}, {"workload"}, other):
             with self.subTest(permissions=permissions), self.assertRaises(PermissionError):
                 side.approve(self.tenants, *self.trust, "build", permissions)
@@ -470,7 +470,7 @@ class EvidenceReuse(unittest.TestCase):
 
     def test_required_evidence_never_falls_back_to_approval(self):
         outdated = replace(self.evidence, current=False)
-        other = replace(self.evidence, tenants=replace(self.tenants, tenant="A66"))
+        other = replace(self.evidence, tenants=replace(self.tenants, tenant="Contractors"))
         for request, policy, permissions in ((self.trust, (), self.build),
                                              (self.sign_in, ["saml"], {"saml"})):
             args = (self.tenants, *request, "client", permissions)
@@ -600,7 +600,7 @@ class EvidenceReuse(unittest.TestCase):
                 return "access_denied"
             return "eligible for approval"
 
-        for change in ({"aud_tenant": "P99"}, {"tenant": "A66"},
+        for change in ({"aud_tenant": "AcmeSandbox"}, {"tenant": "Contractors"},
                        {"issuer": self.tenants.issuer + "/other"},
                        {"application": "https://other.example"}):
             bad = replace(self.evidence, tenants=replace(self.tenants, **change))
@@ -785,9 +785,9 @@ class OidcApproval(unittest.TestCase):
     def setUp(self):
         self.registration = fixture("client-registration.json")
         (self.detail,), _ = oidc_examples()
-        self.issuer = "https://login.example/A17"
-        self.issuers = {"A17": self.issuer, "A66": "https://login.example/A66"}
-        self.config = dict(issuer=self.issuer, tenant="A17", aud_tenant="P42",
+        self.issuer = "https://login.example/AcmeStaff"
+        self.issuers = {"AcmeStaff": self.issuer, "Contractors": "https://login.example/Contractors"}
+        self.config = dict(issuer=self.issuer, tenant="AcmeStaff", aud_tenant="AcmeProd",
                           client_id=self.registration["client_id"])
 
     @staticmethod
@@ -813,29 +813,29 @@ class OidcApproval(unittest.TestCase):
                 self.assertFalse(self.may_push(self.config, dict(self.config, **{field: "other"})))
 
     def test_approval_cannot_establish_issuer_assignment(self):
-        wrong = dict(self.config, issuer=self.issuers["A66"])
+        wrong = dict(self.config, issuer=self.issuers["Contractors"])
         self.assertTrue(self.may_push(wrong, wrong.copy()))
-        self.assertFalse(self.publisher_accepts(wrong, "A17"))
-        self.assertTrue(self.publisher_accepts(self.config, "A17"))
+        self.assertFalse(self.publisher_accepts(wrong, "AcmeStaff"))
+        self.assertTrue(self.publisher_accepts(self.config, "AcmeStaff"))
 
     def test_sign_in_needs_an_active_configuration_and_a_registered_callback(self):
         client, new = self.registration, "https://payroll.example/eu/callback"
         issuer = "https://login.example"
-        config = ("oidc", issuer, client["client_id"], "A17")
+        config = ("oidc", issuer, client["client_id"], "AcmeStaff")
         for uri in client["redirect_uris"]:
-            self.assertTrue(self.may_issue_code({config}, issuer, client, "A17", uri))
-        self.assertFalse(self.may_issue_code({config}, issuer, client, "A17", new))
+            self.assertTrue(self.may_issue_code({config}, issuer, client, "AcmeStaff", uri))
+        self.assertFalse(self.may_issue_code({config}, issuer, client, "AcmeStaff", new))
         # A registration change applies to the configuration without a new setup.
         changed = dict(client, redirect_uris=[new])
-        self.assertTrue(self.may_issue_code({config}, issuer, changed, "A17", new))
+        self.assertTrue(self.may_issue_code({config}, issuer, changed, "AcmeStaff", new))
         # A registered callback does not replace the configuration.
         uri = client["redirect_uris"][0]
-        self.assertFalse(self.may_issue_code({config}, issuer, client, "A66", uri))
-        self.assertFalse(self.may_issue_code({config}, self.issuer, client, "A17", uri))
-        self.assertFalse(self.may_issue_code(set(), issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code({config}, issuer, client, "Contractors", uri))
+        self.assertFalse(self.may_issue_code({config}, self.issuer, client, "AcmeStaff", uri))
+        self.assertFalse(self.may_issue_code(set(), issuer, client, "AcmeStaff", uri))
         # Neither does a SAML configuration for the same client and tenants.
         saml = {("saml", *config[1:])}
-        self.assertFalse(self.may_issue_code(saml, issuer, client, "A17", uri))
+        self.assertFalse(self.may_issue_code(saml, issuer, client, "AcmeStaff", uri))
 
 
 class TransactionPurpose(unittest.TestCase):
@@ -1446,9 +1446,9 @@ class ConnectionAssertions(unittest.TestCase):
         self.issuer, self.base = result["issuer"], result["scim_base_uri"]
         self.connection = dict(detail=self.detail, active=True, resources=(self.base,))
         self.connections = [self.connection]
-        self.permitted = {("A17", self.detail["type"])}
+        self.permitted = {("AcmeStaff", self.detail["type"])}
         self.seen = set()
-        self.app = self.claims(PROVISIONER, "A17", self.issuer, "P42")
+        self.app = self.claims(PROVISIONER, "AcmeStaff", self.issuer, "AcmeProd")
 
     def claims(self, iss, tenant, aud, aud_tenant):
         return dict(iss=iss, sub=tenant, tenant=tenant,
@@ -1512,9 +1512,10 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertNotIsInstance(self.issue(dict(self.app, jti="2")), str)
 
     def test_each_changed_claim_is_rejected(self):
-        for change in ({"iss": self.issuer}, {"sub": "P99"}, {"tenant": "P42"},
-                       {"sub": "P99", "tenant": "P99"}, {"aud": "https://other.example"},
-                       {"aud_tenant": "P99"}, {"exp": 1301},
+        for change in ({"iss": self.issuer}, {"sub": "AcmeSandbox"}, {"tenant": "AcmeProd"},
+                       {"sub": "AcmeSandbox", "tenant": "AcmeSandbox"},
+                       {"aud": "https://other.example"},
+                       {"aud_tenant": "AcmeSandbox"}, {"exp": 1301},
                        {"iat": 1031, "exp": 1300}, {"iat": 700, "exp": 970},
                        {"iat": 1000, "exp": 1000}, {"jkt": "other-key"}):
             with self.subTest(change=change):
@@ -1532,12 +1533,12 @@ class ConnectionAssertions(unittest.TestCase):
 
     def test_setup_rejects_identifiers_an_assertion_cannot_carry(self):
         self.assertTrue(self.usable(PROVISIONER, self.detail))
-        for change in ({"aud_tenant": PROVISIONER}, {"aud_tenant": "1:P42"},
-                       {"aud_tenant": "eu_west:P42"}, {"aud_tenant": "org:bad%XX"},
+        for change in ({"aud_tenant": PROVISIONER}, {"aud_tenant": "1:AcmeProd"},
+                       {"aud_tenant": "eu_west:AcmeProd"}, {"aud_tenant": "org:bad%XX"},
                        {"aud_tenant": "P 42:x"}):
             with self.subTest(change=change):
                 self.assertFalse(self.usable(PROVISIONER, dict(self.detail, **change)))
-        for tenant in ("org:P42", "org:a%20b", "bad%XX"):  # The last has no colon.
+        for tenant in ("org:AcmeProd", "org:a%20b", "bad%XX"):  # The last has no colon.
             with self.subTest(tenant=tenant):
                 self.assertTrue(self.usable(PROVISIONER, dict(self.detail, aud_tenant=tenant)))
         self.assertFalse(self.usable("client 1:x", self.detail))
@@ -1551,7 +1552,7 @@ class ConnectionAssertions(unittest.TestCase):
 
     def test_setup_direction_is_rejected(self):
         # The values exactly as they appear in the authorization details.
-        wrong = dict(self.app, sub="P42", tenant="P42", aud_tenant="A17")
+        wrong = dict(self.app, sub="AcmeProd", tenant="AcmeProd", aud_tenant="AcmeStaff")
         self.assertEqual(self.issue(wrong), "invalid_grant")
 
     def test_other_jwt_or_key_is_rejected(self):
@@ -1563,7 +1564,7 @@ class ConnectionAssertions(unittest.TestCase):
         # Both services are active for the same client, tenants, issuer, and keys.
         other = dict(self.detail, type=self.OTHER)
         self.connections.append(dict(detail=other, active=True, resources=(self.USERS,)))
-        self.permitted.add(("A17", other["type"]))
+        self.permitted.add(("AcmeStaff", other["type"]))
         for detail, resource in ((self.detail, self.base), (other, self.USERS)):
             claims = dict(self.app, resource=resource, jti=resource)
             self.assertEqual(self.issue(claims)[2], detail["type"])
@@ -1586,7 +1587,7 @@ class ConnectionAssertions(unittest.TestCase):
         signed = dict(self.app, resource=self.USERS)
         self.connections.clear()  # Removed. The signed assertion has not expired.
         new = dict(detail=dict(self.detail, type=second), active=True, resources=(self.USERS,))
-        self.permitted.add(("A17", second))
+        self.permitted.add(("AcmeStaff", second))
         self.assertFalse(self.may_use(used, self.USERS, second))
         self.assertEqual(self.issue(signed), "invalid_grant")
         # Without the rule, the assertion would select the other service.
@@ -1600,7 +1601,7 @@ class ConnectionAssertions(unittest.TestCase):
         other = dict(self.detail, type=self.OTHER)
         self.connection["resources"] = (self.base, self.USERS)
         self.connections.append(dict(detail=other, active=True, resources=(self.USERS,)))
-        self.permitted.add(("A17", other["type"]))
+        self.permitted.add(("AcmeStaff", other["type"]))
         shared = dict(self.app, resource=self.USERS)
         self.assertEqual(self.issue(shared), "invalid_grant")
         self.assertNotIsInstance(self.issue(self.app), str)  # Not shared, so it still works.
@@ -1612,7 +1613,7 @@ class ConnectionAssertions(unittest.TestCase):
         identifier = "urn:example:devices"  # Accessed at the same URL as USERS.
         self.connection["resources"] = (self.base, self.USERS)
         self.connections.append(dict(detail=other, active=True, resources=(identifier,)))
-        self.permitted.add(("A17", other["type"]))
+        self.permitted.add(("AcmeStaff", other["type"]))
         for resource, service in ((self.USERS, self.detail["type"]),
                                   (identifier, other["type"])):
             with self.subTest(resource=resource):
@@ -1623,7 +1624,7 @@ class ConnectionAssertions(unittest.TestCase):
         detail = dict(self.detail, type=self.OTHER)
         other = dict(detail=detail, active=True, client="https://other.example/client",
                      resources=(self.USERS,))
-        self.permitted.add(("A17", detail["type"]))
+        self.permitted.add(("AcmeStaff", detail["type"]))
         self.connections.append(other)
         self.assertEqual(self.issue(dict(self.app, resource=self.USERS)),
                          "invalid_grant")
@@ -1698,7 +1699,7 @@ class ConnectionAssertions(unittest.TestCase):
     def test_disabled_connection_or_withdrawn_permission(self):
         self.permitted.clear()
         self.assertEqual(self.issue(self.app), "invalid_grant")
-        self.permitted.add(("A17", self.detail["type"]))
+        self.permitted.add(("AcmeStaff", self.detail["type"]))
         self.connection["active"] = False
         self.assertEqual(self.issue(self.app), "invalid_grant")
 
@@ -1710,7 +1711,7 @@ class ConnectionAssertions(unittest.TestCase):
         self.connections.append(dict(self.connection))  # Set up again.
         self.assertNotIsInstance(self.issue(self.app), str)
         # An update moved the base URI. The current record decides.
-        self.connections[0]["resources"] = ("https://payroll.example/scim/v3/P42",)
+        self.connections[0]["resources"] = ("https://payroll.example/scim/v3/AcmeProd",)
         self.assertEqual(self.issue(dict(self.app, jti="2")), "invalid_grant")
         self.assertEqual(self.issue(used), "invalid_grant")
 
@@ -1733,35 +1734,35 @@ class SingleSignOn(unittest.TestCase):
                    for config in configs if config[0] == peer)
 
     def test_existing_configuration_blocks_either_protocol(self):
-        terms = ("saml", "https://payroll.example/sp/P42")
-        committed = ("A17", terms, "profile")
-        self.assertTrue(self.may_set_up([], "A17", ("oidc",)))
-        self.assertFalse(self.may_set_up([committed], "A17", ("oidc",)))
+        terms = ("saml", "https://payroll.example/sp/AcmeProd")
+        committed = ("AcmeStaff", terms, "profile")
+        self.assertTrue(self.may_set_up([], "AcmeStaff", ("oidc",)))
+        self.assertFalse(self.may_set_up([committed], "AcmeStaff", ("oidc",)))
         other = ("saml", "https://payroll.example/sp/2")
-        self.assertFalse(self.may_set_up([committed], "A17", other))
-        self.assertTrue(self.may_set_up([committed], "A66", ("oidc",)))
-        self.assertTrue(self.may_set_up([committed], "A17", terms))
+        self.assertFalse(self.may_set_up([committed], "AcmeStaff", other))
+        self.assertTrue(self.may_set_up([committed], "Contractors", ("oidc",)))
+        self.assertTrue(self.may_set_up([committed], "AcmeStaff", terms))
 
     def test_retry_repeats_the_oidc_authorization_details(self):
         (detail,), _ = oidc_examples()
-        committed = ("A17", ("oidc", detail), "profile")
-        self.assertTrue(self.may_set_up([committed], "A17", ("oidc", dict(detail))))
+        committed = ("AcmeStaff", ("oidc", detail), "profile")
+        self.assertTrue(self.may_set_up([committed], "AcmeStaff", ("oidc", dict(detail))))
 
     def test_configuration_using_another_protocol_blocks_setup(self):
-        other = ("A17", ("another protocol",), "manual")
+        other = ("AcmeStaff", ("another protocol",), "manual")
         for method in ("saml", "oidc"):
-            self.assertFalse(self.may_set_up([other], "A17", (method,)))
-            self.assertTrue(self.may_set_up([other], "A66", (method,)))
+            self.assertFalse(self.may_set_up([other], "AcmeStaff", (method,)))
+            self.assertTrue(self.may_set_up([other], "Contractors", (method,)))
 
     def test_disabled_configuration_blocks_both_methods(self):
-        disabled = ("A17", ("saml",), "disabled")
+        disabled = ("AcmeStaff", ("saml",), "disabled")
         for method in ("saml", "oidc"):
-            self.assertFalse(self.may_set_up([disabled], "A17", (method,)))
+            self.assertFalse(self.may_set_up([disabled], "AcmeStaff", (method,)))
 
     def test_manual_configuration_is_never_adopted(self):
-        manual = ("A17", ("saml", "https://payroll.example/sp/P42"), "manual")
-        self.assertFalse(self.may_set_up([manual], "A17", manual[1]))
-        self.assertFalse(self.may_set_up([manual], "A17", ("oidc",)))
+        manual = ("AcmeStaff", ("saml", "https://payroll.example/sp/AcmeProd"), "manual")
+        self.assertFalse(self.may_set_up([manual], "AcmeStaff", manual[1]))
+        self.assertFalse(self.may_set_up([manual], "AcmeStaff", ("oidc",)))
 
 
 class CompetingSetups(unittest.TestCase):
@@ -2310,15 +2311,17 @@ class AcsAttribution(unittest.TestCase):
 class ReturnedAcsLocations(unittest.TestCase):
     """The application commits only the locations the publisher registered."""
 
-    P42, P42_EU, P99 = (f"https://payroll.example/acs/{name}"
-                        for name in ("P42", "P42-eu", "P99"))
+    PROD, PROD_EU, SANDBOX = (
+        f"https://payroll.example/acs/{name}"
+        for name in ("AcmeProd", "AcmeProd-eu", "AcmeSandbox")
+    )
 
     def setUp(self):
         # Metadata shared by two tenants, with the bindings of each location.
-        self.metadata = {self.P42: {"HTTP-POST", "HTTP-Artifact"},
-                         self.P42_EU: {"HTTP-POST"}, self.P99: {"HTTP-POST"}}
-        self.serves = {self.P42: "P42", self.P42_EU: "P42", self.P99: "P99",
-                       "https://payroll.example/acs/unlisted": "P42"}
+        self.metadata = {self.PROD: {"HTTP-POST", "HTTP-Artifact"},
+                         self.PROD_EU: {"HTTP-POST"}, self.SANDBOX: {"HTTP-POST"}}
+        self.serves = {self.PROD: "AcmeProd", self.PROD_EU: "AcmeProd", self.SANDBOX: "AcmeSandbox",
+                       "https://payroll.example/acs/unlisted": "AcmeProd"}
 
     def commit(self, returned, tenant):
         if (not isinstance(returned, list) or not returned
@@ -2335,21 +2338,22 @@ class ReturnedAcsLocations(unittest.TestCase):
         return self.commit(returned, tenant)
 
     def test_assignment_changed_during_confirmation(self):
-        self.assertEqual(self.confirm_and_commit([self.P42], "P42", lambda: None), [self.P42])
+        self.assertEqual(self.confirm_and_commit([self.PROD], "AcmeProd", lambda: None),
+                         [self.PROD])
         with self.assertRaises(PermissionError):
-            self.confirm_and_commit([self.P42], "P42",
-                                    lambda: self.serves.update({self.P42: "P99"}))
+            self.confirm_and_commit([self.PROD], "AcmeProd",
+                                    lambda: self.serves.update({self.PROD: "AcmeSandbox"}))
         self.setUp()
         with self.assertRaises(PermissionError):
-            self.confirm_and_commit([self.P42], "P42",
-                                    lambda: self.metadata.pop(self.P42))
+            self.confirm_and_commit([self.PROD], "AcmeProd",
+                                    lambda: self.metadata.pop(self.PROD))
 
     def destination(self, registered, *, url=None, index=None, default=None,
                     binding="HTTP-POST", default_binding="HTTP-POST"):
         """Return where the identity provider sends an assertion, if anywhere."""
         # Each index selects a location and a binding. Index 4 repeats a location.
-        indexed = {1: (self.P42, "HTTP-POST"), 2: (self.P42_EU, "HTTP-POST"),
-                   3: (self.P99, "HTTP-POST"), 4: (self.P42, "HTTP-Artifact")}
+        indexed = {1: (self.PROD, "HTTP-POST"), 2: (self.PROD_EU, "HTTP-POST"),
+                   3: (self.SANDBOX, "HTTP-POST"), 4: (self.PROD, "HTTP-Artifact")}
         # SAML permits the default if the index is missing or invalid.
         location, selected = (url, binding) if url else indexed.get(
             index, (default, default_binding))
@@ -2358,60 +2362,72 @@ class ReturnedAcsLocations(unittest.TestCase):
             else None
 
     def test_request_cannot_select_another_binding(self):
-        registered = self.commit([self.P42], "P42")  # The metadata lists both bindings.
-        self.assertEqual(self.destination(registered, index=1), self.P42)
-        for request in (dict(index=4), dict(url=self.P42, binding="HTTP-Artifact"),
-                        dict(default=self.P42, default_binding="HTTP-Artifact")):
+        registered = self.commit([self.PROD], "AcmeProd")  # The metadata lists both bindings.
+        self.assertEqual(self.destination(registered, index=1), self.PROD)
+        for request in (dict(index=4), dict(url=self.PROD, binding="HTTP-Artifact"),
+                        dict(default=self.PROD, default_binding="HTTP-Artifact")):
             with self.subTest(request=request):
                 self.assertIsNone(self.destination(registered, **request))
 
     def test_binding_removed_during_confirmation(self):
         with self.assertRaises(PermissionError):
-            self.confirm_and_commit([self.P42], "P42",
-                                    lambda: self.metadata[self.P42].discard("HTTP-POST"))
+            self.confirm_and_commit([self.PROD], "AcmeProd",
+                                    lambda: self.metadata[self.PROD].discard("HTTP-POST"))
 
     def test_identity_provider_sends_only_to_registered_locations(self):
-        registered = [self.P42]
-        for request in (dict(url=self.P42), dict(index=1), dict(default=self.P42),
-                        dict(index=9, default=self.P42)):
+        registered = [self.PROD]
+        for request in (dict(url=self.PROD), dict(index=1), dict(default=self.PROD),
+                        dict(index=9, default=self.PROD)):
             with self.subTest(request=request):
-                self.assertEqual(self.destination(registered, **request), self.P42)
-        # P99 is another tenant's. P42_EU serves this tenant but is not registered.
-        for request in (dict(url=self.P99), dict(index=3), dict(default=self.P99),
-                        dict(index=9, default=self.P99), dict(url=self.P42_EU),
+                self.assertEqual(self.destination(registered, **request), self.PROD)
+        # SANDBOX serves another tenant. PROD_EU serves this tenant but is not registered.
+        for request in (dict(url=self.SANDBOX), dict(index=3), dict(default=self.SANDBOX),
+                        dict(index=9, default=self.SANDBOX), dict(url=self.PROD_EU),
                         dict(index=2)):
             with self.subTest(request=request):
                 self.assertIsNone(self.destination(registered, **request))
 
     def test_location_removed_from_the_metadata_receives_nothing(self):
-        registered = [self.P42, self.P42_EU]
-        del self.metadata[self.P42_EU]
-        self.assertIsNone(self.destination(registered, url=self.P42_EU))
-        self.assertEqual(self.destination(registered, url=self.P42), self.P42)
+        registered = [self.PROD, self.PROD_EU]
+        del self.metadata[self.PROD_EU]
+        self.assertIsNone(self.destination(registered, url=self.PROD_EU))
+        self.assertEqual(self.destination(registered, url=self.PROD), self.PROD)
 
     def test_commits_the_returned_subset(self):
         _, result = examples(SAML)
         self.assertEqual(self.commit(result["acs_locations"], result["aud_tenant"]),
-                         [self.P42])
+                         [self.PROD])
 
     def test_location_needs_the_http_post_binding(self):
-        self.metadata[self.P42_EU] = {"HTTP-Artifact"}
-        self.assertEqual(self.commit([self.P42], "P42"), [self.P42])
+        self.metadata[self.PROD_EU] = {"HTTP-Artifact"}
+        self.assertEqual(self.commit([self.PROD], "AcmeProd"), [self.PROD])
         with self.assertRaises(PermissionError):
-            self.commit([self.P42, self.P42_EU], "P42")
+            self.commit([self.PROD, self.PROD_EU], "AcmeProd")
 
     def test_rejects_unusable_locations(self):
-        for returned in ([], self.P42, {self.P42: True}, [self.P42, self.P42],
-                         [self.P42, self.P99],
+        for returned in ([], self.PROD, {self.PROD: True}, [self.PROD, self.PROD],
+                         [self.PROD, self.SANDBOX],
                          ["https://payroll.example/acs/unlisted"]):
             with self.subTest(returned=returned), self.assertRaises(PermissionError):
-                self.commit(returned, "P42")
+                self.commit(returned, "AcmeProd")
 
 
 class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("sso-configurations",
+         "An SSO configuration is any configuration that enables single sign-on "
+         "between two tenants, regardless of the sign-in protocol and of how it "
+         "was created. A disabled configuration still counts, but password login "
+         "does not."),
+        ("restoration",
+         "The prohibition remains in effect for all other setups until the provider "
+         "commits. Only then does the decision lift the prohibition."),
+        ("acs-delivery",
+         "The following requirements apply to assertions for this connection."),
+        ("separate-approval",
+         "Separate approval and advance approval are each OPTIONAL."),
         ("separate-approval",
          "The provider MUST then identify to the administrator who can use the approval, "
          "instead of the requester."),
@@ -3242,7 +3258,7 @@ class SamlKeyRotation(unittest.TestCase):
                 return None
             return current["key"]
 
-        for result in (None, dict(fresh, entity="https://login.example/saml/A66")):
+        for result in (None, dict(fresh, entity="https://login.example/saml/Contractors")):
             with self.subTest(result=result):
                 self.assertEqual(usable_key(result, 49), "old")
                 self.assertIsNone(usable_key(result, 49, encrypt=True))
@@ -3317,12 +3333,12 @@ class UserProvisioning(unittest.TestCase):
         self.issuer = self.result["issuer"]
         self.operated = {self.base}  # From trusted operator information.
         self.config = self.issuer + "/tenant-configuration"
-        self.connection = dict(tenant="P42", state="active")
-        other = dict(tenant="P42", state="active")  # Another source of accounts.
-        self.users = {("P42", "u1"): dict(source=self.connection),
-                      ("P42", "root"): dict(source=self.connection, privileged=True),
-                      ("P42", "u2"): dict(source=other),
-                      ("P99", "u9"): dict(source=other)}
+        self.connection = dict(tenant="AcmeProd", state="active")
+        other = dict(tenant="AcmeProd", state="active")  # Another source of accounts.
+        self.users = {("AcmeProd", "u1"): dict(source=self.connection),
+                      ("AcmeProd", "root"): dict(source=self.connection, privileged=True),
+                      ("AcmeProd", "u2"): dict(source=other),
+                      ("AcmeSandbox", "u9"): dict(source=other)}
         self.groups = {"staff": self.connection, "admins": self.connection,
                        "local": other}
         self.privileged_groups = {"admins"}
@@ -3402,10 +3418,13 @@ class UserProvisioning(unittest.TestCase):
 
     def test_changes_that_need_explicit_permission(self):
         change = {"active": False}
-        operations = [("P42", "Users", "u1", change), ("P42", "Users", "root", change),
-                      ("P42", "Users", "u2", change), ("P42", "Groups", "staff", change),
-                      ("P42", "Groups", "admins", change), ("P42", "Devices", "d1", change),
-                      ("P99", "Users", "u9", change)]
+        operations = [("AcmeProd", "Users", "u1", change),
+                      ("AcmeProd", "Users", "root", change),
+                      ("AcmeProd", "Users", "u2", change),
+                      ("AcmeProd", "Groups", "staff", change),
+                      ("AcmeProd", "Groups", "admins", change),
+                      ("AcmeProd", "Devices", "d1", change),
+                      ("AcmeSandbox", "Users", "u9", change)]
         for permitted, expected in (
                 (set(), [200, 403, 403, 200, 403, 403, 404]),
                 ({"privileged"}, [200, 200, 403, 200, 200, 403, 404]),
@@ -3418,10 +3437,10 @@ class UserProvisioning(unittest.TestCase):
                                   for operation in operations], expected)
 
     def test_new_setup_owns_earlier_accounts_only_by_explicit_decision(self):
-        operations = [("P42", "Users", "u1", {"active": False}),
-                      ("P42", "Groups", "staff", {"members": {"u1"}}),
-                      ("P42", "Groups", "local", {"members": {"u1"}}),
-                      ("P42", "Users", "root", {"active": False})]
+        operations = [("AcmeProd", "Users", "u1", {"active": False}),
+                      ("AcmeProd", "Groups", "staff", {"members": {"u1"}}),
+                      ("AcmeProd", "Groups", "local", {"members": {"u1"}}),
+                      ("AcmeProd", "Users", "root", {"active": False})]
         self.assertEqual(self.bulk(self.connection, operations), [200, 200, 403, 403])
         earlier, new = self.connection, dict(self.connection)
         self.assertEqual(self.bulk(new, operations), [403] * 4)
@@ -3437,8 +3456,8 @@ class UserProvisioning(unittest.TestCase):
         def set_up_again(record):
             # The publisher reuses its active record. It cannot see the application's.
             return record if record and record["state"] == "active" else dict(
-                tenant="P42", state="active")
-        change = ("P42", "Users", "u1", {"active": False})
+                tenant="AcmeProd", state="active")
+        change = ("AcmeProd", "Users", "u1", {"active": False})
         again = set_up_again(self.connection)  # Only the application removed its record.
         self.assertEqual(self.operate(again, *change), 200)
         for record in (dict(self.connection, state="disabled"), None):
@@ -3447,16 +3466,16 @@ class UserProvisioning(unittest.TestCase):
 
     def test_becoming_privileged_needs_permission(self):
         operations = [
-            ("P42", "Users", "u1", {"roles": ["admin"]}),
-            ("P42", "Users", "u1", {"privileged": True}),
-            ("P42", "Users", "u1", {"roles": ["staff"]}),
-            ("P42", "Groups", "staff", {"privileged": True}),
-            ("P42", "Groups", "staff", {"members": {"u1"}}),
+            ("AcmeProd", "Users", "u1", {"roles": ["admin"]}),
+            ("AcmeProd", "Users", "u1", {"privileged": True}),
+            ("AcmeProd", "Users", "u1", {"roles": ["staff"]}),
+            ("AcmeProd", "Groups", "staff", {"privileged": True}),
+            ("AcmeProd", "Groups", "staff", {"members": {"u1"}}),
             # The change is to an ordinary group that is nested in a privileged one.
-            ("P42", "Groups", "operators", {"members": {"u1"}}),
+            ("AcmeProd", "Groups", "operators", {"members": {"u1"}}),
         ]
         self.assertEqual(self.bulk(self.connection, operations), [403, 403, 200, 403, 200, 403])
-        self.assertEqual(self.users["P42", "u1"]["roles"], ["staff"])
+        self.assertEqual(self.users["AcmeProd", "u1"]["roles"], ["staff"])
         self.assertNotIn("operators", self.members)
         self.permitted = {"privileged"}
         self.assertEqual(self.bulk(self.connection, operations), [200] * 6)
@@ -3465,11 +3484,11 @@ class UserProvisioning(unittest.TestCase):
         for state, members in (({"privileged": True}, {}), ({"roles": ["admin"]}, {}),
                                ({}, {"admins": {"operators"}, "operators": {"u1"}})):
             with self.subTest(state=state):
-                self.users["P42", "u1"] = dict(source=self.connection, **state)
+                self.users["AcmeProd", "u1"] = dict(source=self.connection, **state)
                 self.members = members
                 lose = {"privileged": False, "roles": []}
                 self.assertEqual(
-                    self.operate(self.connection, "P42", "Users", "u1", lose), 403)
+                    self.operate(self.connection, "AcmeProd", "Users", "u1", lose), 403)
 
     @staticmethod
     def bind(bindings, accounts, connection, assignment):
@@ -3486,24 +3505,25 @@ class UserProvisioning(unittest.TestCase):
                     "u2": dict(source=self.connection, externalId="s2"),
                     "u3": dict(source=self.connection, externalId="s2"),
                     "u4": dict(source=None, externalId="s1")}
-        assignment, bindings = dict(connection=self.connection, sso="A17-P42"), {}
+        assignment, bindings = dict(connection=self.connection, sso="AcmeStaff-AcmeProd"), {}
         self.bind(bindings, accounts, self.connection, assignment)
         # The duplicate value and the account from another source bind nothing.
-        self.assertEqual(bindings, {"u1": ("A17-P42", "s1")})
+        self.assertEqual(bindings, {"u1": ("AcmeStaff-AcmeProd", "s1")})
         accounts["u1"]["externalId"] = "s9"
         self.bind(bindings, accounts, self.connection, assignment)
-        self.assertEqual(bindings, {"u1": ("A17-P42", "s1")})
+        self.assertEqual(bindings, {"u1": ("AcmeStaff-AcmeProd", "s1")})
         # The old value is unique again, but its subject is still bound to u1.
         accounts["u5"] = dict(source=self.connection, externalId="s1")
         self.bind(bindings, accounts, self.connection, assignment)
         self.assertNotIn("u5", bindings)
         # The way in which the subject was bound does not matter.
-        proven = {"u4": ("A17-P42", "s1")}
+        proven = {"u4": ("AcmeStaff-AcmeProd", "s1")}
         self.bind(proven, accounts, self.connection, assignment)
         self.assertNotIn("u5", proven)
         # Another SSO configuration has its own subjects.
-        self.bind(bindings, accounts, self.connection, dict(assignment, sso="A66-P42"))
-        self.assertEqual(bindings["u5"], ("A66-P42", "s1"))
+        self.bind(bindings, accounts, self.connection,
+                  dict(assignment, sso="Contractors-AcmeProd"))
+        self.assertEqual(bindings["u5"], ("Contractors-AcmeProd", "s1"))
         other = dict(self.connection)
         self.bind(fresh := {}, accounts, self.connection, dict(assignment, connection=other))
         self.assertEqual(fresh, {})
@@ -3511,16 +3531,16 @@ class UserProvisioning(unittest.TestCase):
     def test_base_uri(self):
         self.assertTrue(self.accept(self.base))
         self.assertTrue(self.accept(self.issuer + "/scim/v2"))
-        for base in ("https://other.example/scim", "http://payroll.example/scim/v2/P42",
-                     self.issuer + "/scim?tenant=P42", self.issuer + "/scim#x", self.config,
+        for base in ("https://other.example/scim", "http://payroll.example/scim/v2/AcmeProd",
+                     self.issuer + "/scim?tenant=AcmeProd", self.issuer + "/scim#x", self.config,
                      self.issuer.replace("//", "//user@") + "/scim"):
             with self.subTest(base=base):
                 self.operated = {self.base, base} if "@" in base else {self.base}
                 self.assertFalse(self.accept(base))
 
     def test_token_for_one_resource(self):
-        self.assertEqual(self.token("https://payroll.example/scim/v2/P99"), "invalid_grant")
-        args = ("P42", "u1", {"active": False})
+        self.assertEqual(self.token("https://payroll.example/scim/v2/AcmeSandbox"), "invalid_grant")
+        args = ("AcmeProd", "u1", {"active": False})
         self.assertEqual(self.update(self.token(self.base), *args), 200)
         for resource in (self.config, self.detail["type"]):
             self.assertEqual(self.token(resource), "invalid_grant")
@@ -3531,17 +3551,17 @@ class UserProvisioning(unittest.TestCase):
     def test_requests_need_proof_and_stay_in_the_tenant(self):
         token = self.token(self.base)
         change = {"active": False}
-        self.assertEqual(self.update(token, "P42", "u1", change,
+        self.assertEqual(self.update(token, "AcmeProd", "u1", change,
                                      scheme="Bearer"), 401)
-        self.assertEqual(self.update(token, "P42", "u1", change,
+        self.assertEqual(self.update(token, "AcmeProd", "u1", change,
                                      proof="other"), 401)
-        self.assertEqual(self.update(token, "P99", "u9", change), 404)
-        self.assertNotIn("active", self.users["P99", "u9"])
+        self.assertEqual(self.update(token, "AcmeSandbox", "u9", change), 404)
+        self.assertNotIn("active", self.users["AcmeSandbox", "u9"])
 
     def test_disabling_stops_requests_and_keeps_users(self):
         token, before = self.token(self.base), {k: dict(v) for k, v in self.users.items()}
         self.connection["state"] = "disabled"
-        self.assertEqual(self.update(token, "P42", "u1", {"active": False}), 401)
+        self.assertEqual(self.update(token, "AcmeProd", "u1", {"active": False}), 401)
         self.assertEqual(self.token(self.base), "invalid_grant")
         self.assertEqual(self.users, before)
 
@@ -3562,23 +3582,24 @@ class SharedRecipient(unittest.TestCase):
                         for r in self.registrations) == 1)
 
     def test_shared_recipient_requires_signed_target(self):
-        self.assertTrue(self.eligible(self.grant, "P42"))
-        self.assertFalse(self.eligible(self.grant, "P99"))
+        self.assertTrue(self.eligible(self.grant, "AcmeProd"))
+        self.assertFalse(self.eligible(self.grant, "AcmeSandbox"))
         for member in ("iss", "aud", "tenant", "aud_tenant"):
             with self.subTest(member=member):
                 self.assertFalse(self.eligible({k: v for k, v in self.grant.items()
-                                                if k != member}, "P42"))
-                self.assertFalse(self.eligible(dict(self.grant, **{member: "other"}), "P42"))
+                                                if k != member}, "AcmeProd"))
+                changed = dict(self.grant, **{member: "other"})
+                self.assertFalse(self.eligible(changed, "AcmeProd"))
 
     def test_same_source_two_targets_and_ambiguity(self):
-        other = dict(self.grant, aud_tenant="P99")
-        self.assertFalse(self.eligible(other, "P99"))
+        other = dict(self.grant, aud_tenant="AcmeSandbox")
+        self.assertFalse(self.eligible(other, "AcmeSandbox"))
         self.registrations.append(other)
-        self.assertTrue(self.eligible(other, "P99"))
-        self.assertFalse(self.eligible(self.grant, "P99"))
-        self.assertFalse(self.eligible(other, "P42"))
+        self.assertTrue(self.eligible(other, "AcmeSandbox"))
+        self.assertFalse(self.eligible(self.grant, "AcmeSandbox"))
+        self.assertFalse(self.eligible(other, "AcmeProd"))
         self.registrations.append(self.grant.copy())
-        self.assertFalse(self.eligible(self.grant, "P42"))
+        self.assertFalse(self.eligible(self.grant, "AcmeProd"))
 
     @staticmethod
     def sign(registration, *, serves_one_tenant, state="active"):
@@ -3593,22 +3614,22 @@ class SharedRecipient(unittest.TestCase):
             with self.subTest(state=state), self.assertRaises(PermissionError):
                 self.sign(self.grant, serves_one_tenant=True, state=state)
         # The recipient learns nothing about the publisher's local action.
-        self.assertTrue(self.eligible(outstanding, "P42"))
+        self.assertTrue(self.eligible(outstanding, "AcmeProd"))
         self.registrations.clear()
-        self.assertFalse(self.eligible(outstanding, "P42"))
+        self.assertFalse(self.eligible(outstanding, "AcmeProd"))
 
     def test_every_grant_carries_signed_target(self):
         for one in (True, False):
             with self.subTest(serves_one_tenant=one):
                 grant = self.sign(self.grant, serves_one_tenant=one)
-                self.assertEqual(grant.get("aud_tenant"), "P42")
+                self.assertEqual(grant.get("aud_tenant"), "AcmeProd")
 
     def test_reassigned_server_rejects_grant_without_target(self):
-        # The AS served only P42 when the grant was signed. Now it serves only P99.
-        self.registrations = [dict(self.grant, aud_tenant="P99")]
+        # The AS served only AcmeProd when the grant was signed. Now it serves only AcmeSandbox.
+        self.registrations = [dict(self.grant, aud_tenant="AcmeSandbox")]
         unsigned = {k: v for k, v in self.grant.items() if k != "aud_tenant"}
-        self.assertFalse(self.eligible(unsigned, "P99"))
-        self.assertFalse(self.eligible(self.grant, "P99"))
+        self.assertFalse(self.eligible(unsigned, "AcmeSandbox"))
+        self.assertFalse(self.eligible(self.grant, "AcmeSandbox"))
 
 
 class ReceivingNamespace(unittest.TestCase):
@@ -3651,7 +3672,7 @@ class WorkloadSource(unittest.TestCase):
 
     def test_source_is_explicit_for_both_issuer_shapes(self):
         _, config, grant = examples(WORKLOAD)
-        for suffix in ("", "/B9"):
+        for suffix in ("", "/AcmeBuilds"):
             issuer = config["workload_issuer"] + suffix
             with self.subTest(issuer=issuer):
                 registered = (issuer, config["tenant"])
@@ -3706,11 +3727,12 @@ class WorkloadIssuer(unittest.TestCase):
 
     def test_tenant_is_the_same_at_both_issuers(self):
         issuer, workload = self.result["issuer"], self.result["workload_issuer"]
-        tenants = {(issuer, "B9"): "Acme", (workload, "B9"): "Acme"}
-        self.assertTrue(self.may_return(tenants, issuer, workload, "B9"))
-        self.assertFalse(self.may_return(tenants | {(workload, "B9"): "Other"},
-                                         issuer, workload, "B9"))
-        self.assertFalse(self.may_return({(issuer, "B9"): "Acme"}, issuer, workload, "B9"))
+        tenants = {(issuer, "AcmeBuilds"): "Acme", (workload, "AcmeBuilds"): "Acme"}
+        self.assertTrue(self.may_return(tenants, issuer, workload, "AcmeBuilds"))
+        self.assertFalse(self.may_return(tenants | {(workload, "AcmeBuilds"): "Other"},
+                                         issuer, workload, "AcmeBuilds"))
+        self.assertFalse(self.may_return({(issuer, "AcmeBuilds"): "Acme"},
+                                         issuer, workload, "AcmeBuilds"))
 
     def test_same_issuer_needs_no_further_operator_check(self):
         issuer = self.result["issuer"]
@@ -3838,36 +3860,53 @@ class SharedSignInValues(unittest.TestCase):
 
     @staticmethod
     def example_rows():
-        """The rows of the example table, with each client number resolved."""
-        clients = dict(re.findall(r"client (\d) is `([^`]+)`", " ".join(OIDC.split()), re.I))
-        return [(tenant, aud_tenant, clients[number], allowed)
-                for tenant, aud_tenant, number, allowed in re.findall(
-                    r"^\| (A\d+) \| (P\d+) \| (\d) \| (Yes|No)", OIDC, re.M)]
+        """Resolve provider names and client numbers in the example table."""
+        text = " ".join(section("oidc-clients").split())
+        clients = dict(re.findall(r"client (\d) is `([^`]+)`", text, re.I))
+        issuers = dict(re.findall(r"(Login|Gatehouse) \(`([^`]+)`\)", text))
+        rows = re.findall(r"^\| (\S+) \| (\S+) \| (\S+) \| (\d) \| (Yes|No) \|$",
+                          section("oidc-clients"), re.M)
+        return [(issuers[idp], tenant, aud_tenant, clients[number], allowed)
+                for idp, tenant, aud_tenant, number, allowed in rows]
 
     def test_oidc_example_table(self):
         _, result = oidc_examples()
         rows = self.example_rows()
-        self.assertEqual(len(rows), 4)
-        # Both clients belong to Payroll, and the first is the one used elsewhere.
+        self.assertEqual(len(rows), 6)
         document, = examples(section("client"))
-        used = {client for _, _, client, _ in rows}
+        self.assertEqual(rows[0], (result["issuer"], result["tenant"], result["aud_tenant"],
+                                   document["client_id"], "Yes"))
+        used = {client for _, _, _, client, _ in rows}
         self.assertEqual(len(used), 2)
-        self.assertIn(document["client_id"], used)
         for client in used:
             self.assertTrue(client.startswith(result["application"] + "/"))
             # A client identifier can reveal a tenant that it names.
-            for tenant, aud_tenant, _, _ in rows:
+            for _, tenant, aud_tenant, _, _ in rows:
                 self.assertNotIn(tenant, client)
                 self.assertNotIn(aud_tenant, client)
         configs, connected = {}, set()
-        for tenant, aud_tenant, client, allowed in rows:
-            # No row can fail only because the tenants already have an SSO configuration.
-            self.assertNotIn((tenant, aud_tenant), connected)
-            key = (result["issuer"], client, tenant)
-            self.assertEqual(self.add(configs, key, aud_tenant),
-                             allowed == "Yes")
+        for issuer, tenant, aud_tenant, client, allowed in rows:
+            # Each IdP assigns its own tenant identifiers.
+            pair = (issuer, tenant, aud_tenant)
+            self.assertNotIn(pair, connected)
+            key = (issuer, client, tenant)
+            self.assertEqual(self.add(configs, key, aud_tenant), allowed == "Yes")
             if allowed == "Yes":
-                connected.add((tenant, aud_tenant))
+                connected.add(pair)
+
+    def test_oidc_example_keeps_customers_separate(self):
+        login, dev = "https://login.example", "https://gatehouse.example"
+        expected = {
+            (login, "AcmeStaff"): {"AcmeProd", "AcmeSandbox"},
+            (login, "BirchStaff"): {"BirchProd", "BirchSandbox"},
+            (dev, "AcmeDev"): {"AcmeSandbox"},
+        }
+        connected = {}
+        for issuer, tenant, aud_tenant, _, allowed in self.example_rows():
+            self.assertIn(aud_tenant, expected[issuer, tenant])
+            if allowed == "Yes":
+                connected.setdefault((issuer, tenant), set()).add(aud_tenant)
+        self.assertEqual(connected, expected)
 
     @staticmethod
     def ambiguous_saml(records, new):
@@ -3877,44 +3916,45 @@ class SharedSignInValues(unittest.TestCase):
                    for r in records)
 
     def test_publisher_rejects_an_ambiguous_saml_configuration(self):
-        shared, own = "https://payroll.example/acs", "https://payroll.example/acs/P99"
-        record = {"aud_tenant": "P42", "idp": "https://login.example/saml/A17",
+        shared, own = "https://payroll.example/acs", "https://payroll.example/acs/AcmeSandbox"
+        record = {"aud_tenant": "AcmeProd", "idp": "https://login.example/saml/AcmeStaff",
                   "sp": "https://payroll.example/sp", "acs": [shared], "state": "active"}
-        new = dict(record, aud_tenant="P99", acs=[own, shared])
+        new = dict(record, aud_tenant="AcmeSandbox", acs=[own, shared])
         for state in ("active", "disabled"):
             with self.subTest(state=state):
                 self.assertTrue(self.ambiguous_saml([dict(record, state=state)], new))
-        for change in ({"acs": [own]}, {"sp": "https://payroll.example/sp/P99"},
-                       {"idp": "https://login.example/saml/A66"}, {"aud_tenant": "P42"}):
+        for change in ({"acs": [own]}, {"sp": "https://payroll.example/sp/AcmeSandbox"},
+                       {"idp": "https://login.example/saml/Contractors"},
+                       {"aud_tenant": "AcmeProd"}):
             with self.subTest(change=change):
                 self.assertFalse(self.ambiguous_saml([record], dict(new, **change)))
 
     def test_disabling_at_the_publisher_stops_sign_in(self):
-        # P42 is committed. Setup for P99 with the same client must not be.
-        key = ("https://login.example", "payroll", "A17")
+        # AcmeProd is committed. Setup for AcmeSandbox with the same client must not be.
+        key = ("https://login.example", "payroll", "AcmeStaff")
         publisher = {}  # (key, application tenant) -> state
-        for aud_tenant in ("P42", "P99"):
+        for aud_tenant in ("AcmeProd", "AcmeSandbox"):
             if self.add({k: t for k, t in publisher}, key, aud_tenant):
                 publisher[key, aud_tenant] = "active"
-        self.assertEqual(list(publisher), [(key, "P42")])
-        publisher[key, "P42"] = "disabled"
+        self.assertEqual(list(publisher), [(key, "AcmeProd")])
+        publisher[key, "AcmeProd"] = "disabled"
         # The check before a sign-in code does not know the application tenant.
         self.assertFalse(any(k == key and state == "active"
                              for (k, _), state in publisher.items()))
         # A disabled configuration still blocks another application tenant.
-        self.assertFalse(self.add({k: t for k, t in publisher}, key, "P99"))
+        self.assertFalse(self.add({k: t for k, t in publisher}, key, "AcmeSandbox"))
 
     def test_saml_shared_audience_and_location(self):
-        a17 = "https://login.example/saml/A17"
-        a66 = "https://login.example/saml/A66"
+        staff = "https://login.example/saml/AcmeStaff"
+        contractors = "https://login.example/saml/Contractors"
         audience = "https://payroll.example/sp"
         acs = "https://payroll.example/acs"
         configs = {}
-        self.assertTrue(self.add(configs, (a17, audience, acs), "P42"))
-        self.assertTrue(self.add(configs, (a66, audience, acs), "P99"))
+        self.assertTrue(self.add(configs, (staff, audience, acs), "AcmeProd"))
+        self.assertTrue(self.add(configs, (contractors, audience, acs), "AcmeSandbox"))
         # A third configuration with the same issuer, audience and location.
-        self.assertFalse(self.add(configs, (a17, audience, acs), "P77"))
-        self.assertTrue(self.add(configs, (a17, audience, acs + "/P77"),
+        self.assertFalse(self.add(configs, (staff, audience, acs), "P77"))
+        self.assertTrue(self.add(configs, (staff, audience, acs + "/P77"),
                                  "P77"))
 
     @staticmethod
@@ -3943,18 +3983,18 @@ class SharedSignInValues(unittest.TestCase):
         _, result = oidc_examples()
         key = (result["issuer"], "payroll", result["tenant"])
         application = {key: result["aud_tenant"]}
-        token = dict(zip(("iss", "aud", "tenant"), key), aud_tenant="P42")
+        token = dict(zip(("iss", "aud", "tenant"), key), aud_tenant="AcmeProd")
         for audience in ("payroll", ["payroll"]):
             with self.subTest(audience=audience):
                 self.assertEqual(self.id_token_tenant(
-                    application, "payroll", dict(token, aud=audience)), "P42")
-        for audience in ("payroll-P99", ["payroll-P99"], []):
+                    application, "payroll", dict(token, aud=audience)), "AcmeProd")
+        for audience in ("payroll-AcmeSandbox", ["payroll-AcmeSandbox"], []):
             with self.subTest(audience=audience):
                 self.assertIsNone(self.id_token_tenant(
                     application, "payroll", dict(token, aud=audience)))
-        # Only the publisher removed P42. It then configured P99 with the same client.
+        # Only the publisher removed AcmeProd. It then configured AcmeSandbox with the same client.
         self.assertIsNone(self.id_token_tenant(
-            application, "payroll", dict(token, aud_tenant="P99")))
+            application, "payroll", dict(token, aud_tenant="AcmeSandbox")))
         for name in ("tenant", "aud_tenant"):
             for value in ([token[name]], token[name].lower(), None):
                 with self.subTest(claim=name, value=value):
@@ -3966,21 +4006,24 @@ class SharedSignInValues(unittest.TestCase):
                     application, "payroll", {k: v for k, v in token.items() if k != claim}))
 
     def test_sign_in_through_another_tenants_configuration(self):
-        _, result = oidc_examples()
         document, = examples(section("client"))
-        oidc = {(result["issuer"], client, tenant): aud_tenant
-                for tenant, aud_tenant, client, allowed in self.example_rows()
+        oidc = {(issuer, client, tenant): aud_tenant
+                for issuer, tenant, aud_tenant, client, allowed in self.example_rows()
                 if allowed == "Yes"}
         audience, acs = "https://payroll.example/sp", "https://payroll.example/acs"
-        a66 = "https://login.example/saml/A66"
-        saml = {("https://login.example/saml/A17", audience, acs): "P42",
-                (a66, audience, acs): "P99"}
-        for name, configs, key in (("oidc", oidc, (result["issuer"], document["client_id"], "A66")),
-                                  ("saml", saml, (a66, audience, acs))):
+        contractors = "https://login.example/saml/Contractors"
+        saml = {("https://login.example/saml/AcmeStaff", audience, acs): "AcmeProd",
+                (contractors, audience, acs): "AcmeSandbox"}
+        # The developer IdP signs users in to the sandbox only.
+        oidc_key = ("https://gatehouse.example", document["client_id"], "AcmeDev")
+        login_key = ("https://login.example", document["client_id"], "AcmeStaff")
+        self.assertEqual(self.sign_in(oidc, login_key), "AcmeProd")
+        for name, configs, key in (("oidc", oidc, oidc_key),
+                                  ("saml", saml, (contractors, audience, acs))):
             with self.subTest(protocol=name):
-                self.assertIsNone(self.sign_in(configs, key, intended="P42"))
-                self.assertEqual(self.sign_in(configs, key, intended="P99"), "P99")
-                self.assertEqual(self.sign_in(configs, key), "P99")
+                self.assertIsNone(self.sign_in(configs, key, intended="AcmeProd"))
+                self.assertEqual(self.sign_in(configs, key, intended="AcmeSandbox"), "AcmeSandbox")
+                self.assertEqual(self.sign_in(configs, key), "AcmeSandbox")
 
 
 if __name__ == "__main__":

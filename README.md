@@ -2,10 +2,10 @@
 
 # Tenant Connection Authorization Using OAuth 2.0
 
-Acme wants employees from tenant `A17` at its identity provider to
-sign in to Payroll tenant `P42`. An administrator at each provider
-approves single sign-on between these two tenants. This approval gives
-Acme's build platform no access to Payroll.
+Acme wants employees with accounts in `AcmeStaff` at its identity
+provider, Login, to sign in to `AcmeProd` at Payroll. An administrator
+at each provider approves single sign-on between these two tenants.
+The approval does not extend to Acme's sandbox at Payroll.
 
 This experimental draft has not been submitted.
 
