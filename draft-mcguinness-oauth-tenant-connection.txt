@@ -302,10 +302,12 @@ Table of Contents
       authenticated source.  The source is independent of the browser
       and of the messages exchanged during setup.
 
-   Application  The provider operating the confidential OAuth client.
+   Application  The provider that requests and retrieves the approved
+      configuration, using a confidential OAuth client.
 
-   Publisher  The provider operating the authorization server and the
-      resource server that returns the approved configuration.
+   Publisher  The provider that authorizes the request and supplies the
+      approved configuration.  It operates the authorization server used
+      for setup and the tenant configuration endpoint (Section 4.7).
 
    Tenant  A customer's administrative domain at one provider.
 
@@ -422,11 +424,33 @@ Table of Contents
 
 2.3.  Services
 
+   The following table shows what each provider does in each service.
+
+     +==============+===========================+===================+
+     | Service      | Application               | Publisher         |
+     +==============+===========================+===================+
+     | OpenID       | Relying Party             | OpenID Provider   |
+     | Connect      |                           |                   |
+     +--------------+---------------------------+-------------------+
+     | SAML 2.0     | Service provider          | Identity provider |
+     +--------------+---------------------------+-------------------+
+     | User         | SCIM client               | SCIM service      |
+     | provisioning |                           | provider          |
+     +--------------+---------------------------+-------------------+
+     | Workload     | Operates the              | Operates the      |
+     |              | authorization server that | workload identity |
+     |              | accepts workload grants   | provider          |
+     +--------------+---------------------------+-------------------+
+
+                                 Table 1
+
+   "Workload" is registration of a workload identity provider.
+
    The authorization details object identifies the service and both
    tenants (Section 4.1).  The configuration response repeats these
-   values and identifies the two providers (Section 4.7.2).  The
-   following table shows what each service adds to them and how the
-   services differ.
+   values and identifies the two providers (Section 4.7.2).  The next
+   table shows what each service adds to them and how the services
+   differ.
 
    +==============+===============+===============+=========+=========+
    | Service      | Request adds  | Response adds | First   | Updates |
@@ -450,13 +474,12 @@ Table of Contents
    |              | server issuer | issuer        |         |         |
    +--------------+---------------+---------------+---------+---------+
 
-                                 Table 1
+                                 Table 2
 
-   "Workload" is registration of a workload identity provider.  "First
-   contact" shows whether a provider without ownership evidence can rely
-   on a confirmation that covers only the two tenants (Section 3.3.2).
-   "Updates" shows whether a later setup can change the configuration of
-   an active connection (Section 5.2).
+   "First contact" shows whether a provider without ownership evidence
+   can rely on a confirmation that covers only the two tenants
+   (Section 3.3.2).  "Updates" shows whether a later setup can change
+   the configuration of an active connection (Section 5.2).
 
    Two features each apply to one service.  User provisioning requires
    connection assertions, with which the application obtains access
@@ -654,7 +677,7 @@ Table of Contents
    | service                           |                              |
    +-----------------------------------+------------------------------+
 
-                                 Table 2
+                                 Table 3
 
    Client permission, consent, browser or client input, earlier
    approvals or their results, and service records MUST NOT substitute
@@ -831,7 +854,7 @@ Table of Contents
     | unchanged (Section 3.4.2).  |                   |               |
     +-----------------------------+-------------------+---------------+
 
-                                  Table 3
+                                  Table 4
 
    For existing configurations, see the SSO rules in Section 8.1.
    Section 5.1 and Section 5.2 describe the checks on service records
@@ -940,7 +963,7 @@ Table of Contents
         |                       | Section 4.1                    |
         +-----------------------+--------------------------------+
 
-                                 Table 4
+                                 Table 5
 
    completion_mode is OPTIONAL.  Use deferred to accept a deferred token
    response (Section 6.3.1).
@@ -1401,7 +1424,7 @@ Table of Contents
    | Workload       | None                                             |
    +----------------+--------------------------------------------------+
 
-                                  Table 5
+                                  Table 6
 
    A provider MUST NOT reuse or update a record that it did not
    establish using this protocol, adopt unrelated configuration, or
@@ -1508,7 +1531,7 @@ Table of Contents
    | approved             | (Section 5.2).                             |
    +----------------------+--------------------------------------------+
 
-                                  Table 6
+                                  Table 7
 
    Error responses do not always identify the failed check.  A provider
    SHOULD explain a setup failure to its own administrators who have
@@ -1920,7 +1943,7 @@ Table of Contents
     | Workload grant (Section 10.5.1) | Publisher's   | Application's |
     +---------------------------------+---------------+---------------+
 
-                                  Table 7
+                                  Table 8
 
    For example, Acme's identity provider signs the following assertion
    to provision users at Payroll.  For this service, the identity
@@ -2232,7 +2255,7 @@ Table of Contents
     | A17       | P99         | 2      | Yes                          |
     +-----------+-------------+--------+------------------------------+
 
-                                  Table 8
+                                  Table 9
 
 8.3.  SAML 2.0
 
@@ -2624,7 +2647,7 @@ Table of Contents
      |                   | provider (A17) |                         |
      +-------------------+----------------+-------------------------+
 
-                                 Table 9
+                                 Table 10
 
    The two connections are independent.  Appendix A.3 shows how an
    administrator can set up both in one browser session.
