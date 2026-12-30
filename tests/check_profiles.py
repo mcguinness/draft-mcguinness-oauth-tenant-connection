@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from check_examples import (CLIENT, PROVISIONER, SAML, SCIM, TYPE_PREFIX, WORKLOAD,
+from check_examples import (CLIENT, DRAFT, PROVISIONER, SAML, SCIM, TYPE_PREFIX, WORKLOAD,
                             examples, fixture, oidc_examples, section)
 
 OIDC = section("oidc")
@@ -14,6 +14,9 @@ OIDC = section("oidc")
 
 class DraftRequirements(unittest.TestCase):
     """Keep normative clauses in sync with the decisions modeled below."""
+
+    def test_commit_is_the_only_term_for_making_a_configuration_effective(self):
+        self.assertNotRegex(DRAFT, r"(?i)\binstall")
 
     def test_failed_metadata_validation_requires_discard(self):
         text = " ".join(section("saml-refresh").split())
@@ -1111,7 +1114,7 @@ class SeparateApproval(unittest.TestCase):
     def steps(self, change_before, change, approver="admin"):
         # The application rechecks its approval before each step.
         approval, reached = self.approve(self.TERMS, approver=approver), []
-        for step in ("par", "redeem", "poll", "install"):
+        for step in ("par", "redeem", "poll", "commit"):
             if step == change_before:
                 approval.update(change)
             if not self.valid(approval, self.TERMS, now=10):
@@ -1120,7 +1123,7 @@ class SeparateApproval(unittest.TestCase):
         return reached
 
     def test_application_rechecks_before_every_step(self):
-        steps = ["par", "redeem", "poll", "install"]
+        steps = ["par", "redeem", "poll", "commit"]
         self.assertEqual(self.steps(None, {}), steps)
         # The same rules apply if the requester is the administrator.
         for approver in ("admin", "user"):
@@ -1356,13 +1359,14 @@ class CodeConsumption(unittest.TestCase):
                 self.assertEqual(self.redeem(code), "invalid_grant")
 
 
-class Installation(unittest.TestCase):
+class Completion(unittest.TestCase):
     """Read the actual draft examples. Assume OAuth and service validation."""
 
     def setUp(self):
         self.oidc, self.result = oidc_examples()
         self.identity = self.common(self.oidc, self.result)
-        self.assertIn("permits installation without confirmation", " ".join(OIDC.split()))
+        self.assertIn("permits the application to commit without confirmation",
+                      " ".join(OIDC.split()))
 
     @staticmethod
     def common(details, result):
@@ -1374,11 +1378,11 @@ class Installation(unittest.TestCase):
         workload, result, _ = examples(WORKLOAD)
         other = dict(result, type=self.oidc[0]["type"])
         with self.assertRaises(PermissionError):
-            self.install(workload, self.common(workload, result), lambda: other,
-                         lambda _: True)
+            self.commit(workload, self.common(workload, result), lambda: other,
+                        lambda _: True)
 
     @staticmethod
-    def install(details, expected, read, confirm, *, expired=False, local_checks=True):
+    def commit(details, expected, read, confirm, *, expired=False, local_checks=True):
         # `expired`: the access token expired after the first read.
         result = read()
         if any(result.get(k) != value for k, value in expected.items()):
@@ -1395,15 +1399,15 @@ class Installation(unittest.TestCase):
 
     def test_immediate_oidc_requires_one_read_and_local_checks(self):
         reads = iter([self.result])
-        result = self.install(self.oidc, self.identity, lambda: next(reads), self.fail)
+        result = self.commit(self.oidc, self.identity, lambda: next(reads), self.fail)
         self.assertEqual(result, self.result)
         with self.assertRaises(PermissionError):
-            self.install(self.oidc, self.identity, lambda: self.result, self.fail,
-                         local_checks=False)
+            self.commit(self.oidc, self.identity, lambda: self.result, self.fail,
+                        local_checks=False)
         for field in self.identity:
             with self.subTest(field=field), self.assertRaises(PermissionError):
                 changed = dict(self.result, **{field: "other"})
-                self.install(self.oidc, self.identity, lambda: changed, self.fail)
+                self.commit(self.oidc, self.identity, lambda: changed, self.fail)
 
     def test_queued_oidc_uses_original_expiry_and_rechecks_approval(self):
         # The window comes from the token response, not from a fixed lifetime.
@@ -1413,11 +1417,11 @@ class Installation(unittest.TestCase):
             events = []
             expired = elapsed >= expires_in
             def finish():
-                return self.install(self.oidc, self.identity,
-                                    lambda: events.append("GET") or self.result,
-                                    lambda _: events.append("confirm") or True,
-                                    expired=expired,
-                                    local_checks=valid)
+                return self.commit(self.oidc, self.identity,
+                                   lambda: events.append("GET") or self.result,
+                                   lambda _: events.append("confirm") or True,
+                                   expired=expired,
+                                   local_checks=valid)
             with self.subTest(expires_in=expires_in, elapsed=elapsed, valid=valid):
                 if valid:
                     self.assertEqual(finish(), self.result)
@@ -1427,23 +1431,23 @@ class Installation(unittest.TestCase):
 
     def test_expired_oidc_needs_confirmation(self):
         with self.assertRaises(PermissionError):
-            self.install(self.oidc, self.identity, lambda: self.result,
-                         lambda _: False, expired=True)
+            self.commit(self.oidc, self.identity, lambda: self.result,
+                        lambda _: False, expired=True)
 
     def test_identity_only_profile_without_permission_requires_confirmation(self):
         # An illustrative profile with exactly the same result as OIDC.
         details = [dict(self.oidc[0], type="https://example.org/other-service")]
         events = []
         result = dict(self.result, type=details[0]["type"])
-        self.install(details, self.common(details, result),
-                     lambda: events.append("GET") or result,
-                     lambda _: events.append("confirm") or True)
+        self.commit(details, self.common(details, result),
+                    lambda: events.append("GET") or result,
+                    lambda _: events.append("confirm") or True)
         self.assertEqual(events, ["GET", "confirm"])
 
     def test_extra_oidc_result_member_fails_before_confirmation(self):
         with self.assertRaises(PermissionError):
-            self.install(self.oidc, self.identity, lambda: dict(self.result, extra=True),
-                         self.fail)
+            self.commit(self.oidc, self.identity, lambda: dict(self.result, extra=True),
+                        self.fail)
 
     def test_new_configuration_requires_confirmation_and_one_read(self):
         for example in (SAML, SCIM, WORKLOAD):
@@ -1451,11 +1455,11 @@ class Installation(unittest.TestCase):
             expected = self.common(details, result)
             with self.subTest(type=details[0]["type"]):
                 events = []
-                self.install(details, expected, lambda: events.append("GET") or result,
-                             lambda _: events.append("confirm") or True)
+                self.commit(details, expected, lambda: events.append("GET") or result,
+                            lambda _: events.append("confirm") or True)
                 self.assertEqual(events, ["GET", "confirm"])
                 with self.assertRaises(PermissionError):
-                    self.install(details, expected, lambda: result, lambda _: False)
+                    self.commit(details, expected, lambda: result, lambda _: False)
 
     def test_late_confirmation_does_not_restart_setup(self):
         for example in (SAML, SCIM, WORKLOAD):
@@ -1465,12 +1469,12 @@ class Installation(unittest.TestCase):
                 events = []
                 read = lambda: events.append("GET") or result
                 confirm = lambda _: events.append("confirm") or True
-                self.assertEqual(self.install(details, expected, read, confirm,
-                                              expired=True), result)
+                self.assertEqual(self.commit(details, expected, read, confirm,
+                                             expired=True), result)
                 self.assertEqual(events, ["GET", "confirm"])
                 with self.assertRaises(PermissionError):  # The approval expired.
-                    self.install(details, expected, read, confirm, expired=True,
-                                 local_checks=False)
+                    self.commit(details, expected, read, confirm, expired=True,
+                                local_checks=False)
 
 
 class ConnectionAssertions(unittest.TestCase):
@@ -1808,7 +1812,7 @@ class CompetingSetups(unittest.TestCase):
     """Both providers run. The publisher commits only while handling a request."""
 
     def setUp(self):
-        self.installed = {}  # Application tenant -> [method, state]
+        self.committed = {}  # Application tenant -> [method, state]
         self.pending = {}  # Setup name -> (application tenant, method)
         self.publisher = {}  # Application tenant -> method
         self.now = 0
@@ -1828,32 +1832,32 @@ class CompetingSetups(unittest.TestCase):
     def start(self, name, aud_tenant, method):
         self.pending = {k: v for k, v in self.pending.items()
                         if not isinstance(v, int) or self.now <= v}
-        if self.installed or self.pending:
+        if self.committed or self.pending:
             return False
         self.pending[name] = (aud_tenant, method)
         return True
 
     def redeem(self, name):
         # The application rechecks before it sends the request.
-        if not isinstance(self.pending.get(name), tuple) or self.installed:
+        if not isinstance(self.pending.get(name), tuple) or self.committed:
             return False
         aud_tenant, method = self.pending[name]
         self.publisher[aud_tenant] = method
         return True
 
-    def install(self, name):
+    def commit(self, name):
         aud_tenant, method = self.pending.pop(name)
-        self.installed[aud_tenant] = [method, "active"]
+        self.committed[aud_tenant] = [method, "active"]
 
     def discard(self, name, *, safe_after=None):
-        # A discarded setup is never installed, but can still block others.
+        # A discarded setup is never committed, but can still block others.
         if safe_after is not None:
             self.pending[name] = safe_after
         else:
             del self.pending[name]
 
     def agree(self):
-        active = {t: m for t, (m, state) in self.installed.items() if state == "active"}
+        active = {t: m for t, (m, state) in self.committed.items() if state == "active"}
         return active == self.publisher
 
     def test_deferred_setup_cannot_outlive_another_tenants_configuration(self):
@@ -1863,26 +1867,26 @@ class CompetingSetups(unittest.TestCase):
         self.discard("deferred")
         self.assertTrue(self.start("other", "P42", "oidc"))
         self.assertTrue(self.redeem("other"))
-        self.install("other")
-        self.installed["P42"][1] = "disabled"
+        self.commit("other")
+        self.committed["P42"][1] = "disabled"
         del self.publisher["P42"]
         self.assertFalse(self.redeem("deferred"))
         self.assertFalse(self.start("again", "P99", "oidc"))
         # Re-enabling P42 does not make sign-in work through P99.
-        self.installed["P42"][1] = "active"
+        self.committed["P42"][1] = "active"
         self.assertEqual(self.publisher, {})
 
     def test_setup_awaiting_confirmation_blocks_the_other_method(self):
         self.assertTrue(self.start("first", "P42", "saml"))
         self.assertTrue(self.redeem("first"))
         self.assertFalse(self.start("second", "P42", "oidc"))
-        self.install("first")
+        self.commit("first")
         self.assertFalse(self.redeem("second"))
         self.assertTrue(self.agree())
 
     def test_configuration_created_while_a_setup_is_pending(self):
         self.assertTrue(self.start("deferred", "P42", "oidc"))
-        self.installed["P42"] = ["saml", "active"]  # Created manually.
+        self.committed["P42"] = ["saml", "active"]  # Created manually.
         self.assertFalse(self.redeem("deferred"))
         self.assertEqual(self.publisher, {})
 
@@ -1905,7 +1909,7 @@ class CompetingSetups(unittest.TestCase):
         self.discard("first")
         self.assertTrue(self.start("second", "P42", "saml"))
         self.assertTrue(self.redeem("second"))
-        self.install("second")
+        self.commit("second")
         self.assertTrue(self.agree())
 
     def test_canceling_the_deferral_code_ends_the_wait(self):
@@ -2078,7 +2082,7 @@ class UpdateConnection(unittest.TestCase):
         self.assertEqual({self.decide(r, further) for r in (self.OLD, self.NEW)}, {"update"})
 
 
-class UninstalledSSO(unittest.TestCase):
+class UncommittedSSO(unittest.TestCase):
     """A publisher-only record still blocks a change of method, entity or client."""
 
     @staticmethod
@@ -2348,7 +2352,7 @@ class AcsAttribution(unittest.TestCase):
 
 
 class ReturnedAcsLocations(unittest.TestCase):
-    """The application installs only the locations the publisher registered."""
+    """The application commits only the locations the publisher registered."""
 
     P42, P42_EU, P99 = (f"https://payroll.example/acs/{name}"
                         for name in ("P42", "P42-eu", "P99"))
@@ -2360,7 +2364,7 @@ class ReturnedAcsLocations(unittest.TestCase):
         self.serves = {self.P42: "P42", self.P42_EU: "P42", self.P99: "P99",
                        "https://payroll.example/acs/unlisted": "P42"}
 
-    def install(self, returned, tenant):
+    def commit(self, returned, tenant):
         if (not isinstance(returned, list) or not returned
                 or len(set(returned)) != len(returned)
                 or any("HTTP-POST" not in self.metadata.get(loc, ()) for loc in returned)
@@ -2369,10 +2373,10 @@ class ReturnedAcsLocations(unittest.TestCase):
         return returned
 
     def confirm_and_commit(self, returned, tenant, confirm):
-        self.install(returned, tenant)
+        self.commit(returned, tenant)
         confirm()
         # Recheck the assignments locally, without another GET.
-        return self.install(returned, tenant)
+        return self.commit(returned, tenant)
 
     def test_assignment_changed_during_confirmation(self):
         self.assertEqual(self.confirm_and_commit([self.P42], "P42", lambda: None), [self.P42])
@@ -2398,7 +2402,7 @@ class ReturnedAcsLocations(unittest.TestCase):
             else None
 
     def test_request_cannot_select_another_binding(self):
-        registered = self.install([self.P42], "P42")  # The metadata lists both bindings.
+        registered = self.commit([self.P42], "P42")  # The metadata lists both bindings.
         self.assertEqual(self.destination(registered, index=1), self.P42)
         for request in (dict(index=4), dict(url=self.P42, binding="HTTP-Artifact"),
                         dict(default=self.P42, default_binding="HTTP-Artifact")):
@@ -2429,23 +2433,23 @@ class ReturnedAcsLocations(unittest.TestCase):
         self.assertIsNone(self.destination(registered, url=self.P42_EU))
         self.assertEqual(self.destination(registered, url=self.P42), self.P42)
 
-    def test_installs_the_returned_subset(self):
+    def test_commits_the_returned_subset(self):
         _, result = examples(SAML)
-        self.assertEqual(self.install(result["acs_locations"], result["aud_tenant"]),
+        self.assertEqual(self.commit(result["acs_locations"], result["aud_tenant"]),
                          [self.P42])
 
     def test_location_needs_the_http_post_binding(self):
         self.metadata[self.P42_EU] = {"HTTP-Artifact"}
-        self.assertEqual(self.install([self.P42], "P42"), [self.P42])
+        self.assertEqual(self.commit([self.P42], "P42"), [self.P42])
         with self.assertRaises(PermissionError):
-            self.install([self.P42, self.P42_EU], "P42")
+            self.commit([self.P42, self.P42_EU], "P42")
 
     def test_rejects_unusable_locations(self):
         for returned in ([], self.P42, {self.P42: True}, [self.P42, self.P42],
                          [self.P42, self.P99],
                          ["https://payroll.example/acs/unlisted"]):
             with self.subTest(returned=returned), self.assertRaises(PermissionError):
-                self.install(returned, "P42")
+                self.commit(returned, "P42")
 
 
 class ReviewedRequirements(unittest.TestCase):
@@ -2544,7 +2548,7 @@ class ReviewedRequirements(unittest.TestCase):
          "The publisher does so after it receives the pushed authorization request, "
          "and the application after it receives the configuration response."),
         ("saml-validation",
-         "For the checks at commit and installation ({{rechecks}}), each provider MUST "
+         "For the checks at commit ({{rechecks}}), each provider MUST "
          "use the latest validated metadata. If that metadata has expired or is more "
          "than 24 hours old, the provider MUST first retrieve and validate it again."),
         ("saml-validation",
