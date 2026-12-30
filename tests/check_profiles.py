@@ -2391,6 +2391,9 @@ class ReviewedRequirements(unittest.TestCase):
     """Requirements that are easy to weaken while editing."""
 
     RULES = (
+        ("polling",
+         "A poll that is already in progress can still result in a commit after the client "
+         "abandons the setup"),
         ("tenant-substitution",
          "The publisher's administrator might therefore be the only one who can notice a wrong "
          "application tenant."),

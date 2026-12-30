@@ -1560,8 +1560,9 @@ the service. It commits only while processing a polling request that it
 receives after tenant verification and approval are complete. It MUST
 then make the checks and the atomic commit described in
 {{token-request}} before it returns the token response
-({{token-response}}). A request that the client abandons therefore
-changes no configuration.
+({{token-response}}). Approval alone therefore changes no configuration.
+A poll that is already in progress can still result in a commit after
+the client abandons the setup ({{commit-deadlines}}).
 
 The error codes in {{Section 6.6 of
 I-D.ietf-oauth-deferred-token-response}} apply to polling requests.
