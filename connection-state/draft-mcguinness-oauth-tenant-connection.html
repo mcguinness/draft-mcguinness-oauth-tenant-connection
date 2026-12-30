@@ -2164,11 +2164,11 @@ tenants. They do not show that the same customer owns both tenants.<a href="#sec
 customers own the two tenants. A relationship with a third tenant does
 not by itself show this.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
 <p id="section-3.3-5">A provider can know a tenant by a different identifier when the
-providers reverse roles (<a href="#linked-setup" class="auto internal xref">Appendix A.2</a>). Before relying on ownership
-evidence or a connection that uses a different identifier, the provider
-<span class="bcp14">MUST</span> verify from trusted operator information that both identifiers
-designate the same tenant. A common operator or matching tenant
-identifier alone is insufficient.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
+providers reverse roles (<a href="#linked-setup" class="auto internal xref">Appendix A.2</a>). Before relying on
+information that identifies a tenant differently, the provider <span class="bcp14">MUST</span>
+verify from trusted operator information that both identifiers designate
+the same tenant. A common operator or matching tenant identifier alone
+is insufficient.<a href="#section-3.3-5" class="pilcrow">¶</a></p>
 <div id="ownership">
 <section id="section-3.3.1">
           <h4 id="name-ownership-evidence">
@@ -3013,9 +3013,6 @@ knowledge (<a href="#state" class="auto internal xref">Section 12.6</a>).<a href
       <h2 id="name-connection-management">
 <a href="#section-5" class="section-number selfRef">5. </a><a href="#name-connection-management" class="section-name selfRef">Connection Management</a>
       </h2>
-<p id="section-5-1">This section describes the state of a connection by its effect on the
-protocol. How a provider represents and maintains that state is an
-implementation choice.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <div id="connection-state">
 <section id="section-5.1">
         <h3 id="name-connection-identity-and-sta">
@@ -3172,22 +3169,26 @@ start setup at the same time.<a href="#section-5.3-3" class="pilcrow">¶</a></p>
 <a href="#section-5.3.1" class="section-number selfRef">5.3.1. </a><a href="#name-when-another-setup-can-begi" class="section-name selfRef">When Another Setup Can Begin</a>
           </h4>
 <p id="section-5.3.1-1">A setup is pending from the time the application sends the pushed
-authorization request until the application commits. The application
-abandons a setup when it ends the setup without committing, for example
-because a check fails or the setup is canceled (<a href="#disable" class="auto internal xref">Section 5.6</a>). It <span class="bcp14">MUST NOT</span> commit the configuration of an abandoned setup. An abandoned setup
-stops being pending only when the publisher can no longer commit it.<a href="#section-5.3.1-1" class="pilcrow">¶</a></p>
-<p id="section-5.3.1-2">If the publisher defers the token response, it <span class="bcp14">MUST NOT</span> commit after the
+authorization request until the application commits or abandons the
+setup. The application abandons a setup when it ends the setup without
+committing, for example because a check fails or the setup is canceled
+(<a href="#disable" class="auto internal xref">Section 5.6</a>).<a href="#section-5.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-2">The application <span class="bcp14">MUST NOT</span> commit the configuration of an abandoned setup.
+It also <span class="bcp14">MUST NOT</span> send a pushed authorization request for a competing
+setup while the publisher could still commit the abandoned setup.<a href="#section-5.3.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-3">If the publisher defers the token response, it <span class="bcp14">MUST NOT</span> commit after the
 deferral code expires. Otherwise, it <span class="bcp14">MUST NOT</span> commit more than 600
-seconds after issuing the authorization code.<a href="#section-5.3.1-2" class="pilcrow">¶</a></p>
-<p id="section-5.3.1-3">If a token request or poll is outstanding or its outcome is unknown, the
-application treats an abandoned setup as pending for the corresponding
-period. It measures that period from receipt of the authorization code
-or deferral code. Canceling the deferral code ends the wait if the
-authorization server metadata indicates support for cancellation
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8.4" class="relref">Section 8.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>).<a href="#section-5.3.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.3.1-4">If the response to the initial token request is lost, 600 seconds are
+seconds after issuing the authorization code.<a href="#section-5.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-4">If a token request or poll is outstanding or its outcome is unknown, the
+application assumes that the publisher can still commit an abandoned
+setup for the corresponding period. It measures that period from receipt
+of the authorization code or deferral code. Canceling the deferral code
+ends the wait if the authorization server metadata indicates support for
+cancellation
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-8.4" class="relref">Section 8.4</a> of [<a href="#I-D.ietf-oauth-deferred-token-response" class="cite xref">I-D.ietf-oauth-deferred-token-response</a>]</span>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-5">If the response to the initial token request is lost, 600 seconds are
 sufficient even if the publisher deferred the response, because it
-commits a deferred setup only while processing a poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
+commits a deferred setup only while processing a poll (<a href="#polling" class="auto internal xref">Section 6.3.2</a>).<a href="#section-5.3.1-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3216,7 +3217,7 @@ response is pending (<a href="#polling" class="auto internal xref">Section 6.3.2
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Token response lost, including on a poll</td>
-              <td class="text-left" rowspan="1" colspan="1">When the earlier setup is no longer pending (<a href="#commit-deadlines" class="auto internal xref">Section 5.3.1</a>), start a new authorization with the same details.</td>
+              <td class="text-left" rowspan="1" colspan="1">Abandon the setup. When another setup can begin (<a href="#commit-deadlines" class="auto internal xref">Section 5.3.1</a>), start a new authorization with the same details.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Configuration GET interrupted</td>
@@ -3661,11 +3662,12 @@ administrator authority and is not ownership evidence
 (<a href="#ownership" class="auto internal xref">Section 3.3.1</a>). The publisher <span class="bcp14">MUST NOT</span> use an assertion
 or a resulting access token to establish, change, or restore a
 connection or to lift a prohibition on setup (<a href="#restoration" class="auto internal xref">Section 5.7</a>).<a href="#section-7.1-2" class="pilcrow">¶</a></p>
-<p id="section-7.1-3">The connection that is active when the publisher receives the assertion
-determines what the application can access. If a connection is updated,
-or is removed and set up again, the publisher can therefore accept an
-unexpired assertion signed before the change. A service that limits
-access to a particular authorization needs an additional binding.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+<p id="section-7.1-3">The publisher determines access from the connection that is active when
+it authorizes the token request (<a href="#assertion-processing" class="auto internal xref">Section 7.4</a>). If a
+connection is updated, or is removed and set up again, the publisher can
+therefore accept an unexpired assertion signed before the change. A
+service that limits access to a particular authorization needs an
+additional binding.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion">

@@ -642,11 +642,11 @@ Table of Contents
    third tenant does not by itself show this.
 
    A provider can know a tenant by a different identifier when the
-   providers reverse roles (Appendix A.2).  Before relying on ownership
-   evidence or a connection that uses a different identifier, the
-   provider MUST verify from trusted operator information that both
-   identifiers designate the same tenant.  A common operator or matching
-   tenant identifier alone is insufficient.
+   providers reverse roles (Appendix A.2).  Before relying on
+   information that identifies a tenant differently, the provider MUST
+   verify from trusted operator information that both identifiers
+   designate the same tenant.  A common operator or matching tenant
+   identifier alone is insufficient.
 
 3.3.1.  Ownership Evidence
 
@@ -1268,10 +1268,6 @@ Table of Contents
 
 5.  Connection Management
 
-   This section describes the state of a connection by its effect on the
-   protocol.  How a provider represents and maintains that state is an
-   implementation choice.
-
 5.1.  Connection Identity and Status
 
    A provider identifies a connection by its type and both qualified
@@ -1388,23 +1384,26 @@ Table of Contents
 5.3.1.  When Another Setup Can Begin
 
    A setup is pending from the time the application sends the pushed
-   authorization request until the application commits.  The application
-   abandons a setup when it ends the setup without committing, for
-   example because a check fails or the setup is canceled (Section 5.6).
-   It MUST NOT commit the configuration of an abandoned setup.  An
-   abandoned setup stops being pending only when the publisher can no
-   longer commit it.
+   authorization request until the application commits or abandons the
+   setup.  The application abandons a setup when it ends the setup
+   without committing, for example because a check fails or the setup is
+   canceled (Section 5.6).
+
+   The application MUST NOT commit the configuration of an abandoned
+   setup.  It also MUST NOT send a pushed authorization request for a
+   competing setup while the publisher could still commit the abandoned
+   setup.
 
    If the publisher defers the token response, it MUST NOT commit after
    the deferral code expires.  Otherwise, it MUST NOT commit more than
    600 seconds after issuing the authorization code.
 
    If a token request or poll is outstanding or its outcome is unknown,
-   the application treats an abandoned setup as pending for the
-   corresponding period.  It measures that period from receipt of the
-   authorization code or deferral code.  Canceling the deferral code
-   ends the wait if the authorization server metadata indicates support
-   for cancellation (Section 8.4 of
+   the application assumes that the publisher can still commit an
+   abandoned setup for the corresponding period.  It measures that
+   period from receipt of the authorization code or deferral code.
+   Canceling the deferral code ends the wait if the authorization server
+   metadata indicates support for cancellation (Section 8.4 of
    [I-D.ietf-oauth-deferred-token-response]).
 
    If the response to the initial token request is lost, 600 seconds are
@@ -1422,20 +1421,20 @@ Table of Contents
    +======================+============================================+
    | Event                | What the application does                  |
    +======================+============================================+
-   | Nonce challenge      | Retry with a fresh proof for the           |
-   |                      | same key and, where required, a            |
-   |                      | fresh client assertion.                    |
+   | Nonce challenge      | Retry with a fresh proof for the same      |
+   |                      | key and, where required, a fresh           |
+   |                      | client assertion.                          |
    +----------------------+--------------------------------------------+
-   | Token response lost, | When the earlier setup is no longer        |
-   | including on a poll  | pending (Section 5.3.1), start a new       |
+   | Token response lost, | Abandon the setup.  When another setup     |
+   | including on a poll  | can begin (Section 5.3.1), start a new     |
    |                      | authorization with the same details.       |
    +----------------------+--------------------------------------------+
    | Configuration GET    | Retry the GET with a new proof while       |
    | interrupted          | the token is valid.                        |
    +----------------------+--------------------------------------------+
-   | Token expired before | Abandon the unfinished setup and           |
-   | the configuration    | start a new authorization with the         |
-   | request succeeded    | same details.                              |
+   | Token expired before | Abandon the unfinished setup and start     |
+   | the configuration    | a new authorization with the same          |
+   | request succeeded    | details.                                   |
    +----------------------+--------------------------------------------+
    | Confirmation refused | Do not commit.  If the publisher has       |
    | or an approved value | already committed, different terms         |
@@ -1796,11 +1795,11 @@ Table of Contents
    resulting access token to establish, change, or restore a connection
    or to lift a prohibition on setup (Section 5.7).
 
-   The connection that is active when the publisher receives the
-   assertion determines what the application can access.  If a
-   connection is updated, or is removed and set up again, the publisher
-   can therefore accept an unexpired assertion signed before the change.
-   A service that limits access to a particular authorization needs an
+   The publisher determines access from the connection that is active
+   when it authorizes the token request (Section 7.4).  If a connection
+   is updated, or is removed and set up again, the publisher can
+   therefore accept an unexpired assertion signed before the change.  A
+   service that limits access to a particular authorization needs an
    additional binding.
 
 7.2.  Assertion Format
