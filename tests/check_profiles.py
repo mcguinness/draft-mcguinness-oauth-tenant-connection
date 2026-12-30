@@ -261,6 +261,8 @@ class Provider:
         self.records = {}
         self.pending = {}
         self.disabled = set()
+        # Connections whose permission or common ownership is known to have ended.
+        self.ended = set()
 
     @staticmethod
     def affected(key):
@@ -311,7 +313,7 @@ class Provider:
 
     def permitted(self, key, purpose, client, lift, permissions, administrators):
         # Approval and authority, evidence, client, conflicts and prohibitions.
-        return (self.authorized(*key, permissions)
+        return (key not in self.ended and self.authorized(*key, permissions)
                 and (key not in self.disabled or lift)
                 and self.eligible(*key, purpose, administrators)
                 and self.records.get(key, client) == client
@@ -321,9 +323,12 @@ class Provider:
         if handle not in self.pending:
             raise PermissionError
         setup = self.pending.pop(handle)
-        if not self.permitted(*setup):
-            raise PermissionError
         key, _, client, lift, *_ = setup
+        if not self.permitted(*setup):
+            # The proposed changes are not applied, but the connection can end.
+            if key in self.ended and key in self.records:
+                self.disable(key)
+            raise PermissionError
         if lift:
             self.disabled.difference_update(self.affected(key))
         self.records[key] = client
@@ -399,6 +404,25 @@ class EvidenceReuse(unittest.TestCase):
         with self.assertRaises(PermissionError):
             side.commit(pending)
         self.assertNotIn((self.tenants, "workload"), side.records)
+
+    def test_failed_update_can_still_disable_the_connection(self):
+        key = (self.tenants, "saml")
+        for ended in (False, True):
+            with self.subTest(ended=ended):
+                side = Provider(self.evidence)
+                side.commit(side.approve(self.tenants, *self.sign_in, "client", {"saml"}))
+                update = side.approve(self.tenants, *self.sign_in, "client", {"saml"})
+                other = side.approve(self.tenants, *self.sign_in, "client", {"saml"})
+                if ended:
+                    side.ended.add(key)
+                else:  # The evidence expired, which does not end the connection.
+                    side.evidence = replace(self.evidence, scope=frozenset())
+                with self.assertRaises(PermissionError):
+                    side.commit(update)
+                # Only the end of the connection disables it and cancels other setups.
+                self.assertEqual(side.records, {key: "client"})
+                self.assertEqual(key in side.disabled, ended)
+                self.assertEqual(other in side.pending, not ended)
 
     def confirmation(self, made_for="saml", scope=None, **values):
         """An answer from a customer contact who was told that it can be reused."""
@@ -2424,6 +2448,213 @@ class ReturnedAcsLocations(unittest.TestCase):
                 self.install(returned, "P42")
 
 
+class ReviewedRequirements(unittest.TestCase):
+    """Requirements that are easy to weaken while editing."""
+
+    RULES = (
+        ("rechecks",
+         "If a check fails, the provider MUST stop setup and MUST NOT apply the "
+         "proposed changes. This does not prevent disablement required by {{disable}}."),
+        ("rechecks",
+         "| The client has permission for the tenant and service ({{client}}). | None "
+         "| At PAR and at commit |"),
+        ("authorization-endpoint",
+         "MUST NOT apply the proposed changes before the code is redeemed"),
+        ("token-request",
+         "MUST NOT issue a token or apply any of the proposed changes"),
+        ("discovery",
+         "The issuer's operator MUST control the endpoints and key sources published in "
+         "its metadata."),
+        ("par-error",
+         "and no usable copy remains ({{key-refresh}}), the authorization server "
+         "responds with HTTP status code 503 instead"),
+        ("workload-validation",
+         "If the grant is valid but lacks a permission, the errors in {{Section 7 of "
+         "I-D.carleton-workload-authz-grant}} apply."),
+        ("terminology",
+         "The source is independent of the browser and of the messages exchanged "
+         "during setup."),
+        ("discovery",
+         "The URL MUST have the same origin as the issuer identifier"),
+        ("discovery",
+         "The metadata of the verified issuer is sufficient evidence for them."),
+        ("metadata-refresh",
+         "A changed SAML value outside the peer's origin still requires independent "
+         "verification."),
+        ("tenant-substitution",
+         "including independent verification of values outside the peer's origin. The "
+         "one exception is the metadata of a verified issuer, whose operator controls "
+         "the endpoints and key sources in it"),
+        ("tenant-substitution",
+         "a key in metadata that a tenant can edit, does not prove control"),
+        ("client",
+         "MUST reject the document if the redirect URIs or `jwks_uri` have another "
+         "origin"),
+        ("scim-response",
+         "If `scim_base_uri` and `issuer` have different origins, the application "
+         "MUST reject the response unless it verifies"),
+        ("saml-validation",
+         "An entity identifier that is not an HTTPS URL at the peer's origin "
+         "requires an independently trusted federation record or a verified mapping."),
+        ("commit-deadlines",
+         "If the response to the initial token request is lost, 600 seconds are "
+         "sufficient even if the publisher deferred the response"),
+        ("commit-deadlines",
+         "It measures that period from receipt of the authorization code or deferral "
+         "code."),
+        ("polling",
+         "It commits only while processing a polling request"),
+        ("deferral-request",
+         "The server MUST NOT reject a poll ({{polling}}) because the client "
+         "registration omits the grant type used for polling."),
+        ("key-refresh",
+         "apply separately to each metadata document and key set"),
+        ("key-refresh",
+         "If the attempt fails or returns an invalid key set, the provider can "
+         "continue to use the earlier copy"),
+        ("key-refresh",
+         "the provider MUST stop using keys that the new copy omits or that came "
+         "from an earlier `jwks_uri` value"),
+        ("key-refresh",
+         "If the provider rejects a retrieved metadata document, it MUST also stop "
+         "using the earlier copy and its keys."),
+        ("key-refresh",
+         "SHOULD also attempt a retrieval when it cannot verify a signature. It MUST "
+         "limit the frequency of repeated attempts."),
+        ("key-refresh",
+         "If an authorization server has no usable copy, it responds with HTTP "
+         "status code 503. If it rejected the metadata document, it instead returns "
+         "`invalid_client` for a client or `invalid_grant` for a workload grant."),
+        ("assertion-processing",
+         "valid under the current keys ({{key-refresh}}) from the registration of "
+         "the client bound to that connection"),
+        ("disable",
+         "A provider MUST disable its service record if it learns from an "
+         "independently verified source that the two tenants no longer belong to the "
+         "same customer."),
+        ("disable",
+         "The publisher MUST also do so if it learns that the operator withdrew the "
+         "client's permission"),
+        ("disable",
+         "expired evidence alone does not require disablement"),
+        ("saml-validation",
+         "For every setup, including a retry or an update, each provider MUST "
+         "retrieve the peer's metadata again."),
+        ("saml-validation",
+         "The publisher does so after it receives the pushed authorization request, "
+         "and the application after it receives the configuration response."),
+        ("saml-validation",
+         "For the checks at commit and installation ({{rechecks}}), each provider MUST "
+         "use the latest validated metadata. If that metadata has expired or is more "
+         "than 24 hours old, the provider MUST first retrieve and validate it again."),
+        ("saml-validation",
+         "Each provider MUST serve its metadata without a redirect"),
+        ("ssrf",
+         "MUST NOT follow redirects on back-channel requests except for SCIM"),
+        ("saml-refresh",
+         "A provider MUST NOT sign with a key that its current metadata omits."),
+        ("scim-approval",
+         "Before approval, the publisher MUST also tell its administrator whether "
+         "the application will be able to read users and groups from other sources"),
+        ("scim-operations",
+         "Unless the publisher restricts reads, the application can read all users "
+         "and groups of the tenant, including those from other sources."),
+        ("workload-response",
+         "unless it verifies, using trusted operator information and before "
+         "retrieving workload metadata, that the same operator runs both issuers"),
+        ("workload-claims",
+         "Once the publisher has committed a registration that relies on an issuer, "
+         "a `tenant` claim in any grant that the issuer signs for that authorization "
+         "server MUST identify the tenant"),
+        ("workload-claims",
+         "The issuer MUST NOT let a workload or tenant choose the value. Both "
+         "requirements continue after the publisher disables or removes the "
+         "registration"),
+        ("workload-validation",
+         "and still current ({{key-refresh}})"),
+        ("workload-validation",
+         "If a grant fails any of these rules, the server MUST return the "
+         "`invalid_grant` error code, even if the failure concerns the requested "
+         "resource. If a server failure prevents a check, it responds with an HTTP "
+         "5xx status code instead."),
+    )
+
+    def test_rules(self):
+        for anchor, rule in self.RULES:
+            with self.subTest(anchor=anchor, rule=rule):
+                self.assertIn(rule, " ".join(section(anchor).split()))
+
+
+class WithdrawnKeys(unittest.TestCase):
+    """Client and workload keys. Times are in hours since the first retrieval."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = " ".join(section("key-refresh").split())
+        cls.refresh = int(re.search(r"If a copy is more than (\d+) hours old, the "
+                                    r"provider MUST attempt", cls.text).group(1))
+        cls.limit = 24 * int(re.search(r"MUST NOT use it once it is more than (\d+) "
+                                       r"days old", cls.text).group(1))
+
+    def verify(self, state, key, now, fetch):
+        """Return the result for a signature and the copies the provider then holds."""
+        state = {name: dict(copy) for name, copy in state.items()}
+        for name in ("document", "keys"):
+            if now - state[name]["retrieved"] > self.refresh:
+                new = fetch(name, state["document"]["value"])
+                if new == "unacceptable":
+                    if name == "document":
+                        return "invalid", {}
+                    new = None
+                if new is not None:
+                    if name == "document" and new != state[name]["value"]:
+                        state["keys"] = {"value": set(), "retrieved": -self.limit - 1}
+                    state[name] = {"value": new, "retrieved": now}
+        if any(now - copy["retrieved"] > self.limit for copy in state.values()):
+            return 503, state
+        return ("accepted" if key in state["keys"]["value"] else "rejected"), state
+
+    def test_withdrawn_key_stops_working(self):
+        first = {"document": {"value": "jwks/1", "retrieved": 0},
+                 "keys": {"value": {"k1"}, "retrieved": 0}}
+        def replaced(name, uri):
+            return "jwks/1" if name == "document" else {"k2"}
+        def moved(name, uri):
+            return "jwks/2" if name == "document" else {"jwks/2": {"k2"}}.get(uri)
+        def moved_unavailable(name, uri):
+            return "jwks/2" if name == "document" else None
+        def unavailable(name, uri):
+            return None
+        self.assertEqual(self.verify(first, "k1", 24, replaced)[0], "accepted")
+        self.assertEqual(self.verify(first, "k1", 25, replaced)[0], "rejected")
+        self.assertEqual(self.verify(first, "k2", 25, replaced)[0], "accepted")
+        self.assertEqual(self.verify(first, "k1", 25, moved)[0], "rejected")
+        self.assertEqual(self.verify(first, "k1", 25, moved_unavailable)[0], 503)
+        # An unacceptable document ends the use of the earlier copy at once. An
+        # unusable key set counts as a failed attempt.
+        def bad_document(name, uri):
+            return "unacceptable" if name == "document" else {"k1"}
+        def bad_keys(name, uri):
+            return "jwks/1" if name == "document" else "unacceptable"
+        self.assertEqual(self.verify(first, "k1", 25, bad_document)[0], "invalid")
+        self.assertEqual(self.verify(first, "k1", 25, bad_keys)[0], "accepted")
+        self.assertEqual(self.verify(first, "k1", 169, bad_keys)[0], 503)
+
+        # Blocking retrieval extends the use of the key to 7 days and no further.
+        state = first
+        for now in range(25, 169, 24):
+            result, state = self.verify(state, "k1", now, unavailable)
+            self.assertEqual(result, "accepted")
+        self.assertEqual(self.verify(state, "k1", 168, unavailable)[0], "accepted")
+        self.assertEqual(self.verify(state, "k1", 169, unavailable)[0], 503)
+        self.assertEqual(self.verify(state, "k2", 169, replaced)[0], "accepted")
+
+        # A current key set does not make up for an outdated document.
+        def keys_only(name, uri):
+            return None if name == "document" else {"k1"}
+        self.assertEqual(self.verify(first, "k1", 169, keys_only)[0], 503)
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 
@@ -2462,15 +2693,13 @@ class IdenticalRetry(unittest.TestCase):
         changes = dict(metadata)
         # The list in the document can change without changing the registration.
         changes.pop("acs", None)
-        for name in cls.REFRESHABLE - {"keys"}:
-            url = metadata.get(name, record.get(name))
-            if (url != record.get(name) and url not in verified_outside_origin
-                    and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
-                if name == "sso_location":
-                    # This model lists only one location. The old one was removed.
-                    changes[name] = None
-                    continue
-                raise ValueError(name)
+        # Metadata of the verified issuer is sufficient for its own endpoints.
+        # A SAML location outside the origin needs independent verification.
+        url = metadata.get("sso_location", record.get("sso_location"))
+        if (url != record.get("sso_location") and url not in verified_outside_origin
+                and urlsplit(url)[:2] != urlsplit(record["issuer"])[:2]):
+            # This model lists only one location. The old one was removed.
+            changes["sso_location"] = None
         if not set(changes) <= cls.REFRESHABLE | {"issuer"}:
             raise ValueError("fixed value")
         return dict(record, **changes)
@@ -2521,16 +2750,17 @@ class IdenticalRetry(unittest.TestCase):
         self.assertTrue(self.identical(self.record, moved))
         outside = "https://keys.example/jwks"
         for bad in ({"issuer": "https://other.example"},
-                    {"issuer": issuer, "jwks_uri": outside},
+                    {"issuer": "https://other.example", "jwks_uri": outside},
                     {"issuer": issuer, "entity_id": "other"}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 self.refresh(self.record, bad)
-        self.refresh(self.record, {"issuer": issuer, "jwks_uri": outside},
-                     verified_outside_origin=(outside,))
-        retry = dict(self.record, jwks_uri=outside)
-        self.assertFalse(self.identical(self.record, retry))
-        self.assertTrue(self.identical(self.record, retry,
-                                       verified_outside_origin=(outside,)))
+        # The verified issuer can name endpoints and keys at any origin.
+        for name in ("jwks_uri", "token_endpoint"):
+            with self.subTest(outside=name):
+                moved = self.refresh(self.record, {"issuer": issuer, name: outside})
+                self.assertEqual(moved[name], outside)
+                self.assertTrue(self.identical(self.record,
+                                               dict(self.record, **{name: outside})))
 
     @staticmethod
     def committed(detail, registration):

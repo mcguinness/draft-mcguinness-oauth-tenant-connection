@@ -216,6 +216,18 @@ defined in {{RFC6749}} and "authorization details type" defined in
 
 This document defines the following terms:
 
+Provider
+: An online service in which customers have tenants. It acts as the
+  application or the publisher.
+
+Operator
+: The organization that runs a provider.
+
+Trusted operator information
+: Information about an operator, such as the issuer identifiers that it
+  assigned to its tenants, from an authenticated source. The source is
+  independent of the browser and of the messages exchanged during setup.
+
 Application
 : The provider operating the confidential OAuth client.
 
@@ -464,6 +476,11 @@ authorization server metadata parameter:
   MUST have the same origin as the issuer identifier and MUST NOT
   contain user information, a query component, or a fragment component.
 
+Other endpoints and the `jwks_uri` value can have a different origin. The
+metadata of the verified issuer is sufficient evidence for them. The
+issuer's operator MUST control the endpoints and key sources published
+in its metadata.
+
 The metadata MUST contain `authorization_endpoint`, `token_endpoint`,
 `pushed_authorization_request_endpoint`, and a
 `tenant_configuration_endpoint` that meets these requirements. It MUST
@@ -685,11 +702,12 @@ conflict with an independently verified source. The provider need not
 ask the customer contact again.
 
 At commit, each provider MUST check its own records atomically with the
-change. If a check fails, the provider MUST stop setup and leave its
-configuration unchanged. After PAR, the publisher returns
-`access_denied` at the authorization endpoint
-({{authorization-errors}}) or on a poll ({{polling}}). At code
-redemption, it returns `invalid_grant` ({{token-error}}).
+change. If a check fails, the provider MUST stop setup and MUST NOT
+apply the proposed changes. This does not prevent disablement required
+by {{disable}}. After PAR, the publisher returns `access_denied` at the
+authorization endpoint ({{authorization-errors}}) or on a poll
+({{polling}}). At code redemption, it returns `invalid_grant`
+({{token-error}}).
 
 # Establishing a Connection {#authorization}
 
@@ -836,9 +854,11 @@ RFC9126}}. This protocol uses the following error codes:
 
 `invalid_client`
 : Client authentication failed, or the Client ID Metadata Document is
-  not acceptable. If a temporary failure prevents its retrieval, the
-  authorization server responds with HTTP status code 503 instead
-  (Section 6.1 of {{I-D.ietf-oauth-client-id-metadata-document}}).
+  not acceptable. If a temporary failure prevents retrieval of the
+  document or the client's keys and no usable copy remains
+  ({{key-refresh}}), the authorization server responds with HTTP status
+  code 503 instead (Section 6.1 of
+  {{I-D.ietf-oauth-client-id-metadata-document}}).
 
 `invalid_dpop_proof`
 : The DPoP proof is missing or invalid. A `dpop_jkt` parameter alone
@@ -886,7 +906,7 @@ Tenant verification includes any additional confirmation the service
 requires from a customer contact.
 
 The authorization server MUST bind the authorization code to the request
-and MUST NOT change any configuration before the code is redeemed.
+and MUST NOT apply the proposed changes before the code is redeemed.
 
 ### Authorization Errors {#authorization-errors}
 
@@ -940,9 +960,9 @@ The authorization server processes the request in this order:
 If the server defers the token response, it postpones steps 3 and 4
 until it processes a qualifying poll ({{polling}}).
 
-If any check or change fails, the server MUST NOT issue a token and MUST
-leave the configuration unchanged. Once consumed, the code remains
-unusable even if a later check or the commit fails.
+If any check or change fails, the server MUST NOT issue a token or apply
+any of the proposed changes. Once consumed, the code remains unusable
+even if a later check or the commit fails.
 
 ## Token Response {#token-response}
 
@@ -1288,6 +1308,10 @@ or deferral code. Canceling the deferral code ends the wait if the
 authorization server metadata indicates support for cancellation
 ({{Section 8.4 of I-D.ietf-oauth-deferred-token-response}}).
 
+If the response to the initial token request is lost, 600 seconds are
+sufficient even if the publisher deferred the response, because it
+commits a deferred setup only while processing a poll ({{polling}}).
+
 ## Recovery {#recovery}
 
 The client MUST NOT replay an authorization code or automatically retry
@@ -1326,9 +1350,8 @@ A SAML identity provider MAY change its SSO service locations (Section
 approved `idp_metadata_uri` and validated for the approved
 `idp_entity_id` and tenant ({{saml-validation}}).
 
-A changed value outside the peer's origin still requires independent
-verification. For a workload identity provider, this is the origin of
-the workload issuer.
+A changed SAML value outside the peer's origin still requires independent
+verification.
 
 Without a new authorization, a refresh MUST NOT change any other
 endpoint in the service record, including the registered ACS locations
@@ -1336,6 +1359,34 @@ endpoint in the service record, including the registered ACS locations
 expand the approved resources or operations. The client registration
 governs redirect URIs ({{client}}), and a change to them requires no new
 authorization.
+
+### Withdrawn Client and Workload Keys {#key-refresh}
+
+The following requirements apply whenever a provider uses keys of a
+client or a workload issuer that it retrieved from the peer. They apply
+separately to each metadata document and key set. {{saml-refresh}}
+covers SAML metadata.
+
+* If a copy is more than 24 hours old, the provider MUST attempt to
+  retrieve a new one before using it. If the attempt fails or returns an
+  invalid key set, the provider can continue to use the earlier copy,
+  but MUST NOT use it once it is more than 7 days old.
+* After a successful retrieval, the provider MUST stop using keys that
+  the new copy omits or that came from an earlier `jwks_uri` value.
+* If the provider rejects a retrieved metadata document, it MUST also
+  stop using the earlier copy and its keys.
+* The provider SHOULD also attempt a retrieval when it cannot verify a
+  signature. It MUST limit the frequency of repeated attempts.
+
+If an authorization server has no usable copy, it responds with HTTP
+status code 503. If it rejected the metadata document, it instead
+returns `invalid_client` for a client or `invalid_grant` for a workload
+grant.
+
+The 7-day limit is stricter than Section 6.1 of
+{{I-D.ietf-oauth-client-id-metadata-document}}, which advises
+authorization servers not to discard cached metadata after a temporary
+failure.
 
 ## Disablement and Removal {#disable}
 
@@ -1352,6 +1403,13 @@ it MUST do the following:
 
 These actions are local, and the peer is not notified ({{state}}). The
 records and grants of unrelated services are not affected.
+
+A provider MUST disable its service record if it learns from an
+independently verified source that the two tenants no longer belong to
+the same customer. The publisher MUST also do so if it learns that the
+operator withdrew the client's permission for the tenant or service
+({{client}}). Providers need not monitor for these changes, and expired
+evidence alone does not require disablement.
 
 The publisher MUST also invalidate the access tokens that it issued for
 a connection when the approved terms change. In all other cases, the
@@ -1501,6 +1559,9 @@ A client accepting deferral MUST include `completion_mode` set to
 the server MAY issue a code while verification or approval is pending.
 Otherwise it MUST complete both before issuing a code. It MUST NOT
 issue a code if a check has failed.
+
+The server MUST NOT reject a poll ({{polling}}) because the client
+registration omits the grant type used for polling.
 
 The server validates and consumes the code at redemption
 ({{token-request}}). If either decision is still pending, it returns a
@@ -1749,9 +1810,9 @@ complete the following checks before issuing an access token:
    connection. They are compared exactly ({{details}}). A connection
    gives access only to resources that the specification for the service
    allows ({{profiles}}).
-2. The signature is valid under the keys from the registration of the
-   client bound to that connection ({{client}}). No other key source is
-   used.
+2. The signature is valid under the current keys ({{key-refresh}}) from
+   the registration of the client bound to that connection ({{client}}).
+   No other key source is used.
 3. The claims meet the following conditions:
 
    * The `sub` claim equals the `tenant` claim and differs from the
@@ -2061,11 +2122,23 @@ the named entity and role ({{SAML2-METADATA}}), and verify the keys,
 identifiers, and endpoints for the operator and tenant
 ({{tenant-substitution}}).
 
+For every setup, including a retry or an update, each provider MUST
+retrieve the peer's metadata again. The publisher does so after it
+receives the pushed authorization request, and the application after it
+receives the configuration response. For the checks at commit and
+installation ({{rechecks}}), each provider MUST use the latest validated
+metadata. If that metadata has expired or is more than 24 hours old, the
+provider MUST first retrieve and validate it again.
+
 The service provider's origin is the application origin, and the
 identity provider's origin is the origin of the authorization server's
 issuer identifier. An entity identifier that is not an HTTPS URL at the
 peer's origin requires an independently trusted federation record or a
 verified mapping.
+
+Each provider MUST serve its metadata without a redirect, because the
+peer does not follow redirects ({{ssrf}}). Section 4.3.2 of
+{{SAML2-METADATA}} otherwise permits them.
 
 A SAML certificate MUST NOT be used to verify OAuth tokens.
 
@@ -2126,6 +2199,7 @@ The following limits apply to key rotation:
 
 * A provider MUST publish a new signing key at least 48 hours before
   using it, unless the earlier key is compromised.
+* A provider MUST NOT sign with a key that its current metadata omits.
 * A provider MUST NOT encrypt with a key from metadata that it retrieved
   more than 48 hours earlier and MUST NOT omit encryption for this
   reason.
@@ -2354,6 +2428,10 @@ MUST verify the following:
 * At the application, the administrator has authority to disclose the
   users and groups of `aud_tenant` to the publisher.
 
+Before approval, the publisher MUST also tell its administrator whether
+the application will be able to read users and groups from other sources
+({{scim-operations}}).
+
 ## Configuration Response {#scim-response}
 
 The configuration response ({{config-response}}) contains the following
@@ -2442,6 +2520,9 @@ changes to attributes, such as `roles` and `entitlements`, and to group
 memberships, including nested and dynamically calculated ones
 ({{Section 4.1.2 of RFC7643}}). It can further restrict the operations
 and attributes that it permits.
+
+Unless the publisher restricts reads, the application can read all users
+and groups of the tenant, including those from other sources.
 
 If a change is not permitted for this connection, the publisher MUST
 respond to that operation with HTTP status code 403 and a SCIM error
@@ -2602,9 +2683,8 @@ The publisher MUST return a workload issuer only if `tenant` identifies
 the same tenant at both `workload_issuer` and `issuer`.
 
 If the issuers differ, the application MUST reject the response unless
-it verifies, using trusted information independent of the response and
-before retrieving workload metadata, that the same operator runs both
-issuers.
+it verifies, using trusted operator information and before retrieving
+workload metadata, that the same operator runs both issuers.
 
 The application retrieves the metadata of the workload issuer using the
 procedure in {{discovery}}, including the fallback to OpenID Connect
@@ -2638,10 +2718,13 @@ recipient serves only one tenant:
   (Section 2.2 of {{OIDC-ENTERPRISE}}).
 * `aud_tenant` identifies the approved application tenant.
 
-While a registration relies on an issuer, a `tenant` claim in any grant
-that the issuer signs for that authorization server MUST identify the
-tenant for which the grant is signed. The issuer MUST NOT let a workload
-or tenant choose the value.
+Once the publisher has committed a registration that relies on an issuer,
+a `tenant` claim in any grant that the issuer signs for that
+authorization server MUST identify the tenant for which the grant is
+signed. The issuer MUST NOT let a workload or tenant choose the value.
+Both requirements continue after the publisher disables or removes the
+registration, because the application might still accept grants
+({{state}}).
 
 These requirements are stricter than
 {{Section 6.3 of I-D.carleton-workload-authz-grant}}, so that the
@@ -2670,7 +2753,7 @@ evidence of either tenant.
 1. The server verifies that it is the audience of the grant and verifies
    the signed issuer. It MUST verify the signature using only keys
    obtained from the `jwks_uri` currently registered for the workload
-   issuer ({{workload-install}}).
+   issuer ({{workload-install}}) and still current ({{key-refresh}}).
 2. It MUST reject a grant if `tenant` is missing or does not exactly
    match the registered workload tenant.
 3. It MUST reject a grant if `aud_tenant` is missing, even if only one
@@ -2678,8 +2761,14 @@ evidence of either tenant.
    the requested resource and any tenant the server selects
    independently.
 4. It MUST find exactly one active registration for the source and
-   target. If the match is missing, conflicting, or ambiguous, the
-   server returns `invalid_grant`.
+   target.
+
+If a grant fails any of these rules, the server MUST return the
+`invalid_grant` error code, even if the failure concerns the requested
+resource. If a server failure prevents a check, it responds with an HTTP
+5xx status code instead. {{key-refresh}} covers unavailable keys. If the
+grant is valid but lacks a permission, the errors in
+{{Section 7 of I-D.carleton-workload-authz-grant}} apply.
 
 The server evaluates permissions only in the selected application
 tenant. It MUST NOT retry a failed grant against another tenant's
@@ -2791,8 +2880,10 @@ service still needs its own approvals.
 A shared hostname, or a key in metadata that a tenant can edit, does not
 prove control of an identifier or endpoint. Each provider MUST verify
 operator assignments, including independent verification of values
-outside the peer's origin. {{metadata-refresh}} limits the changes that
-a later metadata refresh can make.
+outside the peer's origin. The one exception is the metadata of a
+verified issuer, whose operator controls the endpoints and key sources
+in it ({{discovery}}). {{metadata-refresh}} limits the changes that a
+later metadata refresh can make.
 
 ## Browser and Token Security {#browser}
 
@@ -3001,7 +3092,8 @@ reuse of SAML identifiers and locations ({{saml-reuse}}).
 
 After setup, user provisioning ({{scim}}) transfers personal data. The
 application SHOULD send only the users, groups, and attributes the
-publisher needs.
+publisher needs. The application might also be able to read data about
+users from other sources ({{scim-operations}}).
 
 # IANA Considerations
 
