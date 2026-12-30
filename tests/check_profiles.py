@@ -1872,22 +1872,6 @@ class CompetingSetups(unittest.TestCase):
                 self.assertEqual(self.start("second", "P42", "oidc"), started)
                 self.assertFalse(started and self.may_commit(self.now, issued=0))
 
-    def test_lost_response_that_might_have_been_deferred(self):
-        self.assertIn("The 600 seconds from receipt of the authorization code are then "
-                      "sufficient, because the publisher commits a deferred setup only "
-                      "while processing a poll, which requires the deferral code",
-                      " ".join(section("commit-deadlines").split()))
-        self.assertIn("It commits only while processing a polling request",
-                      " ".join(section("polling").split()))
-
-        def can_commit(now, *, deferred, poll_code_known):
-            return poll_code_known if deferred else self.may_commit(now, issued=0)
-        after = self.safe_after(5) + 1
-        for deferred in (False, True):
-            with self.subTest(deferred=deferred):
-                self.assertFalse(can_commit(after, deferred=deferred,
-                                            poll_code_known=False))
-
     def test_expired_token_needs_the_setup_to_be_discarded(self):
         self.assertTrue(self.start("first", "P42", "saml"))
         self.assertTrue(self.redeem("first"))  # The application received the token.
@@ -2440,44 +2424,127 @@ class ReturnedAcsLocations(unittest.TestCase):
                 self.install(returned, "P42")
 
 
+class ReviewedRequirements(unittest.TestCase):
+    """Requirements that are easy to weaken while editing."""
+
+    RULES = (
+        ("terminology",
+         "The source is independent of the browser and of the messages exchanged "
+         "during setup."),
+        ("discovery",
+         "The URL MUST have the same origin as the issuer identifier"),
+        ("discovery",
+         "The metadata of the verified issuer is sufficient evidence for them."),
+        ("metadata-refresh",
+         "A changed SAML value outside the peer's origin still requires independent "
+         "verification."),
+        ("tenant-substitution",
+         "including independent verification of values outside the peer's origin. "
+         "The one exception is the metadata of a verified issuer ({{discovery}}), "
+         "which its operator controls."),
+        ("tenant-substitution",
+         "a key in metadata that a tenant can edit, does not prove control"),
+        ("client",
+         "MUST reject the document if the redirect URIs or `jwks_uri` have another "
+         "origin"),
+        ("scim-response",
+         "If `scim_base_uri` and `issuer` have different origins, the application "
+         "MUST reject the response unless it verifies"),
+        ("saml-validation",
+         "An entity identifier that is not an HTTPS URL at the peer's origin "
+         "requires an independently trusted federation record or a verified mapping."),
+        ("commit-deadlines",
+         "If the response to the token request is lost, 600 seconds are sufficient "
+         "even if the publisher deferred the response"),
+        ("polling",
+         "It commits only while processing a polling request"),
+        ("deferral-request",
+         "The server MUST NOT reject a poll ({{polling}}) because the client "
+         "registration omits the grant type used for polling."),
+        ("key-refresh",
+         "apply separately to each metadata document and key set"),
+        ("key-refresh",
+         "If the attempt fails or returns an invalid key set, the provider can "
+         "continue to use the earlier copy"),
+        ("key-refresh",
+         "the provider MUST stop using keys that the new copy omits or that came "
+         "from an earlier `jwks_uri` value"),
+        ("key-refresh",
+         "If the provider rejects a retrieved metadata document, it MUST also stop "
+         "using the earlier copy and its keys."),
+        ("key-refresh",
+         "SHOULD also attempt a retrieval when it cannot verify a signature. It MUST "
+         "limit the frequency of repeated attempts."),
+        ("key-refresh",
+         "If an authorization server has no usable copy, it responds with HTTP "
+         "status code 503. If it rejected the metadata document, it instead returns "
+         "`invalid_client` for a client or `invalid_grant` for a workload grant."),
+        ("assertion-processing",
+         "valid under the current keys ({{key-refresh}}) from the registration of "
+         "the client bound to that connection"),
+        ("disable",
+         "A provider MUST disable its service record if it learns from an "
+         "independently verified source that the two tenants no longer belong to the "
+         "same customer."),
+        ("disable",
+         "The publisher MUST also do so if it learns that the operator withdrew the "
+         "client's permission"),
+        ("disable",
+         "expired evidence alone does not require disablement"),
+        ("saml-validation",
+         "For every setup, including a retry or an update, each provider MUST "
+         "retrieve the peer's metadata again."),
+        ("saml-validation",
+         "If that copy is more than 24 hours old at commit or installation, the "
+         "provider MUST retrieve the metadata again"),
+        ("saml-validation",
+         "Each provider MUST serve its metadata without a redirect"),
+        ("ssrf",
+         "MUST NOT follow redirects on back-channel requests except for SCIM"),
+        ("saml-refresh",
+         "A provider MUST NOT sign with a key that its current metadata omits."),
+        ("scim-approval",
+         "The publisher MUST also tell its administrator whether the application "
+         "will be able to read users and groups from other sources"),
+        ("scim-operations",
+         "Unless the publisher restricts reads, the application can read all users "
+         "and groups of the tenant, including those from other sources."),
+        ("workload-response",
+         "unless it verifies, using trusted operator information and before "
+         "retrieving workload metadata, that the same operator runs both issuers"),
+        ("workload-claims",
+         "Once the publisher has committed a registration that relies on an issuer, "
+         "a `tenant` claim in any grant that the issuer signs for that authorization "
+         "server MUST identify the tenant"),
+        ("workload-claims",
+         "The issuer MUST NOT let a workload or tenant choose the value. Both "
+         "requirements continue after the publisher disables or removes the "
+         "registration"),
+        ("workload-validation",
+         "and still current ({{key-refresh}})"),
+        ("workload-validation",
+         "If a grant fails any of these rules, the server MUST return the "
+         "`invalid_grant` error code, even if the failure concerns the requested "
+         "resource. If a server failure prevents a check, it responds with an HTTP "
+         "5xx status code instead."),
+    )
+
+    def test_rules(self):
+        for anchor, rule in self.RULES:
+            with self.subTest(anchor=anchor, rule=rule):
+                self.assertIn(rule, " ".join(section(anchor).split()))
+
+
 class WithdrawnKeys(unittest.TestCase):
     """Client and workload keys. Times are in hours since the first retrieval."""
 
     @classmethod
     def setUpClass(cls):
         cls.text = " ".join(section("key-refresh").split())
-        cls.refresh = int(re.search(r"retrieved more than (\d+) hours earlier, the "
+        cls.refresh = int(re.search(r"If a copy is more than (\d+) hours old, the "
                                     r"provider MUST attempt", cls.text).group(1))
-        cls.limit = 24 * int(re.search(r"MUST NOT use a copy more than (\d+) days after "
-                                       r"retrieving it", cls.text).group(1))
-
-    def test_rules(self):
-        for rule in (
-                "keys of a client or a workload issuer",
-                "including during setup",
-                "apply separately to each metadata document and key set",
-                "either in a metadata document or from a `jwks_uri`",
-                "After a failed attempt, it can use the earlier copy while it waits to try "
-                "again.",
-                "A failed attempt, including one that returns an invalid key set, does not "
-                "extend this period.",
-                "If the provider retrieves a metadata document that it does not accept, it "
-                "MUST stop using the earlier copy and the keys obtained through it.",
-                "the provider MUST stop using keys that the new copy omits",
-                "the provider MUST stop using keys from the earlier location",
-                "SHOULD also attempt to retrieve the keys again.",
-                "The provider MUST limit the frequency of attempts that follow a failed "
-                "attempt or a signature that it cannot verify.",
-                "the provider MUST NOT accept a signature that depends on it until a "
-                "retrieval succeeds",
-                "If it did not accept the metadata document, it returns `invalid_client` for "
-                "a client and `invalid_grant` for a workload grant.",
-                "Otherwise, it responds with HTTP status code 503.",
-                "The 7-day limit applies even if every failure is temporary."):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, self.text)
-        for anchor in ("assertion-processing", "workload-validation"):
-            self.assertIn("{{key-refresh}} limits how long", section(anchor))
+        cls.limit = 24 * int(re.search(r"MUST NOT use it once it is more than (\d+) "
+                                       r"days old", cls.text).group(1))
 
     def verify(self, state, key, now, fetch):
         """Return the result for a signature and the copies the provider then holds."""
@@ -2536,104 +2603,6 @@ class WithdrawnKeys(unittest.TestCase):
         def keys_only(name, uri):
             return None if name == "document" else {"k1"}
         self.assertEqual(self.verify(first, "k1", 169, keys_only)[0], 503)
-
-
-class SamlMetadataDuringSetup(unittest.TestCase):
-    """Times are in hours. The peer changed its metadata after the cached copy."""
-
-    def test_rules(self):
-        text = " ".join(section('saml-validation').split())
-        for rule in (
-                "For every setup, including a retry or an update, each provider MUST retrieve the peer's metadata again, even if it has an earlier copy that has not expired.",
-                'The publisher does so after it receives the pushed authorization request, and the application after it receives the configuration response.',
-                'use the latest validated copy. If the provider retrieved that copy more than 24 hours earlier, it MUST retrieve the metadata again before the check.',
-        ):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, text)
-
-    def test_metadata_is_served_without_redirects(self):
-        self.assertIn("Each provider MUST serve its metadata at the exact URL that it "
-                      "gives the peer, without a redirect",
-                      " ".join(section("saml-validation").split()))
-        self.assertIn("MUST NOT follow redirects on back-channel requests except for SCIM",
-                      " ".join(section("ssrf").split()))
-
-    @staticmethod
-    def check_at_commit(started, committed, changed, *, limit=24):
-        """Return whether the provider commits, given when a location changed."""
-        approved = started >= changed
-        latest = committed if committed - started > limit else started
-        return approved == (latest >= changed)
-
-    def test_change_during_a_long_setup_stops_it(self):
-        self.assertTrue(self.check_at_commit(started=10, committed=11, changed=5))
-        self.assertFalse(self.check_at_commit(started=10, committed=60, changed=20))
-        # A shorter setup can miss a change. The next refresh then applies.
-        self.assertTrue(self.check_at_commit(started=10, committed=34, changed=20))
-
-
-class DeferralRegistration(unittest.TestCase):
-    """Accepting deferral is enough to poll."""
-
-    def test_rules(self):
-        text = " ".join(section('deferral-request').split())
-        for rule in (
-                'A client that includes `completion_mode` does not need to register the grant type used for polling',
-                'The server MUST NOT reject a poll because the client registration omits that grant type.',
-        ):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, text)
-
-
-class LostEntitlement(unittest.TestCase):
-    """What a provider does when a fact it verified during setup changes."""
-
-    def test_rules(self):
-        text = " ".join(section('disable').split())
-        for rule in (
-                'A provider MUST disable its service record if it learns from an independently verified source that the two tenants no longer belong to the same customer.',
-                "The publisher MUST also disable its record if it learns that the operator withdrew the client's permission for the tenant or service",
-                'This document does not require providers to monitor for these changes.',
-                'Evidence that expires or can no longer be reused does not by itself require disablement.',
-                'As with any disablement, a new setup requires an administrator to lift the prohibition',
-        ):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, text)
-
-    @staticmethod
-    def must_disable(role, event, *, verified=True):
-        return ((event == "different customers" and verified)
-                or (event == "permission withdrawn" and role == "publisher"))
-
-    def test_events(self):
-        for role, event, verified, expected in (
-                ("application", "different customers", True, True),
-                ("publisher", "different customers", True, True),
-                ("publisher", "different customers", False, False),
-                ("publisher", "permission withdrawn", True, True),
-                ("application", "evidence expired", True, False),
-                ("publisher", "evidence expired", True, False)):
-            with self.subTest(role=role, event=event, verified=verified):
-                self.assertEqual(self.must_disable(role, event, verified=verified),
-                                 expected)
-
-
-class TrustedOperatorInformation(unittest.TestCase):
-    """The browser and the setup messages are never a source."""
-
-    def test_definition(self):
-        text = " ".join(section('terminology').split())
-        for rule in (
-                'obtained from an authenticated source',
-                'The source is independent of the browser and of the requests and responses exchanged during setup.',
-        ):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, text)
-
-    def test_workload_issuer_check_uses_the_term(self):
-        self.assertIn("unless it verifies, using trusted operator information and before "
-                      "retrieving workload metadata, that the same operator runs both "
-                      "issuers", " ".join(section("workload-response").split()))
 
 
 class IdenticalRetry(unittest.TestCase):
@@ -2742,32 +2711,6 @@ class IdenticalRetry(unittest.TestCase):
                 self.assertEqual(moved[name], outside)
                 self.assertTrue(self.identical(self.record,
                                                dict(self.record, **{name: outside})))
-
-    def test_which_values_can_leave_the_origin(self):
-        for anchor, rule in (
-                ("discovery", "Because the metadata comes from the verified issuer, the "
-                 "client needs no other evidence for these values."),
-                ("discovery", "The URL MUST have the same origin as the issuer identifier"),
-                ("metadata-refresh", "A changed SAML value outside the peer's origin still "
-                 "requires independent verification. A changed value in the metadata of a "
-                 "verified issuer does not"),
-                ("workload-response", "a `jwks_uri`, which can have a different origin"),
-                ("tenant-substitution", "including independent verification of values "
-                 "outside the peer's origin"),
-                ("tenant-substitution", "A shared hostname, or a key in metadata that a "
-                 "tenant can edit, does not prove control"),
-                ("tenant-substitution", "The one exception is the metadata that a verified issuer "
-                 "publishes about itself"),
-                ("client", "MUST reject the document if the redirect URIs or `jwks_uri` "
-                 "have another origin"),
-                ("scim-response", "If `scim_base_uri` and `issuer` have different origins, "
-                 "the application MUST reject the response unless it verifies"),
-                ("saml-validation", "An entity identifier that is not an HTTPS URL at the "
-                 "peer's origin requires an independently trusted federation record or a "
-                 "verified mapping."),
-                ("saml-refresh", "the application MUST ignore that location")):
-            with self.subTest(anchor=anchor, rule=rule):
-                self.assertIn(rule, " ".join(section(anchor).split()))
 
     @staticmethod
     def committed(detail, registration):
@@ -3031,10 +2974,6 @@ class SamlKeyRotation(unittest.TestCase):
         second_attempt = 2 * self.refresh
         self.assertLessEqual(second_attempt, self.publish)
 
-    def test_signing_key_stays_listed_while_in_use(self):
-        self.assertIn("A provider MUST NOT sign with a key that its current metadata "
-                      "omits.", " ".join(section("saml-refresh").split()))
-
     def test_invalid_refresh_cannot_replace_keys_or_extend_lifetime(self):
         _, config = examples(SAML)
         entity = config["idp_entity_id"]
@@ -3224,16 +3163,6 @@ class UserProvisioning(unittest.TestCase):
                 self.assertEqual(self.bulk(self.connection, operations), expected)
                 self.assertEqual([self.operate(self.connection, *operation)
                                   for operation in operations], expected)
-
-    def test_reads_can_include_accounts_from_other_sources(self):
-        self.assertIn("Before approval, the publisher MUST tell its administrator whether "
-                      "the application will be able to read users and groups that were not "
-                      "provisioned through this connection",
-                      " ".join(section("scim-approval").split()))
-        self.assertIn("The restrictions on accounts and groups from other sources apply to "
-                      "changes. Unless the publisher also restricts reads, the application "
-                      "can read all users and groups of the tenant.",
-                      " ".join(section("scim-operations").split()))
 
     def test_new_setup_owns_earlier_accounts_only_by_explicit_decision(self):
         operations = [("P42", "Users", "u1", {"active": False}),
@@ -3555,28 +3484,6 @@ class WorkloadIssuer(unittest.TestCase):
         published[workload + "/jwks"] = {"w2"}  # Rotation leaves the source unchanged.
         self.assertEqual([verifies(key) for key in ("w1", "w2", "setup")],
                          [False, True, False])
-
-    def test_tenant_claim_stays_reliable_after_removal(self):
-        text = " ".join(section("workload-claims").split())
-        for rule in (
-                "Once the publisher has committed a registration that relies on an issuer, "
-                "a `tenant` claim in any grant that the issuer signs for that authorization "
-                "server MUST identify the tenant for which the grant is signed.",
-                "The issuer MUST NOT let a workload or tenant choose the value.",
-                "continue to apply after the publisher disables or removes the "
-                "registration"):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, text)
-
-    def test_every_failed_rule_has_the_same_error(self):
-        text = " ".join(section("workload-validation").split())
-        self.assertIn("If a grant fails any of these rules, the server MUST return the "
-                      "`invalid_grant` error code. This includes a grant whose `aud_tenant` "
-                      "value does not match the tenant of the requested resource.", text)
-        self.assertIn("If the server cannot complete a check because of a server failure, "
-                      "it responds with an HTTP 5xx status code instead. {{key-refresh}} "
-                      "describes the response when the keys are unavailable.", text)
-        self.assertNotIn("invalid_target", text)
 
     def test_metadata_must_match_and_name_a_key_source(self):
         issuer = self.result["workload_issuer"]
