@@ -1337,6 +1337,45 @@ expand the approved resources or operations. The client registration
 governs redirect URIs ({{client}}), and a change to them requires no new
 authorization.
 
+### Withdrawn Client and Workload Keys {#key-refresh}
+
+A provider can retrieve the keys of a client or a workload issuer from
+the peer, either in a metadata document or from a `jwks_uri`. The
+following requirements apply whenever the provider uses keys obtained in
+this way, including during setup. They apply separately to each metadata
+document and key set that the provider retrieves:
+
+* Before using a copy that it retrieved more than 24 hours earlier, the
+  provider MUST attempt to retrieve a new one. After a failed attempt,
+  it can use the earlier copy while it waits to try again.
+* The provider MUST NOT use a copy more than 7 days after retrieving it.
+  A failed attempt, including one that returns an invalid key set, does
+  not extend this period.
+* After a successful retrieval, the provider MUST stop using keys that
+  the new copy omits. If a new document contains a different `jwks_uri`
+  value, the provider MUST stop using keys from the earlier location.
+* If the provider retrieves a metadata document that it does not accept,
+  it MUST stop using the earlier copy and the keys obtained through it.
+* When it cannot verify a signature, the provider SHOULD also attempt to
+  retrieve the keys again.
+* The provider MUST limit the frequency of attempts that follow a failed
+  attempt or a signature that it cannot verify.
+
+If a copy that the provider needs is no longer usable, the provider MUST
+NOT accept a signature that depends on it until a retrieval succeeds. An
+authorization server that rejects a request for this reason responds as
+follows:
+
+* If it did not accept the metadata document, it returns `invalid_client`
+  for a client and `invalid_grant` for a workload grant.
+* Otherwise, it responds with HTTP status code 503.
+
+The 7-day limit applies even if every failure is temporary. In this
+respect, it is stricter than Section 6.1 of
+{{I-D.ietf-oauth-client-id-metadata-document}}, which advises
+authorization servers not to discard cached metadata after such
+failures. {{saml-refresh}} defines the requirements for SAML metadata.
+
 ## Disablement and Removal {#disable}
 
 Each provider MUST allow a service record to be reviewed, disabled, and
@@ -1751,7 +1790,7 @@ complete the following checks before issuing an access token:
    allows ({{profiles}}).
 2. The signature is valid under the keys from the registration of the
    client bound to that connection ({{client}}). No other key source is
-   used.
+   used. {{key-refresh}} limits how long retrieved keys can be used.
 3. The claims meet the following conditions:
 
    * The `sub` claim equals the `tenant` claim and differs from the
@@ -2670,7 +2709,8 @@ evidence of either tenant.
 1. The server verifies that it is the audience of the grant and verifies
    the signed issuer. It MUST verify the signature using only keys
    obtained from the `jwks_uri` currently registered for the workload
-   issuer ({{workload-install}}).
+   issuer ({{workload-install}}). {{key-refresh}} limits how long it can
+   use them.
 2. It MUST reject a grant if `tenant` is missing or does not exactly
    match the registered workload tenant.
 3. It MUST reject a grant if `aud_tenant` is missing, even if only one

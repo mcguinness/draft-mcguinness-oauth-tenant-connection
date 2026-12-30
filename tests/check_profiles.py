@@ -2424,6 +2424,104 @@ class ReturnedAcsLocations(unittest.TestCase):
                 self.install(returned, "P42")
 
 
+class WithdrawnKeys(unittest.TestCase):
+    """Client and workload keys. Times are in hours since the first retrieval."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = " ".join(section("key-refresh").split())
+        cls.refresh = int(re.search(r"retrieved more than (\d+) hours earlier, the "
+                                    r"provider MUST attempt", cls.text).group(1))
+        cls.limit = 24 * int(re.search(r"MUST NOT use a copy more than (\d+) days after "
+                                       r"retrieving it", cls.text).group(1))
+
+    def test_rules(self):
+        for rule in (
+                "keys of a client or a workload issuer",
+                "including during setup",
+                "apply separately to each metadata document and key set",
+                "either in a metadata document or from a `jwks_uri`",
+                "After a failed attempt, it can use the earlier copy while it waits to try "
+                "again.",
+                "A failed attempt, including one that returns an invalid key set, does not "
+                "extend this period.",
+                "If the provider retrieves a metadata document that it does not accept, it "
+                "MUST stop using the earlier copy and the keys obtained through it.",
+                "the provider MUST stop using keys that the new copy omits",
+                "the provider MUST stop using keys from the earlier location",
+                "SHOULD also attempt to retrieve the keys again.",
+                "The provider MUST limit the frequency of attempts that follow a failed "
+                "attempt or a signature that it cannot verify.",
+                "the provider MUST NOT accept a signature that depends on it until a "
+                "retrieval succeeds",
+                "If it did not accept the metadata document, it returns `invalid_client` for "
+                "a client and `invalid_grant` for a workload grant.",
+                "Otherwise, it responds with HTTP status code 503.",
+                "The 7-day limit applies even if every failure is temporary."):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, self.text)
+        for anchor in ("assertion-processing", "workload-validation"):
+            self.assertIn("{{key-refresh}} limits how long", section(anchor))
+
+    def verify(self, state, key, now, fetch):
+        """Return the result for a signature and the copies the provider then holds."""
+        state = {name: dict(copy) for name, copy in state.items()}
+        for name in ("document", "keys"):
+            if now - state[name]["retrieved"] > self.refresh:
+                new = fetch(name, state["document"]["value"])
+                if new == "unacceptable":
+                    if name == "document":
+                        return "invalid", {}
+                    new = None
+                if new is not None:
+                    if name == "document" and new != state[name]["value"]:
+                        state["keys"] = {"value": set(), "retrieved": -self.limit - 1}
+                    state[name] = {"value": new, "retrieved": now}
+        if any(now - copy["retrieved"] > self.limit for copy in state.values()):
+            return 503, state
+        return ("accepted" if key in state["keys"]["value"] else "rejected"), state
+
+    def test_withdrawn_key_stops_working(self):
+        first = {"document": {"value": "jwks/1", "retrieved": 0},
+                 "keys": {"value": {"k1"}, "retrieved": 0}}
+        def replaced(name, uri):
+            return "jwks/1" if name == "document" else {"k2"}
+        def moved(name, uri):
+            return "jwks/2" if name == "document" else {"jwks/2": {"k2"}}.get(uri)
+        def moved_unavailable(name, uri):
+            return "jwks/2" if name == "document" else None
+        def unavailable(name, uri):
+            return None
+        self.assertEqual(self.verify(first, "k1", 24, replaced)[0], "accepted")
+        self.assertEqual(self.verify(first, "k1", 25, replaced)[0], "rejected")
+        self.assertEqual(self.verify(first, "k2", 25, replaced)[0], "accepted")
+        self.assertEqual(self.verify(first, "k1", 25, moved)[0], "rejected")
+        self.assertEqual(self.verify(first, "k1", 25, moved_unavailable)[0], 503)
+        # An unacceptable document ends the use of the earlier copy at once. An
+        # unusable key set counts as a failed attempt.
+        def bad_document(name, uri):
+            return "unacceptable" if name == "document" else {"k1"}
+        def bad_keys(name, uri):
+            return "jwks/1" if name == "document" else "unacceptable"
+        self.assertEqual(self.verify(first, "k1", 25, bad_document)[0], "invalid")
+        self.assertEqual(self.verify(first, "k1", 25, bad_keys)[0], "accepted")
+        self.assertEqual(self.verify(first, "k1", 169, bad_keys)[0], 503)
+
+        # Blocking retrieval extends the use of the key to 7 days and no further.
+        state = first
+        for now in range(25, 169, 24):
+            result, state = self.verify(state, "k1", now, unavailable)
+            self.assertEqual(result, "accepted")
+        self.assertEqual(self.verify(state, "k1", 168, unavailable)[0], "accepted")
+        self.assertEqual(self.verify(state, "k1", 169, unavailable)[0], 503)
+        self.assertEqual(self.verify(state, "k2", 169, replaced)[0], "accepted")
+
+        # A current key set does not make up for an outdated document.
+        def keys_only(name, uri):
+            return None if name == "document" else {"k1"}
+        self.assertEqual(self.verify(first, "k1", 169, keys_only)[0], 503)
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 
