@@ -2256,7 +2256,9 @@ class ReturnedAcsLocation(unittest.TestCase):
                 and binding == "HTTP-POST" and binding in self.metadata.get(location, ())
                 and self.serves.get(location) == tenant)
 
-    def register(self, tenant, default, binding="HTTP-POST"):
+    def register(self, tenant, default, binding="HTTP-POST", *, registered=None):
+        if registered:  # From an active or disabled connection.
+            return self.commit(registered, tenant)
         if self.qualifies(default, tenant, binding):
             return default
         for location in self.metadata:
@@ -2335,6 +2337,18 @@ class ReturnedAcsLocation(unittest.TestCase):
         registered = self.register("AcmeProd", self.PROD_EU)
         self.assertEqual(registered, self.PROD_EU)
         self.assertEqual(self.destination(registered, default=self.PROD_EU), self.PROD_EU)
+
+    def test_changed_default_does_not_block_a_retry_or_restoration(self):
+        registered = self.register("AcmeProd", self.PROD)
+        # The application makes another qualifying location the default.
+        self.assertEqual(self.register("AcmeProd", self.PROD_EU), self.PROD_EU)
+        self.assertEqual(self.register("AcmeProd", self.PROD_EU, registered=registered),
+                         self.PROD)
+        # A location that no longer qualifies requires removal first.
+        del self.metadata[self.PROD]
+        with self.assertRaises(PermissionError):
+            self.register("AcmeProd", self.PROD_EU, registered=registered)
+        self.assertEqual(self.register("AcmeProd", self.PROD_EU), self.PROD_EU)
 
     def test_ineligible_default_requires_explicit_destination(self):
         for default, binding in ((self.SANDBOX, "HTTP-POST"), (self.PROD_EU, "HTTP-Artifact")):
@@ -2508,8 +2522,24 @@ class ReviewedRequirements(unittest.TestCase):
         ("saml-response",
          "`acs_location` MUST be a string containing the exact HTTPS URL"),
         ("acs",
-         "If the metadata default ACS (Section 2.2.3 of {{SAML2-METADATA}}) qualifies, "
-         "the identity provider MUST register it."),
+         "If the identity provider has no connection of this type between the tenants, "
+         "it MUST register the metadata default ACS (Section 2.2.3 of {{SAML2-METADATA}}) "
+         "if that ACS qualifies."),
+        ("acs",
+         "If it already has such a connection, active or disabled, the identity provider "
+         "MUST keep the registered location, even if the metadata default has changed. If "
+         "the registered location no longer qualifies, the identity provider MUST reject "
+         "setup until the connection is removed ({{update}})."),
+        ("accounts",
+         "Except on restoration ({{restoration}}), a binding MUST NOT authorize sign-in "
+         "under another SSO configuration unless independently established there."),
+        ("scim-permissions",
+         "Authorization of these changes ends when the publisher disables or removes the "
+         "connection. Restoration ({{restoration}}) does not renew it."),
+        ("recovery",
+         "| Confirmation refused or an approved value changed | Do not commit. Different "
+         "terms require removal at each provider that still has the connection "
+         "({{update}}). |"),
         ("acs-delivery",
          "the application MUST explicitly select the registered HTTP POST endpoint "
          "in the request."),
@@ -3339,7 +3369,11 @@ class UserProvisioning(unittest.TestCase):
                        "local": other}
         self.privileged_groups = {"admins"}
         self.members = {"admins": {"operators"}}  # operators is nested in admins.
-        self.permitted = set()  # Explicit decisions by an administrator.
+        self.permitted = set()  # Explicit decisions by an administrator,
+        self.permitted_for = self.connection  # which apply to one connection.
+
+    def allows(self, connection, change):
+        return connection is self.permitted_for and change in self.permitted
 
     def accept(self, base):
         url, issuer = urlsplit(base), urlsplit(self.issuer)
@@ -3380,10 +3414,10 @@ class UserProvisioning(unittest.TestCase):
             return 404
         if kind == "Groups":
             grants = change.get("privileged") or self.privileged_group(name, self.members)
-            if grants and "privileged" not in self.permitted:
+            if grants and not self.allows(connection, "privileged"):
                 return 403
             if (self.groups.setdefault(name, connection) is not connection
-                    and "other accounts" not in self.permitted):
+                    and not self.allows(connection, "other accounts")):
                 return 403
             self.members.setdefault(name, set()).update(change.get("members", ()))
             return 200
@@ -3394,9 +3428,10 @@ class UserProvisioning(unittest.TestCase):
             return 404
         states = account, {**account, **change}  # Before and after the change.
         if (any(self.privileged_account(name, state) for state in states)
-                and "privileged" not in self.permitted):
+                and not self.allows(connection, "privileged")):
             return 403
-        if account["source"] is not connection and "other accounts" not in self.permitted:
+        if (account["source"] is not connection
+                and not self.allows(connection, "other accounts")):
             return 403
         account.update(change)
         return 200
@@ -3461,6 +3496,8 @@ class UserProvisioning(unittest.TestCase):
     def test_identical_restoration_keeps_sources_but_invalidates_old_token(self):
         token = self.token(self.base)
         earlier = self.connection
+        self.permitted = {"privileged", "other accounts"}
+        self.assertEqual(self.update(token, "AcmeProd", "root", {"active": True}), 200)
         earlier["state"] = "disabled"
         self.assertEqual(self.token(self.base), "invalid_grant")
         self.connection = dict(earlier, state="active")
@@ -3473,6 +3510,7 @@ class UserProvisioning(unittest.TestCase):
         self.assertEqual(self.update(self.token(self.base), *change), 200)
         operations = [("AcmeProd", "Groups", name, {"members": {"u1"}})
                       for name in ("staff", "local", "admins")]
+        # The restored connection keeps its accounts but not the separate permissions.
         self.assertEqual(self.bulk(self.connection, operations), [200, 403, 403])
 
     def test_becoming_privileged_needs_permission(self):

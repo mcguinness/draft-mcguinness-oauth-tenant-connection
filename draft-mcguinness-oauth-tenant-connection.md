@@ -1161,7 +1161,7 @@ details and fresh approval.
 | Poll response lost or HTTP 5xx | Poll again with the same deferral code. On `invalid_grant` the publisher might have committed. Restart in that case. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired before the configuration request succeeded | Restart. |
-| Confirmation refused or an approved value changed | Do not commit. Different terms require removing any conflicting connection first ({{update}}). |
+| Confirmation refused or an approved value changed | Do not commit. Different terms require removal at each provider that still has the connection ({{update}}). |
 | Identical retry approved | Preserve the active connection ({{update}}). |
 {: #retry-actions title="Recovery During Setup"}
 
@@ -1898,10 +1898,17 @@ the operator's documentation can state that each tenant has its own
 metadata URL or that all tenants share one location. Neither a tenant
 name in a URL nor a shared metadata listing suffices.
 
-If the metadata default ACS (Section 2.2.3 of {{SAML2-METADATA}})
-qualifies, the identity provider MUST register it. Otherwise, it MUST
-register the first qualifying ACS in metadata order. If none qualifies,
-setup fails.
+If the identity provider has no connection of this type between the
+tenants, it MUST register the metadata default ACS (Section 2.2.3 of
+{{SAML2-METADATA}}) if that ACS qualifies. Otherwise, it MUST register
+the first qualifying ACS in metadata order. If none qualifies, setup
+fails.
+
+If it already has such a connection, active or disabled, the identity
+provider MUST keep the registered location, even if the metadata default
+has changed. If the registered location no longer qualifies, the
+identity provider MUST reject setup until the connection is removed
+({{update}}).
 
 The application MUST reject the response unless its metadata lists
 the returned location with this binding and the location serves the
@@ -2002,8 +2009,9 @@ release.
 Setup MUST NOT by itself link an existing account. Linking requires
 proof of account ownership or assignment by an application administrator
 authorized to manage those bindings. One assignment can cover multiple
-accounts. A binding MUST NOT authorize sign-in under another SSO
-configuration unless independently established there.
+accounts. Except on restoration ({{restoration}}), a binding MUST NOT
+authorize sign-in under another SSO configuration unless independently
+established there.
 
 The application MUST preserve existing bindings on an identical retry,
 on restoration under {{restoration}}, and on permitted metadata changes.
@@ -2150,6 +2158,9 @@ authorizes them for this connection, separately from service approval.
 When determining privilege, the publisher MUST consider attribute
 changes (e.g., `roles` and `entitlements`) and nested or dynamic group
 membership ({{Section 4.1.2 of RFC7643}}).
+
+Authorization of these changes ends when the publisher disables or
+removes the connection. Restoration ({{restoration}}) does not renew it.
 
 #### Bulk Requests and Errors {#scim-bulk}
 
