@@ -2562,6 +2562,39 @@ class DeferralRegistration(unittest.TestCase):
                 self.assertIn(rule, text)
 
 
+class LostEntitlement(unittest.TestCase):
+    """What a provider does when a fact it verified during setup changes."""
+
+    def test_rules(self):
+        text = " ".join(section('disable').split())
+        for rule in (
+                'A provider MUST disable its service record if it learns from an independently verified source that the two tenants no longer belong to the same customer.',
+                "The publisher MUST also disable its record if it learns that the operator withdrew the client's permission for the tenant or service",
+                'This document does not require providers to monitor for these changes.',
+                'Evidence that expires or can no longer be reused does not by itself require disablement.',
+                'As with any disablement, a new setup requires an administrator to lift the prohibition',
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+
+    @staticmethod
+    def must_disable(role, event, *, verified=True):
+        return ((event == "different customers" and verified)
+                or (event == "permission withdrawn" and role == "publisher"))
+
+    def test_events(self):
+        for role, event, verified, expected in (
+                ("application", "different customers", True, True),
+                ("publisher", "different customers", True, True),
+                ("publisher", "different customers", False, False),
+                ("publisher", "permission withdrawn", True, True),
+                ("application", "evidence expired", True, False),
+                ("publisher", "evidence expired", True, False)):
+            with self.subTest(role=role, event=event, verified=verified):
+                self.assertEqual(self.must_disable(role, event, verified=verified),
+                                 expected)
+
+
 class IdenticalRetry(unittest.TestCase):
     """A retry matches on verified identifiers and endpoints, not only the request."""
 

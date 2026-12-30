@@ -1396,6 +1396,16 @@ it MUST do the following:
 These actions are local, and the peer is not notified ({{state}}). The
 records and grants of unrelated services are not affected.
 
+A provider MUST disable its service record if it learns from an
+independently verified source that the two tenants no longer belong to
+the same customer. The publisher MUST also disable its record if it
+learns that the operator withdrew the client's permission for the tenant
+or service ({{client}}). This document does not require providers to
+monitor for these changes. Evidence that expires or can no longer be
+reused does not by itself require disablement. As with any disablement,
+a new setup requires an administrator to lift the prohibition described
+in {{restoration}}.
+
 The publisher MUST also invalidate the access tokens that it issued for
 a connection when the approved terms change. In all other cases, the
 configuration returned for a grant does not change during the lifetime
