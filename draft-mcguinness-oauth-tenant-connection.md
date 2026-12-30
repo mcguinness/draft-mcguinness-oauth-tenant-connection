@@ -128,9 +128,9 @@ informative:
 --- abstract
 
 This document defines an OAuth 2.0 protocol for authorizing a service
-between two tenants that belong to the same customer. Each provider
-independently verifies that the customer owns both tenants and obtains
-approval for the requested service.
+between two tenants that belong to the same customer. An administrator
+at each provider approves the service for the exact pair of tenants. A
+provider can also require evidence that the same customer owns both.
 
 One provider requests the service using Rich Authorization Requests and
 retrieves the approved configuration from a protected resource at the
@@ -152,16 +152,17 @@ administrator connects the organization's tenant at its identity
 provider to its tenant at the payroll service.
 
 Administrators typically exchange identifiers, metadata, and keys
-manually or through product-specific integrations. Even an administrator
-with valid credentials at both providers can select the wrong tenant, or
-be tricked into connecting one that an attacker controls. Users of that
-tenant could then sign in to the organization's payroll service.
+manually or through product-specific integrations. Each side is
+configured separately, and an error on one side can connect the wrong
+tenant. Users of that tenant could then sign in to the organization's
+payroll service.
 
 An application can serve many customers through one OAuth 2.0 client.
-Registering that client leaves two questions open for each customer. Do
-the selected tenants belong to the same customer? Has the customer
-authorized this service between them? Each provider answers both
-questions independently.
+Registering that client leaves two questions open for each customer.
+Which tenants should be connected? Has the customer authorized this
+service between them? At each provider, an authorized administrator
+answers both questions by approving the service for the exact pair of
+tenants.
 
 This protocol establishes a connection for one service between two
 tenants. One provider, the application, requests the service using the
@@ -172,11 +173,13 @@ records its side of the connection and can disable it independently
 
 Different administrators can control SSO and user provisioning. Even
 when the same person sets up both services, each requires separate
-approval. A provider can reuse evidence of common ownership for the
-purposes it covers ({{evidence}}).
+approval.
 
-This protocol specifies what each provider must verify. How providers
-obtain evidence of tenant ownership is outside its scope.
+Approval at both providers does not prove that the same customer owns
+both tenants. {{tenant-substitution}} describes the remaining risk. A
+provider can require separate evidence of ownership, and registration of
+a workload identity provider always requires it ({{ownership}}). How
+providers obtain that evidence is outside the scope of this document.
 
 ## Scope {#scope}
 
@@ -187,18 +190,18 @@ to define other services.
 
 FastFed {{FASTFED}} also automates setup of SSO and user provisioning
 and requires administrator confirmation at both providers. One handshake
-can configure several services within a federation relationship. FastFed
-does not require the providers to verify that both tenants belong to the
-same customer. This protocol requires each provider to do so, and gives
-each service its own approval and lifecycle. It also supports other
-services, such as registration of workload identity providers.
+can configure several services within a federation relationship. This
+protocol gives each service its own approval and lifecycle. It also
+supports other services, such as registration of workload identity
+providers.
 
 The following are outside the scope of this document:
 
 * Discovering a peer provider from an email address or domain.
 * Establishing trust between provider operators. Trust between operators
   does not establish who owns their tenants.
-* Connecting tenants that belong to different customers.
+* Connecting tenants that belong to different customers. A provider that
+  does not require ownership evidence might not detect this.
 * Migrating existing SSO configurations or preserving account continuity
   across independently established SSO configurations.
 
@@ -269,7 +272,7 @@ Connection
 : A trust relationship for one approved service between two tenants. Two
   tenants can have several connections.
 
-During setup, providers **verify** facts such as tenant ownership.
+During setup, providers **verify** facts such as issuer identifiers.
 Administrators **approve** a service for a specific pair of tenants and,
 where required, **confirm** the returned configuration. Each provider
 **commits** when it makes its own configuration effective.
@@ -287,11 +290,11 @@ Acme wants employees with accounts in tenant `A17` at its identity
 provider to sign in to tenant `P42` at Payroll. For SSO, Payroll is the
 application and the identity provider is the publisher.
 
-Payroll checks its records to verify that Acme owns both tenants and
-obtains an administrator's approval for SSO. It then requests SSO from
-the identity provider. The identity provider independently verifies
-ownership and obtains approval before it commits the configuration.
-Payroll retrieves and verifies the configuration, then commits it after
+Payroll verifies the identity provider and obtains an administrator's
+approval for SSO with `A17`. It then requests SSO from the identity
+provider. The identity provider verifies the request and obtains its own
+administrator's approval for SSO with `P42` before it commits the
+configuration. Payroll retrieves and verifies the configuration, then commits it after
 any required confirmation.
 
 If Acme also wants its identity provider to provision users at Payroll,
@@ -3204,9 +3207,9 @@ abandoned provisioning setup leaves SSO unchanged.
 
 Feedback on the following questions would help direct this document.
 
-1. Tenant verification: Can providers obtain the evidence that
-   {{evidence}} requires? Should another specification define an
-   interoperable way to obtain it?
+1. Tenant verification: Is approval by administrators at both providers
+   sufficient for SSO and user provisioning, or should these services
+   also require ownership evidence ({{ownership}})?
 2. Client authentication: For connection assertions, the assertion
    signature replaces the client authentication that Section 5 of
    {{I-D.ietf-oauth-client-id-metadata-document}} requires
