@@ -9,6 +9,7 @@
   "initiate_login_uri": "https://payroll.example/signin/start",
   "initiate_tenant_connection_uri": "https://payroll.example/connection/start",
   "scope": "openid email",
+  "grant_types": ["authorization_code", "client_credentials"],
   "token_endpoint_auth_methods_supported": ["private_key_jwt"],
   "token_endpoint_auth_signing_alg": "ES256",
   "authorization_details_types": [

@@ -38,7 +38,6 @@ WORKLOAD = section("workload")
 ACCESS = section("access")
 SETUP = section("authorization")
 INITIATION = section("initiation")
-JWT_POP = "urn:ietf:params:oauth:grant-type:jwt-pop"
 
 
 def fixture(name):
@@ -93,7 +92,6 @@ class Examples(unittest.TestCase):
         cls.registration = fixture("client-registration.json")
         cls.push, cls.issued, cls.read, cls.result = messages(SETUP)
         cls.later, = messages(ACCESS)
-        cls.assertion, = examples(ACCESS)
         cls.par, cls.token = cls.push[2], cls.issued[2]
         cls.par["authorization_details"] = json.loads(
             cls.par["authorization_details"], object_pairs_hook=unique)
@@ -172,11 +170,10 @@ class Examples(unittest.TestCase):
         self.assertTrue(m["token_endpoint_auth_signing_alg_values_supported"])
         self.assertTrue(m["dpop_signing_alg_values_supported"])
         self.assertCountEqual(m["grant_types_supported"], [
-            "authorization_code", JWT_POP, "urn:ietf:params:oauth:grant-type:deferred"])
+            "authorization_code", "client_credentials", "urn:ietf:params:oauth:grant-type:deferred"])
         self.assertIs(m["deferred_token_response_supported"], True)
         self.assertEqual(m["revocation_endpoint_token_type_values_supported"],
                          ["urn:ietf:params:oauth:token-type:deferral-code"])
-        self.assertIn("jkt", m["jwt_grant_cnf_methods_supported"])
         for name in ("pushed_authorization_request_endpoint", "authorization_endpoint",
                      "token_endpoint", "tenant_configuration_endpoint", "jwks_uri",
                      "revocation_endpoint"):
@@ -276,31 +273,24 @@ class Examples(unittest.TestCase):
         self.assertEqual(self.read[1]["Authorization"], "DPoP " + self.token["access_token"])
         self.assertEqual(self.read[1]["Accept"], "application/json")
 
-    def test_connection_assertion(self):
-        claims, request = self.assertion, self.later[2]
-        detail, = self.scim
-        # The application signs for its own tenant, so the values are exchanged.
-        self.assertEqual((claims["tenant"], claims["aud_tenant"]),
-                         (detail["aud_tenant"], detail["tenant"]))
-        self.assertEqual(claims["sub"], claims["tenant"])
-        self.assertEqual(claims["iss"], PROVISIONER)
-        self.assertEqual("https://" + urlsplit(claims["iss"]).netloc,
-                         self.scim_result["application"])
-        self.assertNotEqual(claims["sub"], claims["iss"])  # Not a client assertion.
-        self.assertEqual(claims["aud"], self.scim_result["issuer"])
-        self.assertTrue(0 < claims["exp"] - claims["iat"] <= 300)
-        self.assertTrue(claims["jti"])
-        self.assertEqual(set(claims["cnf"]), {"jkt"})
-        self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
-        self.assertEqual(set(request), {"grant_type", "assertion", "resource"})
-        self.assertEqual(request["grant_type"], JWT_POP)
+    def test_access_token_request(self):
+        request = self.later[2]
+        self.assertEqual(set(request), {
+            "grant_type", "client_assertion_type", "client_assertion",
+            "authorization_details", "resource"})
+        self.assertEqual(request["grant_type"], "client_credentials")
+        self.assertEqual(request["client_assertion_type"], self.par["client_assertion_type"])
+        self.assertNotEqual(request["client_assertion"], self.par["client_assertion"])
+        # The tenants keep the direction that they had at setup.
+        self.assertEqual(json.loads(request["authorization_details"],
+                                    object_pairs_hook=unique), self.scim)
         self.assertEqual(request["resource"], self.scim_result["scim_base_uri"])
-        self.assertEqual(claims["resource"], request["resource"])
-        self.assertNotIn("authorization_details", claims)
 
-    def test_assertion_media_type(self):
-        typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
-        self.assertIn("* Subtype name: " + typ + "\n", DRAFT)
+    def test_client_registers_both_grants(self):
+        self.assertEqual(self.registration["grant_types"],
+                         ["authorization_code", "client_credentials"])
+        self.assertLessEqual(set(self.registration["grant_types"]),
+                             set(self.metadata["grant_types_supported"]))
 
     def test_workload_assignment(self):
         self.assertEqual(self.workload["issuer"], BUILD)
