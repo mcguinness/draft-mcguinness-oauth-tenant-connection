@@ -20,11 +20,13 @@ Abstract
    common ownership.
 
    One provider requests the service using Rich Authorization Requests
-   and retrieves the approved configuration from the other.  This
-   document defines services for single sign-on with OpenID Connect or
-   SAML 2.0, user provisioning with the System for Cross-domain Identity
-   Management (SCIM), and registration of a workload identity provider.
-   It also defines a JWT grant for access after setup.
+   and retrieves the approved configuration from the other.  Where
+   supported, a JWT authorization grant provides access after setup.
+
+   This document defines services for single sign-on with OpenID Connect
+   or SAML 2.0, user provisioning with the System for Cross-domain
+   Identity Management (SCIM), and registration of a workload identity
+   provider.
 
 About This Document
 
@@ -261,13 +263,17 @@ Table of Contents
    without further confirmation (Section 4.6).
 
    The two commits are independent.  If the token response is lost, the
-   identity provider may already have committed.  Payroll can recover by
-   starting a new authorization with the same details (Section 5.1).
+   identity provider may already have committed.  Payroll abandons the
+   setup.  If the identity provider could still commit it, Payroll waits
+   until the commit deadline (Section 7.3.1) before starting a new
+   authorization with the same details (Section 5.1).
 
-   The requester can also start at the publisher (Section 6.1).  The
-   publisher can defer its token response (Section 6.2).  In either
-   case, the application sends the request and the publisher commits
-   first.
+   If verification and approval finish while the requester waits, an
+   application can set up SSO without publisher-initiated setup
+   (Section 6.1), deferred token responses (Section 6.2), or connection
+   assertions (Section 10).  Even when the publisher initiates setup or
+   defers the response, the application sends the request and the
+   publisher commits first.
 
 2.3.  Services and Provider Roles
 
@@ -342,6 +348,13 @@ Table of Contents
    Provider  An online service that hosts tenants.  Its operator is the
       organization that runs the service.
 
+   Application  The provider that requests and retrieves the approved
+      configuration, using a confidential OAuth client.
+
+   Publisher  The provider that authorizes the request and supplies the
+      approved configuration.  It operates the authorization server used
+      for setup and the tenant configuration endpoint (Section 4.5).
+
    Tenant  A customer's administrative domain at a provider.
 
    Qualified tenant identifier  A tenant identifier together with the
@@ -410,8 +423,8 @@ Table of Contents
    Authorization servers SHOULD support these documents.  An application
    can then use the same client identifier at every publisher without
    registering separately with each.  One identifier can also serve all
-   its tenants, except in the case described in Section 8.2.2.  The URL
-   needs to be stable, because a change of client requires a new
+   its tenants, except in the case described in Section 8.2.2.1.  The
+   URL needs to be stable, because a change of client requires a new
    connection (Section 7.1).
 
    The following requirements apply whenever the authorization server
@@ -551,12 +564,12 @@ Table of Contents
    sufficient and valid evidence, setup fails.  The provider MUST NOT
    rely on the administrators' approvals instead.
 
-   A provider might use a record from onboarding or federation that
-   documents verified ownership, or an authoritative directory
-   independent of the peer.  This document leaves the choice of source
-   to the provider.  The provider MUST respect each source's scope and
-   validity.  Within those limits, it can reuse evidence across services
-   (Appendix A.1).
+   A provider might use an onboarding or federation record that
+   documents verified ownership, or a directory that is independent of
+   the peer and authoritative for tenant ownership.  This document
+   leaves the choice of source to the provider.  The provider MUST
+   respect each source's scope and validity.  Within those limits, it
+   can reuse evidence across services (Appendix A.1).
 
    Client permission, consent, browser or client input, approvals or
    their results, existing connections, and a person's confirmation of a
@@ -608,7 +621,10 @@ Table of Contents
 
    The provider MUST bind approval to one setup, the service type, both
    qualified tenant identifiers, the client identifier, and all other
-   approved terms.  The scope depends on the provider's role.
+   approved terms.  Section 3.5 describes how to bind an approval
+   granted before setup starts.
+
+   The scope depends on the provider's role.
 
    *  At the application, approval covers the values known before the
       pushed authorization request.  Any required confirmation covers
@@ -627,6 +643,8 @@ Table of Contents
    until it commits.
 
 3.5.  Separate and Advance Approval
+
+   Separate approval and advance approval are each OPTIONAL.
 
    The requester may lack authority, or policy may require separate
    approval.  Whenever another administrator approves, the provider MUST
@@ -648,8 +666,8 @@ Table of Contents
 
    For example, a Payroll administrator approves SSO for P42 and A17 in
    advance.  A request for P42 and A66 leaves that approval available.
-   Once Payroll binds the approval to a matching setup, a retry needs
-   fresh approval even if the original setup failed.
+   Once Payroll binds the approval to a matching setup, a new setup
+   needs fresh approval even if the original setup failed.
 
 3.6.  Checks During Setup
 
@@ -1672,7 +1690,8 @@ Table of Contents
    prohibition.
 
    The decision applies only to that setup.  The prohibition remains in
-   effect for all other setups until the provider commits.
+   effect for all other setups until the provider commits.  Only then
+   does the decision lift the prohibition.
 
    Restoration does not resume canceled work.  It requires a new setup,
    unless the service permits a provider to re-enable a disabled
@@ -1691,9 +1710,10 @@ Table of Contents
 
 8.1.  Existing SSO Configurations
 
-   An SSO configuration connects two tenants for sign-in.  This includes
-   disabled configurations, regardless of protocol or how the providers
-   created them.  Password login does not count.
+   An SSO configuration is any configuration that enables single sign-on
+   between two tenants, regardless of the sign-in protocol and of how it
+   was created.  A disabled configuration still counts, but password
+   login does not.
 
    Each provider MUST reject setup if the tenants already have an SSO
    configuration.  The only exceptions are identical retries and updates
@@ -1870,7 +1890,7 @@ Table of Contents
       for this connection and no others.  The order has no meaning, but
       the identity provider MUST NOT change it while the set of
       locations is unchanged, because arrays are compared in order
-      (Section 4.1).
+      (Section 4.1.1).
 
    In this response, the identity provider registers one ACS location
    for P42.
@@ -1892,7 +1912,7 @@ Table of Contents
    might have to remove its connection and relink accounts
    (Section 8.5).
 
-8.3.3.  Validating Metadata During Setup
+8.3.3.  Validating Metadata
 
    The publisher validates the service provider's metadata as part of
    tenant verification (Section 3.3).  The application validates the
@@ -1945,6 +1965,8 @@ Table of Contents
    location serves the requested application tenant.
 
 8.3.4.1.  Sending and Receiving Assertions
+
+   The following requirements apply to assertions for this connection.
 
    *  The application MUST request and accept assertions only at the
       returned locations and only with the HTTP POST binding.  If an
@@ -2318,7 +2340,7 @@ Table of Contents
 9.4.2.2.  Bulk Requests and Errors
 
    For bulk requests (Section 3.7 of [RFC7644]), the publisher MUST
-   apply all these requirements to each operation.
+   apply all the requirements in Section 9.4.2 to each operation.
 
    For each change prohibited on this connection, the publisher MUST
    respond to that operation with HTTP status code 403 and a SCIM error
@@ -2347,7 +2369,7 @@ Table of Contents
       service.
 
    The restrictions on privileged accounts and groups still apply
-   (Section 9.4.2).
+   (Section 9.4.2.1).
 
    If a create request fails with HTTP status code 409 because a value
    is already in use (Section 3.3 of [RFC7644]), the application MUST
@@ -2554,8 +2576,8 @@ Table of Contents
        gives the application access to the resource identified by the
        resource claim.  Until the signature is verified, these values
        serve only to select the connection.  They are compared exactly
-       (Section 4.1).  A connection gives access only to resources that
-       the specification for the service allows (Section 12).
+       (Section 4.1.1).  A connection gives access only to resources
+       that the specification for the service allows (Section 12).
 
    2.  *Signature.* The signature is valid under the current keys
        (Section 7.4.1) from the registration of the client bound to that
@@ -3098,7 +3120,7 @@ Table of Contents
    that signs its connection assertions can do the same without an
    administrator, until the publisher disables the connection or stops
    trusting the key.  The changes remain after the connection ends.  The
-   restrictions in Section 9.4.2 protect privileged accounts and
+   restrictions in Section 9.4.2.1 protect privileged accounts and
    accounts from other sources.  Publishers SHOULD also permit only the
    operations and attributes that the service needs.
 

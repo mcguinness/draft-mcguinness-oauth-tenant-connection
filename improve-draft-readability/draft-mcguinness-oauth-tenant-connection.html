@@ -12,11 +12,11 @@ of the same customer. Each connection authorizes one service for one
 pair of tenants. An administrator at each provider approves the service.
 A provider can also require independent evidence of common ownership. 
        One provider requests the service using Rich Authorization Requests and
-retrieves the approved configuration from the other. This document
-defines services for single sign-on with OpenID Connect or SAML 2.0,
-user provisioning with the System for Cross-domain Identity Management
-(SCIM), and registration of a workload identity provider. It also
-defines a JWT grant for access after setup. 
+retrieves the approved configuration from the other. Where supported,
+a JWT authorization grant provides access after setup. 
+       This document defines services for single sign-on with OpenID Connect
+or SAML 2.0, user provisioning with the System for Cross-domain Identity
+Management (SCIM), and registration of a workload identity provider. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="federation" name="keyword">
@@ -1096,11 +1096,11 @@ of the same customer. Each connection authorizes one service for one
 pair of tenants. An administrator at each provider approves the service.
 A provider can also require independent evidence of common ownership.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 <p id="section-abstract-2">One provider requests the service using Rich Authorization Requests and
-retrieves the approved configuration from the other. This document
-defines services for single sign-on with OpenID Connect or SAML 2.0,
-user provisioning with the System for Cross-domain Identity Management
-(SCIM), and registration of a workload identity provider. It also
-defines a JWT grant for access after setup.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+retrieves the approved configuration from the other. Where supported,
+a JWT authorization grant provides access after setup.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">This document defines services for single sign-on with OpenID Connect
+or SAML 2.0, user provisioning with the System for Cross-domain Identity
+Management (SCIM), and registration of a workload identity provider.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1593,11 +1593,16 @@ Application (P42)                                    Publisher (A17)
 access to employee accounts. In this example, Payroll can commit without
 further confirmation (<a href="#completion" class="auto internal xref">Section 4.6</a>).<a href="#section-2.2-3" class="pilcrow">¶</a></p>
 <p id="section-2.2-4">The two commits are independent. If the token response is lost, the
-identity provider may already have committed. Payroll can recover by
-starting a new authorization with the same details (<a href="#recovery" class="auto internal xref">Section 5.1</a>).<a href="#section-2.2-4" class="pilcrow">¶</a></p>
-<p id="section-2.2-5">The requester can also start at the publisher (<a href="#initiation" class="auto internal xref">Section 6.1</a>).
-The publisher can defer its token response (<a href="#deferral" class="auto internal xref">Section 6.2</a>). In either
-case, the application sends the request and the publisher commits first.<a href="#section-2.2-5" class="pilcrow">¶</a></p>
+identity provider may already have committed. Payroll abandons the
+setup. If the identity provider could still commit it, Payroll waits
+until the commit deadline (<a href="#commit-deadlines" class="auto internal xref">Section 7.3.1</a>) before starting a new
+authorization with the same details (<a href="#recovery" class="auto internal xref">Section 5.1</a>).<a href="#section-2.2-4" class="pilcrow">¶</a></p>
+<p id="section-2.2-5">If verification and approval finish while the requester waits, an
+application can set up SSO without publisher-initiated setup
+(<a href="#initiation" class="auto internal xref">Section 6.1</a>), deferred token responses (<a href="#deferral" class="auto internal xref">Section 6.2</a>), or connection
+assertions (<a href="#access" class="auto internal xref">Section 10</a>). Even when the publisher initiates setup or
+defers the response, the application sends the request and the
+publisher commits first.<a href="#section-2.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="service-comparison">
@@ -1736,45 +1741,58 @@ appear in all capitals, as shown here.<a href="#section-2.4-1" class="pilcrow">�
 that runs the service.<a href="#section-2.5-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.3">Tenant</dt>
+<dt id="section-2.5-2.3">Application</dt>
           <dd style="margin-left: 1.5em" id="section-2.5-2.4">
-            <p id="section-2.5-2.4.1">A customer's administrative domain at a provider.<a href="#section-2.5-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-2.5-2.4.1">The provider that requests and retrieves the approved configuration,
+using a confidential OAuth client.<a href="#section-2.5-2.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.5">Qualified tenant identifier</dt>
+<dt id="section-2.5-2.5">Publisher</dt>
           <dd style="margin-left: 1.5em" id="section-2.5-2.6">
-            <p id="section-2.5-2.6.1">A tenant identifier together with the provider identifier that gives
+            <p id="section-2.5-2.6.1">The provider that authorizes the request and supplies the approved
+configuration. It operates the authorization server used for setup and
+the tenant configuration endpoint (<a href="#read" class="auto internal xref">Section 4.5</a>).<a href="#section-2.5-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-2.5-2.7">Tenant</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.8">
+            <p id="section-2.5-2.8.1">A customer's administrative domain at a provider.<a href="#section-2.5-2.8.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-2.5-2.9">Qualified tenant identifier</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.10">
+            <p id="section-2.5-2.10.1">A tenant identifier together with the provider identifier that gives
 it meaning. Different providers can assign the same tenant identifier.
 During setup, the application uses its origin (<a href="#client" class="auto internal xref">Section 3.1</a>) and
 <code>aud_tenant</code>. The publisher uses its authorization server's issuer
-identifier and <code>tenant</code>.<a href="#section-2.5-2.6.1" class="pilcrow">¶</a></p>
+identifier and <code>tenant</code>.<a href="#section-2.5-2.10.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.7">Connection</dt>
-          <dd style="margin-left: 1.5em" id="section-2.5-2.8">
-            <p id="section-2.5-2.8.1">A trust relationship for one approved service between two tenants.<a href="#section-2.5-2.8.1" class="pilcrow">¶</a></p>
+<dt id="section-2.5-2.11">Connection</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.12">
+            <p id="section-2.5-2.12.1">A trust relationship for one approved service between two tenants.<a href="#section-2.5-2.12.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.9">Trusted operator information</dt>
-          <dd style="margin-left: 1.5em" id="section-2.5-2.10">
-            <p id="section-2.5-2.10.1">Information about an operator or its tenant assignments from an
+<dt id="section-2.5-2.13">Trusted operator information</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.14">
+            <p id="section-2.5-2.14.1">Information about an operator or its tenant assignments from an
 authenticated source. The source is independent of the browser and of
 the messages exchanged during setup. It can cover one tenant or all
 tenants. A provider can reuse it within its scope while it remains
-valid.<a href="#section-2.5-2.10.1" class="pilcrow">¶</a></p>
+valid.<a href="#section-2.5-2.14.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.11">Per-tenant issuer</dt>
-          <dd style="margin-left: 1.5em" id="section-2.5-2.12">
-            <p id="section-2.5-2.12.1">An issuer identifier that its operator assigned to one tenant. An
+<dt id="section-2.5-2.15">Per-tenant issuer</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.16">
+            <p id="section-2.5-2.16.1">An issuer identifier that its operator assigned to one tenant. An
 issuer is treated as a per-tenant issuer unless trusted operator
-information shows that it serves several tenants.<a href="#section-2.5-2.12.1" class="pilcrow">¶</a></p>
+information shows that it serves several tenants.<a href="#section-2.5-2.16.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-2.5-2.13">Ownership evidence</dt>
-          <dd style="margin-left: 1.5em" id="section-2.5-2.14">
-            <p id="section-2.5-2.14.1">Evidence of which customer owns a tenant, independent of any
-particular setup. Identifying the operator alone is insufficient.<a href="#section-2.5-2.14.1" class="pilcrow">¶</a></p>
+<dt id="section-2.5-2.17">Ownership evidence</dt>
+          <dd style="margin-left: 1.5em" id="section-2.5-2.18">
+            <p id="section-2.5-2.18.1">Evidence of which customer owns a tenant, independent of any
+particular setup. Identifying the operator alone is insufficient.<a href="#section-2.5-2.18.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1827,7 +1845,7 @@ Document (<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="ci
 servers <span class="bcp14">SHOULD</span> support these documents. An application can then use the
 same client identifier at every publisher without registering separately
 with each. One identifier can also serve all its tenants, except in the
-case described in <a href="#oidc-processing" class="auto internal xref">Section 8.2.2</a>. The URL needs to be stable,
+case described in <a href="#oidc-clients" class="auto internal xref">Section 8.2.2.1</a>. The URL needs to be stable,
 because a change of client requires a new connection
 (<a href="#connection-state" class="auto internal xref">Section 7.1</a>).<a href="#section-3.1.1-2" class="pilcrow">¶</a></p>
 <p id="section-3.1.1-3">The following requirements apply whenever the authorization server uses
@@ -1993,12 +2011,12 @@ administrator to approve the service, including in advance
 (<a href="#separate-approval" class="auto internal xref">Section 3.5</a>) or during deferral (<a href="#deferral" class="auto internal xref">Section 6.2</a>). If it cannot
 obtain sufficient and valid evidence, setup fails. The provider <span class="bcp14">MUST NOT</span>
 rely on the administrators' approvals instead.<a href="#section-3.3.1-2" class="pilcrow">¶</a></p>
-<p id="section-3.3.1-3">A provider might use a record from onboarding or federation that
-documents verified ownership, or an authoritative directory independent
-of the peer. This document leaves the choice of source to the provider.
-The provider <span class="bcp14">MUST</span> respect each source's scope and validity. Within
-those limits, it can reuse evidence across services
-(<a href="#ownership-example" class="auto internal xref">Appendix A.1</a>).<a href="#section-3.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-3.3.1-3">A provider might use an onboarding or federation record that documents
+verified ownership, or a directory that is independent of the peer and
+authoritative for tenant ownership. This document leaves the choice of
+source to the provider. The provider <span class="bcp14">MUST</span> respect each source's scope
+and validity. Within those limits, it can reuse evidence across
+services (<a href="#ownership-example" class="auto internal xref">Appendix A.1</a>).<a href="#section-3.3.1-3" class="pilcrow">¶</a></p>
 <p id="section-3.3.1-4">Client permission, consent, browser or client input, approvals or their
 results, existing connections, and a person's confirmation of a
 particular tenant pair <span class="bcp14">MUST NOT</span> be used as ownership evidence.<a href="#section-3.3.1-4" class="pilcrow">¶</a></p>
@@ -2061,24 +2079,26 @@ affects.<a href="#section-3.4.2-3.3.1" class="pilcrow">¶</a></p>
           </ul>
 <p id="section-3.4.2-4">The provider <span class="bcp14">MUST</span> bind approval to one setup, the service type, both
 qualified tenant identifiers, the client identifier, and all other
-approved terms. The scope depends on the provider's role.<a href="#section-3.4.2-4" class="pilcrow">¶</a></p>
+approved terms. <a href="#separate-approval" class="auto internal xref">Section 3.5</a> describes how to bind an approval
+granted before setup starts.<a href="#section-3.4.2-4" class="pilcrow">¶</a></p>
+<p id="section-3.4.2-5">The scope depends on the provider's role.<a href="#section-3.4.2-5" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-3.4.2-5.1">
-              <p id="section-3.4.2-5.1.1">At the application, approval covers the values known before the pushed
+<li class="normal" id="section-3.4.2-6.1">
+              <p id="section-3.4.2-6.1.1">At the application, approval covers the values known before the pushed
 authorization request. Any required confirmation covers the returned
-configuration (<a href="#completion" class="auto internal xref">Section 4.6</a>).<a href="#section-3.4.2-5.1.1" class="pilcrow">¶</a></p>
+configuration (<a href="#completion" class="auto internal xref">Section 4.6</a>).<a href="#section-3.4.2-6.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-3.4.2-5.2">
-              <p id="section-3.4.2-5.2.1">At the publisher, approval covers the complete configuration it will
-commit.<a href="#section-3.4.2-5.2.1" class="pilcrow">¶</a></p>
+            <li class="normal" id="section-3.4.2-6.2">
+              <p id="section-3.4.2-6.2.1">At the publisher, approval covers the complete configuration it will
+commit.<a href="#section-3.4.2-6.2.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-3.4.2-6">In both cases, the covered values include verified identifiers,
+<p id="section-3.4.2-7">In both cases, the covered values include verified identifiers,
 endpoints, and tenant assignments in referenced metadata. If a covered
 value changes during setup, even at the same URL, the provider <span class="bcp14">MUST</span>
-stop. Verified key rotation alone does not invalidate approval.<a href="#section-3.4.2-6" class="pilcrow">¶</a></p>
-<p id="section-3.4.2-7">Each provider <span class="bcp14">MUST</span> limit the approval's lifetime and allow revocation
-until it commits.<a href="#section-3.4.2-7" class="pilcrow">¶</a></p>
+stop. Verified key rotation alone does not invalidate approval.<a href="#section-3.4.2-7" class="pilcrow">¶</a></p>
+<p id="section-3.4.2-8">Each provider <span class="bcp14">MUST</span> limit the approval's lifetime and allow revocation
+until it commits.<a href="#section-3.4.2-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2088,24 +2108,25 @@ until it commits.<a href="#section-3.4.2-7" class="pilcrow">¶</a></p>
         <h3 id="name-separate-and-advance-approv">
 <a href="#section-3.5" class="section-number selfRef">3.5. </a><a href="#name-separate-and-advance-approv" class="section-name selfRef">Separate and Advance Approval</a>
         </h3>
-<p id="section-3.5-1">The requester may lack authority, or policy may require separate
+<p id="section-3.5-1">Separate approval and advance approval are each <span class="bcp14">OPTIONAL</span>.<a href="#section-3.5-1" class="pilcrow">¶</a></p>
+<p id="section-3.5-2">The requester may lack authority, or policy may require separate
 approval. Whenever another administrator approves, the provider <span class="bcp14">MUST</span>
 actively authenticate that administrator for the approval and <span class="bcp14">MUST</span>
-identify the requester to that administrator.<a href="#section-3.5-1" class="pilcrow">¶</a></p>
-<p id="section-3.5-2">An administrator can also approve a service before setup starts. The
+identify the requester to that administrator.<a href="#section-3.5-2" class="pilcrow">¶</a></p>
+<p id="section-3.5-3">An administrator can also approve a service before setup starts. The
 provider <span class="bcp14">MUST</span> then identify to the administrator who can use the
-approval, instead of the requester.<a href="#section-3.5-2" class="pilcrow">¶</a></p>
-<p id="section-3.5-3">When a setup reaches the point where the provider would ask for
+approval, instead of the requester.<a href="#section-3.5-3" class="pilcrow">¶</a></p>
+<p id="section-3.5-4">When a setup reaches the point where the provider would ask for
 approval, the provider <span class="bcp14">MUST</span> bind the advance approval to that setup if
 the approval is not yet bound, the requester is permitted to use it, and
-all values that it covers match (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>).<a href="#section-3.5-3" class="pilcrow">¶</a></p>
-<p id="section-3.5-4">Once bound, the approval <span class="bcp14">MUST NOT</span> be used for another setup, even if
+all values that it covers match (<a href="#admin-approval" class="auto internal xref">Section 3.4.2</a>).<a href="#section-3.5-4" class="pilcrow">¶</a></p>
+<p id="section-3.5-5">Once bound, the approval <span class="bcp14">MUST NOT</span> be used for another setup, even if
 the first one fails or is abandoned. A setup with different values
-needs its own approval and does not use up the advance approval.<a href="#section-3.5-4" class="pilcrow">¶</a></p>
-<p id="section-3.5-5">For example, a Payroll administrator approves SSO for <code>P42</code> and <code>A17</code>
+needs its own approval and does not use up the advance approval.<a href="#section-3.5-5" class="pilcrow">¶</a></p>
+<p id="section-3.5-6">For example, a Payroll administrator approves SSO for <code>P42</code> and <code>A17</code>
 in advance. A request for <code>P42</code> and <code>A66</code> leaves that approval
 available. Once Payroll binds the approval to a matching setup, a
-retry needs fresh approval even if the original setup failed.<a href="#section-3.5-5" class="pilcrow">¶</a></p>
+new setup needs fresh approval even if the original setup failed.<a href="#section-3.5-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="rechecks">
@@ -3524,7 +3545,8 @@ local administrator authorized to configure the service explicitly
 decides to lift it. The provider <span class="bcp14">MAY</span> obtain this separate decision when
 it obtains approval. Approval alone <span class="bcp14">MUST NOT</span> lift the prohibition.<a href="#section-7.6-2" class="pilcrow">¶</a></p>
 <p id="section-7.6-3">The decision applies only to that setup. The prohibition remains in
-effect for all other setups until the provider commits.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
+effect for all other setups until the provider commits. Only then does
+the decision lift the prohibition.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
 <p id="section-7.6-4">Restoration does not resume canceled work. It requires a new setup,
 unless the service permits a provider to re-enable a disabled connection
 (<a href="#sso-enable" class="auto internal xref">Section 8.6.1</a>). Unless the service requires prior removal, the
@@ -3549,9 +3571,10 @@ accounts, and disabling sign-in.<a href="#section-8-1" class="pilcrow">¶</a></p
         <h3 id="name-existing-sso-configurations">
 <a href="#section-8.1" class="section-number selfRef">8.1. </a><a href="#name-existing-sso-configurations" class="section-name selfRef">Existing SSO Configurations</a>
         </h3>
-<p id="section-8.1-1">An SSO configuration connects two tenants for sign-in. This includes
-disabled configurations, regardless of protocol or how the providers
-created them. Password login does not count.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
+<p id="section-8.1-1">An SSO configuration is any configuration that enables single sign-on
+between two tenants, regardless of the sign-in protocol and of how it
+was created. A disabled configuration still counts, but password login
+does not.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
 <p id="section-8.1-2">Each provider <span class="bcp14">MUST</span> reject setup if the tenants already have an SSO
 configuration. The only exceptions are identical retries and updates
 (<a href="#update" class="auto internal xref">Section 7.2</a>) of an active connection established under this section.
@@ -3799,7 +3822,7 @@ string.<a href="#section-8.3.2-2.4.1" class="pilcrow">¶</a></p>
 exact HTTPS URL of an ACS location. The array <span class="bcp14">MUST</span> contain every
 location that the identity provider registered for this connection and
 no others. The order has no meaning, but the identity provider <span class="bcp14">MUST NOT</span> change it while the set of locations is unchanged, because arrays
-are compared in order (<a href="#details" class="auto internal xref">Section 4.1</a>).<a href="#section-8.3.2-2.6.1" class="pilcrow">¶</a></p>
+are compared in order (<a href="#comparison" class="auto internal xref">Section 4.1.1</a>).<a href="#section-8.3.2-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 </dl>
@@ -3827,8 +3850,8 @@ might have to remove its connection and relink accounts (<a href="#accounts" cla
 </div>
 <div id="saml-validation">
 <section id="section-8.3.3">
-          <h4 id="name-validating-metadata-during-">
-<a href="#section-8.3.3" class="section-number selfRef">8.3.3. </a><a href="#name-validating-metadata-during-" class="section-name selfRef">Validating Metadata During Setup</a>
+          <h4 id="name-validating-metadata">
+<a href="#section-8.3.3" class="section-number selfRef">8.3.3. </a><a href="#name-validating-metadata" class="section-name selfRef">Validating Metadata</a>
           </h4>
 <p id="section-8.3.3-1">The publisher validates the service provider's metadata as part of
 tenant verification (<a href="#evidence" class="auto internal xref">Section 3.3</a>). The application validates the
@@ -3881,27 +3904,28 @@ serves the requested application tenant.<a href="#section-8.3.4-3" class="pilcro
             <h5 id="name-sending-and-receiving-asser">
 <a href="#section-8.3.4.1" class="section-number selfRef">8.3.4.1. </a><a href="#name-sending-and-receiving-asser" class="section-name selfRef">Sending and Receiving Assertions</a>
             </h5>
+<p id="section-8.3.4.1-1">The following requirements apply to assertions for this connection.<a href="#section-8.3.4.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-8.3.4.1-1.1">
-                <p id="section-8.3.4.1-1.1.1">The application <span class="bcp14">MUST</span> request and accept assertions only at the
+<li class="normal" id="section-8.3.4.1-2.1">
+                <p id="section-8.3.4.1-2.1.1">The application <span class="bcp14">MUST</span> request and accept assertions only at the
 returned locations and only with the HTTP POST binding. If an
 authentication request contains an index, the metadata entry with that
-index <span class="bcp14">MUST</span> have this binding.<a href="#section-8.3.4.1-1.1.1" class="pilcrow">¶</a></p>
+index <span class="bcp14">MUST</span> have this binding.<a href="#section-8.3.4.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-8.3.4.1-1.2">
-                <p id="section-8.3.4.1-1.2.1">The identity provider <span class="bcp14">MUST</span> send assertions only to a registered
+              <li class="normal" id="section-8.3.4.1-2.2">
+                <p id="section-8.3.4.1-2.2.1">The identity provider <span class="bcp14">MUST</span> send assertions only to a registered
 location and only with the HTTP POST binding. If the authentication
 request or the default in the metadata (Section 3.4.1 of
 <span>[<a href="#SAML2-CORE" class="cite xref">SAML2-CORE</a>]</span>) selects another location or binding, the identity
-provider does not send an assertion.<a href="#section-8.3.4.1-1.2.1" class="pilcrow">¶</a></p>
+provider does not send an assertion.<a href="#section-8.3.4.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-8.3.4.1-1.3">
-                <p id="section-8.3.4.1-1.3.1">The identity provider <span class="bcp14">MUST NOT</span> send an assertion to a registered
+              <li class="normal" id="section-8.3.4.1-2.3">
+                <p id="section-8.3.4.1-2.3.1">The identity provider <span class="bcp14">MUST NOT</span> send an assertion to a registered
 location that the latest validated metadata of the service provider
 does not list with this binding. If no registered location is listed,
 it sends no assertions for the connection until one is listed again or
 an update (<a href="#update" class="auto internal xref">Section 7.2</a>) registers another. The connection remains
-active.<a href="#section-8.3.4.1-1.3.1" class="pilcrow">¶</a></p>
+active.<a href="#section-8.3.4.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </section>
@@ -4380,7 +4404,7 @@ further restrict operations and attributes.<a href="#section-9.4.2.1-3" class="p
 <a href="#section-9.4.2.2" class="section-number selfRef">9.4.2.2. </a><a href="#name-bulk-requests-and-errors" class="section-name selfRef">Bulk Requests and Errors</a>
             </h5>
 <p id="section-9.4.2.2-1">For bulk requests (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.7" class="relref">Section 3.7</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>), the publisher <span class="bcp14">MUST</span>
-apply all these requirements to each operation.<a href="#section-9.4.2.2-1" class="pilcrow">¶</a></p>
+apply all the requirements in <a href="#scim-operations" class="auto internal xref">Section 9.4.2</a> to each operation.<a href="#section-9.4.2.2-1" class="pilcrow">¶</a></p>
 <p id="section-9.4.2.2-2">For each change prohibited on this connection, the publisher <span class="bcp14">MUST</span>
 respond to that operation with HTTP status code 403 and a SCIM error
 response (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.12" class="relref">Section 3.12</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>).
@@ -4417,7 +4441,7 @@ connection. This decision is separate from approving the service.<a href="#secti
 </li>
         </ul>
 <p id="section-9.5-4">The restrictions on privileged accounts and groups still apply
-(<a href="#scim-operations" class="auto internal xref">Section 9.4.2</a>).<a href="#section-9.5-4" class="pilcrow">¶</a></p>
+(<a href="#scim-permissions" class="auto internal xref">Section 9.4.2.1</a>).<a href="#section-9.5-4" class="pilcrow">¶</a></p>
 <p id="section-9.5-5">If a create request fails with HTTP status code 409 because a value is
 already in use (<span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.3" class="relref">Section 3.3</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>), the application <span class="bcp14">MUST NOT</span>
 treat this alone as evidence that the existing resource represents the
@@ -4726,8 +4750,8 @@ connection matches the <code>iss</code>, <code>tenant</code>, and <code>aud_tena
 gives the application access to the resource identified by the
 <code>resource</code> claim. Until the signature is verified, these values
 serve only to select the connection. They are compared exactly
-(<a href="#details" class="auto internal xref">Section 4.1</a>). A connection gives access only to resources that the
-specification for the service allows (<a href="#profiles" class="auto internal xref">Section 12</a>).<a href="#section-10.4-2.1.1" class="pilcrow">¶</a></p>
+(<a href="#comparison" class="auto internal xref">Section 4.1.1</a>). A connection gives access only to resources that
+the specification for the service allows (<a href="#profiles" class="auto internal xref">Section 12</a>).<a href="#section-10.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-10.4-2.2">
             <p id="section-10.4-2.2.1"><strong>Signature.</strong> The signature is valid under the current keys
@@ -5397,8 +5421,8 @@ such as an email address. An attacker who obtains a key that signs its
 connection assertions can do the same without an administrator, until
 the publisher disables the connection or stops trusting the key. The
 changes remain after the connection ends. The restrictions in
-<a href="#scim-operations" class="auto internal xref">Section 9.4.2</a> protect privileged accounts and accounts from other
-sources. Publishers <span class="bcp14">SHOULD</span> also permit only the operations and
+<a href="#scim-permissions" class="auto internal xref">Section 9.4.2.1</a> protect privileged accounts and accounts from
+other sources. Publishers <span class="bcp14">SHOULD</span> also permit only the operations and
 attributes that the service needs.<a href="#section-13.8-1" class="pilcrow">¶</a></p>
 <p id="section-13.8-2">While provisioning is disabled, the publisher does not learn that a user
 has left, and the user's account remains active.<a href="#section-13.8-2" class="pilcrow">¶</a></p>
