@@ -3209,6 +3209,16 @@ class UserProvisioning(unittest.TestCase):
                 self.assertEqual([self.operate(self.connection, *operation)
                                   for operation in operations], expected)
 
+    def test_reads_can_include_accounts_from_other_sources(self):
+        self.assertIn("Before approval, the publisher MUST tell its administrator whether "
+                      "the application will be able to read users and groups that were not "
+                      "provisioned through this connection",
+                      " ".join(section("scim-approval").split()))
+        self.assertIn("The restrictions on accounts and groups from other sources apply to "
+                      "changes. Unless the publisher also restricts reads, the application "
+                      "can read all users and groups of the tenant.",
+                      " ".join(section("scim-operations").split()))
+
     def test_new_setup_owns_earlier_accounts_only_by_explicit_decision(self):
         operations = [("P42", "Users", "u1", {"active": False}),
                       ("P42", "Groups", "staff", {"members": {"u1"}}),

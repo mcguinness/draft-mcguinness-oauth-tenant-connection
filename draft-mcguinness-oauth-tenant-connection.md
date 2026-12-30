@@ -2442,6 +2442,10 @@ MUST verify the following:
 * At the application, the administrator has authority to disclose the
   users and groups of `aud_tenant` to the publisher.
 
+Before approval, the publisher MUST tell its administrator whether the
+application will be able to read users and groups that were not
+provisioned through this connection ({{scim-operations}}).
+
 ## Configuration Response {#scim-response}
 
 The configuration response ({{config-response}}) contains the following
@@ -2530,6 +2534,10 @@ changes to attributes, such as `roles` and `entitlements`, and to group
 memberships, including nested and dynamically calculated ones
 ({{Section 4.1.2 of RFC7643}}). It can further restrict the operations
 and attributes that it permits.
+
+The restrictions on accounts and groups from other sources apply to
+changes. Unless the publisher also restricts reads, the application can
+read all users and groups of the tenant.
 
 If a change is not permitted for this connection, the publisher MUST
 respond to that operation with HTTP status code 403 and a SCIM error
@@ -3095,7 +3103,9 @@ reuse of SAML identifiers and locations ({{saml-reuse}}).
 
 After setup, user provisioning ({{scim}}) transfers personal data. The
 application SHOULD send only the users, groups, and attributes the
-publisher needs.
+publisher needs. The application can also read personal data of users
+from other sources, unless the publisher restricts this
+({{scim-operations}}).
 
 # IANA Considerations
 
