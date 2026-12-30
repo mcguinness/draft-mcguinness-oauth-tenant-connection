@@ -1490,15 +1490,16 @@ Management (SCIM), and registration of a workload identity provider.<a href="#se
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
 <p id="section-1-1">An organization can have a separate administrative domain, or tenant,
-at each of several online providers. To enable services such as single
+at each of several online services. To enable services such as single
 sign-on (SSO) and user provisioning, the providers need to identify the
 organization's tenants and agree on the configuration of each service.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">Administrators typically exchange identifiers, metadata, and keys
 manually or through product-specific integrations. Replacing shared
 secrets with federated credentials does not remove this step, because
-administrators still copy issuers, endpoints, and client identifiers.
-Each provider is configured separately. An error at either provider can
-give users of one tenant access to another customer's resources.<a href="#section-1-2" class="pilcrow">¶</a></p>
+administrators often still copy issuers, endpoints, and client
+identifiers. Each provider is configured separately. An error at either
+provider can give users of one tenant access to another customer's
+resources.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <p id="section-1-3">An application can serve many customers through a single OAuth 2.0
 client. Registration of the client does not establish which tenants
 are to be connected or which services the customer has authorized
@@ -2847,7 +2848,7 @@ response is pending (<a href="#polling" class="auto internal xref">Section 6.2.2
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Poll response lost, or a poll returned an HTTP 5xx status code</td>
-              <td class="text-left" rowspan="1" colspan="1">Poll again with the same deferral code. If the server returns <code>invalid_grant</code>, the publisher might have committed. Abandon the setup and start a new authorization with the same details.</td>
+              <td class="text-left" rowspan="1" colspan="1">Poll again with the same deferral code. If the server returns <code>invalid_grant</code>, the publisher might have committed. Abandon the setup and start a new authorization with the same details (<a href="#commit-deadlines" class="auto internal xref">Section 7.3.1</a>).</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Configuration GET interrupted</td>
@@ -3456,9 +3457,10 @@ time.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
           <h4 id="name-when-another-setup-can-begi">
 <a href="#section-7.3.1" class="section-number selfRef">7.3.1. </a><a href="#name-when-another-setup-can-begi" class="section-name selfRef">When Another Setup Can Begin</a>
           </h4>
-<p id="section-7.3.1-1">A setup is pending from the time the application sends the pushed
-authorization request until the application commits it or, if the
-application abandons it, until the publisher can no longer commit it.<a href="#section-7.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-7.3.1-1">For these rules, a setup is pending from the time the application sends
+the pushed authorization request until the application commits it or, if
+the application abandons it, until the publisher can no longer commit
+it.<a href="#section-7.3.1-1" class="pilcrow">¶</a></p>
 <p id="section-7.3.1-2">The application abandons a setup when it ends the setup without
 committing, for example because a check fails or the setup is canceled
 (<a href="#disable" class="auto internal xref">Section 7.5</a>). The application <span class="bcp14">MUST NOT</span> commit the configuration of an

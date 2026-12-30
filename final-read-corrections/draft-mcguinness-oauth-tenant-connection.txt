@@ -179,7 +179,7 @@ Table of Contents
 1.  Introduction
 
    An organization can have a separate administrative domain, or tenant,
-   at each of several online providers.  To enable services such as
+   at each of several online services.  To enable services such as
    single sign-on (SSO) and user provisioning, the providers need to
    identify the organization's tenants and agree on the configuration of
    each service.
@@ -187,9 +187,10 @@ Table of Contents
    Administrators typically exchange identifiers, metadata, and keys
    manually or through product-specific integrations.  Replacing shared
    secrets with federated credentials does not remove this step, because
-   administrators still copy issuers, endpoints, and client identifiers.
-   Each provider is configured separately.  An error at either provider
-   can give users of one tenant access to another customer's resources.
+   administrators often still copy issuers, endpoints, and client
+   identifiers.  Each provider is configured separately.  An error at
+   either provider can give users of one tenant access to another
+   customer's resources.
 
    An application can serve many customers through a single OAuth 2.0
    client.  Registration of the client does not establish which tenants
@@ -1168,45 +1169,49 @@ Table of Contents
    requires a new setup, except as shown in Table 6 or while a deferred
    token response is pending (Section 6.2.2).
 
-   +========================+=========================================+
-   | Event                  | What the application does               |
-   +========================+=========================================+
-   | Nonce challenge        | Retry with a fresh proof for the same   |
-   |                        | key and, where required, a fresh client |
-   |                        | assertion.                              |
-   +------------------------+-----------------------------------------+
-   | PAR response lost, or  | Repeat the request in the same setup    |
-   | PAR returned an HTTP   | with a new DPoP proof and a new client  |
-   | 5xx status code        | assertion.                              |
-   +------------------------+-----------------------------------------+
-   | Response to code       | The publisher might have committed.     |
-   | redemption lost, or    | Abandon the setup.  When another setup  |
-   | redemption returned an | can begin (Section 7.3.1), start a new  |
-   | HTTP 5xx status code   | authorization with the same details.    |
-   +------------------------+-----------------------------------------+
-   | Poll response lost, or | Poll again with the same deferral code. |
-   | a poll returned an     | If the server returns invalid_grant,    |
-   | HTTP 5xx status code   | the publisher might have committed.     |
-   |                        | Abandon the setup and start a new       |
-   |                        | authorization with the same details.    |
-   +------------------------+-----------------------------------------+
-   | Configuration GET      | Retry the GET with a new proof while    |
-   | interrupted            | the token is valid.                     |
-   +------------------------+-----------------------------------------+
-   | Token expired before   | Abandon the unfinished setup and start  |
-   | the configuration      | a new authorization with the same       |
-   | request succeeded      | details.                                |
-   +------------------------+-----------------------------------------+
-   | Confirmation refused   | Do not commit.  If the publisher has    |
-   | or an approved value   | already committed, different terms      |
-   | changed                | require an update or removal there      |
-   |                        | (Section 7.2).                          |
-   +------------------------+-----------------------------------------+
-   | Identical retry        | Preserve the active connection          |
-   | approved               | (Section 7.2).                          |
-   +------------------------+-----------------------------------------+
+   +========================+==========================================+
+   | Event                  | What the application does                |
+   +========================+==========================================+
+   | Nonce challenge        | Retry with a fresh proof for the same    |
+   |                        | key and, where required, a fresh client  |
+   |                        | assertion.                               |
+   +------------------------+------------------------------------------+
+   | PAR response           | Repeat the request in the same setup     |
+   | lost, or PAR           | with a new DPoP proof and a new client   |
+   | returned an HTTP       | assertion.                               |
+   | 5xx status code        |                                          |
+   +------------------------+------------------------------------------+
+   | Response to code       | The publisher might have committed.      |
+   | redemption lost,       | Abandon the setup.  When another setup   |
+   | or redemption          | can begin (Section 7.3.1), start a new   |
+   | returned an HTTP       | authorization with the same details.     |
+   | 5xx status code        |                                          |
+   +------------------------+------------------------------------------+
+   | Poll response          | Poll again with the same deferral code.  |
+   | lost, or a poll        | If the server returns invalid_grant, the |
+   | returned an HTTP       | publisher might have committed.  Abandon |
+   | 5xx status code        | the setup and start a new authorization  |
+   |                        | with the same details (Section 7.3.1).   |
+   +------------------------+------------------------------------------+
+   | Configuration          | Retry the GET with a new proof while the |
+   | GET interrupted        | token is valid.                          |
+   +------------------------+------------------------------------------+
+   | Token expired          | Abandon the unfinished setup and start a |
+   | before the             | new authorization with the same details. |
+   | configuration          |                                          |
+   | request                |                                          |
+   | succeeded              |                                          |
+   +------------------------+------------------------------------------+
+   | Confirmation           | Do not commit.  If the publisher has     |
+   | refused or an          | already committed, different terms       |
+   | approved value         | require an update or removal there       |
+   | changed                | (Section 7.2).                           |
+   +------------------------+------------------------------------------+
+   | Identical retry        | Preserve the active connection           |
+   | approved               | (Section 7.2).                           |
+   +------------------------+------------------------------------------+
 
-                      Table 6: Recovery During Setup
+                       Table 6: Recovery During Setup
 
    Error responses do not always identify the failed check.  A provider
    SHOULD explain a setup failure to its own administrators who have
@@ -1628,9 +1633,10 @@ Table of Contents
 
 7.3.1.  When Another Setup Can Begin
 
-   A setup is pending from the time the application sends the pushed
-   authorization request until the application commits it or, if the
-   application abandons it, until the publisher can no longer commit it.
+   For these rules, a setup is pending from the time the application
+   sends the pushed authorization request until the application commits
+   it or, if the application abandons it, until the publisher can no
+   longer commit it.
 
    The application abandons a setup when it ends the setup without
    committing, for example because a check fails or the setup is
