@@ -1770,7 +1770,7 @@ class CompetingSetups(unittest.TestCase):
 
     def setUp(self):
         self.committed = {}  # Application tenant -> [method, state]
-        self.pending = {}  # Setup name -> (application tenant, method)
+        self.pending = {}  # Setup name -> application tenant, method and progress
         self.publisher = {}  # Application tenant -> method
         self.now = 0
 
@@ -1784,32 +1784,38 @@ class CompetingSetups(unittest.TestCase):
         # The application knows only when it received the code.
         return received + lifetime
 
-    # Every setup uses issuer login.example, publisher tenant A17 and one client,
+    # Every setup uses issuer login.example, publisher tenant AcmeStaff and one client,
     # so any two of them compete.
+    def competitors(self, name):
+        return [s for n, s in self.pending.items()
+                if n != name and (s["until"] is None or self.now <= s["until"])]
+
     def start(self, name, aud_tenant, method):
-        self.pending = {k: v for k, v in self.pending.items()
-                        if not isinstance(v, int) or self.now <= v}
-        if self.committed or self.pending:
+        if self.committed or any(s["aud_tenant"] == aud_tenant for s in self.competitors(name)):
             return False
-        self.pending[name] = (aud_tenant, method)
+        self.pending[name] = dict(aud_tenant=aud_tenant, method=method,
+                                  redeemed=False, until=None)
         return True
 
     def redeem(self, name):
         # The application rechecks before it sends the request.
-        if not isinstance(self.pending.get(name), tuple) or self.committed:
+        setup = self.pending.get(name)
+        if setup is None or setup["until"] is not None or self.committed:
             return False
-        aud_tenant, method = self.pending[name]
-        self.publisher[aud_tenant] = method
+        if any(s["redeemed"] for s in self.competitors(name)):
+            return False
+        setup["redeemed"] = True
+        self.publisher[setup["aud_tenant"]] = setup["method"]
         return True
 
     def commit(self, name):
-        aud_tenant, method = self.pending.pop(name)
-        self.committed[aud_tenant] = [method, "active"]
+        setup = self.pending.pop(name)
+        self.committed[setup["aud_tenant"]] = [setup["method"], "active"]
 
     def discard(self, name, *, safe_after=None):
         # A discarded setup is never committed, but can still block others.
         if safe_after is not None:
-            self.pending[name] = safe_after
+            self.pending[name].update(redeemed=True, until=safe_after)
         else:
             del self.pending[name]
 
@@ -1818,63 +1824,81 @@ class CompetingSetups(unittest.TestCase):
         return active == self.publisher
 
     def test_deferred_setup_cannot_outlive_another_tenants_configuration(self):
-        self.assertTrue(self.start("deferred", "P99", "oidc"))
-        self.assertFalse(self.start("other", "P42", "oidc"))
-        # After P99 is discarded, P42 completes. The publisher then removes it.
-        self.discard("deferred")
-        self.assertTrue(self.start("other", "P42", "oidc"))
+        self.assertTrue(self.start("deferred", "AcmeSandbox", "oidc"))
+        self.assertTrue(self.start("other", "AcmeProd", "oidc"))
+        # AcmeProd completes first. The publisher then removes it.
         self.assertTrue(self.redeem("other"))
         self.commit("other")
-        self.committed["P42"][1] = "disabled"
-        del self.publisher["P42"]
+        self.committed["AcmeProd"][1] = "disabled"
+        del self.publisher["AcmeProd"]
         self.assertFalse(self.redeem("deferred"))
-        self.assertFalse(self.start("again", "P99", "oidc"))
-        # Re-enabling P42 does not make sign-in work through P99.
-        self.committed["P42"][1] = "active"
+        self.assertFalse(self.start("again", "AcmeSandbox", "oidc"))
+        # Re-enabling AcmeProd does not make sign-in work through AcmeSandbox.
+        self.committed["AcmeProd"][1] = "active"
         self.assertEqual(self.publisher, {})
 
-    def test_setup_awaiting_confirmation_blocks_the_other_method(self):
-        self.assertTrue(self.start("first", "P42", "saml"))
+    def test_one_customer_cannot_block_another(self):
+        # Login never approves the request that names Acme's tenant for Birch.
+        self.assertTrue(self.start("birch", "BirchProd", "oidc"))
+        self.assertTrue(self.start("acme", "AcmeProd", "oidc"))
+        self.assertTrue(self.redeem("acme"))
+        self.commit("acme")
+        self.assertTrue(self.agree())
+        self.assertFalse(self.redeem("birch"))
+
+    def test_only_one_code_is_redeemed_at_a_time(self):
+        self.assertTrue(self.start("first", "AcmeProd", "oidc"))
+        self.assertTrue(self.start("second", "AcmeSandbox", "oidc"))
         self.assertTrue(self.redeem("first"))
-        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.assertFalse(self.redeem("second"))
+        # The outcome is unknown, so the publisher might still commit the first setup.
+        self.discard("first", safe_after=self.safe_after(5))
+        self.assertFalse(self.redeem("second"))
+        self.now = 606
+        self.assertTrue(self.redeem("second"))
+
+    def test_setup_awaiting_confirmation_blocks_the_other_method(self):
+        self.assertTrue(self.start("first", "AcmeProd", "saml"))
+        self.assertTrue(self.redeem("first"))
+        self.assertFalse(self.start("second", "AcmeProd", "oidc"))
         self.commit("first")
         self.assertFalse(self.redeem("second"))
         self.assertTrue(self.agree())
 
     def test_configuration_created_while_a_setup_is_pending(self):
-        self.assertTrue(self.start("deferred", "P42", "oidc"))
-        self.committed["P42"] = ["saml", "active"]  # Created manually.
+        self.assertTrue(self.start("deferred", "AcmeProd", "oidc"))
+        self.committed["AcmeProd"] = ["saml", "active"]  # Created manually.
         self.assertFalse(self.redeem("deferred"))
         self.assertEqual(self.publisher, {})
 
     def test_setup_with_an_unknown_outcome_stays_pending(self):
-        self.start("first", "P42", "saml")
+        self.start("first", "AcmeProd", "saml")
         # The publisher issued the code at 0. The application received it at 5.
         self.discard("first", safe_after=self.safe_after(5))
         self.assertFalse(self.redeem("first"))
         for self.now, started in ((600, False), (605, False), (606, True)):
             with self.subTest(now=self.now):
-                self.assertEqual(self.start("second", "P42", "oidc"), started)
+                self.assertEqual(self.start("second", "AcmeProd", "oidc"), started)
                 self.assertFalse(started and self.may_commit(self.now, issued=0))
 
     def test_expired_token_needs_the_setup_to_be_discarded(self):
-        self.assertTrue(self.start("first", "P42", "saml"))
+        self.assertTrue(self.start("first", "AcmeProd", "saml"))
         self.assertTrue(self.redeem("first"))  # The application received the token.
         self.now = 301  # The token expired before the configuration was read.
-        self.assertFalse(self.start("second", "P42", "saml"))
+        self.assertFalse(self.start("second", "AcmeProd", "saml"))
         # The publisher has already committed, so there is nothing to wait for.
         self.discard("first")
-        self.assertTrue(self.start("second", "P42", "saml"))
+        self.assertTrue(self.start("second", "AcmeProd", "saml"))
         self.assertTrue(self.redeem("second"))
         self.commit("second")
         self.assertTrue(self.agree())
 
     def test_canceling_the_deferral_code_ends_the_wait(self):
-        self.start("first", "P42", "saml")
+        self.start("first", "AcmeProd", "saml")
         self.discard("first", safe_after=self.safe_after(5, lifetime=259200))
-        self.assertFalse(self.start("second", "P42", "oidc"))
+        self.assertFalse(self.start("second", "AcmeProd", "oidc"))
         self.discard("first")  # The deferral code was canceled.
-        self.assertTrue(self.start("second", "P42", "oidc"))
+        self.assertTrue(self.start("second", "AcmeProd", "oidc"))
 
     def test_publisher_checks_the_deadline_at_commit(self):
         # The request is accepted at 599, but the rechecks finish at 601.
@@ -2593,13 +2617,20 @@ class ReviewedRequirements(unittest.TestCase):
          "approval, even if someone restored the earlier values. After such a change, the "
          "application also MUST NOT send the pushed authorization request."),
         ("competing",
-         "MUST NOT send a pushed authorization request while a competing setup is pending. "
-         "This applies even if several requesters start setup at the same time."),
+         "In the first two cases, the application MUST NOT send a pushed authorization "
+         "request while a competing setup is pending."),
+        ("competing",
+         "In the third case, the application MUST NOT redeem an authorization code while a "
+         "competing setup that has redeemed its code is pending. It can still send the "
+         "pushed authorization request."),
+        ("competing",
+         "These rules apply even if several requesters start setup at the same time."),
         ("commit-deadlines",
          "for example because a check fails or the setup is canceled ({{disable}}). The "
-         "application MUST NOT commit the configuration of an abandoned setup. It also MUST "
-         "NOT send a pushed authorization request for a competing setup while the publisher "
-         "could still commit the abandoned setup."),
+         "application MUST NOT commit the configuration of an abandoned setup. It MUST limit "
+         "how long it waits for an authorization code before it abandons the setup."),
+        ("commit-deadlines",
+         "An abandoned setup remains pending while the publisher could still commit it."),
         ("restoration",
          "MUST replace the disabled connection when it commits the new setup. If the commit "
          "fails, the connection remains disabled."),

@@ -1467,21 +1467,30 @@ Two setups compete if they involve any of the following.
   identifier, the same publisher tenant, and the same client identifier
   (OpenID Connect) or service provider entity identifier (SAML).
 
-The application MUST NOT send a pushed authorization request while a
-competing setup is pending. This applies even if several requesters
-start setup at the same time.
+In the first two cases, the application MUST NOT send a pushed
+authorization request while a competing setup is pending.
+
+In the third case, the application MUST NOT redeem an authorization code
+while a competing setup that has redeemed its code is pending. It can
+still send the pushed authorization request. Otherwise, an administrator
+of one customer could block another customer's setup by naming its
+publisher tenant.
+
+These rules apply even if several requesters start setup at the same
+time.
 
 ### When Another Setup Can Begin {#commit-deadlines}
 
 A setup is pending from the time the application sends the pushed
 authorization request until the application commits or abandons the
-setup. The application abandons a setup when it ends the setup without
-committing, for example because a check fails or the setup is canceled
-({{disable}}).
+setup. An abandoned setup remains pending while the publisher could
+still commit it.
 
-The application MUST NOT commit the configuration of an abandoned setup.
-It also MUST NOT send a pushed authorization request for a competing
-setup while the publisher could still commit the abandoned setup.
+The application abandons a setup when it ends the setup without
+committing, for example because a check fails or the setup is canceled
+({{disable}}). The application MUST NOT commit the configuration of an
+abandoned setup. It MUST limit how long it waits for an authorization
+code before it abandons the setup.
 
 The publisher's deadline depends on the response.
 
