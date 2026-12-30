@@ -286,7 +286,7 @@ Payroll checks its records to verify that Acme owns both tenants and
 obtains an administrator's approval for SSO. It then requests SSO from
 the identity provider. The identity provider independently verifies
 ownership and obtains approval before it commits the configuration.
-Payroll retrieves and verifies the configuration, then installs it after
+Payroll retrieves and verifies the configuration, then commits it after
 any required confirmation.
 
 If Acme also wants its identity provider to provision users at Payroll,
@@ -335,8 +335,8 @@ obtains local approval ({{admin-approval}}).
    and issues an access token bound to a key using Demonstrating Proof
    of Possession (DPoP) {{RFC9449}}.
 5. The client retrieves and verifies the configuration. After any
-   required confirmation, the application commits by installing it
-   ({{install}}).
+   required confirmation, the application commits the configuration
+   ({{completion}}).
 
 The two commits are independent. If the response in step (D) is lost,
 only the publisher knows whether it committed. {{recovery}} explains how
@@ -370,8 +370,8 @@ active connection ({{update}}).
 Two features each apply to one service. User provisioning requires
 connection assertions, with which the application obtains access tokens
 after setup ({{access}}). OpenID Connect permits the application to
-install the returned configuration without an administrator's
-confirmation, under the conditions in {{install}}.
+commit the returned configuration without an administrator's
+confirmation, under the conditions in {{completion}}.
 
 # Setup Requirements {#prerequisites}
 
@@ -661,7 +661,7 @@ approved terms. The scope of approval depends on the provider's role:
 
 * At the application, approval covers the values known before the pushed
   authorization request. Any required confirmation covers the returned
-  configuration ({{install}}).
+  configuration ({{completion}}).
 * At the publisher, approval covers the complete configuration it will
   commit.
 
@@ -681,7 +681,7 @@ any checks the service adds.
 
 For the application, "before every step" means before sending the pushed
 authorization request, redeeming the code, sending each polling request,
-and installing the configuration.
+and committing the configuration.
 
 | Check | Application | Publisher |
 | --- | --- | --- |
@@ -689,7 +689,7 @@ and installing the configuration.
 | The evidence establishes tenant correspondence ({{evidence}}). | Before requesting approval and before every step | Before requesting approval and at commit |
 | The client has permission for the tenant and service ({{client}}). | None | At PAR and at commit |
 | Existing configuration, the service record and its client, and any local prohibition permit setup. | Before every step | At authorization and at commit |
-| Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At installation | At commit |
+| Every covered value in referenced metadata is unchanged ({{admin-approval}}). | At commit | At commit |
 
 For existing configurations, see the SSO rules in
 {{sso-configurations}}. {{records}} and {{update}} describe the checks
@@ -1154,20 +1154,21 @@ the challenge MUST NOT contain an error code, because the request did
 not contain supported authentication information
 ({{Section 3.1 of RFC6750}}).
 
-## Installation {#install}
+## Completing Setup {#completion}
 
-The application commits by installing the verified configuration. It MAY
-install without administrator confirmation only when all three
+The application completes setup by committing the verified configuration.
+It MAY commit without administrator confirmation only when all three
 conditions hold:
 
-* The service permits installation without confirmation ({{profiles}}).
+* The service permits the application to commit without confirmation
+  ({{profiles}}).
 * The approval obtained before PAR is still valid.
 * The original setup access token has not expired according to its
   `expires_in` value. Queuing local work does not extend this deadline.
 
 Otherwise, an administrator MUST confirm the request and the verified
-configuration before installation. Confirmation cannot replace an
-expired or revoked approval. The following rules govern confirmation:
+configuration before the application commits. Confirmation cannot replace
+an expired or revoked approval. The following rules govern confirmation:
 
 * The administrator who confirms can differ from the one who approved
   the service, but MUST have the authority to configure it.
@@ -1178,10 +1179,10 @@ expired or revoked approval. The following rules govern confirmation:
   not need to repeat the configuration request.
 
 With or without confirmation, the application MUST perform the checks in
-{{rechecks}} before installation. It MUST commit atomically and MUST
+{{rechecks}} and then commit the configuration atomically. It MUST
 discard a canceled transaction. The publisher can disable or remove the
-connection before installation without the application's knowledge
-({{state}}).
+connection before the application commits, without the application's
+knowledge ({{state}}).
 
 # Connection Management {#lifecycle}
 
@@ -1189,7 +1190,8 @@ connection before installation without the application's knowledge
 
 Each provider stores its side of a connection in a local service record.
 The publisher commits at successful code redemption or on a successful
-poll. The application commits at installation.
+poll. The application commits after it verifies the configuration and
+obtains any required confirmation ({{completion}}).
 
 The service record determines whether the connection is active or
 disabled at that provider. It also identifies the source of any keys the
@@ -1229,7 +1231,7 @@ Identical retry
   verified identifiers and endpoints, including those from referenced
   metadata, match the record. After approval, the provider MUST reuse
   the record. The publisher returns the configuration that it committed,
-  even if the application never installed it.
+  even if the application never committed it.
 
 Update
 : The client is the same and only values listed for the service in the
@@ -1264,9 +1266,9 @@ earlier values. There are two exceptions.
 ### Service Continuity During an Update {#update-continuity}
 
 The publisher commits first, which can interrupt the service until the
-application installs the update. For SAML, adding a new assertion
+application commits the update. For SAML, adding a new assertion
 consumer service (ACS) location before removing the old one limits the
-interruption. An application that does not install the update keeps its
+interruption. An application that does not commit the update keeps its
 earlier configuration and can request the update again.
 
 ## Competing Setups {#competing}
@@ -1292,10 +1294,10 @@ three actions atomically:
 
 ### Pending Setups and Commit Deadlines {#commit-deadlines}
 
-A setup remains pending until installation. If the application discards
-it, the setup remains pending until the publisher can no longer commit
-it. The application MUST NOT install the configuration of a discarded
-setup.
+A setup remains pending until the application commits. If the
+application discards it, the setup remains pending until the publisher
+can no longer commit it. The application MUST NOT commit the
+configuration of a discarded setup.
 
 If the publisher defers the token response, it MUST NOT commit after the
 deferral code expires. Otherwise, it MUST NOT commit more than 600
@@ -1325,7 +1327,7 @@ response is pending ({{polling}}).
 | Token response lost, including on a poll | When the earlier setup is no longer pending ({{commit-deadlines}}), start a new authorization with the same details. |
 | Configuration GET interrupted | Retry the GET with a new proof while the token is valid. |
 | Token expired before the configuration request succeeded | Discard the unfinished setup and start a new authorization with the same details. |
-| Confirmation refused or an approved value changed | Do not install. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
+| Confirmation refused or an approved value changed | Do not commit. If the publisher has already committed, different terms require an update or removal there ({{update}}). |
 | Identical retry approved | Reuse the matching active record ({{update}}). |
 
 Error responses do not always identify the failed check. A provider
@@ -1962,8 +1964,8 @@ redirect URIs for sign-in are those in the trusted client registration
 Before sending the pushed authorization request, the application MUST
 obtain explicit administrator approval ({{admin-approval}}) of the exact
 issuer identifier, client identifier, and both tenants. This service
-permits installation without confirmation under the conditions in
-{{install}}.
+permits the application to commit without confirmation under the
+conditions in {{completion}}.
 
 ### Authentication Request and ID Token Processing {#oidc-processing}
 
@@ -2125,10 +2127,10 @@ identifiers, and endpoints for the operator and tenant
 For every setup, including a retry or an update, each provider MUST
 retrieve the peer's metadata again. The publisher does so after it
 receives the pushed authorization request, and the application after it
-receives the configuration response. For the checks at commit and
-installation ({{rechecks}}), each provider MUST use the latest validated
-metadata. If that metadata has expired or is more than 24 hours old, the
-provider MUST first retrieve and validate it again.
+receives the configuration response. For the checks at commit
+({{rechecks}}), each provider MUST use the latest validated metadata.
+If that metadata has expired or is more than 24 hours old, the provider
+MUST first retrieve and validate it again.
 
 The service provider's origin is the application origin, and the
 identity provider's origin is the origin of the authorization server's
@@ -2397,7 +2399,7 @@ Payroll, the providers switch roles from those they filled for SSO.
 The two connections are independent. {{linked-setup}} shows how an
 administrator can set up both in one browser session.
 
-After installing the configuration, the application uses connection
+After committing the configuration, the application uses connection
 assertions to obtain access tokens for the SCIM service provider
 ({{scim-access}}).
 
@@ -2474,7 +2476,7 @@ The publisher MUST accept connection assertions ({{access}}) for SCIM
 access. Its metadata MUST include the values that {{discovery}} requires
 for connection assertions. Before PAR, the application MUST check for
 these values. If any are missing, it MUST abort setup. The application
-MUST NOT send a SCIM request before installing the configuration.
+MUST NOT send a SCIM request before it commits the configuration.
 
 ### Obtaining a SCIM Access Token {#scim-token}
 
@@ -2692,7 +2694,7 @@ discovery. The metadata MUST contain an `issuer` exactly matching
 `workload_issuer` and a `jwks_uri`. No other metadata checks from
 {{discovery}} apply.
 
-## Installation {#workload-install}
+## Registration Binding {#workload-binding}
 
 The application MUST bind the configuration to the requested
 authorization server. Each registration binds a source to a target:
@@ -2753,7 +2755,7 @@ evidence of either tenant.
 1. The server verifies that it is the audience of the grant and verifies
    the signed issuer. It MUST verify the signature using only keys
    obtained from the `jwks_uri` currently registered for the workload
-   issuer ({{workload-install}}) and still current ({{key-refresh}}).
+   issuer ({{workload-binding}}) and still current ({{key-refresh}}).
 2. It MUST reject a grant if `tenant` is missing or does not exactly
    match the registered workload tenant.
 3. It MUST reject a grant if `aud_tenant` is missing, even if only one
@@ -2844,10 +2846,10 @@ A profile that establishes SSO MUST specify how existing SSO
 configurations are handled and MUST apply the requirements in
 {{sso-disable}}.
 
-A profile MAY permit installation without confirmation only if the
-configuration response has no additional members ({{config-response}}).
-Without explicit permission, the application obtains confirmation as
-described in {{install}}.
+A profile MAY permit the application to commit without confirmation only
+if the configuration response has no additional members
+({{config-response}}). Without explicit permission, the application
+obtains confirmation as described in {{completion}}.
 
 Control of a service record does not establish tenant correspondence
 ({{evidence}}). Acceptance of an issuer, key, or configuration for one
@@ -2990,11 +2992,10 @@ target URI ({{Section 7 of RFC9449}}).
 
 ## Independent Provider State {#state}
 
-The publisher cannot tell whether the application installed the
-configuration it committed. It can retain a configuration the
-application never installed. The application can also install a
-configuration the publisher withdrew while confirmation was pending
-({{install}}).
+The publisher cannot tell whether the application also committed the
+configuration. It can retain a configuration that the application never
+committed. The application can also commit a configuration that the
+publisher withdrew while confirmation was pending ({{completion}}).
 
 Neither provider receives notice when the other disables or removes a
 connection. Successful setup therefore gives no assurance that the
@@ -3224,7 +3225,7 @@ session. The administrator is also the requester at both providers. Each
 service has its own setup, and the providers switch roles for
 provisioning ({{scim}}).
 
-1. After installing the SSO configuration, Payroll offers to receive
+1. After committing the SSO configuration, Payroll offers to receive
    users from the identity provider. The administrator accepts.
 2. As the publisher for provisioning, Payroll redirects the browser to
    the `initiate_tenant_connection_uri` registered for the identity
@@ -3252,7 +3253,7 @@ provisioning ({{scim}}).
    approval.
 6. The identity provider retrieves the configuration in
    {{scim-response}}. The administrator confirms it, and the identity
-   provider installs it.
+   provider commits it.
 
 If the requester lacks authority to approve provisioning at either
 provider, another administrator can approve it there
