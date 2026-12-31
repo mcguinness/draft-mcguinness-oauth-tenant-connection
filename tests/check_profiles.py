@@ -1697,7 +1697,7 @@ class ConnectionAssertions(unittest.TestCase):
                 or claims["iat"] > self.NOW + self.SKEW or claims["exp"] <= self.NOW - self.SKEW
                 or not 0 < claims["exp"] - claims["iat"] <= 300
                 or claims["cnf"] != {"jkt": proof}
-                or (claims["iss"], claims["jti"]) in self.seen):
+                or self.once(claims) in self.seen):
             return "invalid_grant"
         # In a JWT, tenant is the signer's tenant.
         matches = [item for item in self.server.connections
@@ -1717,8 +1717,12 @@ class ConnectionAssertions(unittest.TestCase):
         result = self.server.issue(connection["detail"], resource, scope=claims.get("scope"),
                                    client=connection["client"], proof=proof)
         if not isinstance(result, str):
-            self.seen.add((claims["iss"], claims["jti"]))
+            self.seen.add(self.once(claims))
         return result
+
+    @staticmethod
+    def once(claims):
+        return tuple(claims[name] for name in ("iss", "tenant", "aud_tenant", "jti"))
 
     def test_same_access_as_client_credentials(self):
         self.assertEqual(self.issue(self.claims),
@@ -1849,11 +1853,13 @@ class ConnectionAssertions(unittest.TestCase):
                       "connection assertion.",
                       " ".join(section("access-security").split()))
         text = " ".join(section("assertion-processing").split())
-        self.assertIn("The `iss` value is not also a client identifier.", text)
+        self.assertIn("The server MUST reject a client assertion whose `typ` value is "
+                      "`oauth-wag+jwt`.", " ".join(section("access-security").split()))
         self.assertIn("MUST determine the kind before it applies the rules in this section. "
-                      "A JWT is a connection assertion only if `typ` is `oauth-wag+jwt` and "
-                      "`sub` equals `iss`. The server MUST NOT match any other JWT to a "
-                      "connection, or a connection assertion to a workload registration", text)
+                      "A JWT is a connection assertion if and only if `typ` is "
+                      "`oauth-wag+jwt` and `sub` equals `iss`. The server MUST NOT match any "
+                      "other JWT to a connection, or a connection assertion to any "
+                      "registration of a workload identity provider.", text)
 
     @staticmethod
     def may_set_up(registered, supported):
@@ -2659,7 +2665,7 @@ class ReviewedRequirements(unittest.TestCase):
          "The publisher determines access from the connection that is active when it "
          "authorizes the token request ({{access-processing}})."),
         ("access-scope",
-         "MUST name a tenant in `aud_tenant` only when acting for that tenant and MUST "
+         "MUST name one of its tenants only when acting for that tenant and MUST "
          "prevent one of its tenants from causing it to use another tenant's connection."),
         ("client-auth",
          "The authorization server MUST reject a replayed client assertion."),
@@ -2919,6 +2925,10 @@ class ReviewedRequirements(unittest.TestCase):
          "status code 503. If it rejected the metadata document, it instead returns "
          "`invalid_client` for client authentication or `invalid_grant` for a connection "
          "assertion or workload grant."),
+        ("details",
+         "The only exception is a connection assertion, in which they are reversed"),
+        ("workload-validation",
+         "This section applies to registrations established by this service."),
         ("access-processing",
          "With client credentials, it is also bound to the authenticated client "
          "({{connection-state}}) and has the requested `type`."),
@@ -2926,7 +2936,8 @@ class ReviewedRequirements(unittest.TestCase):
          "With a connection assertion, it is also bound to a client whose application "
          "origin is `iss` and whose keys verify the signature."),
         ("access-processing",
-         "Exactly one matching connection authorizes the requested `resource`."),
+         "Exactly one matching connection authorizes the requested `resource` "
+         "({{profile-resources}})."),
         ("access-processing",
          "The registration of that connection's client allows the grant that the request "
          "uses"),
@@ -2952,8 +2963,14 @@ class ReviewedRequirements(unittest.TestCase):
          "The server MUST NOT use any other key source, even if it knows `iss` as the "
          "issuer identifier of an authorization server or a workload identity provider."),
         ("assertion-processing",
-         "MUST NOT accept the same `jti` value in another connection assertion with the same "
-         "`iss` until the first one has expired, allowing for clock skew. A failed request, including one "
+         "No access token was issued for an earlier connection assertion with the same "
+         "`iss`, `tenant`, `aud_tenant` and `jti` values."),
+        ("assertion-processing",
+         "verify all of the following in this order and report the first failure"),
+        ("assertion-processing",
+         "MUST record the `jti` value when it issues an access token and retain it until the "
+         "assertion has expired, allowing for clock skew. If several requests present the same "
+         "assertion at the same time, at most one can succeed. A failed request, including one "
          "that results in a nonce challenge, does not consume the `jti` value."),
         ("disable",
          "A provider MUST disable the connection if it learns from an "

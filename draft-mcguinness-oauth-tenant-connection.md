@@ -707,7 +707,9 @@ three common members is a nonempty string.
 : REQUIRED. The application's identifier for its tenant.
 
 The two tenant names have the same meaning in every message that this
-document defines, regardless of which provider sends it.
+document defines, regardless of which provider sends it. The only
+exception is a connection assertion, in which they are reversed
+({{access-assertion}}).
 
 Payroll's decoded `authorization_details` parameter identifies
 `AcmeStaff` at Login and `AcmeProd` at Payroll.
@@ -1513,8 +1515,8 @@ The publisher MUST NOT grant access based on a connection unless both
 tenants are named in `authorization_details` or in a connection
 assertion.
 
-The application MUST name a tenant in `aud_tenant` only when acting for
-that tenant and MUST prevent one of its tenants from causing it to use
+The application MUST name one of its tenants only when acting for that
+tenant and MUST prevent one of its tenants from causing it to use
 another tenant's connection.
 
 The publisher determines access from the connection that is active when
@@ -1621,9 +1623,9 @@ longer permits it.
 
 The assertion contains the following claims ({{RFC7519}}). {{Section 3.1
 of I-D.ietf-oauth-identity-assertion-authz-grant}} defines `tenant` and
-`aud_tenant`. In a JWT, `tenant` is the signer's tenant, so each name
-refers to the opposite tenant from the one it refers to in
-`authorization_details`.
+`aud_tenant`. The `tenant` claim is the signer's tenant. Here, the
+application signs instead of the publisher, so the two names are
+reversed from those in `authorization_details`.
 
 | Claim | Value |
 | --- | --- |
@@ -1634,7 +1636,7 @@ refers to the opposite tenant from the one it refers to in
 | `scope` | OPTIONAL. Same value and rules as the parameter in {{access-request}} |
 | `iat` | REQUIRED. Issuance time |
 | `exp` | REQUIRED. Expiration time, at most 300 seconds after issuance |
-| `jti` | REQUIRED. Unique assertion identifier |
+| `jti` | REQUIRED. Identifier unique to this assertion |
 | `cnf` | REQUIRED. Object containing only `jkt`, the thumbprint of the DPoP key ({{Section 6.1 of RFC9449}}) |
 {: #assertion-claims title="Connection Assertion Claims"}
 
@@ -1681,38 +1683,40 @@ The authorization server MUST apply {{Section 3 of RFC7523}}, as updated
 by {{Section 4 of RFC10070}}, and {{Section 6.1 of
 I-D.carleton-workload-authz-grant}}. Because the same grant type serves
 other kinds of assertions, the server MUST determine the kind before it
-applies the rules in this section. A JWT is a connection assertion only
-if `typ` is `oauth-wag+jwt` and `sub` equals `iss`. The server MUST NOT
-match any other JWT to a connection, or a connection assertion to a
-workload registration ({{workload-validation}}).
+applies the rules in this section. A JWT is a connection assertion if
+and only if `typ` is `oauth-wag+jwt` and `sub` equals `iss`. The server
+MUST NOT match any other JWT to a connection, or a connection assertion
+to any registration of a workload identity provider.
 
 The active connections between one application and one pair of tenants
-together serve as the registration that the assertion matches. The
-server MUST verify all of the following.
+together serve as the registration that the assertion matches. After
+checking the request parameters, the server MUST verify all of the
+following in this order and report the first failure
+({{access-error}}).
 
 1. **Format.** Every required claim is present, and each claim has the
-   type and syntax in {{access-assertion}}. The `iss` value is not
-   also a client identifier. The sole audience is this server's issuer
-   identifier.
-2. **Signature.** The signature is valid under the current keys
+   type and syntax in {{access-assertion}}. The sole audience is this
+   server's issuer identifier.
+2. **Lifetime.** `iat` is not in the future, and `exp` has not passed,
+   allowing for clock skew. Regardless of skew, `iat` is earlier than
+   `exp`, and the lifetime is at most 300 seconds.
+3. **Signature.** The signature is valid under the current keys
    ({{key-refresh}}) from the registration of a client bound to a
    matching connection ({{access-processing}}). Until then, the claims
    serve only to find such connections. The server MUST NOT use any other
    key source, even if it knows `iss` as the issuer identifier of an
    authorization server or a workload identity provider.
-3. **Lifetime.** `iat` is not in the future, and `exp` has not passed,
-   allowing for clock skew. Regardless of skew, `iat` is earlier than
-   `exp`, and the lifetime is at most 300 seconds.
 4. **Proof.** The DPoP proof is valid, and its key matches `cnf`. A
    valid proof for another key results in `invalid_grant`.
-5. **Replay.** The `jti` value has not already been accepted in a
-   connection assertion with this `iss`, including in a concurrent
-   request.
+5. **Replay.** No access token was issued for an earlier connection
+   assertion with the same `iss`, `tenant`, `aud_tenant` and `jti`
+   values.
 
-The authorization server MUST NOT accept the same `jti` value in another
-connection assertion with the same `iss` until the first one has expired,
-allowing for clock skew. A failed request, including one that results in
-a nonce challenge, does not consume the `jti` value.
+The server MUST record the `jti` value when it issues an access token and
+retain it until the assertion has expired, allowing for clock skew. If
+several requests present the same assertion at the same time, at most one
+can succeed. A failed request, including one that results in a nonce
+challenge, does not consume the `jti` value.
 
 ### Advertising Support {#assertion-support}
 
@@ -1730,8 +1734,9 @@ following in its metadata.
   I-D.ietf-oauth-identity-assertion-authz-grant}}).
 
 An application MUST NOT send a connection assertion unless both values
-are present. The same two values in client metadata show that the client
-uses connection assertions ({{Section 8 of
+are present. A client shows that it uses connection assertions by listing
+the same values in its `grant_types` and
+`authorization_grant_profiles_supported` metadata ({{Section 8 of
 I-D.ietf-oauth-identity-assertion-authz-grant}}).
 
 ## Checking the Connection {#access-processing}
@@ -1739,8 +1744,8 @@ I-D.ietf-oauth-identity-assertion-authz-grant}}).
 Before issuing an access token, the authorization server MUST either
 authenticate the client and validate the DPoP proof
 ({{access-request}}) or validate the connection assertion
-({{assertion-processing}}). It MUST also verify all of the following,
-using the values in the request parameters or the assertion.
+({{assertion-processing}}). It MUST also verify all of the following in
+this order, using the values in the request parameters or the assertion.
 
 1. **Connection.** An active connection matches both tenants
    ({{comparison}}).
@@ -1752,7 +1757,7 @@ using the values in the request parameters or the assertion.
 2. **Permission.** The client still has permission for its tenant and
    the service ({{client}}). Otherwise, the connection does not match.
 3. **Resource.** Exactly one matching connection authorizes the requested
-   `resource`. The values are compared exactly
+   `resource` ({{profile-resources}}). The values are compared exactly
    ({{Section 6.2.1 of RFC3986}}). The remaining checks and the access
    token use only that connection.
 4. **Grant.** The registration of that connection's client allows the
@@ -1784,7 +1789,7 @@ client authentication and proof errors in {{par-error}}.
 `invalid_request`
 : A required parameter other than `resource` is missing, a parameter
   other than `resource` is repeated, or a request with a connection
-  assertion contains a prohibited parameter.
+  assertion contains a prohibited parameter or client authentication.
 
 `unauthorized_client`
 : The client's registration does not allow the grant
@@ -1797,8 +1802,8 @@ client authentication and proof errors in {{par-error}}.
 
 `invalid_grant`
 : For a connection assertion, any check in {{assertion-processing}}
-  failed or no connection matches. A missing or invalid DPoP proof results in
-  `invalid_dpop_proof` instead ({{par-error}}).
+  failed or no connection matches. A missing or invalid DPoP proof
+  results in `invalid_dpop_proof` instead ({{par-error}}).
 
 `invalid_target`
 : The `resource` parameter is missing or repeated, or no single matching
@@ -1810,13 +1815,14 @@ client authentication and proof errors in {{par-error}}.
 
 For `invalid_authorization_details` and `invalid_grant`, the server MUST
 NOT disclose which of the conditions applies. This takes precedence over
-the advice in {{Section 7 of I-D.carleton-workload-authz-grant}} to explain the
-failure. The server reports an unauthorized
-grant type, resource or scope only after it has authenticated the client
-or verified the assertion and matched an active connection.
+the advice in {{Section 7 of I-D.carleton-workload-authz-grant}} to
+explain the failure. The server reports an unauthorized grant type,
+resource or scope only after it has authenticated the client or verified
+the assertion and matched an active connection.
 
-If the server cannot currently retrieve the keys for a connection
-assertion, it responds with HTTP status code 503 ({{key-refresh}}). That
+If no available key verifies a connection assertion and the server cannot
+currently retrieve the keys of a matching client, it responds with HTTP
+status code 503 ({{key-refresh}}). That
 response can show that a connection exists between the named tenants.
 
 If the authorization server is unable to complete a check because of a
@@ -2645,7 +2651,8 @@ The following example omits unrelated claims.
 
 ### Validating a Grant {#workload-validation}
 
-The application's authorization server applies {{Section 6 of
+This section applies to registrations established by this service. The
+application's authorization server applies {{Section 6 of
 I-D.carleton-workload-authz-grant}}. It MUST verify the signature using
 only keys obtained from the `jwks_uri` currently registered for the
 workload issuer ({{workload-binding}}) and still current ({{key-refresh}}).
@@ -2714,9 +2721,10 @@ identifier for more than one service type, even after it removes the
 connections that used it. The application is not told about a removal and
 could otherwise obtain access for a different service.
 
-Resources of several services can share a URL. The publisher MUST
-determine from the access token, not from the URL, which connection and
-service a request uses. It MUST NOT accept a token issued for one
+The URLs of different resources can overlap, for example if one resource
+identifier is a prefix of another. The publisher MUST determine from the
+access token, not from the URL, which connection and service a request
+uses. It MUST NOT accept a token issued for one
 connection as authorization under another.
 
 ## SSO and Confirmation Rules {#profile-approval}
@@ -2837,8 +2845,9 @@ another connection of the same client. The application SHOULD therefore
 build the request and sign the client assertion in the same component
 and send the request directly to the publisher. If separate components
 handle these steps, a connection assertion prevents changes to the
-tenants and scopes. It does not sign the resource, so a component could
-still replace that with another resource approved for the same tenants.
+tenants and to its `scope` claim. It does not sign the resource, so a
+component could still replace that with another resource approved for the
+same tenants, including one of another service.
 
 An authorization server MUST use mutually exclusive validation rules for
 different kinds of JWTs ({{Section 3.12 of RFC8725}}). It MUST NOT
@@ -2852,11 +2861,9 @@ assertion.
   also be equal. Only a `sub` value equal to `iss` identifies a
   connection assertion, and each kind is verified with the keys of its
   own registration ({{assertion-processing}}, {{workload-validation}}).
-* **Client assertions.** A client identifier equal to the application
-  origin would give both kinds the same `iss` and `sub` values.
-  {{assertion-processing}} therefore excludes such clients. The URL of a
-  Client ID Metadata Document always differs, because it has a path
-  (Section 3 of {{I-D.ietf-oauth-client-id-metadata-document}}).
+* **Client assertions.** If a client identifier equals the application
+  origin, both kinds have the same `iss` and `sub` values. The server
+  MUST reject a client assertion whose `typ` value is `oauth-wag+jwt`.
 
 A compromised client key exposes every connection relying on it until
 the key is withdrawn. An attacker can also request new connections
