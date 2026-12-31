@@ -1681,19 +1681,18 @@ Table of Contents
    (Section 11.4) do so.  The application obtains access tokens in one
    of two ways.
 
-   +====================+=======================+=====================+
-   | Grant              | Who the publisher     | Tenants and         |
-   |                    | recognizes            | resource            |
-   +====================+=======================+=====================+
-   | Client credentials | The OAuth client, by  | Request parameters  |
-   | (Section 8.2)      | client authentication |                     |
-   +--------------------+-----------------------+---------------------+
-   | Connection         | The application, by   | Tenants in signed   |
-   | assertion          | its signature         | claims, resource in |
-   | (Section 8.3)      |                       | a request parameter |
-   +--------------------+-----------------------+---------------------+
+   +======================+==============================+=============+
+   | Grant                | Who the publisher            | Tenants and |
+   |                      | recognizes                   | resource    |
+   +======================+==============================+=============+
+   | Client credentials   | The OAuth client, by         | Request     |
+   | (Section 8.2)        | client authentication        | parameters  |
+   +----------------------+------------------------------+-------------+
+   | Connection assertion | The application, by          | Signed      |
+   | (Section 8.3)        | its signature                | claims      |
+   +----------------------+------------------------------+-------------+
 
-                 Table 12: Grants for Access After Setup
+                  Table 12: Grants for Access After Setup
 
    Publishers of these services MUST support client credentials.  That
    grant requires access to be arranged in advance and leaves the method
@@ -1713,6 +1712,12 @@ Table of Contents
    The application MUST name one of its tenants only when acting for
    that tenant and MUST prevent one of its tenants from causing it to
    use another tenant's connection.
+
+   The publisher determines access from the connection that is active
+   when it processes the request, even if the application signed the
+   request before removal and new setup.  If the request omits scope,
+   the token can therefore have scopes that were approved later.  An
+   application that needs only certain scopes lists them.
 
    The resulting access token gives no access to the tenant
    configuration endpoint (Section 4.5).  The application reads the
@@ -1792,7 +1797,7 @@ Table of Contents
        +------------+---------------------------------------------+
        | assertion  | REQUIRED.  The connection assertion         |
        +------------+---------------------------------------------+
-       | resource   | REQUIRED.  Same value as in Section 8.2     |
+       | resource   | REQUIRED.  Same value as the resource claim |
        +------------+---------------------------------------------+
 
                   Table 14: Connection Assertion Request
@@ -1809,10 +1814,10 @@ Table of Contents
    registration no longer permits it.
 
    The assertion contains the following claims ([RFC7519]).  Section 3.1
-   of [I-D.ietf-oauth-identity-assertion-authz-grant] defines tenant and
-   aud_tenant.  The tenant claim is the signer's tenant.  Here, the
-   application signs instead of the publisher, so the two names are
-   reversed from those in authorization_details.
+   of [I-D.ietf-oauth-identity-assertion-authz-grant] defines tenant,
+   aud_tenant and resource.  The tenant claim is the signer's tenant.
+   Here, the application signs instead of the publisher, so the two
+   names are reversed from those in authorization_details.
 
        +============+=============================================+
        | Claim      | Value                                       |
@@ -1828,6 +1833,9 @@ Table of Contents
        +------------+---------------------------------------------+
        | aud_tenant | REQUIRED.  The publisher's tenant, which is |
        |            | tenant in the connection                    |
+       +------------+---------------------------------------------+
+       | resource   | REQUIRED.  Exactly one resource that the    |
+       |            | connection authorizes, as a single string   |
        +------------+---------------------------------------------+
        | scope      | OPTIONAL.  Same value and rules as the      |
        |            | parameter in Section 8.2                    |
@@ -1860,6 +1868,7 @@ Table of Contents
      "aud": "https://as.payroll.example",
      "tenant": "AcmeStaff",
      "aud_tenant": "AcmeProd",
+     "resource": "https://payroll.example/scim/v2/AcmeProd",
      "iat": 1798000000,
      "exp": 1798000300,
      "jti": "b7c1f0a2e95d4c38",
@@ -1882,17 +1891,19 @@ Table of Contents
 
 8.3.1.  Differences from Other Specifications
 
-   *  *Client ID Metadata Documents.* Section 5 of
-      [I-D.ietf-oauth-client-id-metadata-document] requires client
-      authentication from a client that supports private_key_jwt.  Here,
-      the signature gives the same proof, because the publisher verifies
-      it with the registered keys of the client that set up the
-      connection.
+   *  *Client authentication.* Section 3.2.1 of [RFC6749] requires it
+      from confidential clients, and Section 5 of
+      [I-D.ietf-oauth-client-id-metadata-document] from clients that
+      support private_key_jwt.  JWT grants can be used without it
+      (Section 3.1 of [RFC7523]).  Here, the signature gives the same
+      proof, because the publisher verifies it with the registered keys
+      of the client that set up the connection.
 
    *  *Assertion framework.* Section 6.2 of [RFC7521] advises a client
       acting on its own behalf to use client credentials with a client
       assertion, as in Section 8.2.  A connection assertion instead
-      needs no client identifier, and its signature covers both tenants.
+      needs no client identifier, and its signature covers the tenants
+      and the resource.
 
    *  *Workload Authorization Grant.* Section 5 of
       [I-D.carleton-workload-authz-grant] describes a third-party
@@ -1987,9 +1998,11 @@ Table of Contents
        match.
 
    3.  *Resource.* Exactly one matching connection authorizes the
-       requested resource (Section 13.1).  The values are compared
-       exactly (Section 6.2.1 of [RFC3986]).  The remaining checks and
-       the access token use only that connection.
+       requested resource (Section 13.1).  In a request with a
+       connection assertion, the parameter equals the resource claim.
+       The values are compared exactly (Section 6.2.1 of [RFC3986]).
+       The remaining checks and the access token use only that
+       connection.
 
    4.  *Grant.* The registration of that connection's client allows the
        grant that the request uses (Section 3.1.1).
@@ -2036,9 +2049,9 @@ Table of Contents
       failed or no connection matches.  A missing or invalid DPoP proof
       results in invalid_dpop_proof instead (Section 6.2).
 
-   invalid_target  The resource parameter is missing or repeated, or no
-      single matching connection authorizes the resource (Section 2 of
-      [RFC8707]).
+   invalid_target  The resource parameter is missing or repeated or
+      differs from the resource claim, or no single matching connection
+      authorizes the resource (Section 2 of [RFC8707]).
 
    invalid_scope  The matching connection does not authorize a requested
       scope, or the service defines no scopes.
@@ -2662,8 +2675,9 @@ Table of Contents
       from the publisher, for example from its API documentation.
 
    scope  Nonempty string of distinct scopes (Section 3.3 of [RFC6749]).
-      The scopes apply to every resource in locations.  Their order is
-      not significant in comparisons.
+      The scopes apply to every resource in locations, so a connection
+      cannot give different scopes at different resources.  Their order
+      is not significant in comparisons.
 
    Payroll requests read access to the directory of AcmeStaff.
 
@@ -2702,6 +2716,11 @@ Table of Contents
    origin itself identifies the operator.  No earlier relationship
    between the operators is needed, and the server can retrieve the
    document without first verifying who the operator is (Section 14.5).
+
+   This replaces only the operator's permission and the verification of
+   the operator that Section 3.1, Section 3.1.1 and Section 14.1
+   otherwise require.  All other requirements for the client apply,
+   including those for its origin, redirect URIs and keys.
 
    This is sufficient because a client that names a tenant falsely gains
    no access beyond what the publisher's administrator approves for that
@@ -3042,10 +3061,12 @@ Table of Contents
    A shared hostname, or a key in metadata that a tenant can edit, does
    not prove control of an identifier or endpoint.  Each provider MUST
    verify operator assignments, including independent verification of
-   values outside the peer's origin.  The one exception is the metadata
-   of a verified issuer, whose operator controls the endpoints and key
-   sources in it (Section 3.2).  Section 7.4 limits the changes that a
-   later metadata refresh can make.
+   values outside the peer's origin.  There are two exceptions.  The
+   operator of a verified issuer controls the endpoints and key sources
+   in its metadata (Section 3.2).  For API access, control of the origin
+   can replace verification of the client's operator (Section 11.2).
+   Section 7.4 limits the changes that a later metadata refresh can
+   make.
 
 14.2.  Browser and Token Security
 
@@ -3102,10 +3123,9 @@ Table of Contents
    component that forwards the request could replace them with those of
    another connection of the same client.  The application SHOULD
    therefore build the request and sign the client assertion in the same
-   component and send the request directly to the publisher.  A
-   connection assertion protects the tenants and its scope claim, but a
-   component could still replace the resource with another one approved
-   for the same tenants, including one of another service.
+   component and send the request directly to the publisher.  If
+   separate components handle these steps, a connection assertion
+   prevents such changes.
 
    An authorization server MUST use mutually exclusive validation rules
    for different kinds of JWTs (Section 3.12 of [RFC8725]).  It MUST NOT
@@ -3583,7 +3603,8 @@ Appendix B.  Open Issues
 
    5.  Changing the resources or scopes of API access requires removal
        and new setup (Section 11.3).  Should an administrator be able to
-       approve additional scopes for an active connection?
+       approve additional scopes for an active connection, or different
+       scopes for each resource?
 
 Author's Address
 
