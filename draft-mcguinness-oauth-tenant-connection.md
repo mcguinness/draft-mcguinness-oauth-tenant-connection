@@ -430,8 +430,6 @@ For a service that gives access to protected resources ({{access}}),
 at least one of `client_credentials` and, for connection assertions,
 `urn:ietf:params:oauth:grant-type:jwt-bearer`. If `grant_types` is
 omitted, only `authorization_code` applies ({{Section 2 of RFC7591}}).
-A client that lists the JWT grant type for connection assertions MUST
-also list the grant profile in {{assertion-support}}.
 The authorization server MUST reject a pushed request for such a service
 if the registration omits `authorization_code` or allows neither way of
 obtaining access that the server supports ({{par-error}}).
