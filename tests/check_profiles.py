@@ -100,9 +100,9 @@ class DraftRequirements(unittest.TestCase):
                       "both tenants are named in `authorization_details` or in a "
                       "connection assertion.",
                       " ".join(section("access-scope").split()))
-        self.assertIn("The publisher MUST support the client credentials grant as "
-                      "described in {{access}} and advertise it ({{capabilities}}).",
-                      " ".join(section("scim-access").split()))
+        for service in ("scim-access", "api-access-token"):
+            self.assertIn("The application obtains access tokens as described in {{access}}.",
+                          " ".join(section(service).split()))
 
     def test_unusable_client_metadata_has_the_same_errors_everywhere(self):
         self.assertIn("client authentication and proof errors in {{par-error}}",
@@ -144,9 +144,12 @@ class DraftRequirements(unittest.TestCase):
         text = " ".join(section("access-error").split())
         self.assertIn("For `invalid_authorization_details` and `invalid_grant`, the "
                       "server MUST NOT disclose which of the conditions applies.", text)
-        self.assertIn("reports an unauthorized grant type, resource or scope only after it "
-                      "has authenticated the client or verified the assertion and matched an "
-                      "active connection", text)
+        # Resource, grant type and scope errors come only after a connection matched.
+        text = " ".join(section("access-processing").split())
+        self.assertIn("MUST first authenticate the client and validate the DPoP proof "
+                      "({{access-request}}), or validate the connection assertion", text)
+        self.assertEqual(re.findall(r"\d\. \*\*(\w+)\.\*\*", text),
+                         ["Connection", "Permission", "Resource", "Grant", "Scope"])
 
     def test_token_decides_the_service_at_a_shared_url(self):
         text = " ".join(section("profile-resources").split())
@@ -1844,13 +1847,12 @@ class ConnectionAssertions(unittest.TestCase):
                                         authorization_grant_profiles_supported=[workload])))
         self.assertIn("An application MUST NOT send a connection assertion unless both "
                       "values are present.", " ".join(section("assertion-support").split()))
-        self.assertIn("Publishers of these services MUST support it.",
+        self.assertIn("Publishers of these services MUST support client credentials.",
                       " ".join(section("access").split()))
 
     def test_other_jwts_are_not_connection_assertions(self):
-        self.assertIn("MUST NOT accept a connection assertion as client authentication, as a "
-                      "user grant or as a grant from a workload, or any other JWT as a "
-                      "connection assertion.",
+        self.assertIn("MUST NOT accept a connection assertion as any other kind of JWT, or any "
+                      "other JWT as a connection assertion.",
                       " ".join(section("access-security").split()))
         text = " ".join(section("assertion-processing").split())
         self.assertIn("The server MUST reject a client assertion whose `typ` value is "
@@ -2661,9 +2663,8 @@ class ReviewedRequirements(unittest.TestCase):
         ("polling",
          "It MUST then make the checks and commit as described in {{token-request}} "
          "before it returns the token response ({{token-response}})."),
-        ("access-scope",
-         "The publisher determines access from the connection that is active when it "
-         "authorizes the token request ({{access-processing}})."),
+        ("access-processing",
+         "An active connection matches both tenants ({{comparison}})."),
         ("access-scope",
          "MUST name one of its tenants only when acting for that tenant and MUST "
          "prevent one of its tenants from causing it to use another tenant's connection."),
@@ -2955,7 +2956,10 @@ class ReviewedRequirements(unittest.TestCase):
         ("assertion-processing",
          "A valid proof for another key results in `invalid_grant`."),
         ("access-assertion",
-         "The authorization server MUST NOT require separate client authentication."),
+         "The authorization server MUST NOT require client authentication."),
+        ("access-processing",
+         "It MUST then verify all of the following in this order, using the values in the "
+         "request, and report the first failure"),
         ("access-assertion",
          "MUST accept the algorithm that the client used for client authentication during "
          "setup, unless the client's registration no longer permits it."),
