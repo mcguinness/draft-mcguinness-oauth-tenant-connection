@@ -3735,18 +3735,28 @@ the keys in the registration of the client that set up the connection.
 If the client's metadata document is rejected, the result is therefore
 <code>invalid_grant</code>, not <code>invalid_client</code> (<a href="#key-refresh" class="auto internal xref">Section 7.4.1</a>). The
 authorization server <span class="bcp14">MUST NOT</span> require separate client authentication.<a href="#section-8.3-2" class="pilcrow">¶</a></p>
-<p id="section-8.3-3">The request contains two <span class="bcp14">REQUIRED</span> parameters: <code>grant_type</code>, set to
+<p id="section-8.3-3">This grant also departs from <span><a href="https://rfc-editor.org/rfc/rfc7521#section-6.2" class="relref">Section 6.2</a> of [<a href="#RFC7521" class="cite xref">RFC7521</a>]</span>, which advises a
+client acting on its own behalf to use the client credentials grant with
+a client assertion, as in <a href="#access-request" class="auto internal xref">Section 8.2</a>. A connection assertion
+serves an application that acts under its connection without presenting
+a client identifier, and its signature covers the requested access.<a href="#section-8.3-3" class="pilcrow">¶</a></p>
+<p id="section-8.3-4">A connection assertion is not a workload authorization grant
+(<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>). A platform's identity provider
+issues that grant to identify one workload, whereas an application signs
+a connection assertion to identify itself. The <code>typ</code> values differ so
+that a server cannot mistake one for the other.<a href="#section-8.3-4" class="pilcrow">¶</a></p>
+<p id="section-8.3-5">The request contains two <span class="bcp14">REQUIRED</span> parameters: <code>grant_type</code>, set to
 <code>urn:ietf:params:oauth:grant-type:jwt-bearer</code>, and <code>assertion</code>. It <span class="bcp14">MUST</span>
 include a DPoP proof for the key named in the assertion. The application
 <span class="bcp14">MUST NOT</span> include <code>authorization_details</code>, <code>resource</code>, <code>scope</code>,
-<code>client_id</code> or client authentication.<a href="#section-8.3-3" class="pilcrow">¶</a></p>
-<p id="section-8.3-4">The <code>typ</code> JOSE header parameter <span class="bcp14">MUST</span> be set to
+<code>client_id</code> or client authentication.<a href="#section-8.3-5" class="pilcrow">¶</a></p>
+<p id="section-8.3-6">The <code>typ</code> JOSE header parameter <span class="bcp14">MUST</span> be set to
 <code>oauth-tenant-connection+jwt</code>, and the <code>alg</code> JOSE header parameter <span class="bcp14">MUST</span>
 identify an asymmetric digital signature algorithm (<a href="#client-auth" class="auto internal xref">Section 4.2.1</a>). A
 publisher that accepts connection assertions <span class="bcp14">MUST</span> accept the algorithm
 that the client used for client authentication during setup, unless the
-client's registration no longer permits it.<a href="#section-8.3-4" class="pilcrow">¶</a></p>
-<p id="section-8.3-5">The assertion contains the following claims (<span>[<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>). <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span> defines <code>resource</code>.<a href="#section-8.3-5" class="pilcrow">¶</a></p>
+client's registration no longer permits it.<a href="#section-8.3-6" class="pilcrow">¶</a></p>
+<p id="section-8.3-7">The assertion contains the following claims (<span>[<a href="#RFC7519" class="cite xref">RFC7519</a>]</span>). <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span> defines <code>resource</code>.<a href="#section-8.3-7" class="pilcrow">¶</a></p>
 <span id="name-connection-assertion-claims"></span><div id="assertion-claims">
 <table class="center" id="table-14">
           <caption>
@@ -3828,9 +3838,9 @@ client's registration no longer permits it.<a href="#section-8.3-4" class="pilcr
           </tbody>
         </table>
 </div>
-<p id="section-8.3-7">Login could sign the following claims to request the same access as in
-<a href="#access-request" class="auto internal xref">Section 8.2</a>.<a href="#section-8.3-7" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="section-8.3-8">
+<p id="section-8.3-9">Login could sign the following claims to request the same access as in
+<a href="#access-request" class="auto internal xref">Section 8.2</a>.<a href="#section-8.3-9" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="section-8.3-10">
 <pre>
 {
   "iss": "https://login.example",
@@ -3851,10 +3861,10 @@ client's registration no longer permits it.<a href="#section-8.3-4" class="pilcr
     "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
   }
 }
-</pre><a href="#section-8.3-8" class="pilcrow">¶</a>
+</pre><a href="#section-8.3-10" class="pilcrow">¶</a>
 </div>
-<p id="section-8.3-9">It sends the assertion, abbreviated here, to Payroll.<a href="#section-8.3-9" class="pilcrow">¶</a></p>
-<div class="lang-http-message sourcecode" id="section-8.3-10">
+<p id="section-8.3-11">It sends the assertion, abbreviated here, to Payroll.<a href="#section-8.3-11" class="pilcrow">¶</a></p>
+<div class="lang-http-message sourcecode" id="section-8.3-12">
 <pre>
 POST /token HTTP/1.1
 Host: as.payroll.example
@@ -3864,7 +3874,7 @@ Content-Length: 103
 
 grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer
   &amp;assertion=EXAMPLE_CONNECTION_ASSERTION
-</pre><a href="#section-8.3-10" class="pilcrow">¶</a>
+</pre><a href="#section-8.3-12" class="pilcrow">¶</a>
 </div>
 <div id="assertion-processing">
 <section id="section-8.3.1">
@@ -5970,6 +5980,10 @@ McGuinness, public@karlmcguinness.com<a href="#section-16.4-2.12.1" class="pilcr
         <dd>
 <span class="refAuthor">Freed, N.</span>, <span class="refAuthor">Klensin, J.</span>, and <span class="refAuthor">T. Hansen</span>, <span class="refTitle">"Media Type Specifications and Registration Procedures"</span>, <span class="seriesInfo">BCP 13</span>, <span class="seriesInfo">RFC 6838</span>, <span class="seriesInfo">DOI 10.17487/RFC6838</span>, <time datetime="2013-01" class="refDate">January 2013</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6838">https://www.rfc-editor.org/rfc/rfc6838</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="RFC7521">[RFC7521]</dt>
+        <dd>
+<span class="refAuthor">Campbell, B.</span>, <span class="refAuthor">Mortimore, C.</span>, <span class="refAuthor">Jones, M.</span>, and <span class="refAuthor">Y. Goland</span>, <span class="refTitle">"Assertion Framework for OAuth 2.0 Client Authentication and Authorization Grants"</span>, <span class="seriesInfo">RFC 7521</span>, <span class="seriesInfo">DOI 10.17487/RFC7521</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7521">https://www.rfc-editor.org/rfc/rfc7521</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="FASTFED">[FASTFED]</dt>
       <dd>
 <span class="refAuthor">McAdams, D.</span>, <span class="refTitle">"FastFed Core 1.0 - draft 03"</span>, <time datetime="2020-10-07" class="refDate">7 October 2020</time>, <span>&lt;<a href="https://openid.net/specs/fastfed-core-1_0.html">https://openid.net/specs/fastfed-core-1_0.html</a>&gt;</span>. </dd>
@@ -6060,7 +6074,9 @@ abandoned provisioning setup leaves SSO unchanged.<a href="#appendix-A.2-3" clas
 and connection assertions are optional (<a href="#access" class="auto internal xref">Section 8</a>). Are both needed?
 Is it appropriate to accept a connection assertion without the client
 authentication that Section 5 of
-<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span> requires?<a href="#appendix-B-2.2.1" class="pilcrow">¶</a></p>
+<span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span> requires, and to use
+the JWT authorization grant where <span><a href="https://rfc-editor.org/rfc/rfc7521#section-6.2" class="relref">Section 6.2</a> of [<a href="#RFC7521" class="cite xref">RFC7521</a>]</span> advises
+client credentials?<a href="#appendix-B-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-B-2.3">
           <p id="appendix-B-2.3.1"><span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>
