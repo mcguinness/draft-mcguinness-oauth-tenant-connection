@@ -91,7 +91,6 @@ class Examples(unittest.TestCase):
         cls.oidc, cls.oidc_result = oidc_examples()
         cls.scim, cls.scim_result = examples(SCIM)
         cls.api, = examples(API_ACCESS)
-        cls.api_token, = messages(API_ACCESS)
         cls.wag, cls.workload, _ = examples(WORKLOAD)
         cls.metadata = fixture("authorization-server-metadata.json")
         cls.registration = fixture("client-registration.json")
@@ -316,20 +315,12 @@ class Examples(unittest.TestCase):
         self.assertEqual(typ, "oauth-wag+jwt")  # Section 5.1 of the workload grant draft.
 
     def test_api_access_request(self):
-        (detail,), (start, fields, request) = self.api, self.api_token
-        common = {"type": TYPE_PREFIX + "api-access", "tenant": "AcmeStaff",
-                  "aud_tenant": "AcmeProd"}
-        self.assertEqual(detail, dict(common, locations=["https://api.login.example"],
-                                      scope="directory.read"))
-        self.assertEqual(start, "POST /token HTTP/1.1")
-        self.assertEqual(f"https://{fields['Host']}/token", self.metadata["token_endpoint"])
-        self.assertEqual(json.loads(request["authorization_details"],
-                                    object_pairs_hook=unique), [common])
-        self.assertIn(request["resource"], detail["locations"])
-        self.assertEqual({k: v for k, v in request.items()
-                          if k not in ("authorization_details", "resource")},
-                         {k: v for k, v in self.later[2].items()
-                          if k not in ("authorization_details", "resource")})
+        detail, = self.api
+        self.assertEqual(detail, {
+            "type": TYPE_PREFIX + "api-access", "tenant": "AcmeStaff",
+            "aud_tenant": "AcmeProd", "locations": ["https://api.login.example"],
+            "scope": "directory.read"})
+        self.assertIn("`resource` is `" + detail["locations"][0] + "`", API_ACCESS)
         self.assertLessEqual(set(detail["scope"].split()),
                              set(self.registration["scope"].split()))
 

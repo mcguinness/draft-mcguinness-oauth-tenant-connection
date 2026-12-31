@@ -425,20 +425,16 @@ in advance:
   `token_endpoint_auth_methods_supported`. The authorization server MUST
   reject a document that does not meet this requirement.
 
-If the client uses a service that gives access to protected resources
-({{access}}), `grant_types` in its registration MUST include
-`authorization_code` and at least one of the following.
-
-* `client_credentials`, to use that grant.
-* `urn:ietf:params:oauth:grant-type:jwt-bearer`, to use connection
-  assertions. The registration MUST then also list the grant profile in
-  {{assertion-support}}.
-
-If `grant_types` is omitted, only `authorization_code` applies
-({{Section 2 of RFC7591}}). The authorization server MUST reject a
-pushed request for such a service if the registration omits
-`authorization_code` or allows neither way of obtaining access that the
-server supports ({{par-error}}).
+For a service that gives access to protected resources ({{access}}),
+`grant_types` in the registration MUST include `authorization_code` and
+at least one of `client_credentials` and, for connection assertions,
+`urn:ietf:params:oauth:grant-type:jwt-bearer`. If `grant_types` is
+omitted, only `authorization_code` applies ({{Section 2 of RFC7591}}).
+A client that lists the JWT grant type for connection assertions MUST
+also list the grant profile in {{assertion-support}}.
+The authorization server MUST reject a pushed request for such a service
+if the registration omits `authorization_code` or allows neither way of
+obtaining access that the server supports ({{par-error}}).
 
 A document that meets these requirements serves as the trusted
 registration. For example, Payroll publishes this document at the URL in
@@ -1484,29 +1480,25 @@ reinstate invalidated grants or access tokens.
 # Access to Protected Resources {#access}
 
 A service can give the application access to protected resources after
-setup, without further administrator interaction. In this document, user
-provisioning ({{scim-token}}) and API access ({{api-access-token}}) do
-so. The application obtains access tokens in one of two ways.
+setup, without further administrator interaction. User provisioning
+({{scim-token}}) and API access ({{api-access-token}}) do so. The
+connection is the prior arrangement that {{Section 4.4 of RFC6749}}
+requires but does not define. The application obtains access tokens with
+one of two grants.
 
-| Grant | Who the publisher recognizes | Tenants and resource |
-| --- | --- | --- |
-| Client credentials ({{access-request}}) | The OAuth client, by client authentication | Request parameters |
-| Connection assertion ({{access-assertion}}) | The application, by its signature | Signed claims |
-{: #access-grants title="Grants for Access After Setup"}
-
-Publishers of these services MUST support client credentials. That grant
-requires access to be arranged in advance and leaves the method open
-({{Section 4.4 of RFC6749}}). Here, the connection is the arrangement.
-Support for connection assertions is OPTIONAL for both providers.
+* **Client credentials** ({{access-request}}). The client authenticates
+  and names the connection in request parameters. Publishers of these
+  services MUST support client credentials.
+* **Connection assertion** ({{access-assertion}}). The application signs
+  a JWT that names the connection, and needs no client identifier.
+  Support is OPTIONAL for both providers.
 
 ## Selecting the Connection {#access-scope}
 
 Neither client authentication nor a signature shows the tenant for which
-the application acts. The token request therefore names both tenants,
-and the publisher grants access only under a connection between them.
-The publisher MUST NOT grant access based on a connection unless both
-tenants are named in `authorization_details` or in a connection
-assertion.
+the application acts. The publisher MUST NOT grant access based on a
+connection unless both tenants are named in `authorization_details` or
+in a connection assertion.
 
 The application MUST name one of its tenants only when acting for that
 tenant and MUST prevent one of its tenants from causing it to use
@@ -1514,17 +1506,15 @@ another tenant's connection.
 
 The publisher determines access from the connection that is active when
 it processes the request, even if the application signed the request
-before removal and new setup. If the request omits `scope`, the token
-can therefore have scopes that were approved later. An application that
-needs only certain scopes lists them.
+before removal and new setup. A request that omits `scope` can therefore
+give scopes that were approved later. An application that needs only
+certain scopes lists them.
 
 The resulting access token gives no access to the tenant configuration
-endpoint ({{read}}). The application reads the configuration only with
-the access token issued during setup. The publisher MUST NOT treat a
-token request or the resulting access token as administrator approval
-or ownership evidence ({{ownership}}) and MUST NOT use either to
-establish, change, or restore a connection or to lift a prohibition on
-setup ({{restoration}}).
+endpoint ({{read}}). The publisher MUST NOT treat a token request or the
+resulting access token as administrator approval or ownership evidence
+({{ownership}}) and MUST NOT use either to establish, change, or restore
+a connection or to lift a prohibition on setup ({{restoration}}).
 
 ## Requesting a Token with Client Credentials {#access-request}
 
@@ -1535,14 +1525,10 @@ following parameters.
 | Parameter | Value |
 | --- | --- |
 | `grant_type` | REQUIRED. `client_credentials` |
-| `authorization_details` | REQUIRED. Array of one object containing only the `type`, `tenant` and `aud_tenant` values of the connection |
+| `authorization_details` | REQUIRED. Array of one object containing only the `type`, `tenant` and `aud_tenant` values of the connection ({{details}}) |
 | `resource` | REQUIRED. Exactly one resource that the connection authorizes ({{RFC8707}}) |
 | `scope` | OPTIONAL. One or more of the approved scopes. The client MUST omit it if the service defines no scopes. |
 {: #access-parameters title="Client Credentials Request"}
-
-The three members have the values used at setup ({{details}}). Members
-that a service adds at setup are not repeated, because the publisher
-takes them from the connection.
 
 Login requests a token to provision users for `AcmeStaff` in `AcmeProd`
 at Payroll. The `resource` value is the SCIM base URI from
@@ -1567,16 +1553,15 @@ grant_type=client_credentials
 
 ## Requesting a Token with a Connection Assertion {#access-assertion}
 
-The application can instead act as itself, without `client_id` or client
-authentication. It signs a Workload Authorization Grant ({{Section 5 of
-I-D.carleton-workload-authz-grant}}) that identifies the application
-itself, and exchanges it for an access token. This document calls that
-grant a **connection assertion**. The application is both the issuer and
-the only workload, and the connection takes the place of the
-registration in {{Section 6 of I-D.carleton-workload-authz-grant}}.
+The application can instead act as itself. It signs a Workload
+Authorization Grant ({{Section 5 of
+I-D.carleton-workload-authz-grant}}) in which it is both the issuer and
+the only workload. This document calls that grant a **connection
+assertion**. The connection takes the place of the registration in
+{{Section 6 of I-D.carleton-workload-authz-grant}}.
 
-The request contains the following parameters and MUST include a DPoP
-proof for the key named in the assertion.
+The request MUST include a DPoP proof for the key named in the assertion
+and contains the following parameters.
 
 | Parameter | Value |
 | --- | --- |
@@ -1589,6 +1574,13 @@ The application MUST NOT include `authorization_details`, `scope`,
 `client_id` or client authentication. The authorization server MUST NOT
 require client authentication.
 
+{{Section 3.1 of RFC7523}} allows JWT grants without client
+authentication. {{Section 3.2.1 of RFC6749}} requires it from
+confidential clients, and Section 5 of
+{{I-D.ietf-oauth-client-id-metadata-document}} from clients that support
+`private_key_jwt`. The signature replaces it here, because the publisher
+verifies the assertion with the client's registered keys.
+
 The `typ` JOSE header parameter MUST be set to `oauth-wag+jwt`, and the
 `alg` JOSE header parameter MUST identify an asymmetric digital
 signature algorithm ({{client-auth}}). A publisher that accepts
@@ -1597,17 +1589,16 @@ client authentication during setup, unless the client's registration no
 longer permits it.
 
 The assertion contains the following claims ({{RFC7519}}). {{Section 3.1
-of I-D.ietf-oauth-identity-assertion-authz-grant}} defines `tenant`,
-`aud_tenant` and `resource`. The `tenant` claim is the signer's tenant. Here, the
-application signs instead of the publisher, so the two names are
-reversed from those in `authorization_details`.
+of I-D.ietf-oauth-identity-assertion-authz-grant}} defines `tenant` as
+the issuer's tenant, so the two tenant names are reversed from those in
+`authorization_details`.
 
 | Claim | Value |
 | --- | --- |
 | `iss`, `sub` | REQUIRED. Application origin ({{client}}), identical in both claims |
 | `aud` | REQUIRED. Publisher's authorization server issuer identifier as a single string |
-| `tenant` | REQUIRED. The application's tenant, which is `aud_tenant` in the connection |
-| `aud_tenant` | REQUIRED. The publisher's tenant, which is `tenant` in the connection |
+| `tenant` | REQUIRED. Application's tenant (`aud_tenant` in the connection) |
+| `aud_tenant` | REQUIRED. Publisher's tenant (`tenant` in the connection) |
 | `resource` | REQUIRED. Exactly one resource that the connection authorizes, as a single string |
 | `scope` | OPTIONAL. Same value and rules as the parameter in {{access-request}} |
 | `iat` | REQUIRED. Issuance time |
@@ -1654,38 +1645,21 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer
   &resource=https%3A%2F%2Fpayroll.example%2Fscim%2Fv2%2FAcmeProd
 ~~~
 
-### Differences from Other Specifications {#assertion-differences}
-
-* **Client authentication.** {{Section 3.2.1 of RFC6749}} requires it from
-  confidential clients, and Section 5 of
-  {{I-D.ietf-oauth-client-id-metadata-document}} from clients that
-  support `private_key_jwt`. JWT grants can be used without it
-  ({{Section 3.1 of RFC7523}}). Here, the signature gives the same proof,
-  because the publisher verifies it with the registered keys of the
-  client that set up the connection.
-* **Assertion framework.** {{Section 6.2 of RFC7521}} advises a client
-  acting on its own behalf to use client credentials with a client
-  assertion, as in {{access-request}}. A connection assertion instead
-  needs no client identifier, and its signature covers the tenants and
-  the resource.
-* **Workload Authorization Grant.** {{Section 5 of
-  I-D.carleton-workload-authz-grant}} describes a third-party issuer.
-  Here, the application signs for itself.
-
 ### Validating a Connection Assertion {#assertion-processing}
 
 The authorization server MUST apply {{Section 3 of RFC7523}}, as updated
 by {{Section 4 of RFC10070}}, and {{Section 6.1 of
-I-D.carleton-workload-authz-grant}}. Because the same grant type serves
-other kinds of assertions, the server MUST determine the kind before it
-applies the rules in this section. A JWT is a connection assertion if
-and only if `typ` is `oauth-wag+jwt` and `sub` equals `iss`. The server
-MUST NOT match any other JWT to a connection, or a connection assertion
-to any registration of a workload identity provider.
+I-D.carleton-workload-authz-grant}}.
 
-The active connections between one application and one pair of tenants
-together serve as the registration that the assertion matches. After
-checking the request parameters, the server MUST verify all of the
+The same grant type serves other kinds of assertions, so the server MUST
+first determine the kind. A JWT is a connection assertion if and only if
+`typ` is `oauth-wag+jwt` and `sub` equals `iss`. The server MUST NOT
+match any other JWT to a connection, or a connection assertion to any
+registration of a workload identity provider. All active connections
+between the application and the pair of tenants together count as the
+one registration that the assertion matches.
+
+After checking the request parameters, the server MUST verify all of the
 following in this order and report the first failure
 ({{access-error}}).
 
@@ -1694,31 +1668,28 @@ following in this order and report the first failure
    server's issuer identifier.
 2. **Lifetime.** `iat` is not in the future, and `exp` has not passed,
    allowing for clock skew. Regardless of skew, `iat` is earlier than
-   `exp`, and the lifetime is at most 300 seconds.
+   `exp` by at most 300 seconds.
 3. **Signature.** The signature is valid under the current keys
    ({{key-refresh}}) from the registration of a client bound to a
    matching connection ({{access-processing}}). Until then, the claims
-   serve only to find such connections. The server MUST NOT use any other
-   key source, even if it knows `iss` as the issuer identifier of an
-   authorization server or a workload identity provider.
+   serve only to find such connections. The server MUST NOT use any
+   other key source, even if `iss` also identifies an authorization
+   server or a workload identity provider.
 4. **Proof.** The DPoP proof is valid, and its key matches `cnf`. A
    valid proof for another key results in `invalid_grant`.
 5. **Replay.** No access token was issued for an earlier connection
    assertion with the same `iss`, `tenant`, `aud_tenant` and `jti`
    values.
 
-The server MUST record the `jti` value when it issues an access token and
-retain it until the assertion has expired, allowing for clock skew. If
-several requests present the same assertion at the same time, at most one
+The server MUST record the `jti` value when it issues an access token
+and retain it until the assertion has expired, allowing for clock skew.
+If the same assertion arrives several times at once, at most one request
 can succeed. A failed request, including one that results in a nonce
-challenge, does not consume the `jti` value.
+challenge, does not consume the value.
 
 ### Advertising Support {#assertion-support}
 
-The `jwt-bearer` grant type and the grant profile in {{Section 8 of
-I-D.carleton-workload-authz-grant}} do not show this support, because
-a server can list them and accept grants only from workloads. A
-publisher that accepts connection assertions MUST list both of the
+A publisher that accepts connection assertions MUST list both of the
 following in its metadata.
 
 * `urn:ietf:params:oauth:grant-type:jwt-bearer` in
@@ -1728,10 +1699,9 @@ following in its metadata.
   I-D.ietf-oauth-identity-assertion-authz-grant}}).
 
 An application MUST NOT send a connection assertion unless both values
-are present. A client shows that it uses connection assertions by listing
-the same values in its `grant_types` and
-`authorization_grant_profiles_supported` metadata ({{Section 8 of
-I-D.ietf-oauth-identity-assertion-authz-grant}}).
+are present. The grant profile in {{Section 8 of
+I-D.carleton-workload-authz-grant}} is not enough, because a server can
+list it and accept grants only from workloads.
 
 ## Checking the Connection {#access-processing}
 
@@ -1745,17 +1715,17 @@ this order, using the values in the request, and report the first failure
 1. **Connection.** An active connection matches both tenants
    ({{comparison}}).
    * With client credentials, it is also bound to the authenticated
-     client ({{connection-state}}) and has the requested `type`.
+     client and has the requested `type`.
    * With a connection assertion, it is also bound to a client whose
      application origin is `iss` and whose keys verify the signature.
      Connections for several services can match.
 2. **Permission.** The client still has permission for its tenant and
    the service ({{client}}). Otherwise, the connection does not match.
-3. **Resource.** Exactly one matching connection authorizes the requested
-   `resource` ({{profile-resources}}). In a request with a connection
-   assertion, the parameter equals the `resource` claim. The values are
-   compared exactly ({{Section 6.2.1 of RFC3986}}). The remaining checks
-   and the access token use only that connection.
+3. **Resource.** Exactly one matching connection authorizes the
+   requested `resource` ({{profile-resources}}). In a request with a
+   connection assertion, the parameter equals the `resource` claim. The
+   values are compared exactly ({{Section 6.2.1 of RFC3986}}). The
+   remaining checks and the access token use only that connection.
 4. **Grant.** The registration of that connection's client allows the
    grant that the request uses ({{client-document}}).
 5. **Scope.** The connection authorizes every requested scope. If the
@@ -1782,43 +1752,27 @@ DPoP proof in the token request.
 The authorization server applies {{Section 5.2 of RFC6749}} and the
 client authentication and proof errors in {{par-error}}.
 
-`invalid_request`
-: A required parameter other than `resource` is missing, a parameter
-  other than `resource` is repeated, or a request with a connection
-  assertion contains a prohibited parameter or client authentication.
+The following conditions also apply. They refer to the checks in
+{{access-processing}} by name.
 
-`unauthorized_client`
-: The client's registration does not allow the grant
-  ({{client-document}}).
-
-`invalid_authorization_details`
-: For client credentials, the value is invalid, no active connection
-  matches the client and the value, or the client no longer has
-  permission.
-
-`invalid_grant`
-: For a connection assertion, any check in {{assertion-processing}}
-  failed or no connection matches. A missing or invalid DPoP proof
-  results in `invalid_dpop_proof` instead ({{par-error}}).
-
-`invalid_target`
-: The `resource` parameter is missing or repeated or differs from the
-  `resource` claim, or no single matching connection authorizes the
-  resource ({{Section 2 of RFC8707}}).
-
-`invalid_scope`
-: The matching connection does not authorize a requested scope, or the
-  service defines no scopes.
+| Error code | Condition |
+| --- | --- |
+| `invalid_request` | A request with a connection assertion contains a prohibited parameter or client authentication. |
+| `invalid_authorization_details` | With client credentials, the value is invalid or the Connection or Permission check failed. |
+| `invalid_grant` | With a connection assertion, a check in {{assertion-processing}} or the Connection or Permission check failed. If the Proof check failed because the proof is missing or invalid, the error code is `invalid_dpop_proof` instead. |
+| `invalid_target` | The `resource` parameter is missing or repeated, or the Resource check failed ({{Section 2 of RFC8707}}). |
+| `unauthorized_client` | The Grant check failed. |
+| `invalid_scope` | The Scope check failed. |
+{: #access-errors title="Token Request Errors After Setup"}
 
 For `invalid_authorization_details` and `invalid_grant`, the server MUST
 NOT disclose which of the conditions applies. For `invalid_grant`, this
 overrides the advice in {{Section 7 of
 I-D.carleton-workload-authz-grant}} to explain the failure.
 
-If no available key verifies a connection assertion and the server cannot
-currently retrieve the keys of a matching client, it responds with HTTP
-status code 503 ({{key-refresh}}). That
-response can show that a connection exists between the named tenants.
+If no usable keys are available, the server responds with HTTP status
+code 503 ({{key-refresh}}). For a connection assertion, that response
+can show that a connection exists between the named tenants.
 
 If the authorization server is unable to complete a check because of a
 server failure, it responds with an HTTP 5xx status code. After such a
@@ -2375,28 +2329,23 @@ sessions unchanged ({{disable}}). Restoration requires fresh setup
 
 # API Access {#api-access}
 
-Acme wants Payroll to read its employee directory at Login without a
-signed-in user. The application acts as the OAuth client. The publisher
-operates the authorization server and the protected resources.
-
 This OPTIONAL service authorizes an application to obtain access tokens
-({{access}}) for one pair of tenants, limited to the resources and scopes
-that the administrators approved. User provisioning with SCIM has its own
-service ({{scim}}).
+({{access}}) without a signed-in user. For example, Payroll can read
+Acme's employee directory at Login. A connection is limited to the
+resources and scopes that the administrators approved.
 
 ## Authorization Details {#api-access-details}
 
 The service type is
 `urn:ietf:params:oauth:tenant-connection:api-access`. The request
-adds two members. They are REQUIRED at setup and absent from token
-requests ({{access-request}}).
+adds two members, both REQUIRED at setup.
 
 `locations`
 : Nonempty array of distinct strings ({{Section 2.2 of RFC9396}}). Each
   is the absolute URI, without a fragment component, of a protected
   resource that the client will use as `resource` ({{RFC8707}}). The
-  application obtains the exact values from the publisher, for example
-  from its API documentation.
+  publisher tells the application the exact values, for example in its
+  API documentation.
 
 `scope`
 : Nonempty string of distinct scopes ({{Section 3.3 of RFC6749}}). The
@@ -2425,9 +2374,9 @@ scope it does not offer for this service, using the
 offer a resource or scope that gives access to the tenant configuration
 endpoint or to SCIM endpoints used for user provisioning ({{scim}}).
 
-An application that does not divide its customers into tenants still
-supplies an identifier that it controls, such as an account identifier.
-An application that serves only one customer can use a fixed value.
+An application without separate tenants uses an identifier that it
+controls, such as a customer account identifier. If it serves only one
+customer, it can use a fixed value.
 
 The configuration response has no additional members, and the application
 MAY commit without confirmation ({{completion}}).
@@ -2438,20 +2387,16 @@ For this service only, a client that the authorization server
 authenticates using its Client ID Metadata Document
 ({{client-document}}) has permission to represent every tenant that its
 origin assigns, unless the operator has limited or withdrawn that
-permission. The origin itself identifies the operator. No earlier
-relationship between the operators is needed, and the server can
-retrieve the document without first verifying who the operator is
-({{ssrf}}).
+permission for this service. No earlier relationship between the
+operators is needed, and the server can retrieve the document without
+first verifying who the operator is ({{ssrf}}). A client that names a
+tenant falsely gains only the access that the publisher's administrator
+approves for that client.
 
-This replaces only the operator's permission and the verification of the
-operator that {{client}}, {{client-document}} and
-{{tenant-substitution}} otherwise require. All other requirements for the
-client apply, including those for its origin, redirect URIs and keys.
-
-This is sufficient because a client that names a tenant falsely gains no
-access beyond what the publisher's administrator approves for that
-client. It does not let the client sign in users or act for another
-client.
+This replaces only the operator's permission and the requirements to
+identify and verify the operator in {{client}}, {{client-document}} and
+{{tenant-substitution}}. All other requirements for the client apply,
+including those for its origin, redirect URIs and keys.
 
 A publisher can still require registration or permission in advance. It
 MUST be able to block a client identifier or an origin. When it blocks
@@ -2476,9 +2421,8 @@ the following.
 * The complete client identifier, and whether the publisher has
   independently verified who operates that exact client. Verifying the
   operator of the origin is not enough, because others might be able to
-  publish documents there. If the publisher has not verified the client,
-  it MUST mark the client's name, logo and tenant identifier as supplied
-  by the client.
+  publish documents there. For an unverified client, it MUST mark the
+  name, logo and tenant identifier as supplied by the client.
 * Each requested resource, and what each scope permits.
 * That access continues without a signed-in user until the connection is
   disabled or removed.
@@ -2492,42 +2436,21 @@ Changing them requires removal and new setup ({{update}}).
 The application obtains access tokens as described in {{access}}. It MUST
 NOT request one before it commits the configuration.
 
-Payroll uses client credentials to request a token for the directory of
-`AcmeStaff`. It omits `scope` because it needs all the approved scopes.
+To read the directory of `AcmeStaff`, Payroll sends Login a request like
+the one in {{access-request}}. The `authorization_details` parameter
+contains the `type`, `tenant` and `aud_tenant` values from
+{{api-access-details}}, and `resource` is `https://api.login.example`.
 
-~~~ http-message
-POST /token HTTP/1.1
-Host: login.example
-Content-Type: application/x-www-form-urlencoded
-DPoP: EXAMPLE_ACCESS_PROOF
-Content-Length: 382
+For each request to a protected resource, the publisher MUST verify the
+access token and DPoP proof ({{Section 7 of RFC9449}}) and MUST NOT
+accept the token as a bearer token. It MUST restrict access to the
+connection's `tenant`, regardless of the request URI or content, and
+permit only operations that the granted scopes allow. {{Section 7.1 of
+RFC9449}} defines the response to an invalid token or proof, and
+{{Section 3.1 of RFC6750}} the `insufficient_scope` error code for
+insufficient scopes.
 
-grant_type=client_credentials
-  &client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
-  %3Aclient-assertion-type%3Ajwt-bearer
-  &client_assertion=EXAMPLE_ACCESS_ASSERTION
-  &authorization_details=%5B%7B%22type%22%3A%22urn%3Aietf%3Aparams
-  %3Aoauth%3Atenant-connection%3Aapi-access%22%2C%22tenant%22%3A
-  %22AcmeStaff%22%2C%22aud_tenant%22%3A%22AcmeProd%22%7D%5D
-  &resource=https%3A%2F%2Fapi.login.example
-~~~
-
-For each request to a protected resource, the publisher MUST perform
-three checks.
-
-1. **Token.** Verify the access token and DPoP proof ({{Section 7 of
-   RFC9449}}). The publisher MUST NOT accept the access token as a
-   bearer token.
-2. **Tenant.** Restrict access to the connection's `tenant`, regardless
-   of the request URI or content.
-3. **Scope.** Permit only operations that the granted scopes allow.
-
-If the first check fails, the publisher responds as described in
-{{Section 7.1 of RFC9449}}. If the scopes are insufficient, it uses the
-`insufficient_scope` error code ({{Section 3.1 of RFC6750}}).
-
-The token represents the application, not a user. It is not evidence that
-a user is present or has consented.
+The token is not evidence that a user is present or has consented.
 
 # Workload Identity Provider Registration {#workload}
 
@@ -2713,9 +2636,9 @@ MUST NOT be the tenant configuration endpoint.
 
 A publisher MUST NOT use the same resource identifier for more than one
 service type, even after it removes the connections that used it. A
-connection assertion does not name the service, and the application is
-not told about a removal. It could otherwise obtain access for a
-different service.
+connection assertion does not name the service, so it could otherwise
+give access through a different one after a removal that the application
+does not know about.
 
 The URLs of different resources can overlap, for example if one resource
 identifier is a prefix of another. The publisher MUST determine from the
@@ -2770,9 +2693,6 @@ The client can have permission for all tenants of its operator. The
 publisher's administrator might therefore be the only one who can notice
 a wrong application tenant.
 
-With API access, the publisher might have no earlier relationship
-with the application's operator ({{api-access-security}}).
-
 A provider that needs more assurance can require ownership evidence for
 any service ({{ownership}}).
 
@@ -2786,7 +2706,7 @@ verification of the client's operator ({{api-access-permission}}).
 {{metadata-refresh}} limits the changes that a
 later metadata refresh can make.
 
-## Browser and Token Security {#browser}
+# Browser and Token Security {#browser}
 
 Independent selection ({{initiation-request}}) limits forged requests.
 A requester can still be misled into choosing the wrong issuer or
@@ -2831,10 +2751,8 @@ the DPoP key to which it is bound, as described in
 
 ## Token Requests for Many Tenants {#access-security}
 
-One application can act for many tenants. Client authentication or the
-signature on a connection assertion proves which application acted, and
-that application alone determines the tenant ({{access-scope}}). A
-publisher cannot detect that the application named the wrong one.
+One application can act for many tenants. A publisher cannot detect that
+the application named the wrong one ({{access-scope}}).
 
 With client credentials, the tenants and resource are not signed, and a
 DPoP proof does not protect them ({{Section 11.7 of RFC9449}}). A
@@ -2845,13 +2763,12 @@ and send the request directly to the publisher. If separate components
 handle these steps, a connection assertion prevents such changes.
 
 An authorization server MUST use mutually exclusive validation rules for
-different kinds of JWTs ({{Section 3.12 of RFC8725}}). It MUST NOT
-accept a connection assertion as any other kind of JWT, or any other JWT
-as a connection assertion. Two cases need particular care.
+different kinds of JWTs ({{Section 3.12 of RFC8725}}) and MUST NOT
+accept a connection assertion as any other kind. Two kinds need
+particular care.
 
 * **Workload grants** have the same `typ` value. If two providers have
-  connections in both directions, `iss`, `aud` and both tenant claims can
-  also be equal. Only `sub` tells the two kinds apart
+  connections in both directions, only `sub` might differ
   ({{assertion-processing}}).
 * **Client assertions** have the same `iss` and `sub` values if a client
   identifier equals the application origin. The server MUST reject a
@@ -2914,28 +2831,25 @@ can leave departed users' accounts active.
 ## Deceptive API Access Requests {#api-access-security}
 
 Anyone who can publish a Client ID Metadata Document can ask an
-administrator to approve API access. Authentication shows only that
-the same client made each request. An attacker can choose a familiar
+administrator to approve API access. An attacker can choose a familiar
 name or logo and send the administrator a link that starts setup. Once
-approved, the attacker keeps access without further interaction.
+approved, the attacker keeps access without further interaction. The
+administrator therefore decides from the client identifier, not the name
+({{api-access-approval}}).
 
-The administrator therefore needs the client identifier, not only the
-name, to decide ({{api-access-approval}}). A publisher SHOULD let
-each customer limit which clients its administrators can approve, and
-SHOULD limit setup requests from clients whose operator it has not
-verified.
+A publisher SHOULD let each customer limit which clients its
+administrators can approve, and SHOULD limit setup requests from clients
+whose operator it has not verified.
 
 A party that gains control of the client identifier's URL, for example
 after the domain expires, can publish its own keys and use every
 connection of the client (Section 10.4 of
 {{I-D.ietf-oauth-client-id-metadata-document}}). Because no user is
 involved, nobody might notice. Administrators are advised to remove
-connections that are no longer needed.
+connections that are no longer needed. Applications SHOULD request only
+the scopes they need, which limits what a compromised client can do.
 
-The approved scopes limit what a compromised client can do.
-Applications SHOULD request only the scopes they need.
-
-## Workload Trust {#workload-security}
+# Workload Trust {#workload-security}
 
 Ownership evidence ({{workload-verification}}) addresses registration
 by the wrong organization ({{Section 10 of
@@ -3108,7 +3022,12 @@ abandoned provisioning setup leaves SSO unchanged.
    ({{ownership}}) in addition to approval at both providers?
 2. Publishers must support client credentials for access after setup,
    and connection assertions are optional ({{access}}). Are both needed?
-   Are the differences in {{assertion-differences}} acceptable?
+   {{Section 6.2 of RFC7521}} advises a client acting on its own behalf
+   to use client credentials, and
+   {{Section 5 of I-D.carleton-workload-authz-grant}} describes a
+   third-party issuer. Is it acceptable that the application signs a
+   grant for itself and omits client authentication
+   ({{access-assertion}})?
 3. {{I-D.ietf-oauth-identity-assertion-authz-grant}}
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party

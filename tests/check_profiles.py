@@ -87,8 +87,9 @@ class DraftRequirements(unittest.TestCase):
                       " ".join(section("access-request").split()))
 
     def test_client_registers_the_grant_for_access(self):
-        self.assertIn("`grant_types` in its registration MUST include "
-                      "`authorization_code` and at least one of the following.",
+        self.assertIn("`grant_types` in the registration MUST include "
+                      "`authorization_code` and at least one of `client_credentials` and, for "
+                      "connection assertions, `urn:ietf:params:oauth:grant-type:jwt-bearer`.",
                       " ".join(section("client-document").split()))
         self.assertIn("`grant_types_supported` MUST also include `client_credentials`. "
                       "The client MUST check for this value before PAR and abort setup if "
@@ -122,8 +123,7 @@ class DraftRequirements(unittest.TestCase):
 
     def test_only_the_setup_token_reads_the_configuration(self):
         self.assertIn("The resulting access token gives no access to the tenant "
-                      "configuration endpoint ({{read}}). The application reads the "
-                      "configuration only with the access token issued during setup.",
+                      "configuration endpoint ({{read}}).",
                       " ".join(section("access-scope").split()))
         self.assertIn("| Token expired before the configuration request succeeded | "
                       "Restart. |", section("recovery"))
@@ -1472,7 +1472,9 @@ class ApiAccess(unittest.TestCase):
 
     def test_terms_for_setup_and_token_requests(self):
         text = " ".join(section("api-access-details").split())
-        self.assertIn("They are REQUIRED at setup and absent from token requests", text)
+        self.assertIn("adds two members, both REQUIRED at setup.", text)
+        self.assertIn("A token request under {{access}} contains only the three common "
+                      "members.", " ".join(section("comparison").split()))
         self.assertIn("Their order is not significant in comparisons.", text)
         self.assertIn("MUST NOT offer a resource or scope that gives access to the tenant "
                       "configuration endpoint or to SCIM endpoints used for user "
@@ -1501,8 +1503,8 @@ class ApiAccess(unittest.TestCase):
         text = " ".join(section("api-access-approval").split())
         self.assertIn("The complete client identifier, and whether the publisher has "
                       "independently verified who operates that exact client.", text)
-        self.assertIn("MUST mark the client's name, logo and tenant identifier as "
-                      "supplied by the client", text)
+        self.assertIn("For an unverified client, it MUST mark the name, logo and tenant "
+                      "identifier as supplied by the client.", text)
         self.assertIn("Each requested resource, and what each scope permits.", text)
         self.assertIn("MUST NOT commit with fewer or additional resources or scopes.", text)
 
@@ -1923,14 +1925,12 @@ class ConnectionAssertions(unittest.TestCase):
                       " ".join(section("access").split()))
 
     def test_other_jwts_are_not_connection_assertions(self):
-        self.assertIn("MUST NOT accept a connection assertion as any other kind of JWT, or any "
-                      "other JWT as a connection assertion.",
+        self.assertIn("MUST NOT accept a connection assertion as any other kind.",
                       " ".join(section("access-security").split()))
         text = " ".join(section("assertion-processing").split())
         self.assertIn("The server MUST reject a client assertion whose `typ` value is "
                       "`oauth-wag+jwt`.", " ".join(section("access-security").split()))
-        self.assertIn("MUST determine the kind before it applies the rules in this section. "
-                      "A JWT is a connection assertion if and only if `typ` is "
+        self.assertIn("MUST first determine the kind. A JWT is a connection assertion if and only if `typ` is "
                       "`oauth-wag+jwt` and `sub` equals `iss`. The server MUST NOT match any "
                       "other JWT to a connection, or a connection assertion to any "
                       "registration of a workload identity provider.", text)
@@ -2737,6 +2737,8 @@ class ReviewedRequirements(unittest.TestCase):
          "before it returns the token response ({{token-response}})."),
         ("access-processing",
          "In a request with a connection assertion, the parameter equals the `resource` claim."),
+        ("api-access-details",
+         "so a connection cannot give different scopes at different resources."),
         ("api-access-permission",
          "All other requirements for the client apply, including those for its origin, "
          "redirect URIs and keys."),
@@ -3011,7 +3013,7 @@ class ReviewedRequirements(unittest.TestCase):
          "This section applies to registrations established by this service."),
         ("access-processing",
          "With client credentials, it is also bound to the authenticated client "
-         "({{connection-state}}) and has the requested `type`."),
+         "and has the requested `type`."),
         ("access-processing",
          "With a connection assertion, it is also bound to a client whose application "
          "origin is `iss` and whose keys verify the signature."),
@@ -3043,8 +3045,8 @@ class ReviewedRequirements(unittest.TestCase):
          "MUST accept the algorithm that the client used for client authentication during "
          "setup, unless the client's registration no longer permits it."),
         ("assertion-processing",
-         "The server MUST NOT use any other key source, even if it knows `iss` as the "
-         "issuer identifier of an authorization server or a workload identity provider."),
+         "The server MUST NOT use any other key source, even if `iss` also "
+         "identifies an authorization server or a workload identity provider."),
         ("assertion-processing",
          "No access token was issued for an earlier connection assertion with the same "
          "`iss`, `tenant`, `aud_tenant` and `jti` values."),
@@ -3052,9 +3054,9 @@ class ReviewedRequirements(unittest.TestCase):
          "verify all of the following in this order and report the first failure"),
         ("assertion-processing",
          "MUST record the `jti` value when it issues an access token and retain it until the "
-         "assertion has expired, allowing for clock skew. If several requests present the same "
-         "assertion at the same time, at most one can succeed. A failed request, including one "
-         "that results in a nonce challenge, does not consume the `jti` value."),
+         "assertion has expired, allowing for clock skew. If the same assertion arrives "
+         "several times at once, at most one request can succeed. A failed request, including one "
+         "that results in a nonce challenge, does not consume the value."),
         ("disable",
          "A provider MUST disable the connection if it learns from an "
          "independently verified source that different customers own the two "
