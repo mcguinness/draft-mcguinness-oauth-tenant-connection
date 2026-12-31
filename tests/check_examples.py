@@ -298,19 +298,21 @@ class Examples(unittest.TestCase):
         claims, (start, fields, request) = self.assertion, self.redeem
         self.assertEqual((start, fields["Host"]), (self.later[0], self.later[1]["Host"]))
         self.assertEqual(request, {"grant_type": JWT_BEARER,
-                                   "assertion": "EXAMPLE_CONNECTION_ASSERTION"})
+                                   "assertion": "EXAMPLE_CONNECTION_ASSERTION",
+                                   "resource": self.later[2]["resource"]})
         # The application acts as itself, not as an OAuth client.
         self.assertEqual(claims["iss"], self.scim_result["application"])
         self.assertEqual(claims["sub"], claims["iss"])
         self.assertNotEqual(claims["iss"], PROVISIONER)
         self.assertEqual(claims["aud"], self.scim_result["issuer"])
         # It requests the same access as with client credentials.
-        self.assertEqual(claims["authorization_details"], self.scim)
-        self.assertEqual(claims["resource"], self.later[2]["resource"])
+        detail, = self.scim
+        self.assertEqual((claims["tenant"], claims["aud_tenant"]),
+                         (detail["aud_tenant"], detail["tenant"]))
         self.assertTrue(0 < claims["exp"] - claims["iat"] <= 300)
         self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
-        self.assertIn("* Subtype name: " + typ + "\n", DRAFT)
+        self.assertEqual(typ, "oauth-wag+jwt")  # Section 5.1 of the workload grant draft.
 
     def test_api_access_request(self):
         (detail,), (start, fields, request) = self.api, self.api_token
