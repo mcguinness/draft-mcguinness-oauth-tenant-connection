@@ -118,6 +118,7 @@ informative:
   RFC6750:
   RFC6755:
   RFC6838:
+  RFC7521:
   FASTFED:
     title: "FastFed Core 1.0 - draft 03"
     target: "https://openid.net/specs/fastfed-core-1_0.html"
@@ -1584,6 +1585,18 @@ the keys in the registration of the client that set up the connection.
 If the client's metadata document is rejected, the result is therefore
 `invalid_grant`, not `invalid_client` ({{key-refresh}}). The
 authorization server MUST NOT require separate client authentication.
+
+This grant also departs from {{Section 6.2 of RFC7521}}, which advises a
+client acting on its own behalf to use the client credentials grant with
+a client assertion, as in {{access-request}}. A connection assertion
+serves an application that acts under its connection without presenting
+a client identifier, and its signature covers the requested access.
+
+A connection assertion is not a workload authorization grant
+({{I-D.carleton-workload-authz-grant}}). A platform's identity provider
+issues that grant to identify one workload, whereas an application signs
+a connection assertion to identify itself. The `typ` values differ so
+that a server cannot mistake one for the other.
 
 The request contains two REQUIRED parameters: `grant_type`, set to
 `urn:ietf:params:oauth:grant-type:jwt-bearer`, and `assertion`. It MUST
@@ -3081,7 +3094,9 @@ abandoned provisioning setup leaves SSO unchanged.
    and connection assertions are optional ({{access}}). Are both needed?
    Is it appropriate to accept a connection assertion without the client
    authentication that Section 5 of
-   {{I-D.ietf-oauth-client-id-metadata-document}} requires?
+   {{I-D.ietf-oauth-client-id-metadata-document}} requires, and to use
+   the JWT authorization grant where {{Section 6.2 of RFC7521}} advises
+   client credentials?
 3. {{I-D.ietf-oauth-identity-assertion-authz-grant}}
    defines `aud_tenant` for the tenant of a resource authorization
    server. Is it also the right claim for the tenant of a Relying Party
