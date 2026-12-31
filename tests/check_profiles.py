@@ -1679,12 +1679,15 @@ class ConnectionAssertions(unittest.TestCase):
         self.workloads = {}  # (iss, tenant, aud_tenant) and the key of the issuer.
         self.seen = set()
         self.claims = dict(iss=self.ORIGIN, sub=self.ORIGIN, aud="https://as.payroll.example",
-                           tenant="AcmeStaff", aud_tenant="AcmeProd",
+                           tenant="AcmeStaff", aud_tenant="AcmeProd", resource=self.base,
                            iat=1000, exp=1300, jti="1", cnf={"jkt": "dpop-key"})
 
     def issue(self, claims, resource=None, *, typ=TYP, key="app-key", proof="dpop-key",
               **parameters):
-        """Return the connection and the token's restrictions, or the error code."""
+        """Return the token's restrictions, or the error code.
+
+        The parameter repeats the resource claim unless the caller passes another value.
+        """
         if parameters:
             return "invalid_request"
         if proof is None:
@@ -1694,9 +1697,11 @@ class ConnectionAssertions(unittest.TestCase):
         if claims.get("sub") != claims.get("iss"):  # A grant from a workload.
             pair = tuple(claims.get(name) for name in ("iss", "tenant", "aud_tenant"))
             return "workload" if self.workloads.get(pair) == key else "invalid_grant"
-        required = {"iss", "sub", "aud", "tenant", "aud_tenant", "iat", "exp", "jti", "cnf"}
+        required = {"iss", "sub", "aud", "tenant", "aud_tenant", "resource", "iat", "exp",
+                    "jti", "cnf"}
         if (not required <= set(claims) <= required | {"scope"}
                 or claims["aud"] != "https://as.payroll.example"
+                or not isinstance(claims["resource"], str)
                 or claims["iat"] > self.NOW + self.SKEW or claims["exp"] <= self.NOW - self.SKEW
                 or not 0 < claims["exp"] - claims["iat"] <= 300
                 or claims["cnf"] != {"jkt": proof}
@@ -1712,12 +1717,14 @@ class ConnectionAssertions(unittest.TestCase):
                    in self.server.permitted]
         if not matches:
             return "invalid_grant"
-        resource = self.base if resource is None else resource
+        resource = claims["resource"] if resource is None else resource
         selected = [item for item in matches if resource in item["resources"]]
-        if len(selected) != 1:
+        if resource != claims["resource"] or len(selected) != 1:
             return "invalid_target"
         connection, = selected
-        result = self.server.issue(connection["detail"], resource, scope=claims.get("scope"),
+        # A token request never contains members that a service adds at setup.
+        common = {name: connection["detail"][name] for name in ("type", "tenant", "aud_tenant")}
+        result = self.server.issue(common, resource, scope=claims.get("scope"),
                                    client=connection["client"], proof=proof)
         if not isinstance(result, str):
             self.seen.add(self.once(claims))
@@ -1742,7 +1749,7 @@ class ConnectionAssertions(unittest.TestCase):
                        {"aud": ["https://as.payroll.example"]}, {"aud": "https://other.example"},
                        {"tenant": "BirchStaff"}, {"aud_tenant": "AcmeSandbox"},
                        {"tenant": "AcmeProd", "aud_tenant": "AcmeStaff"},  # As at setup.
-                       {"resource": self.base}, {"exp": 1301}, {"iat": 1031},
+                       {"resource": [self.base]}, {"exp": 1301}, {"iat": 1031},
                        {"iat": 700, "exp": 970}, {"cnf": {"jkt": "other"}}, {"cnf": {}}):
             with self.subTest(change=change):
                 self.assertEqual(self.issue(dict(self.claims, **change)), "invalid_grant")
@@ -1784,14 +1791,78 @@ class ConnectionAssertions(unittest.TestCase):
         other = dict(self.server.detail, type=AccessTokenRequests.OTHER)
         self.server.connections.append(dict(self.connection, detail=other, resources=(devices,)))
         # A service without permission gives no access, even to its own resource.
-        self.assertEqual(self.issue(self.claims, devices), "invalid_target")
+        for_devices = dict(self.claims, jti="2", resource=devices)
+        self.assertEqual(self.issue(for_devices), "invalid_target")
         self.server.permitted.add((PROVISIONER, "AcmeStaff", other["type"]))
+        # A component that forwards the request cannot redirect it to the other service.
+        self.assertEqual(self.issue(self.claims, devices), "invalid_target")
+        self.assertEqual(self.issue(for_devices, self.base), "invalid_target")
         self.assertEqual(self.issue(self.claims)["detail"], self.server.detail)
-        self.assertEqual(self.issue(dict(self.claims, jti="2"), devices)["detail"], other)
+        self.assertEqual(self.issue(for_devices)["detail"], other)
         # Disabling one service leaves the other, and its resource is no longer accepted.
         self.connection["active"] = False
         self.assertEqual(self.issue(dict(self.claims, jti="3")), "invalid_target")
-        self.assertNotIsInstance(self.issue(dict(self.claims, jti="3"), devices), str)
+        self.assertNotIsInstance(self.issue(dict(for_devices, jti="3")), str)
+
+    def test_both_grants_give_the_same_access_to_both_services(self):
+        (api,), = examples(API_ACCESS)
+        api = dict(api, tenant="AcmeProd", aud_tenant="AcmeStaff",
+                   scope="directory.read directory.write")
+        self.server.connections.append(dict(
+            detail=api, active=True, client=PROVISIONER, resources=tuple(api["locations"]),
+            scopes=tuple(api["scope"].split())))
+        self.server.permitted.add((PROVISIONER, "AcmeStaff", api["type"]))
+        numbers = iter(range(100))
+
+        def request(service, scope=None):
+            """Send the same request with each grant. Both must have the same result."""
+            detail, resource = ((self.server.detail, self.base) if service == "scim"
+                                else (api, api["locations"][0]))
+            common = {name: detail[name] for name in ("type", "tenant", "aud_tenant")}
+            claims = dict(self.claims, resource=resource, jti=f"m{next(numbers)}")
+            if scope:
+                claims["scope"] = scope
+            credentials = self.server.issue(common, resource, scope=scope, proof="dpop-key")
+            assertion = self.issue(claims)
+            if isinstance(credentials, str):
+                # Without a type, another service can still match the assertion.
+                same = {"invalid_authorization_details": ("invalid_grant", "invalid_target")}
+                self.assertIn(assertion, same.get(credentials, (credentials,)))
+                return credentials
+            self.assertEqual(assertion, credentials)
+            return credentials["scopes"]
+
+        unusable = "invalid_authorization_details"
+        every = ("directory.read", "directory.write")
+        self.assertEqual([request("scim"), request("api")], [(), every])
+        self.assertEqual(request("api", "directory.read"), ("directory.read",))
+        for service, scope in (("scim", "directory.read"), ("api", "admin")):
+            self.assertEqual(request(service, scope), "invalid_scope")
+        # Disabling a service affects only that service, for both grants.
+        scim, directory = self.server.connections
+        for connection, results in ((scim, [unusable, every]), (directory, [(), unusable])):
+            connection["active"] = False
+            self.assertEqual([request("scim"), request("api")], results)
+            connection["active"] = True
+        for connection in (scim, directory):
+            connection["active"] = False
+        self.assertEqual([request("scim"), request("api")], [unusable, unusable])
+        # New setup with fewer scopes decides, whatever was approved before.
+        self.server.connections.append(dict(directory, active=True, scopes=("directory.read",)))
+        self.assertEqual(request("api"), ("directory.read",))
+        self.assertEqual(request("api", "directory.write"), "invalid_scope")
+
+    def test_request_signed_before_replacement_uses_the_new_connection(self):
+        self.connection.update(active=False, scopes=("read",))
+        self.server.connections.append(dict(self.connection, active=True,
+                                            scopes=("read", "write")))
+        self.assertEqual(self.issue(self.claims)["scopes"], ("read", "write"))
+        self.assertEqual(self.issue(dict(self.claims, jti="2", scope="read"))["scopes"],
+                         ("read",))
+        text = " ".join(section("access-scope").split())
+        self.assertIn("determines access from the connection that is active when it processes "
+                      "the request, even if the application signed the request before removal "
+                      "and new setup.", text)
 
     def test_permission_for_another_customer_is_not_a_connection(self):
         self.server.permitted.add((PROVISIONER, "BirchStaff", self.server.detail["type"]))
@@ -1813,9 +1884,10 @@ class ConnectionAssertions(unittest.TestCase):
                                             resources=(devices,)))
         self.server.permitted.add((second, "AcmeStaff", other["type"]))
         self.keys[second] = "second-key"
-        self.assertEqual(self.issue(self.claims, devices), "invalid_target")
+        for_devices = dict(self.claims, resource=devices)
+        self.assertEqual(self.issue(for_devices), "invalid_target")
         self.assertEqual(self.issue(self.claims, key="second-key"), "invalid_target")
-        self.assertEqual(self.issue(self.claims, devices, key="second-key")["client"], second)
+        self.assertEqual(self.issue(for_devices, key="second-key")["client"], second)
 
     def test_unusable_connection_looks_like_an_invalid_assertion(self):
         self.connection["active"] = False
@@ -1825,12 +1897,12 @@ class ConnectionAssertions(unittest.TestCase):
         self.assertEqual(self.issue(self.claims), "invalid_grant")
 
     def test_resource_and_scope_are_checked_after_the_signature(self):
-        for claims, resource, error in ((self.claims, self.base + "/", "invalid_target"),
-                                        (dict(self.claims, scope="users"), None,
-                                         "invalid_scope")):
+        for change, error in (({"resource": self.base + "/"}, "invalid_target"),
+                              ({"scope": "users"}, "invalid_scope")):
             with self.subTest(error=error):
-                self.assertEqual(self.issue(claims, resource), error)
-                self.assertEqual(self.issue(claims, resource, key="other-key"), "invalid_grant")
+                claims = dict(self.claims, **change)
+                self.assertEqual(self.issue(claims), error)
+                self.assertEqual(self.issue(claims, key="other-key"), "invalid_grant")
 
     def test_support_follows_metadata(self):
         jwt = "urn:ietf:params:oauth:grant-type:jwt-bearer"
@@ -2664,6 +2736,11 @@ class ReviewedRequirements(unittest.TestCase):
          "It MUST then make the checks and commit as described in {{token-request}} "
          "before it returns the token response ({{token-response}})."),
         ("access-processing",
+         "In a request with a connection assertion, the parameter equals the `resource` claim."),
+        ("api-access-permission",
+         "All other requirements for the client apply, including those for its origin, "
+         "redirect URIs and keys."),
+        ("access-processing",
          "An active connection matches both tenants ({{comparison}})."),
         ("access-scope",
          "MUST name one of its tenants only when acting for that tenant and MUST "
@@ -2882,9 +2959,11 @@ class ReviewedRequirements(unittest.TestCase):
          "A changed SAML value outside the peer's origin still requires independent "
          "verification."),
         ("tenant-substitution",
-         "including independent verification of values outside the peer's origin. The "
-         "one exception is the metadata of a verified issuer, whose operator controls "
-         "the endpoints and key sources in it"),
+         "Each provider MUST verify operator assignments, including independent verification "
+         "of values outside the peer's origin. There are two exceptions. The operator of a "
+         "verified issuer controls the endpoints and key sources in its metadata "
+         "({{discovery}}). For API access, control of the origin can replace verification of "
+         "the client's operator ({{api-access-permission}})."),
         ("tenant-substitution",
          "a key in metadata that a tenant can edit, does not prove control"),
         ("client",

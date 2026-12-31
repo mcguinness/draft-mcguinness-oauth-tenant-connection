@@ -309,6 +309,7 @@ class Examples(unittest.TestCase):
         detail, = self.scim
         self.assertEqual((claims["tenant"], claims["aud_tenant"]),
                          (detail["aud_tenant"], detail["tenant"]))
+        self.assertEqual(claims["resource"], request["resource"])
         self.assertTrue(0 < claims["exp"] - claims["iat"] <= 300)
         self.assertRegex(claims["cnf"]["jkt"], r"^[A-Za-z0-9_-]{43}$")
         typ = re.search(r"`typ`[^`]*\s+set\s+to\s+`([^`]+)`", ACCESS)[1]
